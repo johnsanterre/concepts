@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does repeating the matrix shrink everything?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does repeating the matrix shrink everything?</h1>
+<p>In the first picture, the gray circle holds all arrows of length 1, and the blue shape is where they land after k steps of the matrix A. The two orange marks are the columns of A: the square is where (1, 0) goes in one step, and the triangle is where (0, 1) goes. Drag them. The second picture shows the eigenvalues of A as crosses in the complex plane.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The unit circle, its image after k steps of the matrix, and the two columns of the matrix as movable marks"></canvas><canvas id="cw" aria-label="The complex plane with the unit circle, the two eigenvalues, and the smallest disk around zero that holds them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">A</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row"></th><td id="m3"></td><td id="m4"></td></tr></table><p id="e" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>At the start, one step stretches some arrows to more than 4 times their length. Move k and see how long that lasts. Then find a matrix whose spectral radius is above 1 although it has no real eigenvalue.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[.5,4,0,.5],k=1,out,Q=[[.5,4,0,.5],[0,-2,2,0],[.3,-.4,.4,.3],[0,1,0,0],[1,1,0,1]];
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:.82,equal:true,pad:[10,10,10,10]}),C=D.plot('cw',{x:[-2,2],y:[-2,2],ratio:.6,equal:true,pad:[10,10,10,10]});
+D.slider('ui',{id:'k',label:'Steps k',min:0,max:20,step:1,value:k,on:function(v){k=v;draw()}});
+var S=['Row 1, left','Row 1, right','Row 2, left','Row 2, right'].map(function(n,i){return D.slider('ui',{id:'a'+i,label:n,min:-4,max:4,step:.1,value:A[i],on:function(v){A[i]=v;draw()}})});
+D.buttons('ui',['One entry 4','Quarter turn, times 2','Turn and halve','Zero after two','Slide'],function(j){A=Q[j].slice();S.forEach(function(s,i){s.set(A[i])});draw()});
+function mul(a,b){return[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3]]}
+function norm(m){var f=m[0]*m[0]+m[1]*m[1]+m[2]*m[2]+m[3]*m[3],d=m[0]*m[3]-m[1]*m[2];return Math.sqrt((f+Math.sqrt(Math.max(0,f*f-4*d*d)))/2)}
+function num(v){return v!==0&&(v<.001||v>=1e6)?v.toExponential(1).replace('e',' x 10^').replace('+',''):D.fmt(v,3)}
+function draw(){var a=A.map(function(v){return Math.round(10*v)}),t=a[0]+a[3],d=a[0]*a[3]-a[1]*a[2],q=t*t-4*d,L,rho,i,M=[1,0,0,1];/* integers: trace times 10, determinant times 100 */
+ if(q>=0){var r=Math.sqrt(q);L=[[(t+r)/20,0],[(t-r)/20,0]]}else{var u=Math.sqrt(-q)/20;L=[[t/20,u],[t/20,-u]]}rho=q<0?Math.sqrt(d)/10:Math.max(Math.abs(L[0][0]),Math.abs(L[1][0]));
+ var below=Math.abs(d)<100&&10*Math.abs(t)<100+d,one=!below&&((q<=0&&d===100)||(Math.abs(d)<=100&&10*Math.abs(t)===100+d)||(d===-100&&t===0)),def=one&&d===100&&Math.abs(t)===20&&!(a[1]===0&&a[2]===0),nil=t===0&&d===0;
+ for(i=0;i<k;i++)M=mul(A,M);if(nil&&k>1)M=[0,0,0,0];var N=norm(M),big=0,p=[],c=[];for(i=0;i<=200;i++){var x=Math.cos(i*Math.PI/100),y=Math.sin(i*Math.PI/100);c.push([x,y]);p.push([M[0]*x+M[1]*y,M[2]*x+M[3]*y])}
+ P.begin();P.clip();for(i=-4;i<=4;i++){P.line([i,-5],[i,5],D.grid,1);P.line([-5,i],[5,i],D.grid,1)}P.line([-5,0],[5,0],D.line,1);P.line([0,-5],[0,5],D.line,1);P.path(c,D.gray,2);P.path(p,D.blue,3,'rgba(42,120,214,.14)');P.dot(0,0,D.blue,3);P.g.restore();P.dot(A[0],A[2],D.orange,8,'s','#fff');P.dot(A[1],A[3],D.orange,9,'t','#fff');
+ var R=Math.max(1.35,rho*1.25);C.o.x=[-R*1.7,R*1.7];C.o.y=[-R,R];C.begin();C.line([-1.7*R,0],[1.7*R,0],D.line,1);C.line([0,-R],[0,R],D.line,1);var g=c.map(function(z){return[z[0]*rho,z[1]*rho]});C.path(g,D.orange,2.5,'rgba(194,87,26,.13)');C.path(c,D.ink,1.5,null,[6,5]);L.forEach(function(z){C.dot(z[0],z[1],D.ink,6,'x')});
+ C.text('real',1.7*R,0,D.ink2,'right',12,-2,-10);C.text('imaginary',0,R,D.ink2,'left',12,6,8);
+ ['m1','m2','m3','m4'].forEach(function(n,i){D.$(n).textContent=D.fmt(A[i],1)});
+ D.say('e',(q<0?'The eigenvalues are '+D.fmt(L[0][0],3)+' plus and minus '+(D.fmt(L[0][1],3)==='1'?'':D.fmt(L[0][1],3))+'i.':q===0?'The only eigenvalue is '+D.fmt(L[0][0],3)+'.':'The eigenvalues are '+D.fmt(L[0][0],3)+' and '+D.fmt(L[1][0],3)+'.')+' The spectral radius, the radius of the orange disk, is '+(one||Math.abs(rho-1)>.0005?'':'close to ')+D.fmt(rho,3)+'.');
+ var st=nil?'Every eigenvalue is 0, so two steps send every arrow to 0.':below?'The orange disk lies inside the dashed unit circle, so in the end every arrow shrinks to 0.':def?'The disk reaches exactly to the unit circle. The powers do not die out, and here they grow without bound.':one?'The disk reaches exactly to the unit circle. The powers do not die out, and here they stay bounded.':'The disk reaches outside the dashed unit circle, so the powers grow without bound.';D.say('s',st);
+ D.say('w',(k===0?'After 0 steps nothing has moved. The longest arrow has length 1.':'After '+k+(k===1?' step':' steps')+' the longest arrow has length '+num(N)+'.')+(N>5?' Part of the blue shape may lie outside the picture.':''));
+ out={A:A.slice(),k:k,rho:rho,N:N,below:below,one:one,def:def,L:L}}
+P.drag({points:function(){return[[A[0],A[2]],[A[1],A[3]]]},move:function(i,x,y){function r(v){return Math.max(-4,Math.min(4,Math.round(10*v)/10))}A[i]=r(x);A[i+2]=r(y);S[i].set(A[i]);S[i+2].set(A[i+2]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

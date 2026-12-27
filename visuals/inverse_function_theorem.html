@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can you go back from the output?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can you go back from the output?</h1>
+<p>The map F(x, y) = (x² - y², 2xy) takes each input to an output. The upper picture shows a disk of inputs around a, and the lower one shows where its circles and spokes go. The orange square is a target output. Every input that F sends to it is marked by an orange square in the upper picture. Drag a or the target, and change the radius.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Input plane with a disk around a and the inputs that reach the target"></canvas><canvas id="c2" aria-label="Output plane with the image of the disk, the point F(a) and the target"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Determinant at a</th><td id="d"></td></tr><tr><th scope="row">Inputs that reach the target</th><td id="n"></td></tr><tr><th scope="row">Of these, inside the disk</th><td id="i"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep a where it is and enlarge the disk. At what radius do two inputs in the disk first share an output, and what has the disk just reached? Then put a at the origin and look for a disk small enough to avoid this.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=[1,2],R=.8,t=[-5,3],out,G={},P=D.plot('cv',{x:[-4.5,4.5],y:[-3.5,3.5],ratio:.78,equal:true,pad:[28,8,8,34]}),Q=D.plot('c2',{x:[-13,13],y:[-10,10],ratio:.78,equal:true,pad:[32,8,8,34]});
+function F(p){return[p[0]*p[0]-p[1]*p[1],2*p[0]*p[1]]}
+function lim(v,m){return Math.max(-m,Math.min(m,Math.round(v*10)/10))}
+[['ax','Point a, x',-2,2,function(v){a[0]=v},1],['ay','Point a, y',-2,2,function(v){a[1]=v},2],['R','Radius',.1,3,function(v){R=v},.8],['tx','Target x',-9,9,function(v){t[0]=v},-5],['ty','Target y',-9,9,function(v){t[1]=v},3]].forEach(function(o){G[o[0]]=D.slider('ui',{id:o[0],label:o[1],min:o[2],max:o[3],step:.1,value:o[5],on:function(v){o[4](v);draw()}})});
+D.buttons('ui',['Put the target at F(a)'],function(){var q=F(a);t=[lim(q[0],9),lim(q[1],9)];sync();draw()});
+function sync(){G.ax.set(a[0]);G.ay.set(a[1]);G.tx.set(t[0]);G.ty.set(t[1])}
+// the two square roots of the target, read as a complex number
+function back(q){var m=Math.hypot(q[0],q[1]);if(m<1e-9)return[[0,0]];var x=Math.sqrt(Math.max(0,(m+q[0])/2)),y=Math.sqrt(Math.max(0,(m-q[0])/2));if(q[1]<0)y=-y;return[[x,y],[-x,-y]]}
+function draw(){var r=Math.hypot(a[0],a[1]),det=4*r*r,A=F(a),B=back(t),In=B.filter(function(p){return Math.hypot(p[0]-a[0],p[1]-a[1])<R-1e-9}),one=R<=r+1e-9,i,j,c;
+ out={a:a.slice(),R:R,t:t.slice(),det:det,B:B,In:In.length,one:one,A:A};
+ P.begin().axes([-4,-2,0,2,4],[-2,0,2],'x','y');Q.begin().axes([-10,-5,0,5,10],[-5,0,5]);P.clip();Q.clip();
+ function both(p,col,w,fill){P.path(p,col,w,fill);Q.path(p.map(F),col,w,fill)}
+ for(j=1;j<=3;j++){c=[];for(i=0;i<=120;i++)c.push([a[0]+R*j/3*Math.cos(i*Math.PI/60),a[1]+R*j/3*Math.sin(i*Math.PI/60)]);both(c,j==3?D.blue:'rgba(42,120,214,.5)',j==3?3:1.2,j==3?'rgba(42,120,214,.12)':null)}
+ for(j=0;j<12;j++){c=[];for(i=0;i<=20;i++)c.push([a[0]+R*i/20*Math.cos(j*Math.PI/6),a[1]+R*i/20*Math.sin(j*Math.PI/6)]);both(c,'rgba(42,120,214,.5)',1.2)}P.g.restore();Q.g.restore();
+ P.dot(0,0,D.ink,6,'x');P.dot(a[0],a[1],D.blue,5,'o',true);if(Math.abs(A[0])<13&&Math.abs(A[1])<10)Q.dot(A[0],A[1],D.blue,5,'o',true);B.forEach(function(p){P.dot(p[0],p[1],D.orange,6,'s')});Q.dot(t[0],t[1],D.orange,6,'s');
+ D.$('d').textContent=D.fmt(det);D.$('n').textContent=B.length;D.$('i').textContent=In.length;
+ D.say('s',r<1e-9?'The determinant at a is 0, so the theorem says nothing here. For this map, every disk around the origin holds pairs p and -p with the same output, so no disk works.':'The determinant at a is not 0, so the theorem promises an inverse near a. It does not say how near.');
+ D.say('w',one?'In this disk no two inputs share an output, so F can be undone there.'+(B.length>1?' On the whole plane it cannot: the target is reached from two inputs.':''):r<1e-9?'':'This disk is too large. It contains the origin (the cross), and near the origin the inputs p and -p share an output.')}
+P.drag({points:function(){return[a]},move:function(i,x,y){a=[lim(x,2),lim(y,2)];sync();draw()}});
+Q.drag({points:function(){return[t]},move:function(i,x,y){t=[lim(x,9),lim(y,9)];sync();draw()},press:function(x,y){t=[lim(x,9),lim(y,9)];sync();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

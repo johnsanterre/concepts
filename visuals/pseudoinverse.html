@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Going back from any target</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Going back from any target</h1>
+<p>The matrix A has singular values 5 and s. When s is 0, A is the matrix with rows (1, 2) and (2, 4), and its outputs fill only the orange line. Drag the target b in the upper picture. The lower picture shows x⁺ = A⁺b, the input that the pseudoinverse returns. Then raise s a little from 0.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Outputs: the target b, the line of reachable outputs, and the nearest reachable output"></canvas><canvas id="cx" aria-label="Inputs: the least-squares solutions and the shortest one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">x⁺ = A⁺b</th><td id="x"></td></tr><tr><th scope="row">Length of x⁺</th><td id="lx"></td></tr><tr><th scope="row">A x⁺</th><td id="ax"></td></tr><tr><th scope="row">Miss, |b - A x⁺|</th><td id="ms"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With s at 0, find targets b that all give the same x⁺. Then set s to 0.1 and compare x⁺ before and after. For which b does this small change do nothing?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var b=[5,0],s=0,out,q=Math.sqrt(5),w=[1/q,2/q],z=[2/q,-1/q],P=D.plot('cv',{x:[-6.6,6.6],y:[-6.6,6.6],ratio:.8,equal:true,pad:[24,8,8,20]}),I=D.plot('cx',{x:[-2.2,2.2],y:[-2.2,2.2],ratio:.8,equal:true,pad:[24,8,8,20]});
+var B1=D.slider('ui',{id:'b1',label:'b across',min:-6,max:6,step:.5,value:b[0],on:function(v){b[0]=v;draw()}}),B2=D.slider('ui',{id:'b2',label:'b up',min:-6,max:6,step:.5,value:b[1],on:function(v){b[1]=v;draw()}});
+D.slider('ui',{id:'sv',label:'s',min:0,max:5,step:.1,value:s,on:function(v){s=v;draw()}});
+function dot(u,v){return u[0]*v[0]+u[1]*v[1]}
+function grid(Q,n,k){Q.begin();for(var i=-n;i<=n;i++){Q.line([i*k,-n*k*1.09],[i*k,n*k*1.09],i?D.grid:D.line,1);Q.line([-n*k*1.09,i*k],[n*k*1.09,i*k],i?D.grid:D.line,1);if(i%2==0){Q.text(D.fmt(i*k),i*k,-n*k*1.09,D.ink2,'center',11,0,9);Q.text(D.fmt(i*k),-n*k*1.09,i*k,D.ink2,'right',11,-5,0)}}}
+function arrow(Q,v,col){var L=Math.hypot(v[0],v[1]);if(L*Q.sx<2)return;Q.line([0,0],v,col,4);var h=Math.min(13/Q.sx,L*.6),t=Math.atan2(v[1],v[0]);Q.path([v,[v[0]-h*Math.cos(t-.42),v[1]-h*Math.sin(t-.42)],[v[0]-h*Math.cos(t+.42),v[1]-h*Math.sin(t+.42)]],null,0,col)}
+function vec(v){return'('+D.fmt(v[0],3)+', '+D.fmt(v[1],3)+')'}
+function draw(){var cw=dot(w,b)/5,cz=s>0?dot(z,b)/s:0,x=[cw*w[0]+cz*z[0],cw*w[1]+cz*z[1]],y=[5*cw*w[0]+s*cz*z[0],5*cw*w[1]+s*cz*z[1]],miss=Math.hypot(b[0]-y[0],b[1]-y[1]),len=Math.hypot(x[0],x[1]),inr=Math.abs(x[0])<=2.2&&Math.abs(x[1])<=2.2,off=Math.abs(dot(z,b))>1e-9;
+ grid(P,6,1);P.clip();if(s==0)P.line([-3.3,-6.6],[3.3,6.6],D.orange,3);P.line(b,y,D.gray,2,[5,5]);P.dot(y[0],y[1],D.orange,miss>.6?7:11,'s',true);P.dot(b[0],b[1],D.green,7,'o',true);P.g.restore();P.text('outputs',-6.6,6.6,D.ink2,'left',12,6,10,true);
+ grid(I,4,.5);I.clip();if(s==0){var m=[cw*w[0],cw*w[1]];I.line([m[0]-6*z[0],m[1]-6*z[1]],[m[0]+6*z[0],m[1]+6*z[1]],D.purple,2.5,[7,5])}arrow(I,x,D.blue);if(len*I.sx<2)I.dot(0,0,D.blue,5);I.g.restore();I.text('inputs',-2.2,2.2,D.ink2,'left',12,6,10,true);
+ D.$('x').textContent=vec(x);D.$('lx').textContent=D.fmt(len,3);D.$('ax').textContent=vec(y);D.$('ms').textContent=D.fmt(miss,3);
+ out={b:b.slice(),s:s,x:x,y:y,miss:miss,len:len};
+ D.say('s',s==0?(off?'No input reaches b. The orange square is the nearest reachable output.':'The target b is on the orange line, so A reaches it exactly.')+' All inputs on the dashed line give that output, and x⁺ is the shortest of them.':'A has an inverse, and A⁺ is that inverse. It reaches b exactly, from one input only.');
+ D.say('w',s==0?'A⁺ divides by 5 along (1, 2). Along (2, -1), where s is 0, it returns nothing.':(off?'The part of b along (2, -1) is divided by '+D.fmt(s)+'.'+(s<1?' Dividing by such a small number makes that part larger.':''):'This b has no part along (2, -1), so the value of s does not matter.')+(inr?'':' The arrow runs outside the lower picture.'))}
+function mv(x,y){var r=function(t){return Math.max(-6,Math.min(6,Math.round(t*2)/2))};b=[r(x),r(y)];B1.set(b[0]);B2.set(b[1]);draw()}
+P.drag({points:function(){return[b]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

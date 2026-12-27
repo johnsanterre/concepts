@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Ranks reveal the blocks</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Ranks reveal the blocks</h1>
+<p>The matrix J has the single eigenvalue 2. Tap a place just above the diagonal to change it between 0 and 1, or use the button for its row. A 1 joins two neighbors into one block. Below, each block is a chain of vectors, and N = J &minus; 2I moves every vector one place to the left and sends the first one to zero.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A matrix with 2 on the diagonal and outlined blocks, and below it one chain of numbered vectors for each block"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">Power j</th><th scope="col">Rank of N<sup>j</sup></th><th scope="col">Drop from the row above</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the size to 4. Find two forms whose block sizes differ although N has rank 2 in both. Which row of the table tells them apart? Then find two different matrices J that have the same table.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,on=[1,0,0,0],j=1,out;
+var P=D.plot('cv',{x:[0,10],y:[0,11],ratio:1.1});
+D.slider('ui',{id:'n',label:'Size',min:2,max:5,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'j',label:'Power j',min:0,max:5,step:1,value:j,on:function(v){j=v;draw()}});
+var B=D.buttons('ui',['Row 1','Row 2','Row 3','Row 4'],function(i){on[i]=1-on[i];draw()},{label:'Change the entry just above the diagonal'});
+function mul(a,b){return a.map(function(r){return b[0].map(function(_,c){var s=0;r.forEach(function(v,k){s+=v*b[k][c]});return s})})}
+function rank(m){m=m.map(function(r){return r.slice()});var r=0,c,i,k;for(c=0;c<m.length&&r<m.length;c++){for(i=r;i<m.length&&Math.abs(m[i][c])<1e-9;i++);if(i==m.length)continue;var t=m[i];m[i]=m[r];m[r]=t;for(i=r+1;i<m.length;i++){var f=m[i][c]/m[r][c];for(k=0;k<m.length;k++)m[i][k]-=f*m[r][k]}r++}return r}
+function cell(){return 6/n}
+function list(a){return a.length==1?''+a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var i,k,bl=[[0]],N=[],R=[],M;for(i=1;i<n;i++)on[i-1]?bl[bl.length-1].push(i):bl.push([i]);
+ for(i=0;i<n;i++){N.push([]);for(k=0;k<n;k++)N[i].push(k==i+1&&on[i]?1:0)}M=N.map(function(r,a){return r.map(function(_,b){return+(a==b)})});for(i=0;i<=n;i++){R.push(rank(M));M=mul(M,N)}
+ B.el.forEach(function(e,i){e.disabled=i>=n-1;e.style.opacity=i>=n-1?.35:1;e.setAttribute('aria-pressed',String(i<n-1&&!!on[i]))});
+ P.begin();var c=cell(),x0=2,y0=10.8;
+ bl.forEach(function(b){var a=b[0],e=b[b.length-1]+1;P.rect(x0+a*c,y0-a*c,x0+e*c,y0-e*c,'rgba(42,120,214,.10)',D.blue,2)});
+ for(i=0;i<n;i++)for(k=0;k<n;k++){var up=k==i+1,v=i==k?2:up&&on[i]?1:0;if(up)P.rect(x0+(k+.16)*c,y0-(i+.16)*c,x0+(k+.84)*c,y0-(i+.84)*c,'#fff',D.orange,1.5);P.text(v,x0+(k+.5)*c,y0-(i+.5)*c,up?D.orange:v?D.ink:D.gray,'center',17,0,0,v!=0)}
+ P.text('zero',.7,4.25,D.ink2,'center',13);
+ var h=Math.min(.86,4/bl.length);bl.forEach(function(b,q){var y=3.75-(q+.5)*h;b.forEach(function(e,p){var x=2.2+p*1.6,dead=p<j;P.line([x-.42,y],[x-1.0,y],D.gray,1.5);P.line([x-1.0,y],[x-.82,y+.13],D.gray,1.5);P.line([x-1.0,y],[x-.82,y-.13],D.gray,1.5);P.dot(x,y,dead?'#fff':D.blue,11,'o',dead?D.line:D.blue);P.text(e+1,x,y,dead?D.gray:'#fff','center',13,0,0,1)});P.text('0',.7,y,D.ink2,'center',14)});
+ var sz=bl.map(function(b){return b.length}).sort(function(a,b){return b-a}),h2='';for(i=0;i<=5;i++)h2+='<tr'+(i==j?' style="background:#eef4fc"':'')+'><td>'+i+'</td><td>'+(R[i]||0)+'</td><td>'+(i?(R[i-1]||0)-(R[i]||0):'')+'</td></tr>';D.$('tb').innerHTML=h2;
+ var r=j<=n?R[j]:0,nb=R[0]-R[1];out={n:n,j:j,R:R,sizes:sz,r:r};
+ D.say('s','N to the power '+j+' sends '+(n-r)+' of the '+n+' numbered vectors to zero, so its rank is '+r+'. '+(r==0?'Nothing is left in any chain.':'The filled circles are the vectors that survive.'));
+ D.say('w',(nb==1?'There is one block, of size '+n+', and one independent eigenvector.':'There are '+nb+' blocks, of sizes '+list(sz)+', and '+nb+' independent eigenvectors, one for each block.')+(nb==n?' The matrix is diagonal.':' The matrix cannot be diagonalized.'))}
+P.drag({press:function(x,y){var c=cell(),k=Math.floor((x-2)/c),i=Math.floor((10.8-y)/c);if(k==i+1&&i>=0&&k<n){on[i]=1-on[i];draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

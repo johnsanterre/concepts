@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which decks keep rank and suit independent?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which decks keep rank and suit independent?</h1>
+<p>One card is drawn at random from the cards still in the deck. Click a card to take it out or put it back. The bars at the edges compare the shares of the ranks and of the suits. A cell is blue with an equals sign when its joint probability is exactly the product of its two edge shares, and orange with a crossed equals sign when it is not.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of thirteen ranks and four suits with bars at the edges for the share of each rank and suit"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" id="h1"></th><td id="a"></td></tr><tr><th scope="row" id="h2"></th><td id="b"></td></tr><tr><th scope="row">Pairs that fail</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Starting from the deck without the queen of spades, make rank and suit independent again by taking out more cards. Find a second way that takes out different cards. What shape do the remaining cards make?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],RN=['ace','2','3','4','5','6','7','8','9','10','jack','queen','king'],SN=['spades','hearts','diamonds','clubs'],S1=['spade','heart','diamond','club'],G=[],i,j,r=11,s=0,out;
+for(i=0;i<13;i++)G.push([1,1,1,1]);G[11][0]=0;
+var P=D.plot('cv',{x:[-.45,5.3],y:[-1.9,13.8],ratio:1.08,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'r',label:'Rank',min:1,max:13,step:1,value:12,show:function(v){return RN[v-1]},on:function(v){r=v-1;draw()}}),B=D.slider('ui',{id:'u',label:'Suit',min:1,max:4,step:1,value:1,show:function(v){return S1[v-1]},on:function(v){s=v-1;draw()}});
+A.label.style.gridTemplateColumns=B.label.style.gridTemplateColumns='3em 1fr 4.6em';
+var K=D.buttons('ui',['Take out or put back'],function(){flip()});D.buttons('ui',['Full deck','Only the queen of spades out'],function(k){for(var i=0;i<13;i++)G[i]=[1,1,1,1];if(k)G[11][0]=0;r=11;s=0;A.set(12);B.set(1);draw()});
+function count(){var n=0;G.forEach(function(g){g.forEach(function(v){n+=v})});return n}
+function flip(){if(G[r][s]&&count()===1)return;G[r][s]=1-G[r][s];draw()}
+function draw(){var n=count(),row=G.map(function(g){return g[0]+g[1]+g[2]+g[3]}),col=[0,1,2,3].map(function(j){var t=0;G.forEach(function(g){t+=g[j]});return t}),bad=0,i,j,ok,g=P.begin().g;
+ for(j=0;j<4;j++)P.text(SN[j],j+.5,13.4,D.ink,'center',12);
+ for(i=0;i<13;i++){var y=12-i;P.text(R[i],-.08,y+.5,D.ink,'right',13);for(j=0;j<4;j++){ok=G[i][j]*n===row[i]*col[j];if(!ok)bad++;
+   P.rect(j+.04,y+.05,j+.96,y+.95,ok?(G[i][j]?'#cfe2f7':'#fff'):(G[i][j]?'#f3cdb4':'#fff'),ok?'#8fb8e8':D.orange,1);
+   var cx=P.X(j+(G[i][j]?.5:.72)),cy=P.Y(y+.5);g.strokeStyle=ok?'#1d5ba6':D.orange;g.lineWidth=2;g.beginPath();g.moveTo(cx-5,cy-3);g.lineTo(cx+5,cy-3);g.moveTo(cx-5,cy+3);g.lineTo(cx+5,cy+3);if(!ok){g.moveTo(cx-4,cy+7);g.lineTo(cx+4,cy-7)}g.stroke();
+   if(!G[i][j])P.text('out',j+.33,y+.5,D.ink2,'center',12)}
+  if(row[i])P.rect(4.12,y+.2,4.12+1.1*row[i]/Math.max.apply(0,row),y+.8,D.gray)}
+ for(j=0;j<4;j++)if(col[j])P.rect(j+.25,-.15,j+.75,-.15-1.6*col[j]/Math.max.apply(0,col),D.gray);
+ P.rect(s+.04,12-r+.05,s+.96,12-r+.95,null,D.ink,3);
+ var inn=G[r][s],pr=row[r]*col[s]/n/n,name=RN[r]+' of '+SN[s];out={G:G.map(function(g){return g.slice()}),n:n,row:row,col:col,bad:bad,r:r,s:s,joint:inn/n,prod:pr};
+ K.el[0].textContent=inn?'Take out the '+name:'Put back the '+name;K.el[0].disabled=!!inn&&n===1;
+ D.$('h1').textContent='P('+RN[r]+' and '+S1[s]+')';D.$('h2').textContent='P('+RN[r]+') P('+S1[s]+')';D.$('a').textContent=D.fmt(inn/n,4);D.$('b').textContent=D.fmt(pr,4);D.$('c').textContent=bad+' of 52';
+ D.say('s',bad?'Rank and suit are dependent, because '+(bad===1?'one pair fails':bad+' pairs fail')+'. One failure would be enough.':'Rank and suit are independent. Every one of the 52 pairs passes.');
+ D.say('w',row[r]?'The chance of a '+S1[s]+' is '+D.fmt(col[s]/n,3)+' before you learn the rank and '+D.fmt(inn/row[r],3)+' after you learn that it is '+(r===0||r===7?'an ':'a ')+RN[r]+'.':'No '+RN[r]+' is left in the deck, so both sides are 0 for its four pairs, and they pass.')}
+P.drag({press:function(x,y){var j=Math.floor(x),i=12-Math.floor(y);if(j<0||j>3||i<0||i>12)return;r=i;s=j;A.set(i+1);B.set(j+1);if(G[r][s]&&count()===1)draw();else flip()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

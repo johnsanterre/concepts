@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What no move can change</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What no move can change</h1>
+<p>The numbers 1 to n are on a board. A move erases two numbers a and b and writes their difference <span style="white-space:nowrap">|a &minus; b|</span> instead. Press two numbers to make a move, until one is left. Each row of the picture is the total on the board, drawn as pairs of dots. A triangle on the left is one that has no partner.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One row for each move, showing the total of the board as pairs of dots, with an unpaired dot in its own column when the total is odd"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="e"></p></div></div></div>
+<p class="try"><b>Try this</b>With the numbers 1 to 10, try to finish with 0. Look at the hollow pairs in each row. Why does a move only ever take away whole pairs? Then find another n for which the triangle does not stand in your way.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var n=10,v,sel,hist,ends={},seed=7,out,bt=[];
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.95});
+var N=D.slider('ui',{id:'n',label:'Largest n',min:2,max:10,step:1,value:n,on:function(k){n=k;fresh();draw()}});
+var box=document.createElement('div');box.className='row';box.setAttribute('role','group');box.setAttribute('aria-label','Numbers on the board');D.$('ui').appendChild(box);
+for(var i=0;i<10;i++)(function(i){var b=document.createElement('button');b.type='button';b.id='c'+i;b.style.minWidth='44px';b.onclick=function(){tap(i)};box.appendChild(b);bt.push(b)})(i);
+D.buttons('ui',['Undo','Finish at random','Start again'],function(k){if(k==0){if(hist.length){v=hist.pop().v}sel=null}else if(k==1){var r=D.rng(++seed);while(left().length>1){var L=r.shuffle(left());go(L[0],L[1])}}else fresh();draw()});
+function fresh(){v=[];for(var i=0;i<10;i++)v.push(i<n?i+1:null);hist=[];sel=null}
+function left(){var a=[];v.forEach(function(x,i){if(x!==null)a.push(i)});return a}
+function tot(w){return w.reduce(function(s,x){return s+(x||0)},0)}
+function go(i,j){hist.push({v:v.slice(),a:v[i],b:v[j]});v[j]=Math.abs(v[i]-v[j]);v[i]=null;sel=null;if(left().length==1){(ends[n]=ends[n]||{})[v[j]]=1}}
+function tap(i){if(left().length<2)return;if(sel===i)sel=null;else if(sel===null)sel=i;else go(sel,i);draw()}
+function par(x){return x%2?'odd':'even'}
+function draw(){var g,R=hist.map(function(h){return tot(h.v)}).concat([tot(v)]),T0=R[0],L=left();
+ P.begin();g=P.g;var top=30,h=Math.min(44,(P.H-top-6)/n),x0=36,x1=x0+22,x2=x1+24,pw=Math.min(16,(P.W-x2-6)/Math.floor(T0/2)),r=Math.min(h/5.6,pw/2.7,5);
+ function tx(s,x,y,a,b,c){g.font=(b?'650 ':'')+'12.5px system-ui,-apple-system,sans-serif';g.textAlign=a;g.textBaseline='middle';g.fillStyle=c||D.ink2;g.fillText(s,x,y)}
+ tx('total',x0-4,15,'right');tx('odd',x1,15,'center');tx('pairs',x2,15,'left');
+ g.fillStyle='#fbeee6';g.fillRect(x1-12,top-4,24,h*n+4);
+ function dot(x,y,f,c){g.beginPath();g.arc(x,y,r,0,7);if(f){g.fillStyle=c;g.fill()}else{g.strokeStyle='#a9a79c';g.lineWidth=1;g.stroke()}}
+ for(var j=0;j<n;j++){var y=top+h*(j+.5);if(j>=R.length)continue;var T=R[j],k=Math.floor(T/2),was=j?Math.floor(R[j-1]/2):k;tx(String(T),x0-4,y,'right',j==R.length-1,D.ink);
+  if(T%2){g.fillStyle=D.orange;g.beginPath();g.moveTo(x1,y-r*1.5);g.lineTo(x1+r*1.4,y+r);g.lineTo(x1-r*1.4,y+r);g.closePath();g.fill()}
+  for(var q=0;q<was;q++){var x=x2+pw*(q+.5);dot(x,y-r*1.25,q<k,D.blue);dot(x,y+r*1.25,q<k,D.blue)}}
+ bt.forEach(function(b,i){b.style.display=v[i]===null?'none':'';b.textContent=v[i]===null?'':v[i];b.setAttribute('aria-pressed',String(sel===i))});
+ var t=R[R.length-1],h0=hist[hist.length-1],E=Object.keys(ends[n]||{}).map(Number).sort(function(a,b){return a-b}),lo=h0?Math.min(h0.a,h0.b):0;
+ D.say('m',h0?'The last move turned '+h0.a+' and '+h0.b+' into '+Math.abs(h0.a-h0.b)+'. The total '+(lo?'fell by 2 \u00b7 '+lo+' = '+2*lo+', a whole number of pairs.':'did not change.'):'No move has been made. The total is '+T0+'.');
+ D.say('s',(L.length==1?'One number is left, '+t+'. It is '+par(t)+', as it had to be. ':'The total is '+t+', which is '+par(t)+', like the '+T0+' at the start. ')+(T0%2?'So the last number is always odd, and 0 is impossible.':'So the last number is always even. This does not rule out 0, but the invariant alone does not show that 0 can be reached.'));
+ D.say('e',E.length?'Last numbers you have found for 1 to '+n+': '+E.join(', ')+'.':'You have not finished a game with 1 to '+n+' yet.');
+ out={n:n,v:L.map(function(i){return v[i]}),R:R,ends:E}}
+window.T={state:function(){return out}};fresh();go(9,0);go(6,2);go(7,4);go(8,3);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

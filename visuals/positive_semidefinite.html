@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which correlations can live together?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which correlations can live together?</h1>
+<p>Three quantities have three correlations. The matrix A holds them, with 1 on the diagonal. The first correlation, r12, sets the shape of the shaded region. Drag the point to choose the other two. Inside the region and on its edge, A is positive semidefinite.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square of possible values for two correlations, with the shaded region where the matrix is positive semidefinite and a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Smallest eigenvalue</th><td id="e"></td></tr><tr><th scope="row">Its eigenvector x</th><td id="x"></td></tr><tr><th scope="row">x · Ax</th><td id="f"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep r12 and r23 at 0.9 and find the smallest r13 that is allowed. Then set r12 to 0. Can r23 and r13 both be 0.9 now?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.9,b=.9,c=.5,out,P=D.plot('cv',{x:[-1.12,1.12],y:[-1.12,1.3],ratio:1.02,equal:true,pad:[36,10,10,38]});
+function two(v){return Math.round(v*100)/100}
+D.slider('ui',{id:'a',label:'r12',min:-1,max:1,step:.01,value:a,on:function(v){a=v;draw()}});
+var Bs=D.slider('ui',{id:'b',label:'r23',min:-1,max:1,step:.01,value:b,on:function(v){b=v;draw()}}),Cs=D.slider('ui',{id:'c',label:'r13',min:-1,max:1,step:.01,value:c,on:function(v){c=v;draw()}});
+// Jacobi rotations for a symmetric 3 by 3 matrix
+function eig(M){var A=M.map(function(r){return r.slice()}),V=[[1,0,0],[0,1,0],[0,0,1]],n,k;for(n=0;n<40;n++)[[0,1],[0,2],[1,2]].forEach(function(z){var p=z[0],q=z[1];if(Math.abs(A[p][q])<1e-15)return;var t=.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),co=Math.cos(t),si=Math.sin(t),u,w;for(k=0;k<3;k++){u=A[k][p];w=A[k][q];A[k][p]=co*u-si*w;A[k][q]=si*u+co*w}for(k=0;k<3;k++){u=A[p][k];w=A[q][k];A[p][k]=co*u-si*w;A[q][k]=si*u+co*w}for(k=0;k<3;k++){u=V[k][p];w=V[k][q];V[k][p]=co*u-si*w;V[k][q]=si*u+co*w}});
+ var i=[0,1,2].sort(function(x,y){return A[x][x]-A[y][y]})[0];return{l:A[i][i],v:V.map(function(r){return r[i]})}}
+function draw(){var M=[[1,a,c],[a,1,b],[c,b,1]],E=eig(M),v=E.v,k=0,f=0,i,j,h=Math.sqrt(Math.max(0,1-a*a));v.forEach(function(t,i){if(Math.abs(t)>Math.abs(v[k])+1e-9)k=i});if(v[k]<0)v=v.map(function(t){return-t});
+ for(i=0;i<3;i++)for(j=0;j<3;j++)f+=v[i]*M[i][j]*v[j];
+ var det=1+2*a*b*c-a*a-b*b-c*c,st=det<-1e-9?-1:det<1e-9?0:1;
+ P.begin().axes([-1,-.5,0,.5,1],[-1,-.5,0,.5,1],'r23');P.text('r13',-1.12,1.3,D.ink2,'left',12,6,9);
+ var pts=[];for(i=0;i<=120;i++){var t=i*Math.PI/60;pts.push([Math.cos(t),a*Math.cos(t)+h*Math.sin(t)])}
+ P.rect(-1,-1,1,1,null,D.line,1.5);P.path(pts,D.green,h<.02?4:2.5,'rgba(47,125,79,.16)');
+ var lo=a*b-Math.sqrt((1-a*a)*(1-b*b)),hi=a*b+Math.sqrt((1-a*a)*(1-b*b));P.line([b,lo],[b,hi],D.green,4);
+ P.dot(b,c,st<0?D.orange:D.blue,8,st<0?'s':'o',true);
+ D.$('e').textContent=D.fmt(st?E.l:0,3);D.$('x').textContent='('+v.map(function(t){return D.fmt(t)}).join(', ')+')';D.$('f').textContent=D.fmt(st?f:0,3);
+ out={a:a,b:b,c:c,l:E.l,v:v,f:f,st:st,lo:lo,hi:hi};
+ D.say('s',st<0?'A is not positive semidefinite. In the direction x the form is negative, so no three quantities can have these correlations.':st?'A is positive definite. The form is above zero in every direction except at x = 0.':'A is positive semidefinite and not positive definite. In the direction x the form is zero, and Ax = 0.');
+ var L=D.fmt(lo,3),H=D.fmt(hi,3);D.say('w',L===H?'With this r12 and r23, only r13 = '+L+' is possible.':'With this r12 and r23, r13 can be anything from '+L+' to '+H+'.')}
+function mv(x,y){b=two(Math.max(-1,Math.min(1,x)));c=two(Math.max(-1,Math.min(1,y)));Bs.set(b);Cs.set(c);draw()}
+P.drag({points:function(){return[[b,c]]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

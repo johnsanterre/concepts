@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is every weighted sum normal?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is every weighted sum normal?</h1>
+<p>Each point is a pair (X, Y). Both measurements are normal with mean 0 and variance 5 in both of the clouds below. Turn the orange direction to choose weights a and b. The bars show the weighted sum aX + bY for 4,000 pairs, and the dashed curve is the normal curve with the exact variance of that sum.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cloud of pairs with a movable direction through its center"></canvas><canvas id="ch" aria-label="Bars for the weighted sum in the chosen direction, with a normal curve of the same variance"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">These pairs</th></tr><tr><th scope="row">Variance of the sum</th><td id="v1"></td><td id="v2"></td></tr><tr><th scope="row">Share exactly 0</th><td id="z1"></td><td id="z2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the joint normal, find the directions with the largest and the smallest variance. Then choose "Y is X or &minus;X" and look along 0 and 90 degrees first. Which direction gives this cloud away most clearly?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var th=45,c=3,mode=0,N=4000,Z=[],i,out,g=D.rng(8);for(i=0;i<N;i++)Z.push([g.n(),g.n(),g()<.5?1:-1]);
+var P=D.plot('cv',{x:[-8,8],y:[-8,8],ratio:.8,equal:true,pad:[30,10,10,36]}),H=D.plot('ch',{x:[-9,9],y:[0,1],ratio:.42,pad:[34,12,12,38]});
+D.buttons('ui',['Joint normal','Y is X or \u2212X'],function(k){mode=k;C.el.disabled=!!k;C.set(k?0:c);C.label.style.opacity=k?.45:1;draw()},{pick:0,label:'Cloud'});
+var A=D.slider('ui',{id:'th',label:'Direction',min:0,max:180,step:5,value:th,show:function(v){return v+'\u00b0'},on:function(v){th=v;draw()}});
+var C=D.slider('ui',{id:'c',label:'Covariance',min:-4,max:4,step:.5,value:c,on:function(v){c=v;draw()}});
+function num(v){return D.fmt(v).replace('-','\u2212')}
+function draw(){var r=Math.PI*th/180,a=Math.cos(r),b=Math.sin(r),q=Math.sqrt(5),l=c/q,m=Math.sqrt(5-l*l),X=Z.map(function(z){var x=q*z[0];return[x,mode?z[2]*x:l*z[0]+m*z[1]]}),v=mode?5:5+2*a*b*c,U,M=0,V=0,n0=0,B=[],w=.6,j,e=[],t;
+ if(th==90)a=0;if(th==180)b=0;if(th==135)a=-b;if(th==45)a=b;
+ U=X.map(function(p){return a*p[0]+b*p[1]});U.forEach(function(u){M+=u/N;if(Math.abs(u)<1e-9)n0++});U.forEach(function(u){V+=(u-M)*(u-M)/N;j=Math.round(u/w);B[j+40]=(B[j+40]||0)+1});
+ P.begin().axes([-8,-4,0,4,8],[-8,-4,0,4,8],'X','Y');P.clip();for(i=0;i<700;i++)P.dot(X[i][0],X[i][1],'rgba(42,120,214,.4)',2);
+ if(!mode){for(i=0;i<=120;i++){t=2*Math.PI*i/120;var k=Math.sqrt(2*Math.log(20));e.push([k*q*Math.cos(t),k*(l*Math.cos(t)+m*Math.sin(t))])}P.path(e,D.blue,2)}
+ P.line([-20*a,-20*b],[20*a,20*b],D.orange,2.5);P.g.restore();P.dot(6.6*a,6.6*b,D.orange,9,'o',true);
+ H.begin().axes([-9,-6,-3,0,3,6,9],[0,.25,.5,.75,1],'Value of the weighted sum');H.clip();for(j=-15;j<=15;j++)if(B[j+40])H.rect((j-.5)*w,0,(j+.5)*w,B[j+40]/N/w,'rgba(194,87,26,.35)',D.orange,1);H.g.restore();H.fn(function(x){return Math.exp(-x*x/2/v)/Math.sqrt(2*Math.PI*v)},D.ink,2.5,[6,4]);
+ var half=mode&&(th==45||th==135),ax=th%90==0,name=ax?(th==0?'X':th==90?'Y':'\u2212X'):num(a)+' X '+(b<0?'\u2212 ':'+ ')+num(Math.abs(b))+' Y';
+ out={th:th,c:c,mode:mode,v:v,V:V,n0:n0/N,a:a,b:b};D.$('v1').textContent=D.fmt(v);D.$('v2').textContent=D.fmt(V);D.$('z1').textContent=half?'50%':'0%';D.$('z2').textContent=D.pct(n0/N,1);
+ D.say('s','The sum here is '+name+'. '+(!mode||ax?'It is normal, and the bars follow the curve.':half?'It is exactly 0 half of the time, so it is not normal.':'It mixes two normals with different variances, '+D.fmt(5*(a+b)*(a+b))+' and '+D.fmt(5*(a-b)*(a-b))+', so it is not normal.'));
+ D.say('w',mode?'X and Y are each normal and have covariance 0, yet they always have the same size. The pair is not jointly normal.':c==0?'The covariance is 0 and the pair is jointly normal, so X and Y are independent. Every direction has variance 5.':'The pair is jointly normal, so this is true in every direction. The covariance changes only the variance. The ellipse encloses 95 percent of the probability.')}
+function mv(x,y){if(Math.hypot(x,y)<.5)return;var d=Math.atan2(y,x)*180/Math.PI;if(d<0)d=d<-90?180:0;th=5*Math.round(d/5);A.set(th);draw()}
+P.drag({points:function(){return[[6.6*out.a,6.6*out.b]]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

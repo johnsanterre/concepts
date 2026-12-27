@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Inside, outside, and the two ends</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Inside, outside, and the two ends</h1>
+<p>Here u = (x - 2)/3, so every series has its center at 2. Each sum starts at n = 1. The thick gray curve is the formula for the sum, dashed where the series does not converge to it. The orange curve is the sum of the first N terms. Drag the triangle to choose x. The lower picture shows the running total at that x, one dot per term. Its scale changes to fit.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The formula and a partial sum as curves in x, with the interval of convergence shaded and a movable place x"></canvas><canvas id="c2" aria-label="The running totals at the chosen x after 1 to 40 terms, with a dashed line at the value of the formula"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Put x at 5 and then at -1, and go through the three series at each end. Which ends belong to the interval? Then put x at -2. The formula has a value there. What do the running totals do?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=1,x=3,N=4,M=40,out,LO=-3.5,HI=7.5;
+var P=D.plot('cv',{x:[LO,HI],y:[-4,4],ratio:.66,pad:[40,12,12,36]}),qo={x:[0,41],y:[-5,5],ratio:.42,pad:[40,12,12,36]},Q=D.plot('c2',qo);
+D.buttons('ui',['Σ uⁿ','Σ uⁿ/n','Σ uⁿ/n²'],function(i){k=i;draw()},{pick:1,label:'Which series'});
+var A=D.slider('ui',{id:'x',label:'Place x',min:LO,max:HI,step:.1,value:x,on:function(v){x=Math.round(v*10)/10;draw()}});
+D.slider('ui',{id:'N',label:'Terms N',min:1,max:M,step:1,value:N,on:function(v){N=v;draw()}});
+function U(t){return(t-2)/3}function part(u,n){var s=0,p=1,i;for(i=1;i<=n;i++){p*=u;s+=p/Math.pow(i,k)}return s}
+function li(u){if(u===1)return Math.PI*Math.PI/6;if(u<-1)return-Math.PI*Math.PI/6-Math.pow(Math.log(-u),2)/2-li(1/u);if(u<-.5)return-li(u/(u-1))-Math.pow(Math.log(1-u),2)/2;if(u>.5)return Math.PI*Math.PI/6-Math.log(u)*Math.log(1-u)-li(1-u);var s=0,p=1,i;for(i=1;i<70;i++){p*=u;s+=p/i/i}return s}
+function F(u){return k===0?(u===1?NaN:u/(1-u)):k===1?(u<1?-Math.log(1-u):NaN):(u<=1?li(u):NaN)}
+function curve(a,b,f,c,w,d){var L=[],i,y;for(i=0;i<=300;i++){y=f(U(a+(b-a)*i/300));if(isFinite(y))L.push([a+(b-a)*i/300,Math.max(-60,Math.min(60,y))])}if(L.length>1)P.path(L,c,w,null,d)}
+function big(v){return Math.abs(v)<10000?D.fmt(v,4):v>0?'above 10,000':'below -10,000'}
+function draw(){var u=U(x),l=k>0,r=k===2,at=x===5?1:x===-1?-1:0,inn=Math.abs(u)<1&&!at,conv=inn||at===1&&r||at===-1&&l,S=part(u,N),f=F(u),d=D.fmt(Math.abs(x-2),1),i,v;
+ P.begin();P.rect(-1,-4,5,4,'#eef4fc');P.axes([-3,-1,1,2,3,5,7],[-4,-2,0,2,4],'x');P.line([LO,0],[HI,0],D.line,1.5);P.clip();
+ curve(-1,4.9999,F,D.gray,6);curve(LO,-1.0001,F,D.gray,3,[4,5]);if(k===0)curve(5.0001,HI,F,D.gray,3,[4,5]);curve(LO,HI,function(t){return part(t,N)},D.orange,2.5);P.line([x,-4],[x,4],D.green,1.5,[3,4]);P.g.restore();
+ P.line([-1,0],[5,0],D.blue,4);P.dot(-1,0,D.blue,7,'o',l?null:'#fff').dot(5,0,D.blue,7,'o',r?null:'#fff');[[-1,l],[5,r]].forEach(function(e){P.g.beginPath();P.g.arc(P.X(e[0]),P.Y(0),6,0,7);P.g.fillStyle=e[1]?D.blue:'#fff';P.g.fill();P.g.strokeStyle=D.blue;P.g.lineWidth=2.5;P.g.stroke()});
+ if(Math.abs(S)<=4)P.dot(x,S,D.green,6,'s','#fff');P.dot(x,-3.6,D.ink,9,'t');
+ var tot=[],lo=-5,hi=5,st,tk=[];for(i=1;i<=M;i++)tot.push(part(u,i));if(conv){lo=Math.min(f,Math.min.apply(0,tot));hi=Math.max(f,Math.max.apply(0,tot));st=(hi-lo)*.12||1;lo-=st;hi+=st}
+ st=[.0001,.0002,.0005,.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5].filter(function(q){return(hi-lo)/q<=6})[0];for(i=Math.ceil(lo/st);i*st<=hi;i++)tk.push(i*st);qo.y=[lo,hi];
+ Q.begin();Q.axes([1,10,20,30,40],tk,'terms',null,null,function(v){return D.fmt(v,4)});if(lo<0&&hi>0)Q.line([0,0],[41,0],D.line,1.5);if(isFinite(f)&&f>=lo&&f<=hi)Q.line([0,f],[41,f],D.gray,3,conv?null:[4,5]);
+ for(i=1;i<=M;i++){v=tot[i-1];if(v>=lo&&v<=hi)Q.dot(i,v,i===N?D.green:D.orange,i===N?6:3.5,i===N?'s':'o');else if(i===N)Q.dot(i,v>0?4.8:-4.8,D.green,6,'s')}
+ out={k:k,x:x,N:N,S:S,f:f,conv:conv,l:l,r:r};
+ D.say('r','Converges for x from -1 '+(l?'(included)':'(not included)')+' to 5 '+(r?'(included)':'(not included)'));
+ D.say('s',at?'x is an end, at distance 3 from the center. Here u = '+at+'. The series '+(k===0?(at===1?'adds 1 forever and diverges.':'has totals that jump between -1 and 0, so it diverges.'):k===1?(at===1?'is 1 + 1/2 + 1/3 + ..., which grows without bound, though slowly.':'alternates in sign with terms that shrink to 0, so it converges.'):'converges, because the sizes 1/n² have a finite sum.'):'x is at distance '+d+' from the center. That is '+(inn?'less than 3, so the series converges.':'more than 3, so the series diverges.'));
+ D.say('w','After '+N+(N===1?' term':' terms')+' the total is '+big(S)+'. '+(!isFinite(f)?'The formula has no value here.':conv?'The sum of the whole series is '+D.fmt(f,4)+'.':'The formula gives '+D.fmt(f,4)+', but that is not the sum of this series.'))}
+function mv(t){x=Math.max(LO,Math.min(HI,Math.round(t*10)/10));A.set(x);draw()}
+P.drag({points:function(){return[[x,-3.6]]},move:function(i,t){mv(t)},press:function(t){mv(t)}});
+window.T={state:function(){return out},F:function(i,t){var o=k,v;k=i;v=F(U(t));k=o;return v},at:function(t){var r=P.c.getBoundingClientRect();return[r.left+P.X(t),r.top+P.Y(-3.6)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

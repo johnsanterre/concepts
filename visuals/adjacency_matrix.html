@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What a power of the table counts</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What a power of the table counts</h1>
+<p>Four towns are joined by roads, and A holds a 1 for each pair with a road. Tap a cell of the right-hand table to see the walks that it counts. One of them is drawn thick on the map, with the number of each step. Tap a road, or its button, to remove it or to build it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four numbered towns with roads, and one walk drawn thick with its step numbers"></canvas><canvas id="mx" aria-label="The adjacency matrix A and beside it a power of A, with one cell framed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>With 2 steps, look at the four cells on the diagonal. What do they count? Then choose 3 steps. Which cells on the diagonal are zero, and which road can you remove to make all of them zero?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pos=[[0,2.4],[0,0],[1.45,1.2],[3.5,1.2]],E=[[0,1],[0,2],[1,2],[2,3],[0,3],[1,3]],on=[1,1,1,1,0,0],k=2,a=0,b=0,pick=0,walks,out;
+var P=D.plot('cv',{x:[-.4,3.9],y:[-.4,2.8],ratio:.62,pad:[4,4,4,4]}),M=D.plot('mx',{x:[0,11],y:[0,5.7],ratio:.53,pad:[2,2,2,2]}),g=P.g;
+var K=D.slider('ui',{id:'k',label:'Steps k',min:1,max:4,step:1,value:k,on:function(v){k=v;pick=0;draw()}});
+var A=D.slider('ui',{id:'a',label:'From (row)',min:1,max:4,step:1,value:1,on:function(v){a=v-1;pick=0;draw()}});
+var B=D.slider('ui',{id:'b',label:'To (column)',min:1,max:4,step:1,value:1,on:function(v){b=v-1;pick=0;draw()}});
+D.buttons('ui',['Next walk'],function(){pick=walks.length?(pick+1)%walks.length:0;draw()});
+var R=D.buttons('ui',E.map(function(e){return'Road '+(e[0]+1)+' '+(e[1]+1)}),function(i){on[i]=1-on[i];pick=0;draw()},{label:'Roads'});
+function mul(X,Y){return X.map(function(r){return Y[0].map(function(_,j){return r.reduce(function(t,x,m){return t+x*Y[m][j]},0)})})}
+function table(){var T=[0,1,2,3].map(function(){return[0,0,0,0]});E.forEach(function(e,i){if(on[i])T[e[0]][e[1]]=T[e[1]][e[0]]=1});return T}
+function list(T){var r=[];(function go(w){if(w.length===k+1){if(w[k]===b)r.push(w);return}for(var j=0;j<4;j++)if(T[w[w.length-1]][j])go(w.concat([j]))})([a]);return r}
+function name(w){return w.map(function(i){return i+1}).join(' ')}
+var sup=['','','\u00b2','\u00b3','\u2074'];
+function grid(T,x0,title,mark,small){var i,j;M.text(title,x0+2,5.35,D.ink,'center',15,0,0,true);for(i=0;i<4;i++){M.text(String(i+1),x0-.35,3.5-i+.4,D.ink2,'center',12);M.text(String(i+1),x0+i+.5,4.6,D.ink2,'center',12);for(j=0;j<4;j++){var c=small&&k===2&&(i===a||j===b)?'#e3edfa':'#fff';M.rect(x0+j,3.4-i,x0+j+1,4.4-i,c,D.line,1);M.text(String(T[i][j]),x0+j+.5,3.9-i,T[i][j]?D.ink:D.gray,'center',15,0,1,!!T[i][j])}}if(mark)M.rect(x0+b,3.4-a,x0+b+1,4.4-a,null,D.orange,3.5)}
+function draw(){var T=table(),Q=T,i;for(i=1;i<k;i++)Q=mul(Q,T);walks=list(T);var w=walks[pick],use={};if(w)for(i=0;i<k;i++){var q=[Math.min(w[i],w[i+1]),Math.max(w[i],w[i+1])].join('-');(use[q]=use[q]||[]).push(i+1)}
+ P.begin();E.forEach(function(e,i){var u=use[e[0]+'-'+e[1]];P.line(pos[e[0]],pos[e[1]],on[i]?u?D.orange:D.gray:D.line,on[i]?u?6:2.5:1.5,on[i]?null:[2,7])});
+ E.forEach(function(e){var u=use[e[0]+'-'+e[1]];if(!u)return;var x=P.X((pos[e[0]][0]+pos[e[1]][0])/2),y=P.Y((pos[e[0]][1]+pos[e[1]][1])/2),t=(u.length>1?'steps ':'step ')+u.join(', ');g.font='650 12px system-ui,-apple-system,"Segoe UI",sans-serif';var m=g.measureText(t).width+10;x=Math.max(m/2+3,x);g.fillStyle='#fff';g.fillRect(x-m/2,y-10,m,20);g.strokeStyle=D.orange;g.lineWidth=1;g.strokeRect(x-m/2,y-10,m,20);g.fillStyle=D.ink;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y+1)});
+ pos.forEach(function(p,i){P.dot(p[0],p[1],i===a||i===b?D.blue:'#fff',16,'o',i===a||i===b?D.blue:D.ink2);P.text(String(i+1),p[0],p[1],i===a||i===b?'#fff':D.ink,'center',15,0,1,true)});
+ M.begin();grid(T,.8,'A',false,true);grid(Q,6.5,k===1?'A, 1 step':'A'+sup[k]+', '+k+' steps',true,false);
+ R.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!on[i]))});
+ var n=walks.length,rep=walks.filter(function(w){return new Set(w).size<w.length}).length,deg=T[a].reduce(function(t,x){return t+x},0),m=on.reduce(function(t,x){return t+x},0),st=k+(k>1?' steps':' step');
+ out={k:k,a:a,b:b,A:T,Q:Q,n:n,rep:rep,walk:w||null,walks:walks,on:on.slice(),pick:pick};
+ D.say('s','Row '+(a+1)+', column '+(b+1)+' of '+(k>1?'A'+sup[k]:'A')+' is '+Q[a][b]+'. '+(n?(n===1?'There is one walk':'There are '+n+' walks')+' of exactly '+st+' from '+(a+1)+' to '+(b+1)+': '+walks.slice(0,6).map(name).join('; ')+(n>6?', and '+(n-6)+' more':'')+'.':'There is no walk of exactly '+st+' from '+(a+1)+' to '+(b+1)+'.'));
+ D.say('w',(!n?'':rep===0?(n===1?'It visits':'Each visits')+' no town twice, so '+(n===1?'it is a path. ':'all are paths. '):rep===n?(n===1?'It visits':'Each of them visits')+' some town twice, so the table counts walks and not paths. ':rep+' of them '+(rep===1?'visits':'visit')+' some town twice, so not all are paths. ')+(n>1?'The map shows '+name(w)+'.':''));
+ D.say('l','Row '+(a+1)+' of A adds up to '+deg+', the number of roads at town '+(a+1)+'. All of A adds up to '+2*m+', because each of the '+m+' roads is written twice.')
+ if(m===1)D.say('l','Row '+(a+1)+' of A adds up to '+deg+', the number of roads at town '+(a+1)+'. All of A adds up to 2, because the one road is written twice.');if(m===0)D.say('l','There are no roads, so every entry of A is 0.')}
+P.drag({press:function(x,y){var c=-1,d=30;E.forEach(function(e,i){var p=[P.X(pos[e[0]][0]),P.Y(pos[e[0]][1])],q=[P.X(pos[e[1]][0]),P.Y(pos[e[1]][1])],X=P.X(x),Y=P.Y(y),dx=q[0]-p[0],dy=q[1]-p[1],t=Math.max(.2,Math.min(.8,((X-p[0])*dx+(Y-p[1])*dy)/(dx*dx+dy*dy))),h=Math.hypot(p[0]+t*dx-X,p[1]+t*dy-Y);if(h<d){d=h;c=i}});if(c>=0){on[c]=1-on[c];pick=0;draw()}}});
+M.drag({press:function(x,y){var x0=x<5.4?.8:6.5,j=Math.floor(x-x0),i=Math.floor(4.4-y);if(i<0||i>3||j<0||j>3)return;a=i;b=j;pick=0;A.set(i+1);B.set(j+1);draw()}});
+window.T={state:function(){return out},cell:function(i,j){return[M.X(7+j),M.Y(3.9-i)]},road:function(i){return[P.X((pos[E[i][0]][0]+pos[E[i][1]][0])/2),P.Y((pos[E[i][0]][1]+pos[E[i][1]][1])/2)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

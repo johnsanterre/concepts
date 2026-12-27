@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to set a record inside</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to set a record inside</h1>
+<p>A rod has a starting temperature (dashed) and two ends held at fixed temperatures. Drag the squares to shape the start. The lower picture shows the rod at all times, with time going up and orange for warmer. The green lines mark the start and the two ends. The triangle marks the highest temperature of the whole history, and the cross marks the lowest.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Temperature along the rod at the start, dashed, and at the chosen time, with five movable starting values"></canvas><canvas id="cw" style="cursor:default" aria-label="Map of temperature over place and time, with the highest and lowest values marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="q"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With no heater, try to move the triangle or the cross off the green lines. Then switch on heating along the rod. Does the triangle leave at once, and which marker can never leave? What changes when the rod is cooled instead?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// u_t = u_xx + f on a rod of length 1, by the averaging scheme with r = 1/4, for which every new value is a weighted average when f = 0
+var N=42,r=.25,dt=r/(N*N),M=Math.round(.2/dt),EV=8,h=[5,40,20,35,12],e=[10,15],f=0,t=.02,sel=1,out,rows,hi,lo,map;
+var P=D.plot('cv',{x:[0,1],y:[-60,115],ratio:.56,pad:[34,14,10,38]}),Q=D.plot('cw',{x:[0,1],y:[0,.2],ratio:.52,pad:[34,14,14,44]});
+D.slider('ui',{id:'t',label:'Show time',min:0,max:.2,step:.002,value:t,show:function(v){return D.fmt(v,3)},on:function(v){t=v;draw()}});
+D.slider('ui',{id:'f',label:'Heater',min:-800,max:800,step:50,value:0,on:function(v){f=v;run();draw()}});
+D.slider('ui',{id:'l',label:'Left end',min:0,max:50,step:1,value:10,on:function(v){e[0]=v;run();draw()}});
+D.slider('ui',{id:'r',label:'Right end',min:0,max:50,step:1,value:15,on:function(v){e[1]=v;run();draw()}});
+var H=h.map(function(v,i){return D.slider('ui',{id:'h'+i,label:'Start '+(i+1),min:0,max:50,step:1,value:v,on:function(v){h[i]=v;run();draw()}})});
+function run(){var K=[e[0]].concat(h,[e[1]]),u=[],i,j,n,v;for(i=0;i<=N;i++){j=Math.min(5,Math.floor(i/7));u.push(K[j]+(K[j+1]-K[j])*(i-7*j)/7)}
+ rows=[];hi={v:-1e9};lo={v:1e9};var bh=-1e9,bl=1e9;for(n=0;n<=M;n++){if(n){v=u.slice();for(i=1;i<N;i++)v[i]=u[i]+r*((u[i-1]-u[i])+(u[i+1]-u[i]))+dt*f;u=v}
+ for(i=0;i<=N;i++){var edge=!n||!i||i==N;if(edge){bh=Math.max(bh,u[i]);bl=Math.min(bl,u[i])}if(u[i]>hi.v+1e-9)hi={v:u[i],x:i/N,t:n*dt,edge:edge};if(u[i]<lo.v-1e-9)lo={v:u[i],x:i/N,t:n*dt,edge:edge}}
+ if(n%EV==0)rows.push(u)}
+ hi.b=bh;lo.b=bl;map=document.createElement('canvas');map.width=N+1;map.height=rows.length;var g=map.getContext('2d'),I=g.createImageData(N+1,rows.length),d=Math.max(1,hi.v-lo.v);rows.forEach(function(R,n){R.forEach(function(v,i){var w=(v-lo.v)/d,o=4*((rows.length-1-n)*(N+1)+i);I.data[o]=225+22*w;I.data[o+1]=236-86*w;I.data[o+2]=250-165*w;I.data[o+3]=255})});g.putImageData(I,0,0)}
+function where(m){return m.t==0?'at the start, x = '+D.fmt(m.x):m.edge?'at the '+(m.x==0?'left':'right')+' end':'inside the rod, at x = '+D.fmt(m.x)+' and time '+D.fmt(m.t,3)}
+function draw(){var n=Math.max(0,Math.min(rows.length-1,Math.round(t/dt/EV))),pt=function(R){return R.map(function(v,i){return[i/N,v]})},R=rows[n];
+ P.begin().axes([0,.2,.4,.6,.8,1],[-50,0,50,100],'x','temperature');P.path(pt(rows[0]),D.gray,2,null,[6,5]);P.path(pt(R),D.blue,3.5);h.forEach(function(v,i){P.dot((i+1)/6,v,D.ink,6,'s','#fff')});P.dot(0,e[0],D.green,5).dot(1,e[1],D.green,5);
+ Q.begin();Q.g.drawImage(map,Q.X(0),Q.Y(.2),Q.sx,.2*Q.sy);[0,.2,.4,.6,.8,1].forEach(function(v){Q.text(D.fmt(v),v,0,D.ink2,'center',12,0,17)});[0,.1,.2].forEach(function(v){Q.text(D.fmt(v),0,v,D.ink2,'right',12,-7,0)});Q.text('x',1,0,D.ink2,'right',12,0,33);Q.text('time',0,.15,D.ink2,'right',12,-5,0);
+ Q.path([[0,.2],[0,0],[1,0],[1,.2]],D.green,5);Q.line([0,t],[1,t],D.blue,1.8,[5,4]);Q.dot(hi.x,hi.t,D.ink,8,'t','#fff');Q.dot(lo.x,lo.t,D.ink,7,'x');
+ out={hi:hi,lo:lo,f:f,now:R,start:rows[0],bh:hi.b,bl:lo.b,t:n*EV*dt};var flat=hi.v-lo.v<1e-9;
+ D.say('s',flat?'The rod has the same temperature, '+D.fmt(hi.v,1)+', everywhere and at all times.':'The highest temperature shown is '+D.fmt(hi.v,1)+', '+where(hi)+'.');D.say('q',flat?'So the highest and the lowest value are also found on the green lines.':'The lowest is '+D.fmt(lo.v,1)+', '+where(lo)+'.');
+ D.say('w',f==0?'Nothing heats or cools the rod from inside, so neither marker can leave the green lines.':f>0?(hi.edge?'The heater is on, so a record inside is possible, but it has not happened here by time 0.2. ':'The heater made this record inside the rod. ')+'The lowest value must still be on the green lines.':(lo.edge?'The rod is being cooled, so a new low inside is possible, but it has not happened here by time 0.2. ':'The cooling made this new low inside the rod. ')+'The highest value must still be on the green lines.')}
+P.drag({points:function(){return h.map(function(v,i){return[(i+1)/6,v]})},move:function(i,x,y){h[i]=Math.max(0,Math.min(50,Math.round(y)));H[i].set(h[i]);run();draw()}});
+window.T={state:function(){return out}};run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

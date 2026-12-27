@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Why a merge needs three versions</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Why a merge needs three versions</h1>
+<p>Ivo and Mara both started from the base recipe and worked apart. The merge combines their versions line by line. A bar at the left of a line marks a change from the base. Choose a line with a button or by touching it in the picture, then move its three values. Here each line counts as a separate place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four recipe cards: the base, the versions of Ivo and Mara that come from it, and the merged result"></canvas></div>
+<div><div id="u1"></div><div id="ui"></div><div id="u2" style="margin-top:8px"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Hide the base and decide which water value should be kept. Then show it again and move only the base until the merge keeps the other value. Next, make a line where the two sides differ and no rule can choose.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['flour','water','salt'],R=[[400,600,10],[250,400,10],[4,14,1]],V=[[500,500,500],[300,350,300],[10,10,8]],c=1,show=true,SL=[],out,WHO=['Base','Ivo','Mara'];
+// the rule of the page: agree, one side changed, or ask. Without the base only the first part can be used.
+function merge(o,x,y){return x===y?{v:x,why:x===o?'none':'same'}:!show?{v:null,why:'hidden'}:x===o?{v:y,why:'mara'}:y===o?{v:x,why:'ivo'}:{v:null,why:'conflict'}}
+var P=D.plot('cv',{x:[0,100],y:[0,100],ratio:.86,pad:[8,8,8,8]});
+var B=D.buttons('u1',['Flour','Water','Salt'],function(k){pick(k)},{pick:1,label:'Line'});
+WHO.forEach(function(w,i){SL.push(D.slider('ui',{id:'v'+i,label:w,min:R[1][0],max:R[1][1],step:R[1][2],value:V[1][i],on:function(v){V[c][i]=v;draw()}}))});
+var H=D.buttons('u2',['Show the base','Hide the base'],function(k){show=k==0;SL[0].el.disabled=!show;draw()},{pick:0,label:'Base'});
+function pick(k){c=k;B.set(k);SL.forEach(function(s,i){s.el.min=R[k][0];s.el.max=R[k][1];s.el.step=R[k][2];s.set(V[k][i])});draw()}
+// cards: left, top, title. Every card is 28 wide and 35 high, with rows 8.5 apart
+var CW=28,CH=36,CARD=[[0,68,'Base'],[36,100,'Ivo'],[36,36,'Mara'],[72,68,'Merged']];
+function rowY(k,j){return CARD[k][1]-13-8.7*j}
+function draw(){var g,M=V.map(function(l){return merge(l[0],l[1],l[2])});P.begin();g=P.g;var fs=P.W<400?12:14;
+ function arrow(a,b){P.line(a,b,D.gray,2);var x=P.X(b[0]),y=P.Y(b[1]),t=Math.atan2(y-P.Y(a[1]),x-P.X(a[0]));g.fillStyle=D.gray;g.beginPath();g.moveTo(x,y);g.lineTo(x-10*Math.cos(t-.45),y-10*Math.sin(t-.45));g.lineTo(x-10*Math.cos(t+.45),y-10*Math.sin(t+.45));g.fill()}
+ arrow([14,69],[35,84]);arrow([14,31],[35,16]);arrow([65,84],[86,69]);arrow([65,16],[86,31]);
+ CARD.forEach(function(q,k){P.rect(q[0],q[1]-CH,q[0]+CW,q[1],'#fff',D.gray,1.5);P.text(q[2],q[0]+CW/2,q[1]-5,D.ink,'center',fs,0,0,true);
+  N.forEach(function(n,j){var y=rowY(k,j),l=V[j],t,col=D.ink,bar=null,m=M[j];
+   if(j==c)P.rect(q[0]+.5,y-4.1,q[0]+CW-.5,y+4.1,'#efeee9');
+   if(k==0)t=show?String(l[0]):'?';else if(k<3){t=String(l[k]);if(show&&l[k]!==l[0])bar=k==1?D.blue:D.green}
+   else{t=m.v===null?(show?'ask':'?'):String(m.v);if(m.v===null)bar=col=D.orange;else if(show&&m.v!==l[0])bar=m.why=='mara'?D.green:m.why=='ivo'?D.blue:D.purple}
+   if(bar)P.rect(q[0]+.5,y-4.1,q[0]+2.3,y+4.1,bar);
+   P.text(n,q[0]+3.6,y,D.ink2,'left',fs);P.text(t,q[0]+CW-1.8,y,bar||col,'right',fs,0,0,!!bar)})});
+ var o=V[c][0],x=V[c][1],y=V[c][2],m=M[c],n=N[c],lost=[];
+ V.forEach(function(l,j){if(l[2]!==l[0]&&l[1]!==l[2])lost.push(N[j])});out={V:V.map(function(l){return l.slice()}),c:c,show:show,M:M,lost:lost};
+ D.say('s',m.why=='none'?(show?'Nobody changed the '+n+', so the merge takes '+x+'.':'Both sides say '+x+', so the merge can take it without the base.'):m.why=='same'?(show?'Both sides changed the '+n+' from '+o+' to '+x+'. They agree, so this is not a conflict.':'Both sides say '+x+', so the merge can take it without the base.'):m.why=='hidden'?'Ivo says '+x+' and Mara says '+y+'. From these two versions alone nobody can tell who changed the '+n+'.':m.why=='mara'?'Ivo still has the base value '+o+', so only Mara changed the '+n+'. The merge takes '+y+'.':m.why=='ivo'?'Mara still has the base value '+o+', so only Ivo changed the '+n+'. The merge takes '+x+'.':'Ivo and Mara both left the base value '+o+', in different ways. This is a conflict, and a person must decide.');
+ D.say('w',!show?'Lines that cannot be settled without the base: '+(M.filter(function(q){return q.v===null}).length||'none')+'.':lost.length?'If Ivo\'s file were simply saved over Mara\'s, Mara\'s change to the '+lost.join(' and the ')+' would be lost.':'If Ivo\'s file were simply saved over Mara\'s, no change of Mara\'s would be lost this time.')}
+P.drag({press:function(x,y){for(var k=0;k<4;k++)for(var j=0;j<3;j++)if(x>=CARD[k][0]&&x<=CARD[k][0]+CW&&Math.abs(y-rowY(k,j))<=4.35)pick(j)}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A long file with little in it</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A long file with little in it</h1>
+<p>The upper picture shows the first 150 draws of one simulation. Each draw has mean 0 and standard deviation 6, and its correlation with the draw k steps earlier is &rho;<sup>k</sup>. The lower picture shows the averages of 200 such simulations, one dot each, listed from 1 to 200 up the side. Move the slider to change &rho;.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The first 150 draws of one simulation in order"></canvas><canvas id="cm" aria-label="Averages of 200 simulations with the honest band shaded and the naive limits dashed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Number of draws n</th><td id="tn"></td></tr><tr><th scope="row">Effective sample size</th><td id="te"></td></tr><tr><th scope="row">Naive standard error</th><td id="ts"></td></tr><tr><th scope="row">True standard error</th><td id="tt"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>At &rho; = 0.8, how many draws at &rho; = 0 would give the same true standard error? Then make &rho; negative. How can the file be worth more than its length?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var rho=.8,n=900,R=200,L=900,E=[],i,j,out,g=D.rng(5);for(i=0;i<R;i++){E.push([]);for(j=0;j<L;j++)E[i].push(6*g.n())}
+var P=D.plot('cv',{x:[0,150],y:[-20,20],ratio:.36,pad:[34,12,12,38]}),B=D.plot('cm',{x:[-6,6],y:[0,200],ratio:.6,pad:[34,12,12,38]});
+D.slider('ui',{id:'rho',label:'Value \u03c1',min:-.9,max:.9,step:.05,value:rho,show:function(v){return v.toFixed(2).replace('-','\u2212')},on:function(v){rho=Math.round(v*20)/20;draw()}});
+D.slider('ui',{id:'n',label:'Draws n',min:200,max:900,step:100,value:n,on:function(v){n=v;draw()}});
+// exact variance of the average for unit variance, from the correlations of all pairs
+function vr(){var s=0,k,p=1;for(k=1;k<n;k++){p*=rho;s+=(1-k/n)*p}return(1+2*s)/n}
+function run(e){var x=e[0],a=[x],c=Math.sqrt(1-rho*rho),k;for(k=1;k<n;k++){x=rho*x+c*e[k];a.push(x)}return a}
+function draw(){var v=vr(),ess=1/v,nv=6/Math.sqrt(n),se=6*Math.sqrt(v),av=[],one,inn=0,inh=0,a,s;for(i=0;i<R;i++){a=run(E[i]);if(!i)one=a;s=0;for(j=0;j<n;j++)s+=a[j]/n;av.push(s);if(Math.abs(s)<=2*nv)inn++;if(Math.abs(s)<=2*se)inh++}
+ P.begin().axes([0,50,100,150],[-20,-10,0,10,20],'Draw number');P.clip();a=[];for(j=0;j<Math.min(150,n);j++)a.push([j+1,one[j]]);P.path(a,D.blue,1.5);P.g.restore();
+ B.begin();B.clip();B.rect(-2*se,0,2*se,200,'rgba(42,120,214,.16)');B.g.restore();B.axes([-6,-4,-2,0,2,4,6],[0,50,100,150,200],'Average of one simulation');B.clip();for(i=0;i<R;i++)B.dot(av[i],i+.5,Math.abs(av[i])<=2*nv?D.blue:D.orange,2.6,Math.abs(av[i])<=2*nv?'o':'s');B.g.restore();[-1,1].forEach(function(q){B.line([q*2*nv,0],[q*2*nv,200],D.ink,2,[6,4])});
+ out={rho:rho,n:n,ess:ess,nv:nv,se:se,inn:inn,inh:inh,sd:Math.sqrt(av.reduce(function(s,x){return s+x*x/R},0))};
+ D.$('tn').textContent=n;D.$('te').textContent=D.fmt(ess,0);D.$('ts').textContent=nv.toFixed(3);D.$('tt').textContent=se.toFixed(3);
+ var z=Math.abs(rho)<1e-9,G=rho.toFixed(2).replace('-','\u2212');
+ D.say('s',z?'With no correlation, every draw counts once. The effective sample size is n.':'With \u03c1 = '+G+', the average of '+n+' draws is as precise as the average of about '+D.fmt(ess,0)+' independent draws.');
+ D.say('w','The naive limits (dashed, two naive standard errors each way) hold '+inn+' of the 200 averages, where about 191 are promised. The true limits (shaded) hold '+inh+'.'+(z?' The two are the same here.':rho>0?' The naive error is too small.':' The naive error is too large, because high draws tend to be followed by low ones and the errors cancel.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

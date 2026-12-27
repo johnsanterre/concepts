@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A fair tape and an area that leans</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A fair tape and an area that leans</h1>
+<p>A square field has a side of 10 meters, so its area is 100. Each reading of the side is 1 meter too low or 1 meter too high, with equal chance. The upper picture shows every area that a rule can report, with its probability. The triangle marks their average, and the dashed line marks the truth. The second slider adds one more error, the same for every reading. The lower picture shows the bias for each number of readings.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the probability of each estimated area, with the average and the true area marked"></canvas><canvas id="cb" aria-label="Bias of the chosen rule against the number of readings, with the current number marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Average estimate</th><td id="a"></td></tr><tr><th scope="row">True area</th><td>100</td></tr><tr><th scope="row">Bias</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Which bias goes away with more readings, and which one stays? Then look for a stretched tape and a number of readings for which squaring the average has almost no bias. Would you trust that rule for a field of another size?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=2,c=0,rule=0,N=20,out;
+var P=D.plot('cv',{x:[74,130],y:[0,.56],ratio:.5,pad:[38,12,12,38]}),B=D.plot('cb',{x:[1,20.6],y:[-5,5.4],ratio:.5,pad:[38,12,12,38]});
+D.buttons('ui',['Square the average','Average the products of pairs'],function(k){rule=k;draw()},{pick:0,label:'Rule'});
+var A=D.slider('ui',{id:'n',label:'Readings n',min:2,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'c',label:'Tape reads off by',min:-.2,max:.2,step:.01,value:c,show:function(v){return D.fmt(v,2)+' m'},on:function(v){c=Math.round(v*100)/100;draw()}});
+// k readings of the higher kind among n; the pair rule averages the products of two different readings
+function dist(n){var r=[],p=Math.pow(.5,n),k,lo=9+c,hi=11+c;for(k=0;k<=n;k++){var S=k*hi+(n-k)*lo,Q=k*hi*hi+(n-k)*lo*lo;r.push([rule?(S*S-Q)/(n*(n-1)):S*S/n/n,p]);p=p*(n-k)/(k+1)}return r}
+function mean(d){return d.reduce(function(a,e){return a+e[0]*e[1]},0)}
+function draw(){var d=dist(n),m=mean(d),b=m-100,i,pts=[];if(Math.abs(b)<1e-9)b=0;
+ P.begin().axes([80,90,100,110,120],[0,.1,.2,.3,.4,.5],'estimated area','probability');P.line([100,0],[100,.56],D.ink,1.5,[6,5]);
+ d.forEach(function(e){P.rect(e[0]-.45,0,e[0]+.45,e[1],D.blue)});P.dot(m,.022,D.orange,9,'t',true);
+ B.begin().axes([2,5,10,15,20],[-4,-2,0,2,4],'readings n','bias');B.line([1,0],[20.6,0],D.ink,1.5,[6,5]);
+ for(i=2;i<=N;i++)pts.push([i,mean(dist(i))-100]);pts.forEach(function(q){B.dot(q[0],q[1],D.orange,3.5)});B.dot(n,b,D.orange,6,'t',true);
+ var lean=(10+c)*(10+c)-100,f=rule?0:1/n;out={n:n,c:c,rule:rule,m:m,b:b,lean:lean,f:f};
+ D.$('a').textContent=D.fmt(m,4);D.$('b').textContent=(b>0?'+':'')+D.fmt(b,4);
+ D.say('s',b==0?'The average of all possible estimates is the true area. The bias is zero, although single estimates miss.':'Over repeated samples this rule comes out too '+(b>0?'high':'low')+', by '+D.fmt(Math.abs(b),4)+' on average.');
+ D.say('w',(rule?'The formula adds no bias, because independent readings multiply to the right average.':'The formula adds '+D.fmt(f,3)+', the variance of the average reading, and this part shrinks as 1/n.')+' '+(c?'The tape adds '+D.fmt(lean,4)+', and no number of readings changes that part.':'The tape is fair and adds nothing.'))}
+function mv(x){n=Math.max(2,Math.min(N,Math.round(x)));A.set(n);draw()}
+B.drag({points:function(){return[[n,out.b]]},move:function(i,x){mv(x)},press:mv});P.c.style.cursor='default';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

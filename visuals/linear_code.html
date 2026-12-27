@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The checks see the error and not the message</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The checks see the error and not the message</h1>
+<p>Three message bits are sent with three parity bits. Press a cell in the row "error" to flip that bit on the way. Each row of the check matrix H adds the arrived bits at its ones, modulo 2. The three results form the syndrome, at the right. Orange columns belong to the flipped bits.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sent word, error and arrived word above the check matrix, with the syndrome at the right"></canvas></div>
+<div><div id="ui"></div><p style="margin:4px 0">Flip a bit on the way:</p><div id="flip"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the error and go through all eight messages. What happens to the syndrome? Then flip a second bit and see what the receiver does. Last, look for an error that no check notices, with as few flipped bits as possible.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var H=[[1,1,0,1,0,0],[0,1,1,0,1,0],[1,0,1,0,0,1]],m=5,e=[0,1,0,0,0,0],out,P=D.plot('cv',{x:[-2.05,7.9],y:[0,8.3],ratio:.86,pad:[4,4,4,4]});
+D.slider('ui',{id:'msg',label:'Message',min:0,max:7,step:1,value:m,show:function(v){return(8+v).toString(2).slice(1)},on:function(v){m=v;draw()}});
+D.buttons('flip',['1','2','3','4','5','6'],function(k){e[k]^=1;draw()},{label:'Bit to flip'});
+function mod(w){return H.map(function(h){return h.reduce(function(s,x,i){return s^(x&w[i])},0)})}
+function draw(){var a=m>>2&1,b=m>>1&1,q=m&1,c=[a,b,q,a^b,b^q,a^q],r=c.map(function(x,i){return x^e[i]}),s=mod(r),n=e.reduce(function(x,y){return x+y},0),col=-1,i,j,z=!(s[0]|s[1]|s[2]);
+ for(j=0;j<6;j++)if(H[0][j]==s[0]&&H[1][j]==s[1]&&H[2][j]==s[2])col=j;var fix=r.slice();if(col>=0)fix[col]^=1;var good=fix.join('')==c.join('');
+ out={c:c.join(''),e:e.join(''),r:r.join(''),s:s.join(''),col:col+1,fix:fix.join(''),good:good};
+ P.begin();function cell(x,y,t,f,k,b){P.rect(x+.05,y+.05,x+.95,y+.95,f,D.line,1);P.text(t,x+.5,y+.5,k,'center',16,0,0,b)}
+ var Y=[6.7,5.7,4.7];['sent','error','arrived'].forEach(function(t,i){P.text(t,-.15,Y[i]+.5,D.ink2,'right',14)});
+ for(j=0;j<6;j++){P.text(j+1,j+.5,7.98,D.ink2,'center',12);cell(j,Y[0],c[j],'#fff',D.ink);cell(j,Y[1],e[j],e[j]?D.orange:'#efeee9',e[j]?'#fff':D.ink2,e[j]);cell(j,Y[2],r[j],'#0b0b0b','#fff',1);
+  for(i=0;i<3;i++)cell(j,2.35-i,H[i][j],e[j]?'rgba(194,87,26,.25)':'#fff',H[i][j]?D.ink:D.gray,H[i][j]);if(j==col)P.rect(j,.32,j+1,3.38,null,D.green,3)}
+ for(i=0;i<3;i++){P.text('check '+(i+1),-.15,2.85-i,D.ink2,'right',14);cell(6.6,2.35-i,s[i],s[i]?D.blue:'#fff',s[i]?'#fff':D.ink,1)}
+ P.text('H',.05,3.85,D.ink,'left',15,0,0,1);P.text('syndrome',7.75,3.85,D.ink2,'right',14);
+ var S='('+s.join(', ')+')',cols=[];e.forEach(function(x,j){if(x)cols.push(j+1)});var list=cols.length>1?cols.slice(0,-1).join(', ')+' and '+cols[cols.length-1]:cols[0];
+ D.say('s','The syndrome is '+S+'. '+(n==0?'No bit was flipped, and all checks pass.':n==1?'That is column '+list+' of H, the column of the flipped bit.':'That is the sum modulo 2 of columns '+list+' of H, the columns of the flipped bits.'));
+ D.say('d',z?(n?'All checks pass, so the receiver accepts '+out.r+', which is wrong. This error is itself a codeword, and no check can notice it.':'The receiver accepts '+out.r+', which is correct.'):col<0?'No column of H equals this syndrome. The receiver knows that at least two bits are wrong, and not which ones.':'The syndrome equals column '+(col+1)+' (green frame), so the receiver flips bit '+(col+1)+' and obtains '+out.fix+'. '+(good?'That is the word sent.':'That is not the word sent.'));
+ D.say('m','With this error, the syndrome is '+S+' for every one of the 8 messages.')}
+P.drag({press:function(x,y){var k=Math.floor(x);if(y>5.65&&y<6.75&&k>=0&&k<6){e[k]^=1;draw()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

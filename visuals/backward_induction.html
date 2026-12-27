@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Solve the last evening first</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Solve the last evening first</h1>
+<p>A baker sells cakes in the evening, to at most one customer each time. The low price is 6 and sells with chance 0.8. The high price starts at 10 and sells with chance 0.4. What is unsold after the last evening is worth nothing. Each cell holds the best price (H or L) and the best average total from there. Time runs to the right, and the solution grows to the left. Tap a cell to see how it is computed.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="A table with one column for each number of evenings left and one row for each number of cakes, solved from the right"></canvas><p style="margin-top:8px">Thick outline: the cell you chose. Dashed outlines: the two finished cells that it uses, one if a cake is sold tonight and one if not.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table style="margin-bottom:8px"><tr><th></th><th scope="col">Tonight</th><th scope="col">Later</th><th scope="col">Total</th></tr><tr><th scope="row">High price</th><td id="h1"></td><td id="h2"></td><td id="h3"></td></tr><tr><th scope="row">Low price</th><td id="l1"></td><td id="l2"></td><td id="l3"></td></tr></table><p id="s"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Solve one evening after another and watch the row for two cakes. When does the baker start to ask the high price, and why not earlier? Then raise the high price until it is best even on the last evening.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var H=6,N=3,k=2,n=1,done=2,c=.4,pr=10,V,B,G,out,P=D.plot('cv',{x:[0,7],y:[0,4],ratio:.78,pad:[30,8,26,44]});
+var sk=D.slider('ui',{id:'k',label:'Evenings',min:1,max:H,step:1,value:k,on:function(v){k=v;draw()}}),sn=D.slider('ui',{id:'n',label:'Cakes',min:1,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'pr',label:'High price',min:6,max:20,step:1,value:pr,on:function(v){pr=v;draw()}});D.slider('ui',{id:'c',label:'Its chance',min:0,max:.8,step:.05,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['Solve one more evening','Clear'],function(i){if(i)done=0;else{done=Math.min(H,done+1);k=done;sk.set(k)}draw()});
+P.drag({press:function(x,y){k=Math.max(1,Math.min(H,H-Math.floor(x)));n=Math.max(1,Math.min(N,Math.floor(y)));sk.set(k);sn.set(n);draw()}});
+function part(j,m,hi){var q=hi?c:.8,now=q*(hi?pr:6),later=q*V[j-1][m-1]+(1-q)*V[j-1][m];return{now:now,later:later,sum:now+later}}
+function solve(){var j,m,a,b,g=c*pr>4.8+1e-9;V=[[0,0,0,0]];B=[[]];G=[[0,0,0,0]];for(j=1;j<=H;j++){V.push([0]);B.push(['']);G.push([0]);for(m=1;m<=N;m++){a=part(j,m,1);b=part(j,m,0);V[j][m]=Math.max(a.sum,b.sum);B[j][m]=Math.abs(a.sum-b.sum)<1e-9?'=':a.sum>b.sum?'H':'L';var q=g?c:.8;G[j][m]=q*((g?pr:6)+G[j-1][m-1])+(1-q)*G[j-1][m]}}}
+function f(v){return D.fmt(v,3)}function cakes(m){return m+(m==1?' cake':' cakes')}function ev(j){return j+(j==1?' evening':' evenings')}
+var W={H:'high',L:'low','=':'either'};
+function draw(){solve();var g=P.begin().g,j,m,x,z=P.W<400?11:14;
+ for(j=0;j<=H;j++){x=H-j;P.text(''+j,x+.5,0,D.ink2,'center',12,0,11);for(m=0;m<=N;m++){var ok=j<=done||!m,b=ok&&j&&m?B[j][m]:'';P.rect(x+.04,m+.04,x+.96,m+.96,!ok?'#fff':b=='H'?'#f6dccb':b=='L'?'#d6e6fa':b=='='?'#e4e2d8':'#f3f2ee',D.grid,1);
+  if(!ok&&m)P.text('?',x+.5,m+.5,D.gray,'center',13);else if(!b)P.text('0',x+.5,m+.5,D.ink2,'center',z);else{P.text(b=='='?'H = L':b,x+.5,m+.5,D.ink,'center',z,0,-9,true);P.text(D.fmt(V[j][m],2),x+.5,m+.5,D.ink,'center',z,0,8)}}}
+ for(m=0;m<=N;m++)P.text(''+m,0,m+.5,D.ink2,'right',12,-8,0);P.text('cakes left',0,4,D.ink2,'left',12,-24,-13);P.text('evenings left',3.5,0,D.ink2,'center',12,0,30);
+ g.setLineDash([5,4]);[n,n-1].forEach(function(m){P.rect(H-k+1.06,m+.06,H-k+1.94,m+.94,null,D.ink,2)});g.setLineDash([]);P.rect(H-k+.04,n+.04,H-k+.96,n+.96,null,D.ink,3.5);
+ var known=k-1<=done,a=part(k,n,1),b=part(k,n,0);D.$('h1').textContent=f(a.now);D.$('l1').textContent=f(b.now);D.$('h2').textContent=known?f(a.later):'?';D.$('l2').textContent=known?f(b.later):'?';D.$('h3').textContent=known?f(a.sum):'?';D.$('l3').textContent=known?f(b.sum):'?';
+ var t,q='With '+ev(k)+' and '+cakes(n)+' left, ';
+ if(!known)t=q+'the choice cannot be made yet. It depends on values for '+ev(k-1)+' left, and that column is not solved.';
+ else t=q+(B[k][n]=='='?'both prices are equally good: '+f(a.sum)+'.':'the '+W[B[k][n]]+' price is best: '+f(V[k][n])+' against '+f(Math.min(a.sum,b.sum))+'.');
+ D.say('s',t);
+ var r=[],i;for(i=1;i<=done;i++){if(r.length&&r[r.length-1].b==B[i][n])r[r.length-1].to=i;else r.push({b:B[i][n],from:i,to:i})}
+ D.say('w',done<2?'Solve at least two evenings to compare the plan over time.':r.length==1?'So far, with '+cakes(n)+' the best price is '+(r[0].b=='='?'either one':W[r[0].b])+' for every number of evenings solved.':'With '+cakes(n)+' the best price is '+r.map(function(e){return W[e.b]+' at '+(e.from==e.to?e.from:e.from+(e.to>e.from+1?' to ':' and ')+e.to)}).join(', then ')+' evenings left. The number of cakes alone does not decide.');
+ var d=V[k][n]-G[k][n],same=Math.abs(c*pr-4.8)<1e-9;
+ D.say('r',k>done?'':same?'Both prices bring '+f(4.8)+' tonight, so looking only at tonight cannot decide.':'Always asking the price that brings more tonight ('+(c*pr>4.8?'high':'low')+') would earn '+f(G[k][n])+' from here, '+(d>1e-9?'which is '+f(d)+' less than the plan.':'the same as the plan.'));
+ out={k:k,n:n,done:done,c:c,pr:pr,V:V,B:B,G:G,known:known}}
+window.T={state:function(){return out},at:function(j,m){return[P.X(H-j+.5),P.Y(m+.5)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

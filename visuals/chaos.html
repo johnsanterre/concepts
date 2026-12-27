@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An exact rule that defeats a forecast</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An exact rule that defeats a forecast</h1>
+<p>The rule is D(x) = 2x mod 1: double x and drop the whole-number part. Positions run once around a circle, from 0 to 1. The blue dot on the outer ring is the true state. The orange square on the inner ring is the forecast, whose start was measured slightly too large. The lower picture shows the distance between them on the circle at every step. Drag the triangle to move the true start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two rings that stand for the same circle, with the true state on the outer one and the forecast on the inner one"></canvas><canvas id="c2" aria-label="The distance between the true state and the forecast at each step"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the error to 10⁻³ and count the steps for which the forecast is useful. Then make the measurement a million times better. How many steps did that buy? Does it matter where the true start is? What happens with no error at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// Whole-number arithmetic with denominator 10^12, so no rounding enters.
+var U=BigInt(1e12),N=40,x0=100,d=3,n=8,same=false,out,sup='⁰¹²³⁴⁵⁶⁷⁸⁹';
+var P=D.plot('cv',{x:[-1.6,1.6],y:[-1.32,1.32],ratio:.72,equal:true,pad:[4,4,4,4]}),Q=D.plot('c2',{x:[0,N],y:[0,.5],ratio:.42,pad:[34,14,14,34]});
+D.slider('ui',{id:'n',label:'Step n',min:0,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'d',label:'Error',min:1,max:9,step:1,value:d,show:function(v){return'10⁻'+sup[v]},on:function(v){d=v;draw()}});
+var A=D.slider('ui',{id:'x0',label:'True start',min:0,max:.999,step:.001,value:.1,show:function(v){return v.toFixed(3)},on:function(v){x0=Math.round(v*1000);draw()}});
+D.buttons('ui',['With the error','No error'],function(k){same=k==1;draw()},{pick:0,label:'Error or none'});
+function err(){return same?0n:10n**BigInt(12-d)}
+function horizon(k){var e=1,m=0;while(e*10<=Math.pow(10,k)){e*=2;m++}return m}
+function at(r,t){return[r*Math.cos(2*Math.PI*t),r*Math.sin(2*Math.PI*t)]}
+function ring(r){var a=[],i;for(i=0;i<=120;i++)a.push(at(r,i/120));P.path(a,D.line,2)}
+function draw(){var a=BigInt(x0)*U/1000n,b=(a+err())%U,xs=[],ys=[],g=[],i,q;for(i=0;i<=N;i++){xs.push(Number(a)/1e12);ys.push(Number(b)/1e12);q=(b-a+U)%U;if(q>U-q)q=U-q;g.push(Number(q)/1e12);a=2n*a%U;b=2n*b%U}
+ var H=same?null:horizon(d);out={x:xs,y:ys,g:g,n:n,d:d,H:H,same:same};
+ P.begin();ring(1);ring(.72);[[0,'0'],[.25,'0.25'],[.5,'0.5'],[.75,'0.75']].forEach(function(l){var u=at(.92,l[0]),v=at(.8,l[0]),t=at(.5,l[0]);P.line(u,v,D.line,1.5);P.text(l[1],t[0],t[1],D.ink2,'center',13)});
+ P.dot.apply(P,at(1,xs[n]).concat([D.blue,9]));P.dot.apply(P,at(.72,ys[n]).concat([D.orange,8,'s']));P.dot.apply(P,at(1.19,x0/1000).concat([D.ink,8,'t']));
+ Q.begin().axes([0,10,20,30,40],[0,.1,.2,.3,.4,.5],'step');Q.line([0,.1],[N,.1],D.gray,1.5,[6,5]);Q.path(g.map(function(v,i){return[i,v]}),'rgba(120,60,160,.45)',1.5);g.forEach(function(v,i){Q.dot(i,v,D.purple,2.6)});Q.dot(n,g[n],D.purple,7,'o',true);
+ var F=function(v){return v.toFixed(3)},st=n==1?'1 step':n+' steps';
+ D.say('s','After '+st+' the true state is '+F(xs[n])+' and the forecast is '+F(ys[n])+'. Their distance on the circle is '+(g[n]>0&&g[n]<.0005?'less than 0.001':F(g[n]))+'.');
+ if(same){D.say('w','The two starts are equal, so the two motions agree at every step. The rule contains nothing random.');D.say('u','A forecast fails only because there is a difference to double.')}
+ else{D.say('w',n<H?(n==0?'From here the distance doubles at every step until it is large.':'Up to here the distance has doubled at every step.')+' It first passes 0.1, the dashed line, at step '+H+'.':n==H?'This is the first step at which the distance passes 0.1, the dashed line.':'The distance first passed 0.1, the dashed line, at step '+H+'. By now the forecast is of no use, and an agreement would be luck.');
+ D.say('u','If the error were 1,000 times smaller, the distance would first pass 0.1 at step '+horizon(d+3)+', only '+(horizon(d+3)-H)+' steps later.')}}
+P.drag({points:function(){return[at(1.19,x0/1000)]},move:function(i,x,y){var t=Math.atan2(y,x)/2/Math.PI;x0=Math.round(((t+1)%1)*1000)%1000;A.set(x0/1000);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

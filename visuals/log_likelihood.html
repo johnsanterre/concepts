@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The product vanishes, the sum does not</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The product vanishes, the sum does not</h1>
+<p>A team scores 2, 0, 3, 1 and 4 goals in five matches. For each mean &lambda;, the upper curve is the likelihood, the product of one Poisson probability per match. The lower curve adds the logarithms of the same probabilities. The slider repeats the same five scores to make a longer record. Drag the round dot and the square to compare two means.</p>
+<div class="wrap"><div><canvas id="cu" aria-label="Likelihood for each mean, computed as a product, with two chosen means marked"></canvas><canvas id="cl" aria-label="Log-likelihood for each mean, computed as a sum, with two chosen means marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Round dot</th><th scope="col">Square</th></tr><tr><th scope="row">Mean &lambda;</th><td id="a0"></td><td id="b0"></td></tr><tr><th scope="row">Product</th><td id="a1"></td><td id="b1"></td></tr><tr><th scope="row">Sum of logs</th><td id="a2"></td><td id="b2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the record longer and watch where each curve has its top. Then find the length at which the computer can no longer compare the two means by their products. What does the lower curve still tell you there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[2,0,3,1,4],F=[1,1,2,6,24],r=1,a=2,b=3,out;
+var U=D.plot('cu',{x:[.5,5],y:[0,1.12],ratio:.45,pad:[58,12,12,38]}),P=D.plot('cl',{x:[.5,5],y:[-10,0],ratio:.5,pad:[58,12,12,38]});
+var A=D.slider('ui',{id:'a',label:'Round dot',min:.5,max:5,step:.1,value:a,on:function(v){a=v;draw()}}),B=D.slider('ui',{id:'b',label:'Square',min:.5,max:5,step:.1,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'r',label:'Matches',min:5,max:600,step:5,value:5,on:function(v){r=v/5;draw()}});
+function pr(l){return X.map(function(x){return Math.exp(-l)*Math.pow(l,x)/F[x]})}
+function prod(l){var q=pr(l),v=1,i;for(i=0;i<r;i++)q.forEach(function(p){v*=p});return v}
+function sum(l){var q=pr(l),v=0,i;for(i=0;i<r;i++)q.forEach(function(p){v+=Math.log(p)});return v}
+function sci(v){if(v===0)return'0';var e=Math.floor(Math.log10(v)),m=v/Math.pow(10,e);if(!isFinite(m)||e<-300){var t=v.toExponential(1).split('e');return t[0]+' x 10^'+t[1]}if(+m.toFixed(1)>=10){m=1;e++}return m.toFixed(1)+' x 10^'+e}
+function draw(){var i,l,u=[],s=[],top=prod(2),st=sum(2),h=11*r;
+ for(i=0;i<=180;i++){l=.5+i*.025;u.push([l,top?prod(l)/top:0]);s.push([l,sum(l)])}
+ P.o.y=[st-h,st+.09*h];
+ U.begin().axes([1,2,3,4,5],top?[0,1]:[0],'mean \u03bb','likelihood',null,function(v){return v?sci(top).replace(' x 10^','e'):'0'});U.path(u,D.blue,3);
+ P.begin().axes([1,2,3,4,5],[st,st-h/2],'mean \u03bb','',null,function(v){return D.fmt(v,h<100?1:0)});P.text('log-likelihood',.5,st-h,D.ink2,'left',12,8,-12);P.path(s,D.blue,3);
+ [[a,'o',D.orange],[b,'s',D.green]].forEach(function(q){U.dot(q[0],top?prod(q[0])/top:0,q[2],7,q[1],true);P.dot(q[0],sum(q[0]),q[2],7,q[1],true)});
+ var pa=prod(a),pb=prod(b),la=sum(a),lb=sum(b),d=la-lb;if(Math.abs(d)<1e-9)d=0;out={r:r,a:a,b:b,pa:pa,pb:pb,la:la,lb:lb,d:d,top:top};
+ [['a',a,pa,la],['b',b,pb,lb]].forEach(function(q){D.$(q[0]+0).textContent=D.fmt(q[1],1);D.$(q[0]+1).textContent=sci(q[2]);D.$(q[0]+2).textContent=D.fmt(q[3],2)});
+ var e=Math.abs(d),R=e<6?'about '+D.fmt(Math.exp(e),2)+' times':'about 10^'+D.fmt(e/Math.LN10,1)+' times';
+ D.say('s',d==0?'The two means have the same log-likelihood, so the data are equally probable under both.':'The logs differ by '+D.fmt(e,3)+', so the data are '+R+' as probable under the '+(d>0?'round dot':'square')+' as under the '+(d>0?'square':'round dot')+'.');
+ D.say('w',!top?'Every product has become zero on this computer. The upper picture has lost its peak, and the lower one still has its top at 2.':!pa&&!pb?'Both products have become zero on this computer, although one of the means may be better. The sums still tell them apart unless they are equal.':!pa||!pb?'One product has become zero on this computer, although its true value is positive.':'Both curves have their top at 2, the mean number of goals.')}
+function dr(Q,f){Q.drag({points:function(){return[[a,f(a)],[b,f(b)]]},move:function(i,x){x=Math.round(x*10)/10;if(i){b=x;B.set(x)}else{a=x;A.set(x)}draw()}})}
+dr(U,function(l){return out.top?prod(l)/out.top:0});dr(P,sum);
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

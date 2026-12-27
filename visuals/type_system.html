@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The checker reads every branch, a run takes one</title><link rel="stylesheet" href="demo.css"><style>.lab{margin:0 0 4px;color:var(--ink)}#ui .row{margin-bottom:8px}#code{font:14px/1.5 ui-monospace,Menlo,monospace;color:var(--ink);overflow-wrap:anywhere}</style></head><body><main>
+<h1>The checker reads every branch, a run takes one</h1>
+<p>Below is the syntax tree of a small program. Under each part is the type that the rules give it, worked out from the bottom up. The thick blue lines are the parts that a run with the chosen input evaluates. The row of marks shows how every input from 0 to 20 would end.</p>
+<p id="code"></p>
+<div class="wrap"><div><canvas id="cv" aria-label="The syntax tree of the program with a type under each part, and a row of marks for the inputs 0 to 20"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="c"></p><p id="r"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the input and watch which types change. Then build a program that the checker refuses although no input makes it go wrong. Can you build one that is accepted and goes wrong for some input?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var I=function(n){return['int',n]},V=['var'],T=['bool',true],F=['bool',false],n=7,ci=0,ti=0,ei=0,out;
+var C=[['x < 10',['<',V,I(10)]],['x',V],['true',T]],A=[['x + 1',['+',V,I(1)]],['x + 2',['+',V,I(2)]],['x < 5',['<',V,I(5)]]],E=[['0',I(0)],['false',F],['x + true',['+',V,T]]];
+// the typing rules; null means that no rule fits
+function ty(e){var k=e[0],a,b,c;if(k=='int'||k=='var')return'Int';if(k=='bool')return'Bool';if(k=='if'){c=ty(e[1]);a=ty(e[2]);b=ty(e[3]);return c=='Bool'&&a&&a==b?a:null}a=ty(e[1]);b=ty(e[2]);return a=='Int'&&b=='Int'?(k=='+'?'Int':'Bool'):null}
+// a run: only the parts it needs; throws when an operation gets the wrong kind of value
+function run(e,x,seen){if(seen)seen.push(e);var k=e[0];if(k=='int'||k=='bool')return e[1];if(k=='var')return x;if(k=='if'){var c=run(e[1],x,seen);if(typeof c!='boolean')throw'if';return run(c?e[2]:e[3],x,seen)}var a=run(e[1],x,seen),b=run(e[2],x,seen);if(typeof a!='number'||typeof b!='number')throw k;return k=='+'?a+b:a<b}
+function go(e,x,s){try{return{ok:true,v:run(e,x,s)}}catch(z){return{ok:false,at:z}}}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1});
+function lab(t){var p=document.createElement('p');p.className='lab';p.textContent=t;D.$('ui').appendChild(p)}
+var S=D.slider('ui',{id:'n',label:'Input',min:0,max:20,step:1,value:n,on:function(v){n=v;draw()}});
+function pick(t,L,f){lab(t);D.buttons('ui',L.map(function(a){return a[0]}),function(k){f(k);draw()},{pick:0,label:t})}
+pick('Condition',C,function(k){ci=k});pick('After then',A,function(k){ti=k});pick('After else',E,function(k){ei=k});
+function draw(){var body=['if',C[ci][1],A[ti][1],E[ei][1]],t=ty(body),seen=[],res=go(body,n,seen),all=[],i;for(i=0;i<=20;i++)all.push(go(body,i).ok);
+ D.$('code').textContent='(fun (x : Int) -> if '+C[ci][0]+' then '+A[ti][0]+' else '+E[ei][0]+') ('+n+')';
+ P.o.ratio=document.body.clientWidth<=640?1.2:.92;P.begin();var g=P.g,W=P.W,H=P.H,small=W<400,fs=small?12:14,top=26,dy=(H-top-108)/4,leaves=0,nodes=[];
+ function tx(s,x,y,col,sz,b){g.font=(b?'650 ':'')+sz+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)}
+ function lay(e,d,par){var kids=e[0]=='+'||e[0]=='<'||e[0]=='if'?e.slice(1):[],o={e:e,d:d,type:ty(e),name:e[0]=='var'?'x':e[0]=='int'||e[0]=='bool'?String(e[1]):e[0],used:seen.indexOf(e)>=0};o.k=kids.map(function(q){return lay(q,d+1)});o.c=o.k.length?(o.k[0].c+o.k[o.k.length-1].c)/2:leaves++;nodes.push(o);return o}
+ // parts are fresh copies, so that "used" is judged for each place and not for each shared leaf
+ body=JSON.parse(JSON.stringify(body));seen=[];go(body,n,seen);var b=lay(body,2),fn={name:'fun x : Int',d:1,c:b.c,k:[b],type:t?'Int \u2192 '+t:null,used:true},arg={name:String(n),d:1,c:leaves++,k:[],type:'Int',used:true},call={name:'call',d:0,c:(fn.c+arg.c)/2,k:[fn,arg],type:t,used:true};nodes.push(fn,arg,call);
+ var x=function(o){return 10+(o.c+.5)*(W-20)/leaves},y=function(o){return top+o.d*dy};
+ nodes.forEach(function(o){o.k.forEach(function(q){g.beginPath();g.moveTo(x(o),y(o)+(26));g.lineTo(x(q),y(q)-12);g.strokeStyle=q.used?D.blue:D.line;g.lineWidth=q.used?4:1.5;g.stroke()})});
+ nodes.forEach(function(o){g.font='650 '+fs+'px system-ui';var w=Math.max(26,g.measureText(o.name).width+12);g.fillStyle='#fff';g.strokeStyle=o.type?D.ink:D.orange;g.lineWidth=o.type?1.2:2.5;g.beginPath();g.rect(x(o)-w/2,y(o)-12,w,24);g.fill();g.stroke();tx(o.name,x(o),y(o),D.ink,fs,1);g.font=(fs-1)+'px system-ui';var s=o.type||'no type',q=g.measureText(s).width;g.fillStyle='#fff';g.fillRect(x(o)-q/2-2,y(o)+13,q+4,14);tx(s,x(o),y(o)+20,o.type?D.green:D.orange,fs-1,!o.type)});
+ var yy=H-34,step=(W-28)/20;tx('How each input ends: \u25cf returns a value,  \u00d7 goes wrong',W/2,H-62,D.ink2,small?11.5:13);
+ for(i=0;i<=20;i++){var X=14+i*step;if(all[i]){g.beginPath();g.arc(X,yy,4.5,0,7);g.fillStyle=D.green;g.fill()}else{g.strokeStyle=D.orange;g.lineWidth=2.5;g.beginPath();g.moveTo(X-4,yy-4);g.lineTo(X+4,yy+4);g.moveTo(X+4,yy-4);g.lineTo(X-4,yy+4);g.stroke()}if(i==n){g.strokeStyle=D.ink;g.lineWidth=1.5;g.strokeRect(X-7,yy-9,14,18)}if(i%5==0)tx(String(i),X,yy+20,D.ink2,12)}
+ var bad=all.filter(function(q){return!q}).length;out={n:n,type:t,ok:res.ok,v:res.v,all:all,bad:bad,used:nodes.filter(function(o){return o.used}).length,total:nodes.length};
+ var why=ty(C[ci][1])!='Bool'?'the condition of the if is '+ty(C[ci][1])+' and must be Bool':!ty(E[ei][1])?'the part x + true adds a Bool, and + needs two Ints':'the branches have types '+ty(A[ti][1])+' and '+ty(E[ei][1])+', and an if needs them equal';
+ D.say('c',t?'Checker: accepted. The answer will be '+(t=='Int'?'an Int':'a Bool')+', whatever the input is.':'Checker: rejected, because '+why+'.');
+ D.say('r',res.ok?'This run: the input '+n+' gives '+res.v+'.':'This run: the input '+n+' goes wrong, because '+(res.at=='if'?'the if gets a number where it needs true or false.':'the run tries to add true to a number.'));
+ D.say('w',t?'None of the 21 inputs goes wrong. The rules promise this for every input without running one.':bad==0?'None of the 21 inputs goes wrong. The refusal is the price of judging from the text alone.':bad==21?'All 21 inputs go wrong, so here the refusal is deserved for every run.':bad+' of the 21 inputs go wrong. '+(res.ok?'A test with input '+n+' would not have shown it.':'The checker found this without trying an input.'))}
+P.drag({press:function(px,py){var X=px*P.W,Y=(1-py)*P.H;if(Y>P.H-56){n=Math.max(0,Math.min(20,Math.round((X-14)/((P.W-28)/20))));S.set(n);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

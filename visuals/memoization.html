@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The table fills only where it is asked</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The table fills only where it is asked</h1>
+<p>A token of value n brings V(n) coins: either n coins at once, or the coins from three tokens of values n/2, n/3 and n/5, each rounded down, whichever is more. V(0) is 0. Each square is a place in the table. Blue squares hold a stored answer, and orange ones are waiting for smaller answers. The dark frame marks the latest request. Click a square to make it the token.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of the numbers 0 to 119, with stored entries in blue, waiting entries in orange and the latest request framed"></canvas><canvas id="cb" aria-label="Bars comparing the calls without a table, the requests with a table, the different numbers asked for and all entries from 0 to n"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Go through the requests one at a time and watch for those that are answered from the table. Then change n. Which of the four bars grows fastest, and which hardly grows? Why do most squares stay empty?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=60,k=17,ev,T,out;
+var P=D.plot('cv',{x:[0,12],y:[0,10],ratio:.68,pad:[6,6,6,6]}),C=D.plot('cb',{x:[0,1],y:[0,4],ratio:.42,pad:[10,46,6,4]});
+var A=D.slider('ui',{id:'n',label:'Token n',min:0,max:119,step:1,value:n,on:function(v){n=v;build();k=ev.length;S.set(k);draw()}});
+var S=D.slider('ui',{id:'k',label:'Request',min:0,max:40,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['Back','Next'],function(b){k=Math.max(0,Math.min(ev.length,k+(b?1:-1)));S.set(k);draw()});
+function direct(n){return n?1+direct(Math.floor(n/2))+direct(Math.floor(n/3))+direct(Math.floor(n/5)):1}
+// each event is one request; its lists are read just before the next request, when all finished answers are stored
+function build(){T={};ev=[];var stack=[],done=[];function snap(){if(ev.length){var e=ev[ev.length-1];e.stored=Object.keys(T).map(Number);e.wait=stack.slice();e.done=done;done=[]}}
+ (function V(m){snap();var hit=m in T;ev.push({m:m,hit:hit});if(hit)return T[m];if(!m){T[0]=0;return 0}stack.push(m);var t=V(Math.floor(m/2))+V(Math.floor(m/3))+V(Math.floor(m/5));stack.pop();T[m]=Math.max(m,t);done.push(m);return T[m]})(n);snap();S.el.max=ev.length}
+function draw(){var e=ev[k-1],st=e?e.stored:[],wt=e?e.wait:[],i,hits=0;for(i=0;i<k;i++)if(ev[i].hit)hits++;
+ P.begin();for(i=0;i<120;i++){var x=i%12,y=9-Math.floor(i/12),s=st.indexOf(i)>=0,w=wt.indexOf(i)>=0;P.rect(x+.06,y+.06,x+.94,y+.94,s?D.blue:w?'#f3cdb6':i<=n?'#fff':'#f4f3ee',w?D.orange:i<=n?D.line:null,w?2:1);if(e&&e.m===i)P.rect(x+.06,y+.06,x+.94,y+.94,null,D.ink,3);P.text(String(i),x+.5,y+.5,s?'#fff':w?D.ink:i<=n?D.ink2:'#a9a79e','center',12,0,1,s||w)}
+ var dc=direct(n),need=Object.keys(T).length,b=[['Calls without a table',dc,D.gray],['Requests with a table',ev.length,D.orange],['Different numbers asked for',need,D.blue],['All entries from 0 to n',n+1,D.line]],mx=Math.max(dc,n+1);
+ C.begin();b.forEach(function(r,j){C.text(r[0],0,3.45-j,D.ink2,'left',12,0,-9);C.rect(0,3.1-j,r[1]/mx,3.45-j,r[2]);C.text(D.fmt(r[1],0),r[1]/mx,3.27-j,D.ink,'left',12,6,0,true)});
+ out={n:n,k:k,total:ev.length,m:e?e.m:null,hit:e?e.hit:null,stored:st.slice(),wait:wt.slice(),hits:hits,need:need,direct:dc,value:T[n],T:T};
+ D.say('s',!e?'No request has been made, and the table is empty.':'Request '+k+' of '+ev.length+' asks for V('+e.m+'). '+(e.hit?'The answer '+T[e.m]+' is in the table, so nothing is computed.':e.m?'It is not in the table, so three smaller answers are requested.':'It is not in the table, so the rule gives 0 and the answer is stored.'));
+ D.say('w',e&&e.done.length?'Now finished and stored: '+e.done.map(function(m){return'V('+m+') = '+T[m]}).join(', ')+'.':'');
+ D.say('q',k===ev.length?'All requests are done. V('+n+') = '+T[n]+' was found with '+need+(need===1?' stored answer':' stored answers')+', and '+hits+' of the '+ev.length+(ev.length===1?' request was':' requests were')+' answered from the table.':'So far '+st.length+(st.length===1?' answer is':' answers are')+' stored, and '+hits+(hits===1?' request was':' requests were')+' answered from the table.')}
+P.drag({press:function(x,y){var c=Math.floor(x),r=9-Math.floor(y);if(c<0||c>11||r<0||r>9)return;n=r*12+c;A.set(n);build();k=ev.length;S.set(k);draw()}});
+window.T={state:function(){return out}};build();S.set(k);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

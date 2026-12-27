@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Average until nothing changes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Average until nothing changes</h1>
+<p>A square plate has its four edges held at fixed temperatures. Inside are four grid points. Click a point, and it takes the average of its four neighbors. Keep going until every point already is the average of its neighbors. That is Laplace's equation on this grid. A green ring marks a point where the rule holds now.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="A plate with four inside points, each joined to its neighbors and to the edges, with the temperatures written in"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Average until the points settle, and write down the four values. Then choose hot or random inside values and settle again. What is different at the end? Next, change one edge. Can you make an inside point settle at a value above all four edges?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var E=[100,0,0,0],U=[0,0,0,0],n=0,seed=3,last=-1,out,names=['upper left','upper right','lower left','lower right'];
+// points: 0 upper left, 1 upper right, 2 lower left, 3 lower right. edges: top, right, bottom, left
+var pos=[[1,2],[2,2],[1,1],[2,1]],nb=[[1,2],[0,3],[0,3],[1,2]],ed=[[0,3],[0,1],[2,3],[2,1]];
+var P=D.plot('cv',{x:[-.45,3.45],y:[-.3,3.3],ratio:.92,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',['Average all four, in turn'],function(){for(var i=0;i<4;i++)one(i);last=-1;draw()});
+D.buttons('ui',['Average until settled'],function(){for(var j=0;j<200;j++)for(var i=0;i<4;i++)one(i);last=-1;draw()});
+D.buttons('ui',['Inside cold','Inside hot','Inside random'],function(k){var r=D.rng(++seed);U=U.map(function(){return k==0?0:k==1?100:r.i(101)});n=0;last=-1;draw()});
+['Top','Right','Bottom','Left'].forEach(function(l,i){D.slider('ui',{id:'e'+i,label:l,min:0,max:100,step:5,value:E[i],on:function(v){E[i]=v;n=0;last=-1;draw()}})});
+function avg(i){return(U[nb[i][0]]+U[nb[i][1]]+E[ed[i][0]]+E[ed[i][1]])/4}
+function one(i){U[i]=avg(i);n++;last=i}
+function col(v){v=Math.max(0,Math.min(1,v/100));var a=[214,230,250],b=[250,190,140];return'rgb('+a.map(function(q,i){return Math.round(q+(b[i]-q)*v)}).join(',')+')'}
+function draw(){var g=P.g,i,gap=U.map(function(u,i){return avg(i)-u}),m=0;gap.forEach(function(d,i){if(Math.abs(d)>Math.abs(gap[m])+1e-9)m=i});var done=Math.abs(gap[m])<.005,lo=Math.min.apply(null,E),hi=Math.max.apply(null,E),over=U.some(function(u){return u>hi+.05||u<lo-.05});
+ P.begin();[[0,3,3,3.3],[3,0,3.45,3],[0,-.3,3,0],[-.45,0,0,3]].forEach(function(r,i){P.rect(r[0],r[1],r[2],r[3],col(E[i]),D.line,1)});P.rect(0,0,3,3,null,D.line,1.5);
+ [1,2].forEach(function(v){P.line([0,v],[3,v],D.line,1.5).line([v,0],[v,3],D.line,1.5)});
+ [[1.5,3.15],[3.225,1.5],[1.5,-.15],[-.225,1.5]].forEach(function(q,i){P.text(D.fmt(E[i]),q[0],q[1],D.ink,'center',14,0,0,true)});
+ var R=Math.min(34,.36*P.sx);U.forEach(function(u,i){P.dot(pos[i][0],pos[i][1],col(u),R,'o',Math.abs(gap[i])<.005?D.green:D.gray);P.text(D.fmt(u,1),pos[i][0],pos[i][1],D.ink,'center',R>28?15:12,0,0,true)});
+ out={U:U.slice(),E:E.slice(),gap:gap,n:n,done:done,over:over};
+ D.say('s',done?'Every inside point equals the average of its four neighbors, to within 0.005 degrees. Averaging again changes nothing you can see.':'The '+names[m]+' point is '+D.fmt(U[m],1)+', but its neighbors average '+D.fmt(U[m]+gap[m],1)+'. No other gap is larger. The rule fails here, so the plate has not settled.');
+ D.say('w',done?'All inside values lie between '+D.fmt(lo)+' and '+D.fmt(hi)+', the coldest and hottest edges.':over?'At least one inside value is outside the range of the edges, '+D.fmt(lo)+' to '+D.fmt(hi)+'. That cannot last.':'All inside values are within the range of the edges, '+D.fmt(lo)+' to '+D.fmt(hi)+'.')}
+P.drag({press:function(x,y){for(var i=0;i<4;i++)if(Math.hypot(x-pos[i][0],y-pos[i][1])<.42){one(i);draw();return}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

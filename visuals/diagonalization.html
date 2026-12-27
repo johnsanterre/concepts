@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two numbers do all the work</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two numbers do all the work</h1>
+<p>Two towns exchange people once a year. The open circle is the start, the black square is the chosen year, and the small dots are the other years. Every state is a sum of two arrows along the eigenvectors. Drag the start, and move the year. Populations are rounded to one decimal.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A plane of populations of towns X and Y, with the start, the yearly states and two arrows along the eigenvectors"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Eigenvector</th><th scope="col">Start</th><th scope="col">Multiplier</th><th scope="col">Year <span id="yr"></span></th></tr><tr><td id="v1" style="color:#2a78d6"></td><td id="a1"></td><td id="m1"></td><td id="k1"></td></tr><tr><td id="v2" style="color:#c2571a"></td><td id="a2"></td><td id="m2"></td><td id="k2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the year from 0 to 12. Which arrow changes, and which stays? Find a start from which nothing ever changes. Then raise both moving shares until the states jump from side to side. What has happened to the second multiplier?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.1,b=.2,x=0,y=300,k=1,out;
+var P=D.plot('cv',{x:[-20,420],y:[-20,420],ratio:1,equal:true,pad:[38,10,10,38]});
+D.slider('ui',{id:'k',label:'Year k',min:0,max:12,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'a',label:'X to Y',min:.05,max:.95,step:.05,value:a,show:function(v){return D.pct(v)},on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'Y to X',min:.05,max:.95,step:.05,value:b,show:function(v){return D.pct(v)},on:function(v){b=v;draw()}});
+var SX=D.slider('ui',{id:'x',label:'Start in X',min:0,max:400,step:10,value:x,on:function(v){x=v;draw()}});
+var SY=D.slider('ui',{id:'y',label:'Start in Y',min:0,max:400,step:10,value:y,on:function(v){y=v;draw()}});
+function arrow(p,q,col){var dx=(q[0]-p[0])*P.sx,dy=(q[1]-p[1])*P.sy,L=Math.hypot(dx,dy);if(L<3)return;P.line(p,q,col,3.5);var ux=dx/L,uy=dy/L,h=Math.min(11,L);P.path([q,[q[0]+(-ux*h-uy*h*.5)/P.sx,q[1]+(-uy*h+ux*h*.5)/P.sy],[q[0]+(-ux*h+uy*h*.5)/P.sx,q[1]+(-uy*h-ux*h*.5)/P.sy]],null,0,col)}
+function draw(){var l=1-a-b;if(Math.abs(l)<1e-12)l=0;var p=10*b,q=10*a,c1=(x+y)/(p+q),c2=x-c1*p,m=Math.pow(l,k),i,S=[],e;for(i=0;i<=12;i++){e=c2*Math.pow(l,i);S.push([c1*p+e,c1*q-e])}
+ var F=[c1*p,c1*q],K=S[k];P.begin().axes([0,100,200,300,400],[0,100,200,300,400],'People in X','People in Y');P.clip();
+ var t=900;P.line([0,0],[p*t,q*t],'rgba(42,120,214,.35)',1.5,[6,5]);P.line([F[0]-t,F[1]+t],[F[0]+t,F[1]-t],'rgba(194,87,26,.35)',1.5,[6,5]);P.g.restore();
+ arrow([0,0],F,D.blue);arrow(F,K,D.orange);S.forEach(function(s,i){if(i&&i!=k)P.dot(s[0],s[1],D.gray,3.5)});P.dot(x,y,'#fff',9,'o',D.ink);P.dot(K[0],K[1],D.ink,6,'s');
+ out={a:a,b:b,k:k,x:x,y:y,l:l,c1:c1,c2:c2,K:K};
+ function T(i,s){D.$(i).textContent=s}T('yr',k);T('v1','('+D.fmt(p,1)+', '+D.fmt(q,1)+')');T('v2','(1, \u22121)');T('a1',D.fmt(c1,1));T('a2',D.fmt(c2,1));T('m1','1');T('m2',D.fmt(l,2));T('k1',D.fmt(c1,1));T('k2',D.fmt(c2*m,1));
+ D.say('s','In year '+k+', X has '+D.fmt(K[0],1)+' people and Y has '+D.fmt(K[1],1)+'.'+(k?' Only the second coordinate was multiplied '+(k==1?'once':k+' times')+' by '+D.fmt(l,2)+'.':' This is the start.'));
+ D.say('w',x+y==0?'Nobody lives in either town, so nothing can change.':Math.abs(c2)<1e-6?'The start lies on the first eigenvector. The second coordinate is 0, so the populations never change.':l==0?'The second multiplier is 0. One year is enough to reach the balance of '+D.fmt(F[0],1)+' and '+D.fmt(F[1],1)+', and nothing changes after that.':l<0?'The second multiplier is negative, so the states jump to the other side of the balance every year. The balance is '+D.fmt(F[0],1)+' and '+D.fmt(F[1],1)+'.':'The second multiplier is between 0 and 1, so the orange arrow shrinks every year. The states approach '+D.fmt(F[0],1)+' and '+D.fmt(F[1],1)+'.')}
+function mv(X,Y){x=Math.max(0,Math.min(400,Math.round(X/10)*10));y=Math.max(0,Math.min(400,Math.round(Y/10)*10));SX.set(x);SY.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,X,Y){mv(X,Y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Only the two front items are compared</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Only the two front items are compared</h1>
+<p>The top row is the list to sort. Each row below holds the results of merging the pieces above it. Step through the comparisons: the two items compared last are orange, and the items they sent down are green. Items that have already moved down are pale. Click a number in the top row to swap it with its right neighbor.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four rows of six cells: the input, the merged pairs, the merged halves and the sorted list"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the sorted order with the first list. How much work does merge sort save, and which part of the work never changes? Then swap neighbors until the order needs as many comparisons as possible.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L0=[31,12,45,27,8,19],v=L0.slice(),k=8,seed=3,ev,rows,out,LAB=['Input','Pairs merged','Halves merged','All merged'];
+var P=D.plot('cv',{x:[0,6],y:[0,4],ratio:.88,pad:[10,10,6,8]});
+var S=D.slider('ui',{id:'k',label:'Comparison',min:0,max:10,step:1,value:k,on:function(x){k=x;draw()}});
+D.buttons('ui',['Back','Next'],function(b){k=Math.max(0,Math.min(ev.length,k+(b?1:-1)));S.set(k);draw()});
+D.buttons('ui',['First list','Sorted order','Random order'],function(b){if(b===0)v=L0.slice();else if(b===1)v=L0.slice().sort(function(a,c){return a-c});else v=D.rng(++seed).shuffle(L0.slice());k=b===1?ev.length:k;build()});
+// sort columns lo..hi-1; a piece at depth d shows its result in row 3-d
+function build(){ev=[];(function ms(lo,hi,d){var r=3-d;if(hi-lo<2)return[v[lo]];var h=lo+Math.floor((hi-lo)/2),a=ms(lo,h,d+1),b=ms(h,hi,d+1),i=0,j=0,o=[],e;
+  while(i<a.length&&j<b.length){e={r:r,lo:lo,hi:hi,h:h,i:i,j:j,x:a[i],y:b[j],from:o.length,left:0};if(b[j]<a[i]){o.push(b[j]);j++}else{o.push(a[i]);i++}
+   if(i===a.length||j===b.length){var rest=a.slice(i).concat(b.slice(j));e.left=rest.length;e.side=i===a.length?'left':'right';e.rest=rest;o=o.concat(rest)}e.out=o.slice(e.from);ev.push(e)}return o})(0,6,0);
+ S.el.max=ev.length;k=Math.min(k,ev.length);S.set(k);draw()}
+function single(r,c){return r===1&&(c===0||c===3)}
+function draw(){var i,r,c,moved=0,e=ev[k-1],now={},taken={},cell=[v.slice(),[],[],[]];
+ cell[1][0]=v[0];cell[1][3]=v[3];taken['0,0']=taken['0,3']=1;
+ for(i=0;i<k;i++){var q=ev[i];q.out.forEach(function(x,n){cell[q.r][q.lo+q.from+n]=x;moved++;if(i===k-1)now[q.r+','+(q.lo+q.from+n)]=1});taken[(q.r-1)+','+(q.y<q.x?q.h+q.j:q.lo+q.i)]=1;if(q.left)for(c=q.lo;c<q.hi;c++)taken[(q.r-1)+','+c]=1}
+ P.begin();var pieces=[[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]],[[0,1],[1,3],[3,4],[4,6]],[[0,3],[3,6]],[[0,6]]];
+ for(r=0;r<4;r++){var y=4-r;P.text(LAB[r],0,y,D.ink2,'left',12,2,9);pieces[r].forEach(function(p){P.rect(p[0]+.04,y-.84,p[1]-.04,y-.26,'#fff',D.line,1.5)});
+  for(c=0;c<6;c++){var x=cell[r][c];if(x==null)continue;var src=e&&r===e.r-1&&(c===e.lo+e.i||c===e.h+e.j),g=now[r+','+c],pale=taken[r+','+c]&&!src;if(src)P.rect(c+.1,y-.79,c+.9,y-.31,'#f6e3d8',D.orange,2.5);if(g)P.rect(c+.1,y-.79,c+.9,y-.31,'#e2efe6',D.green,2.5);P.text(String(x),c+.5,y-.55,pale?'#a9a79e':D.ink,'center',17,0,1,!pale)}}
+ out={v:v.slice(),k:k,total:ev.length,moved:moved,rows:cell.map(function(a){var z=[];for(var i=0;i<6;i++)z.push(a[i]==null?null:a[i]);return z}),last:e?[e.x,e.y]:null};
+ if(!e){D.say('s','No comparison has been made. Every single number is already a sorted piece.');D.say('w','')}
+ else{D.say('s','Comparison '+k+' of '+ev.length+': the front items are '+e.x+' and '+e.y+'. The smaller one, '+Math.min(e.x,e.y)+', goes down to the next free place.');
+  D.say('w',e.left?'The '+e.side+' piece is now empty, so '+(e.left>1?'the rest of the other piece ('+e.rest.join(', ')+') is':'the last item of the other piece, '+e.rest[0]+', is')+' copied without a comparison.':'Everything behind a front item is larger, so no other item had to be looked at.')}
+ D.say('q','This order needs '+ev.length+' comparisons in all. Six different numbers need between 7 and 11, and every order takes 16 moves. '+(k===ev.length?'All 16 are done, and the list is sorted.':moved+(moved===1?' move is':' moves are')+' done so far.'))}
+P.drag({press:function(x,y){var c=Math.floor(x);if(y<3||c<0||c>4)return;var t=v[c];v[c]=v[c+1];v[c+1]=t;build()}});
+window.T={state:function(){return out}};D.ready(build);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

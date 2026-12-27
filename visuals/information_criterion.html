@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is the extra parameter worth its price?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is the extra parameter worth its price?</h1>
+<p>One model says that a coin is fair. A second model fits the chance of heads to the tosses. The curve shows how far the second model lowers the first term of the score, minus twice the log-likelihood. It never falls below zero, so the gain has to be compared with a price. The dashed line is the price in AIC, and the dotted line is the price in BIC. Drag the dot to change the number of heads.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Gain from fitting the chance of heads, against the number of heads, with two horizontal price lines"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">AIC</th><th scope="col">BIC</th></tr><tr><th scope="row">Fair coin</th><td id="a0"></td><td id="b0"></td></tr><tr><th scope="row">Fitted coin</th><td id="a1"></td><td id="b1"></td></tr><tr><th scope="row">Price of the parameter</th><td id="a2"></td><td id="b2"></td></tr><tr><th scope="row">Picks the fitted model when the coin is fair</th><td id="a3"></td><td id="b3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the heads counts for which the two criteria disagree. Then change the number of tosses and read the last row of the table. Which criterion is misled by a fair coin less and less often, and what in its price causes that?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=100,x=60,out;
+var P=D.plot('cv',{x:[33,67],y:[0,12.5],ratio:.8,pad:[34,14,12,38]});
+var A=D.slider('ui',{id:'x',label:'Heads',min:33,max:67,step:1,value:x,on:function(v){x=v;draw()}});
+D.slider('ui',{id:'n',label:'Tosses',min:20,max:1000,step:10,value:n,on:function(v){var z=(x-n/2)/Math.sqrt(n);n=v;var R=reach();x=Math.max(n/2-R,Math.min(n/2+R,Math.round(n/2+z*Math.sqrt(n))));lim();draw()}});
+function reach(){return Math.floor(1.7*Math.sqrt(n))}
+function lim(){var R=reach();A.el.min=n/2-R;A.el.max=n/2+R;A.set(x)}
+function xl(a,b){return a>0?a*Math.log(b):0}
+function m2(k,p){return-2*(xl(k,p)+xl(n-k,1-p))}
+function gain(k){return m2(k,.5)-m2(k,k/n)}
+function wrong(price){var t=0,k,lp=-n*Math.LN2;for(k=0;k<=n;k++){if(gain(k)>price)t+=Math.exp(lp);lp+=Math.log((n-k)/(k+1))}return t}
+function draw(){var R=reach(),h=n/2,G=gain(x),b=Math.log(n),st=[2,5,10,20,50].filter(function(s){return 2*Math.floor(R/s)+1<=7})[0],xs=[],i,q=Math.floor(R/st);for(i=-q;i<=q;i++)xs.push(h+i*st);
+ P.o.x=[h-R-.02*R,h+R+.02*R];P.begin().axes(xs,[0,2,4,6,8,10,12],'heads in '+n+' tosses','',function(v){return''+v});
+ P.fn(gain,D.blue,3);var L=P.o.x[0],H=P.o.x[1];P.line([L,2],[H,2],D.orange,2.5,[8,5]);P.line([L,b],[H,b],D.purple,2.5,[2,4]);
+ // labels sit in the bowl of the curve, above their own lines, where the curve never is
+ P.text('AIC price: 2',h,2,D.orange,'center',13,0,b>2.9&&b<3.9?11:-11);P.text('BIC price: ln '+n+' = '+D.fmt(b,2),h,b,D.purple,'center',13,0,-11);P.text('gain from fitting',h,12,D.blue,'center',13,0,0);
+ P.dot(x,G,D.blue,8,'o',true);
+ var f=m2(x,.5),t=m2(x,x/n),aw=G>2,bw=G>b;out={n:n,x:x,G:G,f:f,t:t,aic:t+2,bic:t+b,aw:aw,bw:bw,wa:wrong(2),wb:wrong(b)};
+ function p(i,v){D.$(i).textContent=v}p('a0',D.fmt(f,2));p('b0',D.fmt(f,2));p('a1',D.fmt(t+2,2));p('b1',D.fmt(t+b,2));p('a2','2');p('b2',D.fmt(b,2));p('a3',D.pct(out.wa,1));p('b3',D.pct(out.wb,1));
+ D.say('s',G<1e-9?'Exactly half the tosses are heads, so fitting gains nothing, and both criteria prefer the fair coin.':aw&&bw?'The gain of '+D.fmt(G,2)+' covers both prices, so both criteria prefer the fitted coin.':aw?'The gain of '+D.fmt(G,2)+' covers the price of 2 and does not cover '+D.fmt(b,2)+'. AIC prefers the fitted coin, and BIC prefers the fair one.':'The gain of '+D.fmt(G,2)+' covers neither price, so both criteria prefer the fair coin.');
+ D.say('w','The likelihood by itself '+(G<1e-9?'calls this a tie.':'would choose the fitted coin here, as it does for every count except exactly half.'))}
+function mv(v){var R=reach();x=Math.max(n/2-R,Math.min(n/2+R,Math.round(v)));A.set(x);draw()}
+P.drag({points:function(){return[[x,out.G]]},move:function(i,v){mv(v)},press:mv});
+window.T={state:function(){return out}};lim();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

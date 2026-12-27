@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A machine that comes back to its own marks</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A machine that comes back to its own marks</h1>
+<p>This machine decides whether the input is some a's followed by the same number of b's. It marks an a as X, marks a b as Y, and repeats. The tape at the top is shown at the chosen step. Below it, the path of the head runs downward in time. Drag along the path to move through the run.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The tape of the machine at one step, and below it the path of the head over all steps"></canvas></div>
+<div><div id="ui"></div><div id="go"></div><div class="say" aria-live="polite"><p id="now"></p><p id="rule"></p><p id="sum"></p></div></div></div>
+<p class="try"><b>Try this</b>Follow the path for 2 a's and 2 b's. Why does the head turn around each time? Then double both numbers. Does the number of steps also double? Last, give the machine one b too many and find the step at which it notices.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R={'find a':{a:['X',1,'find b'],Y:['Y',1,'check'],_:['_',1,'accept']},'find b':{a:['a',1,'find b'],Y:['Y',1,'find b'],b:['Y',-1,'return']},'return':{a:['a',-1,'return'],Y:['Y',-1,'return'],X:['X',1,'find a']},check:{Y:['Y',1,'check'],_:['_',1,'accept']}};
+var C={'find a':D.ink,'find b':D.blue,'return':D.orange,check:D.green},na=2,nb=2,t=4,H,T,out,P=D.plot('cv',{x:[-1.6,6.6],y:[0,1],ratio:1,pad:[34,8,8,8]});
+function run(w){var tape={},q='find a',h=0,rows=[],r,i;for(i=0;i<w.length;i++)tape[i]=w[i];for(;;){var c=tape[h]||'_';r=R[q]&&R[q][c];rows.push({q:q,h:h,c:c,r:r,tape:Object.assign({},tape)});if(q=='accept'||q=='reject')return rows;if(!r){q='reject';rows[rows.length-1].end=1;return rows}tape[h]=r[0];h+=r[1];q=r[2]}}
+var SA=D.slider('ui',{id:'na',label:"Letters a",min:0,max:5,step:1,value:na,on:function(v){na=v;fresh()}}),SB=D.slider('ui',{id:'nb',label:"Letters b",min:0,max:5,step:1,value:nb,on:function(v){nb=v;fresh()}});
+var ST=D.slider('ui',{id:'t',label:'Steps done',min:0,max:13,step:1,value:t,on:function(v){A.stop();t=v;draw()}});
+var A=D.play(function(){if(t>=T)return false;t++;ST.set(t);draw();return t<T},350);
+D.buttons('go',['Run from here','Back to the start'],function(k){A.stop();if(k){t=0;ST.set(0);draw()}else A.start()});
+function word(){return'a'.repeat(na)+'b'.repeat(nb)}
+function fresh(){A.stop();H=run(word());T=H.length-1;ST.el.max=T;t=Math.min(t,T);ST.set(t);draw()}
+function nm(c){return c=='_'?'a blank':'the symbol '+c}
+var top=74,geo;
+function draw(){var n=na+nb,m=Math.max(n,3)+1,s=H[t],g,i,yes=H[T].q=='accept';P.o.x=[-1.6,m+.6];P.begin();g=P.g;var cw=Math.min(P.sx,44),mid=(P.X(P.o.x[0])+P.X(P.o.x[1]))/2,cen=(m-1)/2;function X(c){return mid+(c-cen)*cw}
+ var y0=top+28,y1=P.H-16;function Y(k){return y0+(T?(y1-y0)*k/T:0)}geo={Y:Y,y0:y0,y1:y1};
+ function txt(q,x,y,col,al,z,b){g.font=(b?'650 ':'')+z+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign=al;g.textBaseline='middle';g.fillText(q,x,y)}
+ for(i=-1;i<=m;i++){var c=s.tape[i]||'_',x=X(i);g.fillStyle=c=='X'||c=='Y'?'#ebe9e0':'#fff';g.fillRect(x-cw/2,top-38,cw,34);g.strokeStyle=D.line;g.lineWidth=1;g.strokeRect(x-cw/2,top-38,cw,34);if(c!='_')txt(c,x,top-21,D.ink,'center',17,1);g.strokeStyle=D.grid;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke()}
+ var col=C[s.q]||D.ink;g.strokeStyle=col;g.lineWidth=3;g.strokeRect(X(s.h)-cw/2,top-38,cw,34);txt(s.q=='accept'?'accept':s.end?'reject':s.q,Math.max(X(-1)-cw/2+24,Math.min(X(m)+cw/2-24,X(s.h))),top-52,col,'center',13,1);
+ for(i=0;i<T;i++){g.strokeStyle=C[H[i].q];g.globalAlpha=i<t?1:.28;g.lineWidth=2.5;g.beginPath();g.moveTo(X(H[i].h),Y(i));g.lineTo(X(H[i+1].h),Y(i+1));g.stroke()}g.globalAlpha=1;
+ var st=T>30?10:T>12?5:T>4?2:1;for(i=0;i<=T;i+=st)txt(i,X(-1)-cw/2-10,Y(i),D.ink2,'right',12);txt('step',X(-1)-cw/2-10,top+8,D.ink2,'right',12);
+ g.fillStyle=col;g.beginPath();g.arc(X(s.h),Y(t),7,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+ var str='',ks=Object.keys(s.tape).map(Number);ks.sort(function(a,b){return a-b}).forEach(function(k){if(s.tape[k]!='_')str+=s.tape[k]});
+ out={t:t,T:T,q:s.q,h:s.h,tape:str,yes:yes,na:na,nb:nb};
+ D.say('now',t==T?(yes?'After '+T+' steps the machine has stopped and accepts.':'After '+T+(T==1?' step':' steps')+' the machine is in state "'+s.q+'" and reads '+nm(s.c)+'. No rule fits, so it stops and rejects.'):'After '+t+(t==1?' step':' steps')+' the machine is in state "'+s.q+'" and reads '+nm(s.c)+'.');
+ D.say('rule',t==T?'The path is complete.':'The rule says: '+(s.r[0]==s.c?'leave it':'write '+s.r[0])+', move '+(s.r[1]>0?'right':'left')+', and '+(s.r[2]==s.q?'stay in "'+s.q+'".':s.r[2]=='accept'?'accept.':'go to "'+s.r[2]+'".'));
+ D.say('sum','For the input '+(word()||'with no symbols')+', the whole run takes '+T+(T==1?' step':' steps')+' and ends in "'+(yes?'accept':'reject')+'", because the two numbers are '+(na==nb?'equal.':'different.'))}
+function at(e){var r=P.c.getBoundingClientRect();A.stop();t=Math.max(0,Math.min(T,Math.round((e.clientY-r.top-geo.y0)/(geo.y1-geo.y0)*T)));ST.set(t);draw()}
+var down=0;P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect();if(e.clientY-r.top<geo.y0-10)return;down=1;P.c.setPointerCapture(e.pointerId);at(e)});P.c.addEventListener('pointermove',function(e){if(down)at(e)});['pointerup','pointercancel'].forEach(function(n){P.c.addEventListener(n,function(){down=0})});
+window.T={state:function(){return out}};H=run(word());T=H.length-1;D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

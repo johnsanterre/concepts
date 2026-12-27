@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Paying for the rare expensive step</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Paying for the rare expensive step</h1>
+<p>A binary counter adds 1 at every step, and a step costs as many units as bits change. The top row shows the counter, with the bits changed by the last step in orange. The bars show the cost of each step. In the lowest picture the staircase is the real total, pale for the steps still to come, and the dashed line is what a fixed charge per step has paid. Click one of the two charts to go to that step.</p>
+<div class="wrap"><div><canvas id="cb" aria-label="The six bits of the counter"></canvas><canvas id="cv" aria-label="Bars for the cost of each step so far"></canvas><canvas id="cw" aria-label="The real total cost so far as a staircase, and the total charge so far as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Start at 0 and find the smallest charge on the slider that is enough at all 32 steps. Then change the start value and see whether the same charge is still enough. How large can the shortfall become?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=7,charge=2,start=0,B=6,MAX=32,out;
+var C=D.plot('cb',{x:[0,6],y:[0,1],ratio:.17,pad:[34,8,22,8]}),P=D.plot('cv',{x:[.4,32.6],y:[0,6],ratio:.3,pad:[34,8,24,24]}),Q=D.plot('cw',{x:[0,32.6],y:[0,100],ratio:.52,pad:[34,8,24,36]});
+var S=D.slider('ui',{id:'n',label:'Steps n',min:0,max:MAX,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'charge',label:'Charge',min:1,max:3,step:.25,value:charge,on:function(v){charge=v;draw()}});
+D.slider('ui',{id:'start',label:'Start value',min:0,max:15,step:1,value:start,on:function(v){start=v;draw()}});
+D.buttons('ui',['Back one step','Add 1'],function(k){n=Math.max(0,Math.min(MAX,n+(k?1:-1)));S.set(n);draw()});
+function run(n){var b=[],i,j,c=[],ch=[],ones0=0;for(j=0;j<B;j++){b.push(start>>j&1);ones0+=b[j]}for(i=0;i<n;i++){j=0;ch=[];while(b[j]){b[j]=0;ch.push(j);j++}b[j]=1;ch.push(j);c.push(ch.length)}return{b:b,cost:c,ch:ch,ones0:ones0,ones:b.reduce(function(a,x){return a+x},0)}}
+function un(v){return D.fmt(v)+(v==1?' unit':' units')}
+function draw(){var r=run(n),full=run(MAX),u=0,pale=[[0,0]],i,j,t=0,pts=[[0,0]],first=0,worst=0,big=0;
+ C.begin();C.text('Counter: '+(start+n)+' in binary',0,1,D.ink2,'left',12,0,-11);
+ for(i=0;i<B;i++){j=B-1-i;C.rect(i+.05,.04,i+.95,.96,r.ch.indexOf(j)>=0?'#f6e3d8':'#fff',r.ch.indexOf(j)>=0?D.orange:D.line,r.ch.indexOf(j)>=0?2.5:1);C.text(String(r.b[j]),i+.5,.5,D.ink,'center',20,0,1,r.b[j])}
+ P.begin();[0,2,4,6].forEach(function(v){P.line([.4,v],[32.6,v],D.grid,1);P.text(String(v),.4,v,D.ink2,'right',12,-5,0)});P.text('Cost of each step',.4,6,D.ink2,'left',12,0,-12);
+ r.cost.forEach(function(c,i){P.rect(i+.62,0,i+1.38,c,i==n-1?D.orange:D.blue);t+=c;big=Math.max(big,c);pts.push([i+1,t-c],[i+1,t]);var d=charge*(i+1)-t;if(d<-1e-9&&!first)first=i+1;worst=Math.min(worst,d)});
+ [1,8,16,24,32].forEach(function(v){P.text(String(v),v,0,D.ink2,'center',12,0,11)});P.line([.4,0],[32.6,0],D.line,1);
+ full.cost.forEach(function(c,i){pale.push([i+1,u]);u+=c;pale.push([i+1,u])});var top=charge>2?100:70;Q.o.y=[0,top];Q.begin();(charge>2?[0,25,50,75,100]:[0,20,40,60]).forEach(function(v){Q.line([0,v],[32.6,v],D.grid,1);Q.text(String(v),0,v,D.ink2,'right',12,-5,0)});[0,8,16,24,32].forEach(function(v){Q.text(String(v),v,0,D.ink2,'center',12,0,10)});Q.text('Totals so far',0,top,D.ink2,'left',12,0,-12);Q.text('step',32.6,0,D.ink2,'right',12,0,26);
+ Q.line([0,0],[32,32*charge],D.gray,2,[6,5]);Q.path(pale,'rgba(42,120,214,.3)',2);Q.path(pts,D.blue,3);Q.dot(n,t,D.blue,5);Q.dot(n,charge*n,D.ink,5,'s');
+ var store=charge*n-t;out={n:n,charge:charge,start:start,cost:r.cost,total:t,store:store,first:first,worst:worst,big:big,ones:r.ones,ones0:r.ones0,bits:r.b};
+ D.say('s',n?'After '+n+(n==1?' step':' steps')+' the real total is '+un(t)+', an average of '+D.fmt(t/n)+' per step. The dearest single step so far cost '+big+'.':'No step has been made, so nothing has been spent.');
+ D.say('w',n?'A charge of '+D.fmt(charge)+' per step has paid '+un(charge*n)+', '+(store>1e-9?'so '+D.fmt(store)+(store==1?' is':' are')+' left in the store.':store<-1e-9?'which is '+D.fmt(-store)+' too little.':'exactly the real total.'):'A charge of '+D.fmt(charge)+' per step will be paid at each step.');
+ D.say('q',!n?'':first?'The charge first fell short at step '+first+'. The largest shortfall so far is '+D.fmt(-worst)+'.':'The charge has covered the real total at every step so far.')}
+function go(x){n=Math.max(0,Math.min(MAX,Math.round(x)));S.set(n);draw()}P.drag({press:go});Q.drag({press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

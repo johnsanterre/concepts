@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Orders that cause more orders</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Orders that cause more orders</h1>
+<p>Two goods are needed to make each other. An order b from outside needs inputs Tb, those need inputs T(Tb), and so on. Each arrow is one round, laid tip to tail. The ring is the exact solution of x = Tx + b. Drag the square to change the order b. The matrix T has the rows (0.2g, 0.3g) and (0.4g, 0.1g).</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Arrows for the rounds of production, laid tip to tail, and a ring at the exact solution"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Good 1</th><th scope="col">Good 2</th></tr><tr><th scope="row">Sum of the terms</th><td id="s1"></td><td id="s2"></td></tr><tr><th scope="row">Exact x</th><td id="x1"></td><td id="x2"></td></tr></table><p id="e" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Add terms and see where the arrows lead. Then raise g until the arrows stop leading to the ring. At g = 3, is there still an exact solution? What does the series tell you about it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,g=1,b=[60,0],out,P=D.plot('cv',{x:[-100,150],y:[-100,150],ratio:.95,equal:true,pad:[40,12,12,38]});
+D.slider('ui',{id:'n',label:'Terms n',min:1,max:30,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'g',label:'Need g',min:0,max:3,step:.1,value:g,on:function(v){g=Math.round(10*v)/10;draw()}});
+var B=[0,1].map(function(i){return D.slider('ui',{id:'b'+i,label:'Order b'+(i+1),min:0,max:80,step:2,value:b[i],on:function(v){b[i]=v;draw()}})});
+function T(v){return[g*(.2*v[0]+.3*v[1]),g*(.4*v[0]+.1*v[1])]}
+function num(v){return Math.abs(v)>=1e5?v.toExponential(1).replace('e+',' x 10^'):D.fmt(v,2)}
+function arrow(a,c,col){var x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(c[0]),y1=P.Y(c[1]),l=Math.hypot(x1-x0,y1-y0);if(l<.7)return;P.line(a,c,col,3);if(l<9)return;var u=(x1-x0)/l,v=(y1-y0)/l,G=P.g;G.fillStyle=col;G.beginPath();G.moveTo(x1,y1);G.lineTo(x1-9*u+5*v,y1-9*v-5*u);G.lineTo(x1-9*u-5*v,y1-9*v+5*u);G.fill()}
+function draw(){var S=[[0,0]],t=b.slice(),i,h=g/2,sing=g===2,det=(1-.2*g)*(1-.1*g)-.12*g*g,x=sing?null:[((1-.1*g)*b[0]+.3*g*b[1])/det,(.4*g*b[0]+(1-.2*g)*b[1])/det],zero=!b[0]&&!b[1];
+ for(i=0;i<n;i++){S.push([S[i][0]+t[0],S[i][1]+t[1]]);t=T(t)}var e=S[n],gap=x?Math.max(Math.abs(x[0]-e[0]),Math.abs(x[1]-e[1])):null,bound=h<1?Math.pow(h,n)/(1-h)*Math.max(b[0],b[1]):null;
+ P.begin().axes([-100,-50,0,50,100,150],[-100,-50,0,50,100,150],'good 1','good 2');P.clip();P.line([-100,0],[150,0],D.line,1.5);P.line([0,-100],[0,150],D.line,1.5);
+ for(i=0;i<n;i++)if(Math.abs(S[i][0])<1e4&&Math.abs(S[i][1])<1e4)arrow(S[i],[Math.min(1e4,S[i+1][0]),Math.min(1e4,S[i+1][1])],i%2?D.purple:D.blue);
+ if(x){var G=P.g;G.strokeStyle=D.green;G.lineWidth=3;G.beginPath();G.arc(P.X(x[0]),P.Y(x[1]),10,0,7);G.stroke()}P.g.restore();P.dot(b[0],b[1],D.orange,7,'s','#fff');
+ D.$('s1').textContent=num(e[0]);D.$('s2').textContent=num(e[1]);D.$('x1').textContent=x?num(x[0]):zero?'any':'none';D.$('x2').textContent=x?num(x[1]):zero?'any':'none';
+ D.say('e','The norm of T, its largest row sum, is '+D.fmt(h,2)+'. '+(h<1?'The largest gap in one good is '+D.fmt(gap,3)+', and the bound promises at most '+D.fmt(bound,3)+'.':'The error bound needs a norm below 1, so it says nothing here.'));
+ D.say('s',zero?'Nothing is ordered, so every round is empty.':h<1?(g===0?'No inputs are needed, so the first term is already the exact answer.':'Later rounds fade out, and the sums approach the ring.'):sing?'The rounds never fade out. I - T has no inverse, and this order has no solution.':'The rounds grow, and the series diverges. Still, I - T has an inverse and the exact x exists.'+(x[0]<0||x[1]<0?' It has a negative entry, so no real economy could produce it.':''));
+ var off=function(p){return p[0]<-100||p[1]<-100||p[0]>150||p[1]>150};D.say('w',(off(e)?'The sum has left the picture. ':'')+(x&&off(x)?'The ring is outside the picture.':''));
+ out={n:n,g:g,b:b.slice(),sum:e,x:x,gap:gap,bound:bound,h:h}}
+P.drag({points:function(){return[b]},move:function(i,x,y){b=[x,y].map(function(v){return Math.max(0,Math.min(80,2*Math.round(v/2)))});B[0].set(b[0]);B[1].set(b[1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

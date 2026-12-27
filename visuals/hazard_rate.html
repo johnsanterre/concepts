@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A share of whom?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A share of whom?</h1>
+<p>A group of new machines is followed for three years. The upper picture always shows the whole group: gray has failed in an earlier year, orange fails during this year, and blue still runs at the end of it. The lower picture takes only the machines that were running when the year began and stretches them to full height. The orange part is then the hazard of that year. Drag a round handle in either picture.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three columns, one per year, each showing the whole group split into failed earlier, failing this year and still running"></canvas><canvas id="cw" aria-label="Three columns, one per year, each showing only the machines running at the start of the year, split into failing and still running"></canvas></div>
+<div><div id="ui"><p style="margin:0">Hazard</p></div><div class="say" aria-live="polite"><table><tr><th scope="col">Year</th><th scope="col">Running at start</th><th scope="col">Fail, share of all</th><th scope="col">Hazard</th></tr><tr><th scope="row">1</th><td id="r0"></td><td id="d0"></td><td id="h0"></td></tr><tr><th scope="row">2</th><td id="r1"></td><td id="d1"></td><td id="h1"></td></tr><tr><th scope="row">3</th><td id="r2"></td><td id="d2"></td><td id="h2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the hazard rise every year while the share of the whole group that fails gets smaller every year. Which of the two should the owner of a machine that has reached year 3 look at, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var h=[.1,.2,.5],yr=2,out,S,A=[],W=.36,o={x:[.45,3.55],y:[0,1],ratio:.5,pad:[44,8,42,24]},P=D.plot('cv',o),Q=D.plot('cw',o);
+[0,1,2].forEach(function(i){A.push(D.slider('ui',{id:'a'+i,label:'Year '+(i+1),min:0,max:1,step:.01,value:h[i],on:function(v){h[i]=v;pick(i)}}))});
+D.$('ui').insertAdjacentHTML('beforeend','<p style="margin:8px 0 6px">Year to describe</p>');var B=D.buttons('ui',['Year 1','Year 2','Year 3'],function(k){yr=k;draw()},{pick:2,label:'Year described below'});
+function pick(i){yr=i;B.set(i);draw()}
+function pc(v){var s=D.pct(v,1);return s=='0%'&&v>1e-12?'under 0.1%':s=='100%'&&v<1-1e-12?'over 99.9%':s}
+function trend(a){var u=1,d=1,c=1;for(var i=1;i<3;i++){var e=a[i]-a[i-1];if(e<=1e-9)u=0;if(e>=-1e-9)d=0;if(Math.abs(e)>1e-9)c=0}return c?'stays the same':u?'rises every year':d?'falls every year':'does not move in one direction'}
+function base(p,t){p.begin().axes([],[0,.5,1],'','',null,function(v){return D.pct(v)});p.text(t,.45,1,D.ink,'left',13,-38,-30,true);for(var i=0;i<3;i++)p.text('Year '+(i+1),i+1,0,i==yr?D.ink:D.ink2,'center',13,0,13,i==yr)}
+function draw(){S=[1];h.forEach(function(v,i){S.push(S[i]*(1-v))});var F=h.map(function(v,i){return S[i]*v}),live=S.map(function(v){return v>1e-12});
+ base(P,'All the machines');base(Q,'Only those running at the start of the year');
+ for(var i=0;i<3;i++){var x=i+1;P.rect(x-W,S[i],x+W,1,'#d9d7ce');P.rect(x-W,0,x+W,S[i+1],D.blue);P.rect(x-W,S[i+1],x+W,S[i],D.orange);P.rect(x-W,0,x+W,1,null,i==yr?D.ink:D.line,i==yr?2.5:1);if(live[i])P.dot(x,S[i+1],'#fff',6,'o',true);P.text(pc(F[i])+' fail',x,1,i==yr?D.ink:D.ink2,'center',13,0,-11,i==yr);
+  if(live[i]){Q.rect(x-W,0,x+W,1-h[i],D.blue);Q.rect(x-W,1-h[i],x+W,1,D.orange);}else Q.text('none left',x,.5,D.ink2,'center',13);
+  Q.rect(x-W,0,x+W,1,null,i==yr?D.ink:D.line,i==yr?2.5:1);if(live[i])Q.dot(x,1-h[i],'#fff',6,'o',true);Q.text(live[i]?pc(h[i])+' fail':'not defined',x,1,i==yr?D.ink:D.ink2,'center',13,0,-11,i==yr);
+  D.$('r'+i).textContent=pc(S[i]);D.$('d'+i).textContent=pc(F[i]);D.$('h'+i).textContent=live[i]?D.fmt(h[i]):'none'}
+ out={h:h.slice(),S:S,F:F,yr:yr,live:live};
+ D.say('s',!live[yr]?'No machine is running when year '+(yr+1)+' begins, so that year has no hazard.':'In year '+(yr+1)+', '+pc(F[yr])+' of all the machines fail. '+(S[yr]>1-1e-12?'Every machine was still running at the start, so the hazard is the same number.':'Only '+pc(S[yr])+' were still running, and '+pc(h[yr])+' of those fail. That second share is the hazard.'));
+ D.say('w',live[2]?'Over the three years the hazard '+trend(h)+'. The share of the whole group that fails '+trend(F)+'.':'All the machines have failed before year 3.')}
+function grab(p,low){return{points:function(){return[0,1,2].map(function(i){return S[i]>1e-12?[i+1,low?1-h[i]:S[i+1]]:[-99,-99]})},move:function(i,x,y){h[i]=Math.round(100*Math.max(0,Math.min(1,1-(low?y:y/S[i]))))/100;A[i].set(h[i]);pick(i)}}}
+P.drag(grab(P,0));Q.drag(grab(Q,1));
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

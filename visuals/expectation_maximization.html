@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Climbing with hidden lifetimes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Climbing with hidden lifetimes</h1>
+<p>Three lamps failed, at 1, 2 and 6 thousand hours. The others were still burning at 6 thousand hours, so their lifetimes are hidden. The solid curve is the log-likelihood of what was observed, for each mean life m, measured from its highest point. The dashed curve is what one round of EM maximizes instead: the E-step average, shifted up or down to meet the solid curve at the current m. Drag the round dot.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Log-likelihood against mean life, with a dashed curve below it that touches it at the current estimate and peaks at the next estimate"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Current estimate</th><td id="c"></td></tr><tr><th scope="row">Filled in for each survivor</th><td id="fi"></td></tr><tr><th scope="row">Estimate after one round</th><td id="n"></td></tr><tr><th scope="row">Highest point</th><td id="l"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Do several rounds with one lamp still burning, then with four. Why does the number of hidden lifetimes change the speed? Then start to the right of the highest point. Does a round ever go past it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=3,h=2,trail=[],out;
+var P=D.plot('cv',{x:[2,17],y:[-4.6,.5],ratio:.8,pad:[34,12,12,38]});
+var A=D.slider('ui',{id:'m',label:'Current m',min:3,max:16,step:.001,value:m,show:function(v){return D.fmt(v,2)},on:function(v){m=v;trail=[];draw()}});
+D.slider('ui',{id:'h',label:'Lamps still burning',min:0,max:4,step:1,value:h,on:function(v){h=v;trail=[];draw()}});
+D.buttons('ui',['One round','Back to m = 3'],function(k){if(k){m=3;trail=[]}else{trail.push(m);m=next()}A.set(m);draw()});
+function next(){return(9+h*(6+m))/(3+h)}
+function ll(v){return-3*Math.log(v)-(9+6*h)/v}
+function q(v){return-(3+h)*Math.log(v)-(9+h*(6+m))/v}
+function draw(){var L=3+2*h,top=ll(L),c=ll(m)-q(m),n=next(),up=ll(n)-ll(m);
+ P.begin().axes([2,4,6,8,10,12,14,16],[-4,-3,-2,-1,0],'mean life m, thousand hours');
+ P.clip();P.line([L,-4.6],[L,0],D.line,1.5);P.line([n,-4.6],[n,q(n)+c-top],D.orange,1.5,[2,4]);P.g.restore();
+ P.fn(function(v){return ll(v)-top},D.blue,3.5);P.fn(function(v){return q(v)+c-top},D.orange,2.5,[7,5]);
+ trail.forEach(function(t){P.dot(t,ll(t)-top,D.gray,4)});P.dot(n,q(n)+c-top,D.orange,8,'t');P.dot(m,ll(m)-top,D.blue,8,'o',true);
+ out={m:m,h:h,n:n,L:L,up:up,gapNext:ll(n)-(q(n)+c),trail:trail.slice()};
+ D.$('c').textContent=D.fmt(m,3);D.$('fi').textContent=h?'6 + '+D.fmt(m,3)+' = '+D.fmt(6+m,3):'nothing hidden';D.$('n').textContent=D.fmt(n,3);D.$('l').textContent=D.fmt(L,3);
+ var at=Math.abs(m-L)<5e-4;
+ D.say('s',at?'The two curves have their tops at the same place, so a round leaves the estimate where it is.':h==0?'Nothing is hidden, so the two curves are the same, and one round lands on the highest point.':'The dashed curve is never above the solid one. Moving to its top, the triangle, raises the log-likelihood by '+(up<5e-4?'less than 0.001':D.fmt(up,3))+'.');
+ D.say('w',h==0?'With no hidden lifetimes, the estimate is the plain average of the three.':'Each round multiplies the distance to the highest point by '+h+'/'+(3+h)+', the share of lamps with hidden lifetimes.')}
+function mv(x){m=Math.max(3,Math.min(16,Math.round(x*10)/10));trail=[];A.set(m);draw()}
+P.drag({points:function(){var L=3+2*h;return[[m,ll(m)-ll(L)]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

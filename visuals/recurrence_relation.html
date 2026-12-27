@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sort the pavings by their last piece</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Sort the pavings by their last piece</h1>
+<p>A path 2 units wide and n units long is paved with 1 &times; 2 and 2 &times; 2 slabs. The picture shows every paving, sorted by the piece at its right end. Take the last piece away and see what is left in each group.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="All pavings of a short path, in three groups according to their last piece, with one paving selected"></canvas></div>
+<div><div id="ui"></div><p id="tb" style="margin:0"></p><div class="say" aria-live="polite"><p id="s"></p><p id="q"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Take the last piece away. Which complete lists of shorter pavings do you see, and how many times? Then select a paving that ends in two slabs standing across. In which group is it, and why must it not be counted in another one as well?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var n=5,k=0,off=0,out,B,col=[D.blue,D.orange,D.green],pale=['#a9cbf1','#efbd9d','#a9d3b8'],memo=[[''],['A']];
+function all(m){if(!memo[m])memo[m]=all(m-1).map(function(w){return w+'A'}).concat(all(m-2).map(function(w){return w+'L'}),all(m-2).map(function(w){return w+'S'}));return memo[m]}
+function a(m){return m==1?1:m==2?3:a(m-1)+2*a(m-2)}function sub(m){return'a'+String.fromCharCode(8320+m)}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.95}),pos=[];
+D.slider('ui',{id:'n',label:'Length n',min:3,max:6,step:1,value:n,on:function(v){n=v;k=Math.min(k,a(n)-1);K.el.max=a(n);K.set(k+1);draw()}});
+var K=D.slider('ui',{id:'k',label:'Paving',min:1,max:21,step:1,value:1,on:function(v){k=v-1;draw()}});
+D.buttons('ui',['Show whole pavings','Take the last piece away'],function(j){off=j;draw()},{pick:0,label:'Last piece'});
+var head=['One slab across','Two slabs along','One 2 \u00d7 2 slab'];
+function draw(){var W=all(n),cols=3,G=[0,1,2].map(function(j){return W.filter(function(w){return'ALS'.indexOf(w[w.length-1])==j})}),g,rows=0,u,y,id=0;
+ P.begin();g=P.g;var gx=P.W<400?6:10;u=0;/* the number in a line that gives the largest drawings */for(var t=2;t<=9;t++){rows=0;G.forEach(function(q){rows+=Math.ceil(q.length/t)});var z=Math.min((P.W-16-gx*(t-1))/(t*n),(P.H-3*28-8-rows*9)/(rows*2),34);if(z>u){u=z;cols=t}}y=6;pos=[];
+ G.forEach(function(q,j){g.font='650 13px system-ui,-apple-system,sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle=col[j];var L=j?n-2:n-1;g.fillText(head[j]+' at the end: '+q.length+' = '+sub(L),8,y+11);y+=24;
+  q.forEach(function(w,i){var c=i%cols,X=8+c*(n*u+gx),Y=y+Math.floor(i/cols)*(2*u+9),x=X;pos.push([X,Y,n*u,2*u]);
+   if(id==k){g.strokeStyle=D.ink;g.lineWidth=2.5;g.strokeRect(X-3,Y-3,n*u+6,2*u+6)}
+   for(var p=0;p<w.length;p++){var last=p==w.length-1,ch=w[p],l=ch=='A'?1:2;g.fillStyle=last?(off?'#fff':pale[j]):'#eceae2';g.strokeStyle=last?(off?'#c3c2b7':col[j]):D.ink2;g.lineWidth=last&&!off?1.8:1;g.setLineDash(last&&off?[2,3]:[]);
+    if(ch=='L'){g.fillRect(x,Y,2*u,u);g.strokeRect(x+.5,Y+.5,2*u-1,u-1);g.fillRect(x,Y+u,2*u,u);g.strokeRect(x+.5,Y+u+.5,2*u-1,u-1)}else{g.fillRect(x,Y,l*u,2*u);g.strokeRect(x+.5,Y+.5,l*u-1,2*u-1)}x+=l*u}g.setLineDash([]);id++});
+  y+=Math.ceil(q.length/cols)*(2*u+9)+4});
+ var w=W=[].concat(G[0],G[1],G[2]),s=w[k],e=s[s.length-1],L=e=='A'?n-1:n-2;
+ D.say('tb','Counts so far: '+[1,2,3,4,5,6].slice(0,n).map(function(m){return sub(m)+' = '+a(m)}).join(', ')+'. The first two are starting values.');
+ D.say('s','There are '+W.length+' pavings of length '+n+', and '+G[0].length+' + '+G[1].length+' + '+G[2].length+' = '+W.length+'. This is '+sub(n)+' = '+sub(n-1)+' + 2 \u00b7 '+sub(n-2)+'.');
+ D.say('q',off?'Without its last piece, the first group is every paving of length '+(n-1)+', once each. The other two groups are each every paving of length '+(n-2)+', once each.':'Every paving has exactly one last piece, so it stands in exactly one group.');
+ D.say('w','The selected paving ends in '+(e=='A'?(s[s.length-2]=='A'?'two slabs across. Its last piece is a single slab across, so it is counted once, in the first group.':'one slab across. What comes before it is a paving of length '+L+'.'):(e=='L'?'two slabs along the path':'a 2 \u00d7 2 slab')+'. What comes before is a paving of length '+L+'.'));
+ out={n:n,k:k,off:off,G:G,sel:s}}
+P.drag({press:function(x,y){var X=P.X(x),Y=P.Y(y);pos.forEach(function(q,i){if(X>=q[0]-4&&X<=q[0]+q[2]+4&&Y>=q[1]-4&&Y<=q[1]+q[3]+4)k=i});K.set(k+1);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

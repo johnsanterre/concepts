@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which new arrow closes a circle?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which new arrow closes a circle?</h1>
+<p>Each arrow of a spreadsheet runs from a cell to a cell that uses it. The curved arrow is a new one that you are testing. Drag its two ends to other cells, or use the sliders. Blue squares are the cells that can be reached from its head. The small number is the round in which a cell can be computed, if every round computes all cells that are ready. A question mark means never. Tap the middle of a straight arrow, or its button, to turn it around.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six cells A to F joined by arrows, with one curved new arrow that can be moved"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find every new arrow into C that is allowed. What do its starting cells have in common? Then turn arrows around until the straight arrows alone go in a circle. Why does the loop B, C, E, D do no harm at the start?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDEF',pos=[[0,3.4],[0,.6],[2.1,3.4],[2.1,.6],[4.1,2],[6,2]],E0=[[0,2],[1,2],[1,3],[2,4],[3,4],[4,5]],flip=[0,0,0,0,0,0],u=5,v=1,out;
+var P=D.plot('cv',{x:[-1.1,6.6],y:[-1.3,5.1],ratio:.82,equal:true}),g=P.g;
+var U=D.slider('ui',{id:'u',label:'New from',min:0,max:5,step:1,value:u,show:function(k){return N[k]},on:function(k){u=k;draw()}});
+var V=D.slider('ui',{id:'v',label:'New to',min:0,max:5,step:1,value:v,show:function(k){return N[k]},on:function(k){v=k;draw()}});
+function cur(){return E0.map(function(e,i){return flip[i]?[e[1],e[0]]:e})}
+function name(e){return N[e[0]]+' \u2192 '+N[e[1]]}
+var B=D.buttons('ui',E0.map(name),function(i){flip[i]=1-flip[i];draw()},{label:'Turn an arrow around'});
+D.buttons('ui',['Start again'],function(){flip=[0,0,0,0,0,0];u=5;v=1;U.set(u);V.set(v);draw()});
+// shortest directed path from a to b, or null
+function route(E,a,b){var p={},q=[a],x;p[a]=-1;while(q.length){x=q.shift();if(x===b){var r=[x];while(p[x]>=0){x=p[x];r.unshift(x)}return r}E.forEach(function(e){if(e[0]===x&&!(e[1] in p)){p[e[1]]=x;q.push(e[1])}})}return null}
+function loop(E){var best=null;E.forEach(function(e){var r=route(E,e[1],e[0]);if(r&&(!best||r.length<best.length))best=r});return best}
+function rounds(E){var R=[0,0,0,0,0,0],t,i,ch=true;for(t=1;ch;t++){ch=false;var add=[];for(i=0;i<6;i++)if(!R[i]&&E.every(function(e){return e[1]!==i||R[e[0]]}))add.push(i);add.forEach(function(i){R[i]=t;ch=true})}return R}
+function head(x,y,a,col){g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x-12*Math.cos(a-.42),y-12*Math.sin(a-.42));g.lineTo(x-12*Math.cos(a+.42),y-12*Math.sin(a+.42));g.closePath();g.fill()}
+var r=17;
+function bend(){var a=pos[u],b=pos[v],X0=P.X(a[0]),Y0=P.Y(a[1]),X1=P.X(b[0]),Y1=P.Y(b[1]),dx=X1-X0,dy=Y1-Y0,l=Math.hypot(dx,dy)||1,mx=(X0+X1)/2,my=(Y0+Y1)/2,s=1,h=(Math.min(u,v)<2&&Math.max(u,v)===4?.85:.42)*l,c1,c2,cy=P.Y(2);
+ c1=[mx-dy/l*h,my+dx/l*h];c2=[mx+dy/l*h,my-dx/l*h];var pick=Math.abs(c1[1]-cy)>Math.abs(c2[1]-cy)+1?c1:Math.abs(c1[1]-cy)<Math.abs(c2[1]-cy)-1?c2:(Math.abs(c1[0]-P.X(3))>Math.abs(c2[0]-P.X(3))?c1:c2);return[X0,Y0,pick[0],pick[1],X1,Y1]}
+function handles(){if(u===v)return[pos[u],pos[v]];return[pos[u],pos[v]]}
+function draw(){var E=cur(),old=loop(E),dup=E.some(function(e){return e[0]===u&&e[1]===v}),all=dup?E:E.concat([[u,v]]),back=route(E,v,u),cyc=old||(back?back:null),R=rounds(all),on={},i,reach=N.split('').map(function(x,i){return!!route(E,v,i)});
+ if(cyc)cyc.forEach(function(x,i){on[x+'-'+cyc[(i+1)%cyc.length]]=1});
+ P.begin();E.forEach(function(e){var a=pos[e[0]],b=pos[e[1]],X0=P.X(a[0]),Y0=P.Y(a[1]),X1=P.X(b[0]),Y1=P.Y(b[1]),t=Math.atan2(Y1-Y0,X1-X0),c=on[e[0]+'-'+e[1]]?D.orange:D.gray,k=r+4;g.strokeStyle=c;g.lineWidth=c===D.orange?4.5:2;g.beginPath();g.moveTo(X0,Y0);g.lineTo(X1-(k+7)*Math.cos(t),Y1-(k+7)*Math.sin(t));g.stroke();head(X1-k*Math.cos(t),Y1-k*Math.sin(t),t,c)});
+ var nc=!old&&back?D.orange:D.ink;g.strokeStyle=nc;g.lineWidth=nc===D.orange?4.5:2.5;g.setLineDash([7,5]);
+ if(u===v){var x=P.X(pos[u][0]),y=P.Y(pos[u][1]),s=pos[u][1]<1?1:-1;g.beginPath();g.arc(x,y+s*(r+10),14,0,7);g.stroke();g.setLineDash([])}
+ else{var q=bend(),t=Math.atan2(q[5]-q[3],q[4]-q[2]),k=r+4;g.beginPath();g.moveTo(q[0],q[1]);g.quadraticCurveTo(q[2],q[3],q[4]-(k+7)*Math.cos(t),q[5]-(k+7)*Math.sin(t));g.stroke();g.setLineDash([]);head(q[4]-k*Math.cos(t),q[5]-k*Math.sin(t),t,nc)}
+ for(i=0;i<6;i++){P.dot(pos[i][0],pos[i][1],reach[i]?D.blue:'#fff',r,reach[i]?'s':'o',reach[i]?D.blue:D.ink2);P.text(N[i],pos[i][0],pos[i][1],reach[i]?'#fff':D.ink,'center',15,0,1,true);
+  P.text(R[i]?String(R[i]):'?',pos[i][0],pos[i][1],R[i]?D.ink2:D.orange,'center',13,i<2?-(r+11):0,i<2?0:(i===3||(i>3&&u!==v&&(u===i&&(v===1||v===3)||v===i&&(u===1||u===3)))?-1:1)*(r+12),true)}
+ E.forEach(function(e,i){B.el[i].textContent=name(e)});
+ var n=N[u],m=N[v],list=function(c){return c.concat([c[0]]).map(function(i){return N[i]}).join(', ')},wait=N.split('').filter(function(x,i){return!R[i]});
+ out={u:u,v:v,flip:flip.slice(),E:E,old:!!old,bad:!!back,cyc:cyc,R:R,reach:reach,dup:dup};
+ D.say('s',old?'The straight arrows already go in a circle: '+list(old)+'. This is not a directed acyclic graph, whatever the new arrow does.':u===v?'An arrow from '+n+' to itself is a circle of one arrow. No cell can use its own value.':back?'The new arrow '+n+' \u2192 '+m+' is refused. '+m+' already leads to '+n+', so the circle '+list(back)+' would close.':dup?'The arrow '+n+' \u2192 '+m+' is there already, so nothing changes and there is no circle.':'The new arrow '+n+' \u2192 '+m+' is allowed. '+m+' does not lead to '+n+', so no circle can close.');
+ D.say('w',wait.length?(wait.length===1?'Cell '+wait[0]+' can never be computed, because it waits for itself.':'Cells '+wait.join(', ')+' can never be computed, because each lies on a circle or comes after one.'):'All six cells can be computed, in '+Math.max.apply(0,R)+' rounds.')}
+function nearest(x,y){var b=0,d=1e9;pos.forEach(function(p,i){var e=Math.hypot(p[0]-x,p[1]-y);if(e<d){d=e;b=i}});return b}
+function grab(k,x,y){var i=nearest(x,y);if(k===0){u=i;U.set(i)}else{v=i;V.set(i)}draw()}
+P.drag({points:handles,move:grab,press:function(x,y){var b=-1,d=.75;E0.forEach(function(e,i){var m=Math.hypot((pos[e[0]][0]+pos[e[1]][0])/2-x,(pos[e[0]][1]+pos[e[1]][1])/2-y);if(m<d){d=m;b=i}});if(b>=0){flip[b]=1-flip[b];draw()}}});
+window.T={state:function(){return out},at:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How long is a set with no intervals?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How long is a set with no intervals?</h1>
+<p>Take the numbers from 0 to 1, and keep those with no 7 among their digits. After n digits, the kept numbers lie in the green intervals. The top bar shows where these intervals are. A paler green means that they are too narrow to see one by one. The lower bar has the same pieces, pushed together so that their lengths can be read. The other colors are the pieces thrown out, by the position of the first 7.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two bars from 0 to 1, one with the kept intervals in place and one with all pieces pushed together, and a falling curve of the kept total"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Kept intervals</th><td id="c"></td></tr><tr><th scope="row">Length of each</th><td id="l"></td></tr><tr><th scope="row">Kept total</th><td id="t"></td></tr><tr><th scope="row">Thrown out, first 7 at an odd position (blue)</th><td id="o"></td></tr><tr><th scope="row">Thrown out, first 7 at an even position (orange)</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise n and watch where the lower bar is heading. Which two lengths do the blue and orange parts approach, and why is their sum forced? Then raise the base, so that there are more different digits and still only the 7 is forbidden. Can a large base save some length for the kept set?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// base b, the digit 7 is forbidden
+var n=2,b=10,out,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.95,pad:[36,14,8,36]});
+D.slider('ui',{id:'n',label:'Digits n',min:0,max:60,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'b',label:'Base',min:8,max:40,step:1,value:b,on:function(v){b=v;draw()}});
+function sm(v){return v>=.001||v==0?D.fmt(v,4):'below 0.001'}
+// share of the pixel strip [u,v] that is kept after m digits, computed exactly digit by digit
+function kept(u,m){if(u<=0)return 0;if(u>=1)return Math.pow(1-1/b,m);if(!m)return u;var d=Math.min(b-1,Math.floor(u*b+1e-12)),r=u*b-d,full=d-(d>7?1:0);return(full*Math.pow(1-1/b,m-1)+(d==7?0:kept(Math.max(0,r),m-1)))/b}
+function draw(){P.begin();var q=1-1/b,T=Math.pow(q,n),odd=0,even=0,k,x,g=P.g,x0=P.X(0),w=P.X(1)-x0,i,N=Math.round(w),yt=P.Y(.93),yb=P.Y(.81),st=P.Y(.68),sb=P.Y(.56);
+ var F=[];for(i=0;i<=N;i++)F.push(kept(i/N,Math.min(n,8)));
+ for(i=0;i<N;i++){var a=Math.max(0,Math.min(1,(F[i+1]-F[i])*N));if(n>8)a*=Math.pow(q,n-8);g.fillStyle='rgb('+[47,125,79].map(function(c){return Math.round(255+(c-255)*a)}).join(',')+')';g.fillRect(x0+i,yt,1.3,yb-yt)}
+ g.strokeStyle=D.line;g.lineWidth=1;g.strokeRect(x0,yt,w,yb-yt);
+ x=1;for(k=1;k<=n;k++){var p=Math.pow(q,k-1)/b;if(k%2)odd+=p;else even+=p;P.rect(x-p,.56,x,.68,k%2?D.blue:D.orange,'#fff',p*w>4?1:.01);x-=p}
+ g.fillStyle=D.green;g.fillRect(x0,st,T*w,sb-st);g.strokeRect(x0,st,w,sb-st);
+ P.text('In place',0,.96,D.ink2,'left',12);P.text('Pushed together',0,.71,D.ink2,'left',12);
+ [0,.5,1].forEach(function(v){P.text(D.fmt(v),v,.785,D.ink2,'center',11);P.text(D.fmt(v),v,.535,D.ink2,'center',11)});
+ // lower chart: total against n
+ var cy=function(v){return v*.4},cx=function(m){return m/60};[0,.5,1].forEach(function(v){P.line([0,cy(v)],[1,cy(v)],D.grid,1);P.text(D.fmt(v),0,cy(v),D.ink2,'right',12,-6,0)});[0,20,40,60].forEach(function(m){P.text(String(m),cx(m),0,D.ink2,'center',12,0,11)});P.text('digits n',1,0,D.ink2,'right',12,0,26);P.text('Kept total',1,cy(1),D.ink2,'right',12,0,10);
+ for(k=0;k<=60;k++)P.dot(cx(k),cy(Math.pow(q,k)),k==n?D.green:D.gray,k==n?7:2,'o');
+ out={n:n,b:b,T:T,odd:odd,even:even,count:Math.pow(b-1,n),each:Math.pow(b,-n),top:F[N]-F[0]};
+ function pw(a,e){var v=Math.pow(a,e);return Math.abs(e)<=4&&v<1e7?D.fmt(v,0):a+'<sup>'+e+'</sup>'}
+ D.$('c').innerHTML=pw(b-1,n);D.$('l').innerHTML=n==0?'1':b+'<sup>-'+n+'</sup>';D.$('t').textContent=sm(T);D.$('o').textContent=D.fmt(odd,4);D.$('e').textContent=D.fmt(even,4);
+ D.say('s',n==0?'No digit has been looked at yet, so one interval of length 1 covers everything.':'The kept set fits inside intervals with total length '+sm(T)+'. Its length cannot be more than that.');
+ D.say('w','Each further digit multiplies the total by '+(b-1)+'/'+b+'. No positive number stays below all these totals, so the set has measure 0, although it has uncountably many members.')}
+window.T={state:function(){return out},kept:function(u,m){return kept(u,m)}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

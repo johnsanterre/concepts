@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which tonne goes where?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which tonne goes where?</h1>
+<p>Depots A and B hold 6 and 4 tonnes of flour. Bakeries 1 and 2 need 3 and 7. The thickness of a route shows how much it carries. Once you decide how much A sends to bakery 1, the other three amounts follow. Drag the point in the lower picture to change the plan, or drag a depot or a bakery along the road.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two depots above and two bakeries below on the same road scale, joined by routes as thick as the amount they carry"></canvas><canvas id="c2" aria-label="The total cost as a straight line against the amount sent from depot A to bakery 1, with a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table style="margin-bottom:8px"><tr><th>Tonnes at cost each</th><th scope="col">To 1</th><th scope="col">To 2</th></tr><tr><th scope="row">From A</th><td id="p0"></td><td id="p1"></td></tr><tr><th scope="row">From B</th><td id="p2"></td><td id="p3"></td></tr></table><p id="s"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the cheapest plan. Do the routes cross? Then place B at 1 and bakery 2 at 2, and switch between the three costs. Which plan wins each time, and when does the choice not matter at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// pos: depot A, depot B, bakery 1, bakery 2. t: tonnes from A to 1
+var pos=[0,3,1,4],t=1,kind=0,out,S=[],F=[function(d){return d},function(d){return d*d},Math.sqrt],P=D.plot('cv',{x:[0,8],y:[0,1],ratio:.56,pad:[24,24,58,66]}),Q=D.plot('c2',{x:[-.16,3.05],y:[0,40],ratio:.46,pad:[40,20,24,42]});
+var st=D.slider('ui',{id:'t',label:'A to 1',min:0,max:3,step:.25,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['Distance','Distance squared','Square root'],function(k){kind=k;draw()},{pick:0,label:'Cost of one tonne'});
+['Depot A','Depot B','Bakery 1','Bakery 2'].forEach(function(n,i){S.push(D.slider('ui',{id:'x'+i,label:n+' at',min:0,max:8,step:1,value:pos[i],on:function(v){pos[i]=v;draw()}}))});
+P.drag({points:function(){return pos.map(function(x,i){return[x,i<2?1:0]})},move:function(i,x){pos[i]=Math.round(x);S[i].set(pos[i]);draw()}});
+function setT(x){t=Math.max(0,Math.min(3,Math.round(x*4)/4));st.set(t);draw()}
+Q.drag({points:function(){return[[t,cost(t)]]},move:function(i,x){setT(x)},press:setT});
+function c(i,j){return F[kind](Math.abs(pos[i]-pos[2+j]))}
+function plan(t){return[t,6-t,3-t,1+t]}
+function cost(t){var p=plan(t);return p[0]*c(0,0)+p[1]*c(0,1)+p[2]*c(1,0)+p[3]*c(1,1)}
+function f(v){return D.fmt(v,2)}function tn(v){return f(v)+(v==1?' tonne':' tonnes')}
+function draw(){var p=plan(t),C=[c(0,0),c(0,1),c(1,0),c(1,1)],k=C[0]+C[3]-C[1]-C[2],e=1e-9,best=Math.abs(k)<e?null:k<0?3:0,now=cost(t),min=Math.min(cost(0),cost(3)),i,x,M=Math.max(cost(0),cost(3),1),step=Math.pow(10,Math.floor(Math.log10(M))),col=[D.blue,D.orange];
+ if(M/step<2.5)step/=2;if(M/step>5)step*=2;var top=Math.ceil(M*1.05/step)*step,ys=[];for(i=0;i<=top+e;i+=step)ys.push(i);
+ P.o.ratio=P.c.clientWidth<400?.74:.56;P.begin();for(x=0;x<=8;x++){P.line([x,0],[x,1],D.grid,1);P.text(''+x,x,0,D.ink2,'center',12,0,38)}P.line([0,1],[8,1],D.line,1.5).line([0,0],[8,0],D.line,1.5);P.text('place on the road',4,0,D.ink2,'center',12,0,55);
+ var g=P.g;g.globalAlpha=.55;p.forEach(function(v,i){if(v>0)P.line([pos[i>>1],1],[pos[2+i%2],0],col[i>>1],1.5+v*2)});g.globalAlpha=1;
+ [0,1].forEach(function(i){P.dot(pos[i],1,col[i],10,'s','#fff');P.text(i?'B: 4 t':'A: 6 t',pos[i],1,col[i],'center',13,0,i?-23:-42,true)});
+ [2,3].forEach(function(i){P.dot(pos[i],0,D.ink,10,'o','#fff');P.text(''+(i-1),pos[i],0,'#fff','center',12,pos[2]==pos[3]?(i-2.5)*9:0,.5,true)});
+ Q.o.y=[0,top];Q.begin().axes([0,1,2,3],ys,'tonnes from A to 1','');Q.text('total cost',-.16,top,D.ink2,'left',12,-32,-14);Q.line([0,cost(0)],[3,cost(3)],D.ink2,3);if(best!=null)Q.dot(best,min,'#fff',8,'o',D.green);Q.dot(t,now,D.ink,7);
+ p.forEach(function(v,i){D.$('p'+i).textContent=f(v)+' at '+f(C[i])});
+ D.say('s','This plan costs '+f(now)+'. '+(best==null?'Every plan costs the same here.':Math.abs(t-best)<e?'No plan is cheaper.':'The cheapest plan costs '+f(min)+'.'));
+ D.say('w',best==null?'Sending one more tonne from A to 1 and one more from B to 2, and one less on each of the other two routes, changes nothing.':'One more tonne from A to 1 also means one more from B to 2 and one less on each of the other two routes. Together that '+(k<0?'saves ':'costs ')+f(Math.abs(k))+', so the best plan sends '+(k<0?'as much as bakery 1 needs, 3 tonnes.':'nothing from A to 1.'));
+ var same=pos[0]==pos[1]||pos[2]==pos[3],ord=same?null:(pos[0]<pos[1])==(pos[2]<pos[3])?3:0,nm=['distance','squared distance','the square root of distance'][kind],keep=best==null||best==ord;
+ D.say('r',same?'Two depots or two bakeries stand at the same place, so it does not matter which tonne goes where.':'The plan that keeps the order sends the leftmost flour to the leftmost need, so no routes cross. '+(kind<2?'With '+nm+' as the cost, it is always '+(best==null?'among the cheapest.':'a cheapest plan.'):keep?'With '+nm+' it wins at these places, but not at all places.':'With '+nm+' it loses here, because a long trip and a short one together cost less than two trips of middle length.'));
+ out={pos:pos.slice(),t:t,kind:kind,now:now,min:min,best:best,k:k,ord:ord,keep:keep,p:p}}
+window.T={state:function(){return JSON.parse(JSON.stringify(out))},px:function(i){return[P.X(pos[i]),P.Y(i<2?1:0)]},x:function(v){return P.X(v)},q:function(v){return[Q.X(v),Q.Y(cost(v))]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

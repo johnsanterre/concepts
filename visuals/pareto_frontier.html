@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which flats can you cross off?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which flats can you cross off?</h1>
+<p>Each flat has a rent and a trip to work, and you want both small. A flat is crossed off if another one is at least as good in both and better in at least one. Blue circles survive and form the frontier. Gray squares are crossed off. Drag a flat, or tap one to choose it. The green corner holds everything that is at least as good as the chosen flat in both ways.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Flats as points, rent across and minutes of travel upward, with the frontier drawn as steps and a corner shaded below and left of the chosen flat"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Bring flat C onto the frontier in two different ways. Then give flat A the longest trip on the map. Does it leave the frontier? Add flat G, and find a place for it that crosses off as many flats as possible. Can it ever bring a gray flat back?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L='ABCDEFG',S0=[[700,50],[800,35],[850,40],[950,20],[950,30],[1200,15],[1050,40]],F=S0.map(function(p){return p.slice()}),n=6,c=2,out,P=D.plot('cv',{x:[600,1300],y:[0,65],ratio:.88,pad:[34,16,30,46]});
+var pick=D.slider('ui',{id:'c',label:'Flat',min:0,max:5,step:1,value:c,show:function(v){return L[v]},on:function(v){c=v;sync()}}),
+sr=D.slider('ui',{id:'x',label:'Its rent',min:650,max:1250,step:50,value:F[c][0],show:function(v){return''+v},on:function(v){F[c][0]=v;draw()}}),
+sm=D.slider('ui',{id:'y',label:'Its minutes',min:5,max:60,step:5,value:F[c][1],on:function(v){F[c][1]=v;draw()}});
+var B=D.buttons('ui',['Six flats','Add flat G'],function(k){n=6+k;pick.el.max=n-1;c=k?6:Math.min(c,5);sync()},{pick:0,label:'Number of flats'});
+D.buttons('ui',['Back to the start'],function(){F=S0.map(function(p){return p.slice()});n=6;c=2;pick.el.max=5;B.set(0);sync()});
+function sync(){pick.set(c);sr.set(F[c][0]);sm.set(F[c][1]);draw()}
+function cl(v,a,b){return Math.max(a,Math.min(b,v))}
+// choose the flat under the finger first, so that its panel follows
+P.drag({points:function(){return F.slice(0,n)},move:function(i,x,y){c=i;F[i]=[cl(Math.round(x/50)*50,650,1250),cl(Math.round(y/5)*5,5,60)];sync()},done:function(i){c=i;sync()}});
+function dom(a,b){return a[0]<=b[0]&&a[1]<=b[1]&&(a[0]<b[0]||a[1]<b[1])}
+function list(a){a=a.map(function(i){return L[i]});return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var g=P.begin().g,I=[],i,p=F[c];for(i=0;i<n;i++)I.push(i);
+ var ef=I.filter(function(i){return!I.some(function(j){return dom(F[j],F[i])})}),by=I.filter(function(j){return dom(F[j],p)}),over=I.filter(function(j){return dom(p,F[j])}),eq=I.filter(function(j){return j!=c&&F[j][0]==p[0]&&F[j][1]==p[1]});
+ // two passes agree: sort by rent, then minutes, and keep a flat when its trip is shorter than all before
+ var so=I.slice().sort(function(i,j){return F[i][0]-F[j][0]||F[i][1]-F[j][1]}),st=[];so.forEach(function(i){if(!st.length||F[i][1]<F[st[st.length-1]][1])st.push(i)});
+ P.axes([600,700,800,900,1000,1100,1200,1300],[0,10,20,30,40,50,60],'','',function(v){return P.W<400&&v%200?'':''+v});P.text('rent per month',950,0,D.ink2,'center',12,0,33);P.text('minutes to work',600,65,D.ink2,'left',12,-24,-15);
+ P.rect(600,0,p[0],p[1],'rgba(47,125,79,.13)');P.line([600,p[1]],p,D.green,1.5,[4,4]).line([p[0],0],p,D.green,1.5,[4,4]);
+ var w=[[F[st[0]][0],65]];st.forEach(function(i,k){if(k)w.push([F[i][0],F[st[k-1]][1]]);w.push(F[i])});w.push([1300,F[st[st.length-1]][1]]);P.path(w,D.blue,2);
+ var seen={};I.forEach(function(i){var k=F[i].join();(seen[k]=seen[k]||[]).push(i)});
+ for(var k in seen){var a=seen[k],q=F[a[0]],e=ef.indexOf(a[0])>=0,on=a.indexOf(c)>=0;P.dot(q[0],q[1],e?D.blue:'#77756c',e?12:11.5,e?'o':'s',on?D.ink:'#fff');P.text(a.map(function(i){return L[i]}).join(''),q[0],q[1],'#fff','center',a.length>2?8:a.length>1?10:13,0,.5,true)}
+ var me=ef.indexOf(c)>=0,nm='Flat '+L[c]+' (rent '+p[0]+', '+p[1]+' minutes)';
+ D.say('s',nm+(me?' is on the frontier. No other flat is at least as good in both ways and better in one.'+(over.length?' It crosses off '+list(over)+'.':' It crosses off no other flat.'):' is crossed off by '+list(by)+', whatever a minute is worth to you.')+(eq.length?' It has the same costs as '+list(eq)+', and equal flats do not cross each other off.':''));
+ D.say('w','The frontier is '+list(so.filter(function(i){return ef.indexOf(i)>=0}))+'.'+(st.length>1?' Along it, each shorter trip costs more rent.':' One pair of costs is best in both ways, so no trade is left.'));
+ var t='',z=-1;st.forEach(function(i,k){if(F[i].join()==p.join())z=k});
+ if(!me)t='';else if(I.every(function(j){return j==c||F[j][0]>p[0]}))t='It is cheaper than all others, so it stays on the frontier however long its trip is. Being on the frontier does not make a flat good.';
+ else if(I.every(function(j){return j==c||F[j][1]>p[1]}))t='It has the shortest trip of all, so it stays on the frontier however high its rent is. Being on the frontier does not make a flat good.';
+ if(me&&z<st.length-1){var u=F[st[z+1]],d=(u[0]-p[0])/(p[1]-u[1]);t+=(t?' ':'')+'Moving on to '+L[st[z+1]]+' costs '+D.fmt(d,1)+' in rent for each minute saved. Whether that is worth it is your judgment, not a matter of dominance.'}
+ D.say('r',t);out={F:F.slice(0,n),c:c,n:n,ef:ef,by:by,over:over,st:st}}
+window.T={state:function(){return JSON.parse(JSON.stringify(out))},at:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

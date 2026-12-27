@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Why is the box empty?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Why is the box empty?</h1>
+<p>A garage has a file of 100 cars, 60 new and 40 old, in invented numbers. The age is always recorded. A solid mark is a car whose repair cost was recorded, and a hollow mark is a cost that was lost. You set the rule that loses them. On the right are three averages: all cars, the recorded costs alone, and the recorded costs adjusted for age.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Repair costs of new and old cars, solid when recorded and hollow when lost, with three averages at the right"></canvas></div>
+<div><div id="bt"></div><div id="ui"></div><div id="nw" style="margin-top:8px"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Long run</th><th scope="col">This file</th></tr><tr><th scope="row">All cars</th><td id="t1"></td><td id="t2"></td></tr><tr><th scope="row">Recorded only</th><td id="c1"></td><td id="c2"></td></tr><tr><th scope="row">Adjusted for age</th><td id="a1"></td><td id="a2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the second rule, change how many old cars are lost. Which average goes wrong, and which one holds still? Then switch to the third rule. If you could see only the solid marks and the count of blanks for each age, how would you know?</p>
+<p>The adjusted average takes the recorded mean at each age and weights it by the true counts, 60 and 40. The last slider moves the losses toward costly bills. At 100%, the costliest car of its age is lost about twice as often as the slider for its age says, and the cheapest almost never. The picture shows the long-run averages.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var out,seed=1,i,cars=[],P=D.plot('cv',{x:[0,10],y:[0,800],ratio:.88,pad:[34,6,10,30]});
+for(i=0;i<60;i++)cars.push({old:0,u:-1+(2*i+1)/60,x:.45+2.5*((i*.618034)%1)});for(i=0;i<40;i++)cars.push({old:1,u:-1+(2*i+1)/40,x:3.65+2.3*((i*.618034)%1)});cars.forEach(function(c){c.y=c.old?500+250*c.u:200+120*c.u});
+D.buttons('bt',['Spilled coffee','Old bills get lost','Costly bills get lost'],function(k){var v=[[25,25,0],[10,50,0],[10,50,100]][k];N.set(v[0]);O.set(v[1]);T.set(v[2]);draw()});
+function pc(v){return v+'%'}
+var N=D.slider('ui',{id:'n',label:'New cars lost',min:0,max:50,step:5,value:10,show:pc,on:draw}),O=D.slider('ui',{id:'o',label:'Old cars lost',min:0,max:50,step:5,value:50,show:pc,on:draw}),T=D.slider('ui',{id:'t',label:'Costly ones first',min:0,max:100,step:10,value:0,show:pc,on:draw});
+D.buttons('nw',['Lose others by the same rule'],function(){seed++;draw()});
+function est(wt){var s=[0,0],n=[0,0];cars.forEach(function(c,i){s[c.old]+=wt[i]*c.y;n[c.old]+=wt[i]});return{cc:(s[0]+s[1])/(n[0]+n[1]),adj:.6*s[0]/n[0]+.4*s[1]/n[1]}}
+function draw(){var n=N.get()/100,o=O.get()/100,t=T.get()/100,r=D.rng(seed),p=cars.map(function(c){return(c.old?o:n)*(1+t*c.u)}),lost=p.map(function(q){return r()<q}),L=est(p.map(function(q){return 1-q})),F=est(lost.map(function(l){return l?0:1})),truth=cars.reduce(function(a,c){return a+c.y/100},0),kind=!n&&!o?'none':t?'MNAR':n===o?'MCAR':'MAR';
+out={kind:kind,truth:truth,L:L,F:F,lost:lost,p:p,cars:cars};
+P.begin().axes([],[0,200,400,600,800]);P.text('repair cost',0,800,D.ink2,'left',12,6,8);P.text('new cars',1.65,0,D.blue,'center',13,0,14,1).text('old cars',4.8,0,D.orange,'center',13,0,14,1);
+cars.forEach(function(c,i){var col=c.old?D.orange:D.blue,s=c.old?'s':'o',z=P.W<420?.75:1;lost[i]?P.dot(c.x,c.y,'#fff',3.6*z,s,col):P.dot(c.x,c.y,col,4.6*z,s)});
+P.rect(6.25,0,10,800,'#f7f6f1');P.line([6.25,truth],[10,truth],D.ink,1.5,[5,4]);
+[['all',truth,D.ink,'t'],['seen',L.cc,D.purple,'s'],['by age',L.adj,D.green,'o']].forEach(function(k,j){var x=[6.8,7.98,9.3][j];P.dot(x,k[1],k[2],7,k[3]);P.text(D.fmt(k[1],0),x,k[1],k[2],'center',13,0,k[1]<truth-.5?18:-18,1);P.text(k[0],x,0,k[2],'center',12,0,14,1)});
+[['t1',truth],['t2',truth],['c1',L.cc],['c2',F.cc],['a1',L.adj],['a2',F.adj]].forEach(function(k){D.$(k[0]).textContent=D.fmt(k[1],0)});
+D.say('s',{none:'Nothing is lost, so there is no mechanism to worry about.',MCAR:'Missing completely at random. Every car has the same chance of being lost, whatever its age or cost.',MAR:'Missing at random. The chance of being lost depends on age, which was recorded, and among cars of one age it has nothing to do with the cost.',MNAR:'Missing not at random. Even among cars of one age, a costly bill is lost more often than a cheap one.'}[kind]);
+function off(v){var d=Math.abs(v-truth);return d<1e-6?'right':(d<.5?'slightly':D.fmt(d,0))+' too '+(v>truth?'high':'low')}
+D.say('w',kind==='none'?'All three averages are the same.':'In the long run, the recorded costs alone are '+off(L.cc)+', and the adjusted average is '+off(L.adj)+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

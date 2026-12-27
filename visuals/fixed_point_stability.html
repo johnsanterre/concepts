@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Give the resting state a push</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Give the resting state a push</h1>
+<p>The blue curve is f in the rule x′ = f(x), and the square is a fixed point. The small arrows show which way x moves. The dashed orange line has the slope of f at the square. Drag the dot to push the state away. Below, the purple line is the true push over time, and the dashed orange line is the estimate made from the slope alone.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The graph of f with a fixed point, its slope line, arrows of motion and a movable state"></canvas><canvas id="c2" aria-label="The true push and its estimate from the slope, against time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>For the fish stock at 2, make the downward push slightly larger. Which other point decides what happens? Then compare the three rules with slope 0. Their estimates are the same. What tells them apart?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var TM=6,k=0,e=-.9,out;
+function fish(x){return x*(3-x)-2}
+// path(x0,t) is the exact solution; end(x0) is the time at which it stops, if it does
+function fp(x,t){if(x===1)return 1;var r=(x-2)/(x-1)*Math.exp(-t);return(2-r)/(1-r)}
+function fe(x){return x<1-1e-9?Math.log((x-2)/(x-1)/2):null}
+var R=[{n:'Fish, at 2',p:2,m:-1,f:fish,x:fp,end:fe,lo:-1.2,X:[0,3.3],tx:[0,1,2,3],Y:[-2.7,1.1]},{n:'Fish, at 1',p:1,m:1,f:fish,x:fp,end:fe,lo:-1,X:[0,3.3],tx:[0,1,2,3],Y:[-2.7,1.1]},
+{n:'−x³',p:0,m:0,f:function(x){return-x*x*x},x:function(x,t){return x/Math.sqrt(1+2*x*x*t)},end:function(){return null}},
+{n:'x³',p:0,m:0,f:function(x){return x*x*x},x:function(x,t){return x/Math.sqrt(1-2*x*x*t)},end:function(x){return x?1/(2*x*x):null}},
+{n:'x²',p:0,m:0,f:function(x){return x*x},x:function(x,t){return x/(1-x*t)},end:function(x){return x>0?1/x:null}}];
+var o={x:[0,3.3],y:[-2.7,1.1],ratio:.62,pad:[34,12,12,34]},P=D.plot('cv',o),Q=D.plot('c2',{x:[-.3,TM],y:[-2,1.6],ratio:.46,pad:[34,14,12,34]});
+D.buttons('ui',R.map(function(r){return r.n}),function(i){k=i;var q=R[k];A.el.min=q.lo||-1.2;e=Math.max(q.lo||-1.2,e);A.set(e);draw()},{pick:0,label:'Rule and fixed point'});
+var A=D.slider('ui',{id:'e',label:'Push',min:-1.2,max:1.2,step:.1,value:e,on:function(v){e=v;draw()}});
+function draw(){var q=R[k],x0=Math.round(10*(q.p+e))/10,end=q.end(x0),F=D.fmt,a=[],b=[],i,t,X=q.X||[-1.6,1.6],Y=q.Y||[-2.1,1.8],T=end==null?TM:Math.min(TM,end);o.x=X;o.y=Y;
+ for(i=0;i<=600;i++){t=T*i/600;var v=q.x(x0,t)-q.p;if(isFinite(v))a.push([t,Math.max(-9,Math.min(9,v))]);b.push([TM*i/600,Math.max(-9,Math.min(9,e*Math.exp(q.m*TM*i/600)))])}
+ var at3=end!=null&&end<=3?null:q.x(x0,3)-q.p,est=e*Math.exp(3*q.m);out={k:k,e:e,x0:x0,end:end,at3:at3,est:est,path:a};
+ P.begin().axes(q.tx||[-1,0,1],q.X?[-2,-1,0,1]:[-1,0,1],'x');P.line([X[0],0],[X[1],0],D.line,1.5);P.clip();P.line([X[0],q.m*(X[0]-q.p)],[X[1],q.m*(X[1]-q.p)],D.orange,2,[7,5]);P.g.restore();P.fn(q.f,D.blue,3);P.g.fillStyle='#fff';P.g.fillRect(P.X(X[0])+1,P.Y(Y[0])-19,P.X(X[1])-P.X(X[0])+4,20);P.line([X[0],Y[0]],[X[1],Y[0]],D.line,1);
+ for(i=0;i<12;i++){var x=X[0]+(X[1]-X[0])*(i+.5)/12,f=q.f(x),s=f>0?1:-1,h=P.X(x),y=P.Y(Y[0])-9,g=P.g;g.strokeStyle=D.ink2;g.lineWidth=2;g.beginPath();g.moveTo(h-3*s,y-5);g.lineTo(h+3*s,y);g.lineTo(h-3*s,y+5);g.stroke()}
+ P.dot(q.p,0,'#fff',8,'s',true);P.dot(x0,0,D.purple,7);
+ Q.begin().axes([0,2,4,6],[-2,-1,0,1],'time');Q.line([0,0],[TM,0],D.line,1.5);Q.clip();Q.path(b,D.orange,2,null,[7,5]);Q.path(a,D.purple,3);Q.g.restore();Q.dot(0,e,D.purple,6);if(k<2&&end!=null&&end>0&&end<TM)Q.dot(end,-q.p,D.purple,6,'x');
+ D.say('s',['The slope at 2 is −1. It is negative, so small pushes die out, and 2 is asymptotically stable.','The slope at 1 is 1. It is positive, so small pushes grow, and 1 is unstable.','The slope at 0 is 0, so the slope test says nothing. The arrows on both sides point in, so 0 is asymptotically stable.','The slope at 0 is 0, so the slope test says nothing. The arrows on both sides point away, so 0 is unstable.','The slope at 0 is 0, so the slope test says nothing. The arrows on both sides point right, so 0 attracts from the left only. It is half-stable, and that counts as unstable.'][k]);
+ var w,u,z=Math.abs(e)<1e-9;if(z){w='With no push the state stays where it is.';u='A stable point and an unstable one look the same until something moves them.'}
+ else{var fishEnd=k<2&&end!=null;w=(end!=null&&end<=3)?(fishEnd?(end<1e-9?'This start is already at zero fish.':'The start is '+F(x0)+'. The stock reaches zero fish at time '+F(end)+'.'):'The start is '+F(x0)+'. The state runs off to infinity at time '+F(end)+'.'):'The start is '+F(x0)+'. After 3 time units the push has gone from '+F(e)+' to '+F(at3,4)+'. The estimate from the slope is '+F(est,4)+'.';
+ if(k==0)u=x0<1?'This push is too large. The slope describes small pushes only, and this start lies below the unstable point 1.':x0==1?'This push lands exactly on the other fixed point, so the state stays there.':'The state returns to 2. Every start above 1 does.';
+ else if(k==1)u=x0>1?(x0==2?'This push lands exactly on the other fixed point, so the state stays there.':'The state leaves 1 and settles at 2.'):'The state leaves 1 and does not return.';
+ else if(k==2)u='The state returns to 0, but more slowly than any exponential decay.';else if(k==3||e>0)u='The state leaves 0 and does not return'+(end>3?'. It runs off to infinity at time '+F(end)+'.':'.');else u='From this side the state returns to 0. A push to the right would not.'}
+ D.say('w',w);D.say('u',u)}
+P.drag({points:function(){return[[R[k].p+e,0]]},move:function(i,x){e=Math.round(10*Math.max(R[k].lo||-1.2,Math.min(1.2,x-R[k].p)))/10;A.set(e);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

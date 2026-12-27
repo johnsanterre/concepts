@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What learning costs</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What learning costs</h1>
+<p>Three arms pay 1 point with chance 0.7, 0.5 and 0.4, and nothing otherwise. The player tries each arm m times in turn. After that, the player stays with the arm that paid most often in the tries, and breaks ties at random. The solid curve is the exact regret of this strategy after each round. The dashed line is the regret of choosing at random. Drag the dot to choose the time T.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Regret against rounds for a player who tries each arm and then commits, with a dashed line for random choice"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Arm</th><th scope="col">Gap</th><th scope="col">Average plays</th><th scope="col">Regret</th></tr><tr><th scope="row">0.7</th><td>0</td><td id="p0"></td><td id="r0"></td></tr><tr><th scope="row">0.5</th><td>0.2</td><td id="p1"></td><td id="r1"></td></tr><tr><th scope="row">0.4</th><td>0.3</td><td id="p2"></td><td id="r2"></td></tr><tr><th scope="row">Sum</th><td></td><td id="p3"></td><td id="r3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the m with the least regret at 100 rounds, and then at 1,000 rounds. Why does a longer time call for more tries, and why does the curve never become quite flat?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MU=[.7,.5,.4],GAP=[0,.2,.3],m=3,T=100,MX=60,C=[],out;
+var P=D.plot('cv',{x:[0,1020],y:[0,180],ratio:.8,pad:[38,14,12,38]});
+D.slider('ui',{id:'m',label:'Tries per arm, m',min:1,max:MX,step:1,value:m,on:function(v){m=v;draw()}});
+var A=D.slider('ui',{id:'T',label:'Rounds T',min:100,max:1000,step:10,value:T,show:function(v){return D.fmt(v,0)},on:function(v){T=v;draw()}});
+function pmf(n,p){var a=[Math.pow(1-p,n)],k;for(k=0;k<n;k++)a.push(a[k]*(n-k)/(k+1)*p/(1-p));return a}
+// chance that each arm is kept: it has the most successes, ties shared equally
+function keep(n){var q=MU.map(function(p){return pmf(n,p)}),r=[0,0,0],i,j,k;for(i=0;i<=n;i++)for(j=0;j<=n;j++)for(k=0;k<=n;k++){var t=Math.max(i,j,k),w=q[0][i]*q[1][j]*q[2][k],c=(i==t)+(j==t)+(k==t);if(i==t)r[0]+=w/c;if(j==t)r[1]+=w/c;if(k==t)r[2]+=w/c}return r}
+for(var z=1;z<=MX;z++)C[z]=keep(z);
+function plays(n,t){return MU.map(function(_,a){return t<=3*n?Math.floor((t+2-a)/3):n+(t-3*n)*C[n][a]})}
+function reg(n,t){return plays(n,t).reduce(function(s,v,a){return s+v*GAP[a]},0)}
+function draw(){var i,pts=[],N=plays(m,T),r=reg(m,T),best=1,slope=C[m][1]*.2+C[m][2]*.3,rn=T/6;for(i=2;i<=MX;i++)if(reg(i,T)<reg(best,T)-1e-12)best=i;
+ for(i=0;i<=3*m;i++)pts.push([i,reg(m,i)]);pts.push([1000,reg(m,1000)]);
+ P.begin().axes([0,200,400,600,800,1000],[0,40,80,120,160],'rounds','regret, in points');
+ P.line([T,0],[T,r],D.line,1.5);P.line([0,0],[1000,1000/6],D.gray,2.5,[7,5]);P.path(pts,D.blue,3.5);P.dot(3*m,reg(m,3*m),D.blue,5,'s');P.dot(T,r,D.orange,8,'o',true);
+ out={m:m,T:T,N:N,r:r,best:best,rbest:reg(best,T),keep:C[m].slice(),slope:slope,rn:rn};
+ N.concat([T]).forEach(function(v,a){D.$('p'+a).textContent=D.fmt(v,1);D.$('r'+a).textContent=D.fmt(a<3?v*GAP[a]:r,3)});
+ D.say('s',T<=3*m?'All '+D.fmt(T,0)+' rounds so far went to trying the arms in turn, which loses 0.5 points in every three rounds, as random choice does on average.':'The tries cost '+D.fmt(m*.5,1)+' points. After them the player still loses '+D.fmt(slope,4)+' points per round on average, because the best arm is kept with probability '+D.fmt(C[m][0],3)+', not 1.');
+ D.say('w','At '+D.fmt(T,0)+' rounds, random choice has lost '+D.fmt(rn,1)+'. '+(m==best?'No other m on the slider has less regret than this one.':(best>m?'More':'Fewer')+' tries per arm would give less regret at this time.'))}
+function mv(x){T=Math.max(100,Math.min(1000,Math.round(x/10)*10));A.set(T);draw()}
+P.drag({points:function(){return[[T,out.r]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

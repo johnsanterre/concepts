@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When the start does not decide the future</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When the start does not decide the future</h1>
+<p>The short gray lines show the slope that the rule asks for at each place. Every curve drawn here obeys the rule exactly. The round marker is the start, at t = 0. Drag it up and down. With the first rule, also drag the square, where the thick curve leaves the height 0.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A field of slopes with a thick solution curve through a movable start and thin curves for other solutions with the same start"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Slope at the start</th><td id="f0"></td></tr><tr><th scope="row">Change of slope per unit of y there</th><td id="fy"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="why"></p></div></div></div>
+<p class="try"><b>Try this</b>With the first rule, start above 0, then below 0. Which part of the curve does the start fix, and which part does it leave open? With the second rule, can you make a solution that lasts for all later times?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=2.5,B=3,y0=0,w=1,rule=0,out,P=D.plot('cv',{x:[-A,A],y:[-B,B],ratio:.88,pad:[30,10,10,38]});
+D.buttons('ui',["y' = 3y^(2/3)","y' = y²"],function(k){rule=k;Wt.el.disabled=k==1;draw()},{pick:0,label:'Rule'});
+var S=D.slider('ui',{id:'y0',label:'Start y(0)',min:-2,max:2,step:.1,value:y0,on:function(v){y0=v;draw()}});
+var Wt=D.slider('ui',{id:'w',label:'Wait at 0',min:0,max:3,step:.1,value:w,on:function(v){w=v;draw()}});
+function f(y){return rule?y*y:3*Math.pow(Math.abs(y),2/3)}
+// all solutions through (0, y0): touch height 0 at time hit, stay for a wait, then leave (forward in time from below, backward in time from above)
+function hit(){return -Math.cbrt(y0)}
+function sol(t,wait){if(rule)return y0/(1-y0*t);var h=hit();if(y0>0)return t>=h?Math.pow(t-h,3):t>=h-wait?0:Math.pow(t-h+wait,3);return t<=h?Math.pow(t-h,3):t<=h+wait?0:Math.pow(t-h-wait,3)}
+function curve(wait,col,wd,dash){var a=[],lo=-A,hi=A,i,t,y,e=1e-6;if(rule&&y0>0)hi=Math.min(A,1/y0-e);if(rule&&y0<0)lo=Math.max(-A,1/y0+e);for(i=0;i<=600;i++){t=lo+(hi-lo)*i/600;y=sol(t,wait);if(Math.abs(y)<=B*1.6)a.push([t,y])}P.path(a,col,wd,null,dash)}
+function sq(){var h=hit();return y0>0?h-w:h+w}
+function draw(){P.begin().axes([-2,-1,0,1,2],[-3,-2,-1,0,1,2,3],'t');P.text('y',-A,B,D.ink2,'left',12,6,8);P.clip();var t,y,m,q,d;
+ for(t=-2.25;t<A;t+=.5)for(y=-2.75;y<B;y+=.5){m=Math.atan2(f(y)*P.sy,P.sx);q=6;P.g.strokeStyle='#c9c7bd';P.g.lineWidth=1.5;P.g.beginPath();P.g.moveTo(P.X(t)-q*Math.cos(m),P.Y(y)+q*Math.sin(m));P.g.lineTo(P.X(t)+q*Math.cos(m),P.Y(y)-q*Math.sin(m));P.g.stroke()}
+ P.line([0,-B],[0,B],D.line,1);
+ if(rule){if(y0)P.line([1/y0,-B],[1/y0,B],D.orange,1.5,[5,5]);curve(0,D.blue,4)}else{for(d=0;d<=3.5;d+=.5)curve(d,D.orange,1.4);curve(99,D.orange,1.4);curve(w,D.blue,4)}
+ P.g.restore();if(!rule&&Math.abs(sq())<=A)P.dot(sq(),0,D.blue,7,'s','#fff');P.dot(0,y0,D.ink,7,'o','#fff');
+ var fy=rule?2*Math.abs(y0):y0?2/Math.cbrt(Math.abs(y0)):Infinity,h=hit(),L=Math.abs(h+(y0>0?-w:w)),n=D.fmt;
+ out={y0:y0,w:w,rule:rule,f:f(y0),fy:fy,hit:rule?null:h,leave:rule?null:sq(),blow:rule&&y0?1/y0:null,at:[-2,-1,.5,1,2].map(function(t){return rule&&y0*t>=1?null:sol(t,w)})};
+ D.$('f0').textContent=n(f(y0));D.$('fy').textContent=isFinite(fy)?n(fy):'no limit';
+ if(rule){D.say('s','The start fixes the whole curve. The slope changes gradually with y near every start, so no second solution passes through this point.');
+  D.say("why",y0>0?'The solution does not last. It grows without limit as t approaches '+n(1/y0)+(1/y0>A?', beyond the right edge.':', the dashed line.'):y0<0?'It lasts for all later times. Going back, it falls without limit as t approaches '+n(1/y0)+(1/y0<-A?', beyond the left edge.':', the dashed line.'):'This solution stays at 0 for all time.')}
+ else if(y0>0){D.say('s','The start fixes the whole future. It does not fix the past: every curve here passes through the start, and they split before t = '+n(h)+'.');
+  D.say("why",'Going back in time, the thick curve is at 0 from t = '+n(h)+(w?' to t = '+n(h-w)+', and it is below 0 before that.':' for one instant only, and it is below 0 before that.'))}
+ else{D.say('s',y0?'The start fixes the curve only until it reaches 0 at t = '+n(h)+'. After that, every curve here is a solution.':'The start does not fix the future. Every curve here is at 0 when t = 0 and obeys the rule.');
+  D.say("why",(w?'The thick curve waits at 0 until t = '+n(h+w)+' and then leaves.':'The thick curve leaves 0 at once.')+' The curve that never leaves is a solution too.')}}
+P.drag({points:function(){return rule?[[0,y0]]:[[0,y0],[sq(),0]]},move:function(i,x,y){if(i){var h=hit();w=Math.round(10*Math.max(0,Math.min(3,y0>0?h-x:x-h)))/10;Wt.set(w)}else{y0=Math.round(10*Math.max(-2,Math.min(2,y)))/10||0;S.set(y0)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

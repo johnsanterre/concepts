@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Combine first or map first?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Combine first or map first?</h1>
+<p>Each clock is a group under addition. The map f sends x on the first clock to kx + c on the second. On the first clock, jump by x and then by y to land on x + y. On the second, jump by f(x) and then by f(y). The shaded number is where you land. The black square marks f(x + y). A homomorphism always lands on the square. Press a number on the first clock to choose x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two clocks. The first shows the jumps x and y, the second shows the jumps f of x and f of y and a square at f of x plus y"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Go from 6 hours to 15 hours and find every k and c for which no pair fails. Before that, look for a map that sends 0 to 0 and still fails for some pairs. Where on the first clock does it go wrong?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=12,n=12,k=8,c=0,x=5,y=8,out;
+var P=D.plot('cv',{x:[0,20],y:[0,12],ratio:.62});
+D.buttons('ui',['12 hours to 12','6 hours to 15'],function(i){m=i?6:12;n=i?15:12;k=Math.min(k,n-1);c=Math.min(c,n-1);x=Math.min(x,m-1);y=Math.min(y,m-1);K.el.max=C.el.max=n-1;X.el.max=Y.el.max=m-1;K.set(k);C.set(c);X.set(x);Y.set(y);draw()},{pick:0,label:'Clocks'});
+var K=D.slider('ui',{id:'k',label:'Factor k',min:0,max:11,step:1,value:k,on:function(v){k=v;draw()}}),C=D.slider('ui',{id:'c',label:'Shift c',min:0,max:11,step:1,value:c,on:function(v){c=v;draw()}}),X=D.slider('ui',{id:'x',label:'First x',min:0,max:11,step:1,value:x,on:function(v){x=v;draw()}}),Y=D.slider('ui',{id:'y',label:'Second y',min:0,max:11,step:1,value:y,on:function(v){y=v;draw()}});
+function f(v){return(k*v+c)%n}
+function list(v){return'{'+v.join(', ')+'}'}
+function at(cx,q,v,r){var a=2*Math.PI*v/q;return[cx+r*Math.sin(a),5.4+r*Math.cos(a)]}
+function jump(cx,q,from,d,r,col,dash){var p=[],i,N=60,e;if(!d){return}for(i=0;i<=N;i++)p.push(at(cx,q,from+(d-.12*q/12)*i/N,r));P.path(p,col,3.5,null,dash);e=at(cx,q,from+d,r);var b=p[N],a=Math.atan2(P.Y(e[1])-P.Y(b[1]),P.X(e[0])-P.X(b[0])),g=P.g,s=8,ex=P.X(e[0]),ey=P.Y(e[1]);g.fillStyle=col;g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-s*Math.cos(a-.5),ey-s*Math.sin(a-.5));g.lineTo(ex-s*Math.cos(a+.5),ey-s*Math.sin(a+.5));g.fill()}
+function clock(cx,q,u,v,land,sq,title){var i,p,R=4.1,fs=P.W<340?11:13,rr=P.W<340?8.5:12;P.path(Array.apply(null,Array(73)).map(function(_,i){return at(cx,72,i,R)}),D.line,1);
+ jump(cx,q,0,u,3.05,D.blue);jump(cx,q,u,v,2.25,D.orange,[6,4]);
+ for(i=0;i<q;i++){p=at(cx,q,i,R);P.dot(p[0],p[1],i===land?'#f6cfae':'#fff',rr,'o');if(i===sq)P.rect(p[0]-(rr+2)/P.sx,p[1]-(rr+2)/P.sy,p[0]+(rr+2)/P.sx,p[1]+(rr+2)/P.sy,null,D.ink,2.5);P.text(String(i),p[0],p[1],D.ink,'center',fs,0,0,i===land||i===sq)}
+ P.text(title,cx,11.2,D.ink2,'center',fs)}
+function draw(){P.begin();var z=(x+y)%m,a=f(x),b=f(y),l=(a+b)%n,q=f(z),bad=0,wit,i,j,ker=[],im=[];
+ for(i=0;i<m;i++){if(f(i)===0)ker.push(i);if(im.indexOf(f(i))<0)im.push(f(i));for(j=0;j<m;j++)if(f((i+j)%m)!==(f(i)+f(j))%n){bad++;if(!wit)wit=[i,j]}}im.sort(function(u,v){return u-v});
+ clock(4.9,m,x,y,z,-1,'jump x, then y');clock(15.1,n,a,b,l,q,'jump f(x), then f(y)');
+ out={m:m,n:n,k:k,c:c,x:x,y:y,z:z,a:a,b:b,land:l,sq:q,bad:bad,ker:ker,im:im};
+ D.say('s','Combining first gives x + y = '+z+' and then f('+z+') = '+q+'. Mapping first gives '+a+' + '+b+' = '+l+'. '+(q===l?'The two routes agree for this pair.':'The two routes disagree for this pair.'));
+ D.say('w',bad?'This f is not a homomorphism. It fails for '+bad+' of the '+m*m+' pairs, for example x = '+wit[0]+' and y = '+wit[1]+'.':'This f is a homomorphism. All '+m*m+' pairs agree.');
+ D.say('t',c?'It sends 0 to '+c+', and a homomorphism must send 0 to 0.':bad?'It sends 0 to 0, but that is not enough. Going once around the first clock adds '+k+' times '+m+', which is '+(k*m%n)+' on the second clock and not 0.':'Kernel '+list(ker)+', image '+list(im)+', and '+ker.length+' times '+im.length+' is '+m+'.')}
+P.drag({press:function(u,v){var b=1.3,h=-1,i,p;for(i=0;i<m;i++){p=at(4.9,m,i,4.1);var d=Math.hypot(u-p[0],v-p[1]);if(d<b){b=d;h=i}}if(h>=0){x=h;X.set(x);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

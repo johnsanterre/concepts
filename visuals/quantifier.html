@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far must you look?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far must you look?</h1>
+<p>An office has some desks, and each is locked or unlocked. Press a desk to change it. Each sentence below is checked from left to right, and the check stops as soon as the answer is certain.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row of locked and unlocked desks, and below it four sentences with the desks that had to be looked at before each answer was certain"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="q"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Make &ldquo;every desk is locked&rdquo; and &ldquo;every desk is unlocked&rdquo; false together. Which sentence always has the opposite answer to the first one? Then remove all the desks and explain the four answers.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var n=6,L=[1,1,1,0,1,1,1,1],out,bt=[];
+var C=[{t:'Every desk is locked',f:'\u2200',w:1},{t:'Some desk is unlocked',f:'\u2203',w:0},{t:'Every desk is unlocked',f:'\u2200',w:0},{t:'Some desk is locked',f:'\u2203',w:1}];
+var P=D.plot('cv',{x:[0,8],y:[0,1],ratio:.98,pad:[8,8,0,0]});
+D.slider('ui',{id:'n',label:'Desks',min:0,max:8,step:1,value:n,on:function(v){n=v;draw()}});
+var box=document.createElement('div');box.className='row';box.setAttribute('role','group');box.setAttribute('aria-label','Desks, dark when locked');D.$('ui').appendChild(box);
+L.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.textContent=i+1;b.setAttribute('aria-label','Desk '+(i+1)+' locked');b.id='d'+i;b.style.minWidth='42px';b.onclick=function(){L[i]=1-L[i];draw()};box.appendChild(b);bt.push(b)});
+D.buttons('ui',['Lock all','Unlock all'],function(k){L=L.map(function(){return 1-k});draw()});
+// the check as a loop: "every" stops at the first failure, "some" stops at the first success
+function run(c){for(var i=0;i<n;i++){var hit=L[i]==c.w;if(c.f=='\u2200'&&!hit)return{r:false,at:i,seen:i+1};if(c.f=='\u2203'&&hit)return{r:true,at:i,seen:i+1}}return{r:c.f=='\u2200',at:-1,seen:n}}
+function draw(){var g,R=C.map(run),i;P.begin();g=P.g;var w=P.sx,big=Math.min(17,w*.36),H0=P.H*.17,h=(P.H-H0-6)/4;
+ function tx(s,x,y,al,b,c,z){g.font=(b?'650 ':'')+(z||13)+'px system-ui,-apple-system,sans-serif';g.textAlign=al;g.textBaseline='middle';g.fillStyle=c||D.ink2;g.fillText(s,x,y)}
+ for(i=0;i<n;i++){var x=P.X(i+.5),y=H0*.46;g.lineWidth=2.5;g.strokeStyle=L[i]?D.ink:D.gray;g.beginPath();var bw=big*.62;/* a padlock: the shackle is closed or swung open */if(L[i]){g.arc(x,y-bw*.35,bw*.6,Math.PI,0);g.lineTo(x+bw*.6,y);g.moveTo(x-bw*.6,y-bw*.35);g.lineTo(x-bw*.6,y)}else{g.arc(x+bw*1.2,y-bw*.35,bw*.6,Math.PI,0);g.moveTo(x+bw*.6,y-bw*.35);g.lineTo(x+bw*.6,y)}g.stroke();if(L[i]){g.fillStyle=D.ink;g.fillRect(x-bw,y,2*bw,bw*1.5)}else{g.fillStyle='#fff';g.fillRect(x-bw,y,2*bw,bw*1.5);g.strokeRect(x-bw,y,2*bw,bw*1.5)}}
+ if(!n)tx('There are no desks.',P.W/2,H0*.5,'center',0,D.ink,14);
+ C.forEach(function(c,j){var y0=H0+j*h,r=R[j];g.fillStyle=Math.floor(j/2)%2?'#f6f5f1':'#eef4fb';g.fillRect(3,y0+2,P.W-6,h-3);tx(c.f+'  '+c.t,12,y0+18,'left',1,D.ink,13.5);tx(r.r?'true':'false',P.W-12,y0+18,'right',1,r.r?D.green:'#b3261e',13.5);
+  for(i=0;i<n;i++){var x=P.X(i+.5),y=y0+18+(h-18)*.5;if(i>=r.seen){g.strokeStyle='#c9c7bc';g.lineWidth=1.5;g.beginPath();g.moveTo(x-5,y);g.lineTo(x+5,y);g.stroke();continue}
+   var hit=L[i]==c.w;if(i==r.at){g.strokeStyle=D.ink;g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,7);g.stroke()}
+   g.lineWidth=3;g.strokeStyle=hit?D.green:'#b3261e';g.beginPath();if(hit){g.moveTo(x-6,y);g.lineTo(x-1.5,y+5);g.lineTo(x+6.5,y-5)}else{g.moveTo(x-5,y-5);g.lineTo(x+5,y+5);g.moveTo(x+5,y-5);g.lineTo(x-5,y+5)}g.stroke()}
+  if(!n)tx('nothing to look at',P.X(4),y0+18+(h-18)*.5,'center')});
+ bt.forEach(function(b,i){b.style.display=i<n?'':'none';b.setAttribute('aria-pressed',String(!!L[i]))});
+ var a=R[0],k=0;for(i=0;i<n;i++)k+=L[i];
+ D.say('s',!n?'No desk can break an \u201cevery\u201d sentence, so both are true. No desk can serve as an example, so both \u201csome\u201d sentences are false.':a.r?'All '+n+' desks had to be looked at before \u201cevery desk is locked\u201d could be called true.':'Desk '+(a.at+1)+' is unlocked. That one desk makes \u201cevery desk is locked\u201d false and \u201csome desk is unlocked\u201d true.');
+ D.say('q','\u201cEvery desk is locked\u201d and \u201csome desk is unlocked\u201d always have opposite answers, so each is the negation of the other. The gray pair works in the same way.');
+ D.say('v',R[0].r==R[2].r?'The two \u201cevery\u201d sentences are both '+R[0].r+' now, so neither can be the negation of the other.':'The two \u201cevery\u201d sentences differ now, because all the desks are alike. That does not hold in general.');
+ out={n:n,L:L.slice(0,n),R:R}}
+P.drag({press:function(x,y){var i=Math.floor(x);if(y>.8&&i>=0&&i<n){L[i]=1-L[i];draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

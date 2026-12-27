@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Up one way, down the other</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Up one way, down the other</h1>
+<p>The map shows u over the plane, orange for high and blue for low. Two short walks cross at right angles at the black point. The lower picture shows how far u rises above or falls below its tangent line along each walk, so only the bending is left. Drag the point, and turn the cross with the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map of the function with a movable point and two perpendicular short walks through it"></canvas><canvas id="cw" aria-label="The height of the function above its tangent line along the two walks"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Bending</th></tr><tr><th scope="row">Solid blue walk</th><td id="ba"></td></tr><tr><th scope="row">Dashed orange walk</th><td id="bb"></td></tr><tr><th scope="row">Sum, the Laplacian</th><td id="n"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With x² &minus; y², turn the cross until neither walk bends. Is the function flat there? Then compare the sum for each of the four functions as you move the point. Which one is not harmonic?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[{n:'x² \u2212 y²',u:function(x,y){return x*x-y*y},g:function(x,y){return[2*x,-2*y]},h:function(){return[2,0,-2]}},
+{n:'x³ \u2212 3xy²',u:function(x,y){return x*x*x-3*x*y*y},g:function(x,y){return[3*x*x-3*y*y,-6*x*y]},h:function(x,y){return[6*x,-6*y,-6*x]}},
+{n:'ln r',u:function(x,y){return Math.log(x*x+y*y)/2},g:function(x,y){var q=x*x+y*y;return[x/q,y/q]},h:function(x,y){var q=Math.pow(x*x+y*y,2);return[(y*y-x*x)/q,-2*x*y/q,(x*x-y*y)/q]}},
+{n:'x² + y²',u:function(x,y){return x*x+y*y},g:function(x,y){return[2*x,2*y]},h:function(){return[2,0,2]}}];
+var k=0,p=[2,1],a=0,out,R=.6,map=null,mk='';
+var P=D.plot('cv',{x:[-3,3],y:[-2.4,2.4],ratio:.8,equal:true,pad:[28,10,10,36]}),Q=D.plot('cw',{x:[-R,R],y:[-1,1],ratio:.46,pad:[38,14,10,38]});
+D.buttons('ui',F.map(function(f){return f.n}),function(i){k=i;fix();draw()},{pick:0,label:'Function'});
+D.slider('ui',{id:'a',label:'Turn (deg)',min:0,max:90,step:1,value:0,on:function(v){a=v;draw()}});
+var SX=D.slider('ui',{id:'x',label:'Point x',min:-2.4,max:2.4,step:.1,value:2,on:function(v){p[0]=v;fix();draw()}}),SY=D.slider('ui',{id:'y',label:'Point y',min:-1.8,max:1.8,step:.1,value:1,on:function(v){p[1]=v;fix();draw()}});
+// ln r has no value at the origin, so the walks must stay away from it
+function fix(){if(k==2){var r=Math.hypot(p[0],p[1]);if(r<1){var q=r?[p[0]/r,p[1]/r]:[1,0];p=[Math.round(q[0]*10)/10,Math.round(q[1]*10)/10];if(Math.hypot(p[0],p[1])<.95)p=[Math.round(q[0]*10.6)/10,Math.round(q[1]*10.6)/10]}}SX.set(p[0]);SY.set(p[1])}
+function paint(){var key=k+'/'+P.W+'/'+(window.devicePixelRatio||1);if(key==mk)return;mk=key;map=document.createElement('canvas');map.width=180;map.height=144;var g=map.getContext('2d'),I=g.createImageData(180,144),i,j,v,m=[8,14,1.4,8][k];for(j=0;j<144;j++)for(i=0;i<180;i++){v=F[k].u(-3+6*(i+.5)/180,2.4-4.8*(j+.5)/144)/m;v=Math.max(-1,Math.min(1,v));var c=v>0?[240,150,85]:[95,155,230],w=Math.abs(v)*.85,o=4*(j*180+i);I.data[o]=255+(c[0]-255)*w;I.data[o+1]=255+(c[1]-255)*w;I.data[o+2]=255+(c[2]-255)*w;I.data[o+3]=255}g.putImageData(I,0,0)}
+function bend(h,c,s){return h[0]*c*c+2*h[1]*c*s+h[2]*s*s}
+function draw(){var f=F[k],r=a*Math.PI/180,c=Math.cos(r),s=Math.sin(r),h=f.h(p[0],p[1]),u0=f.u(p[0],p[1]),G=f.g(p[0],p[1]),A=bend(h,c,s),B=bend(h,-s,c),S=A+B,q1=[],q2=[],i,t,m=0;if(Math.abs(A)<1e-9)A=0;if(Math.abs(B)<1e-9)B=0;if(Math.abs(S)<1e-9)S=0;
+ for(i=-40;i<=40;i++){t=R*i/40;q1.push([t,f.u(p[0]+t*c,p[1]+t*s)-u0-t*(G[0]*c+G[1]*s)]);q2.push([t,f.u(p[0]-t*s,p[1]+t*c)-u0-t*(G[1]*c-G[0]*s)])}q1.concat(q2).forEach(function(e){m=Math.max(m,Math.abs(e[1]))});
+ var st=[.02,.05,.1,.2,.5,1,2,5,10,20].filter(function(e){return e>=m/2})[0]||20;Q.o.y=[-2.15*st,3.1*st];
+ paint();P.begin();P.g.imageSmoothingEnabled=true;P.g.drawImage(map,P.X(-3),P.Y(2.4),6*P.sx,4.8*P.sy);[-2,0,2].forEach(function(v){P.text(D.fmt(v),v,-2.4,D.ink2,'center',12,0,10);P.text(D.fmt(v),-3,v,D.ink2,'right',12,-5,0)});P.text('x',3,-2.4,D.ink2,'right',12,0,24);P.text('y',-3,2.4,D.ink2,'right',12,-8,-2);
+ P.line([p[0]-R*c,p[1]-R*s],[p[0]+R*c,p[1]+R*s],D.blue,4);P.line([p[0]+R*s,p[1]-R*c],[p[0]-R*s,p[1]+R*c],D.orange,4,[7,4]);P.dot(p[0],p[1],D.ink,7,'o','#fff');if(k==2)P.dot(0,0,D.ink,6,'x');
+ Q.begin().axes([-.6,-.3,0,.3,.6],[-2*st,-st,0,st,2*st],'distance from the point','u minus its tangent line');Q.path(q1,D.blue,3.5);Q.path(q2,D.orange,3.5,null,[8,5]);Q.dot(0,0,D.ink,6,'o','#fff');
+ out={k:k,p:p.slice(),a:a,A:A,B:B,S:S,u:u0,q1:q1,q2:q2};D.say('ba',D.fmt(A));D.say('bb',D.fmt(B));D.say('n',D.fmt(S));
+ var z=function(v){return Math.abs(v)<.005},w=function(v){return z(v)?'does not bend':v>0?'bends upward':'bends downward'};
+ D.say('s',(z(A)&&z(B)?'Neither walk bends at the point.':'At the point, the solid walk '+w(A)+' and the dashed walk '+w(B)+'.')+(S==0?' The two cancel exactly, and they do so however the cross is turned.':' They do not cancel. Their sum is '+D.fmt(S)+' however the cross is turned.'));
+ D.say('w',S==0?'This function is harmonic'+(k==2?' everywhere except at the cross in the center, where it has no value.':'.'):'This function is not harmonic. Around every point, the average over a circle is higher than the center.')}
+function mv(x,y){p=[Math.max(-2.4,Math.min(2.4,Math.round(x*10)/10)),Math.max(-1.8,Math.min(1.8,Math.round(y*10)/10))];fix();draw()}
+P.drag({points:function(){return[p]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

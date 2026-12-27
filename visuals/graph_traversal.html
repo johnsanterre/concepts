@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One cave, three ways to choose the next chamber</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One cave, three ways to choose the next chamber</h1>
+<p>White circles are not marked yet. Orange squares are marked and wait in the list below the map. Blue circles are done. A thick line joins each chamber to the one that discovered it. Choose the rule, then move through the steps. Tap a chamber to start there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six chambers A to F joined by tunnels, with the waiting list in a row below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Run each rule to the last step. What is the same at the end, and what is different? Which rule keeps its promise about short paths from every start? Then block two tunnels. Does any rule now reach everything?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDEF',pos=[[0,2.6],[1.4,3.7],[1.4,1.5],[2.9,3.7],[2.9,1.5],[4.3,2.6]],E0=[[0,1],[0,2],[1,3],[2,3],[2,4],[3,5],[4,5]],rule=0,s0=0,step=3,cut=false,F,out;
+var P=D.plot('cv',{x:[-.5,4.8],y:[-.5,4.2],ratio:.86,pad:[4,4,4,4]}),g=P.g;
+D.buttons('ui',['Longest wait','Newest','Depth-first'],function(k){rule=k;run();draw()},{pick:0,label:'Rule for the next chamber'});
+var T=D.slider('ui',{id:'t',label:'Step',min:0,max:6,step:1,value:step,on:function(k){step=k;draw()}});
+var A=D.slider('ui',{id:'a',label:'Start',min:0,max:5,step:1,value:0,show:function(k){return N[k]},on:function(k){s0=k;run();draw()}});
+D.buttons('ui',['Next step'],function(){step=Math.min(F.length-1,step+1);T.set(step);draw()});
+D.buttons('ui',['All tunnels open','Block C to E and D to F'],function(k){cut=!!k;run();draw()},{pick:0,label:'Tunnels'});
+function edges(){return cut?E0.filter(function(e,i){return i!==4&&i!==5}):E0}
+function nb(v){return edges().filter(function(e){return e[0]===v||e[1]===v}).map(function(e){return e[0]===v?e[1]:e[0]}).sort()}
+// every step of the run is kept: the list, the finished vertices, the discovery links and the order of first visits
+function run(){var list=[s0],par={},done=[],ord=[],full=step>=T.el.max;par[s0]=-1;F=[];function snap(o){o.list=list.slice();o.par=Object.assign({},par);o.done=done.slice();o.ord=ord.slice();F.push(o)}
+ if(rule===2)ord.push(s0);snap({});
+ while(list.length){var v,fresh;if(rule<2){v=rule?list.pop():list.shift();fresh=nb(v).filter(function(w){return!(w in par)});fresh.forEach(function(w){par[w]=v;list.push(w)});done.push(v);ord.push(v);snap({v:v,fresh:fresh})}
+  else{v=list[list.length-1];fresh=nb(v).filter(function(w){return!(w in par)}).slice(0,1);if(fresh.length){par[fresh[0]]=v;list.push(fresh[0]);ord.push(fresh[0])}else{list.pop();done.push(v)}snap({v:v,fresh:fresh})}}
+ T.el.max=F.length-1;step=full?F.length-1:Math.min(step,F.length-1);T.set(step)}
+function near(){var d={},q=[s0];d[s0]=0;while(q.length){var v=q.shift();nb(v).forEach(function(w){if(!(w in d)){d[w]=d[v]+1;q.push(w)}})}return d}
+function back(par,v){var r=[];while(v>=0){r.unshift(v);v=par[v]}return r}
+function L(a){return a.map(function(i){return N[i]})}
+function words(a){a=L(a);return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var f=F[step],end=step===F.length-1,E=edges(),i;P.begin();E0.forEach(function(e){if(E.indexOf(e)<0){var m=[(pos[e[0]][0]+pos[e[1]][0])/2,(pos[e[0]][1]+pos[e[1]][1])/2];P.line(pos[e[0]],pos[e[1]],D.line,2,[3,6]);P.dot(m[0],m[1],D.ink2,7,'x');return}var t=f.par[e[0]]===e[1]||f.par[e[1]]===e[0];P.line(pos[e[0]],pos[e[1]],t?D.ink:D.line,t?6:2.5)});
+ function vert(x,y,i){var w=f.list.indexOf(i)>=0,d=f.done.indexOf(i)>=0;P.dot(x,y,w?D.orange:d?D.blue:'#fff',17,w?'s':'o',w||d?false:D.ink2);P.text(N[i],x,y,w||d?'#fff':D.ink,'center',15,0,1,true)}
+ for(i=0;i<6;i++)vert(pos[i][0],pos[i][1],i);
+ P.text(rule===2?'Open chambers, newest right, next one framed':'Waiting list, newest right, next one framed',-.35,.68,D.ink2,'left',13);
+ f.list.forEach(function(v,k){vert(-.1+k*.85,.05,v)});
+ if(f.list.length){var k=rule?f.list.length-1:0,x=P.X(-.1+k*.85),y=P.Y(.05);g.strokeStyle=D.ink;g.lineWidth=2;g.strokeRect(x-21,y-21,42,42);}else P.text('empty',-.35,.05,D.ink,'left',13);
+ var d=near(),V=Object.keys(f.par).map(Number),miss=[0,1,2,3,4,5].filter(function(v){return!(v in f.par)}),best=s0,ex=-1;V.forEach(function(v){var l=back(f.par,v).length-1,e=(l-d[v])*10+l;if(e>ex){ex=e;best=v}});var bp=back(f.par,best),extra=bp.length-1-d[best];
+ out={rule:rule,s0:s0,cut:cut,step:step,last:F.length-1,list:f.list,par:f.par,done:f.done,ord:f.ord,best:best,extra:extra,end:end};
+ var n=N[f.v],nx=N[f.list[rule?f.list.length-1:0]];
+ D.say('s',step===0?'The start '+N[s0]+' is marked and is alone in the list.':rule<2?'Step '+step+' took '+n+', '+(rule?'the newest in the list':'which had waited longest')+'. '+(f.fresh.length?'It marked '+words(f.fresh)+'.':'It found no unmarked neighbor.'):f.fresh.length?'Step '+step+' went on from '+n+' to its first unmarked neighbor, '+N[f.fresh[0]]+'.':'Step '+step+' found no unmarked neighbor of '+n+', so '+n+' is done and the search backs up.');
+ D.say('w',end?'The list is empty. '+(miss.length?words(miss)+(miss.length>1?' were':' was')+' never marked, because no path leads there from '+N[s0]+'.':'All six chambers were visited.')+' The order of first visits is '+L(f.ord).join(', ')+'.':f.done.length?'No tunnel leads from a blue circle to a white one. The search looks at '+nx+' next.':'No chamber is done yet. The search looks at '+nx+' next.');
+ D.say('l',V.length<2?'No path has been recorded yet.':extra>0?'The recorded path to '+N[best]+' is '+L(bp).join(', ')+', with '+(bp.length-1)+' edges. A path with '+d[best]+' exists.':'Every path recorded so far has the fewest possible edges.')}
+P.drag({press:function(x,y){for(var i=0;i<6;i++)if(Math.hypot(P.X(pos[i][0])-P.X(x),P.Y(pos[i][1])-P.Y(y))<28){s0=i;A.set(i);run();draw();return}}});
+window.T={state:function(){return out},at:function(i){return[P.X(pos[i][0]),P.Y(pos[i][1])]}};run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

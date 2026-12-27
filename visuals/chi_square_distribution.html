@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Squares add up, they never cancel</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Squares add up, they never cancel</h1>
+<p>A draw is a list of k independent standard normal errors. Q is the sum of their squares, so the square root of Q is the distance from zero. The curve is the exact chi-square density of Q. Drag the triangle to move the cutoff, and change k to add errors to the same draw.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Chi-square density of Q with the area below a movable cutoff shaded and the Q of one draw marked"></canvas><canvas id="cz" aria-label="The k errors of one draw, shown as sticks above and below zero"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>For one error, a distance of 1.96 holds 95 percent of the draws. Find the distance that holds 95 percent for two errors, and then for ten. Next, raise k one step at a time and watch the two sums of this draw. Which one can go down?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=2,r=1.96,seed=91,z,out,i;function gen(){var g=D.rng(seed);z=[];for(i=0;i<12;i++)z.push(g.n())}
+var P=D.plot('cv',{x:[0,30],y:[0,.5],ratio:.62,pad:[34,12,12,40]}),B=D.plot('cz',{x:[.3,12.7],y:[-4,4],ratio:.4,pad:[34,12,10,38]});
+D.slider('ui',{id:'k',label:'Errors k',min:1,max:12,step:1,value:k,on:function(v){k=v;draw()}});
+var R=D.slider('ui',{id:'r',label:'Distance',min:0,max:5.4,step:.01,value:r,on:function(v){r=v;draw()}});
+D.buttons('ui',['New draw'],function(){seed++;gen();draw()});
+function G(a){return a==1?1:a==.5?Math.sqrt(Math.PI):(a-1)*G(a-1)}
+function pdf(q){return Math.pow(q,k/2-1)*Math.exp(-q/2)/(Math.pow(2,k/2)*G(k/2))}
+// area above q: start from one or two errors, then add two errors at a time
+function tail(k,q){if(k==2)return Math.exp(-q/2);if(k==1){var n=400,h=Math.sqrt(q)/n,s=0,i;for(i=0;i<=n;i++)s+=(i==0||i==n?1:i%2?4:2)*Math.exp(-h*h*i*i/2);return Math.max(0,1-2*s*h/3/Math.sqrt(2*Math.PI))}return tail(k-2,q)+(q>0?Math.pow(q/2,k/2-1)*Math.exp(-q/2)/G(k/2):0)}
+function pc(p){return p>.9995&&p<1?'more than 99.9':D.fmt(100*p,1)}
+function draw(){var q=r*r,Q=0,S=0,a=[[0,0]],x,p;for(i=0;i<k;i++){Q+=z[i]*z[i];S+=z[i]}p=1-tail(k,q);
+ P.begin().axes([0,5,10,15,20,25,30],[0,.1,.2,.3,.4,.5],'Q, the sum of squares');P.clip();for(i=0;i<=240;i++){x=Math.max(1e-4,q*Math.pow(i/240,2));a.push([x,Math.min(.6,pdf(x))])}a.push([q,0]);if(q>0)P.path(a,null,0,'rgba(42,120,214,.22)');
+ a=[];for(i=0;i<=400;i++){x=Math.max(1e-4,30*Math.pow(i/400,2));a.push([x,Math.min(.6,pdf(x))])}P.path(a,D.blue,3);P.line([q,0],[q,.5],D.ink2,1.5,[5,4]);P.g.restore();P.dot(q,.012,D.ink,9,'t');if(Q<=30)P.dot(Q,.05,D.orange,7,'s');
+ B.begin().axes([1,2,3,4,5,6,7,8,9,10,11,12],[-4,-2,0,2,4],'Error number');B.line([.3,0],[12.7,0],D.line,1.5);for(i=0;i<k;i++){B.line([i+1,0],[i+1,z[i]],D.orange,3);B.dot(i+1,z[i],D.orange,5,'s')}
+ out={k:k,r:r,p:p,Q:Q,S:S,z:z.slice(0,k)};
+ D.say('s',(k==1?'With 1 error, ':'With '+k+' errors, ')+pc(p)+' percent of draws lie within distance '+D.fmt(r)+' of zero (Q at most '+D.fmt(q)+', shaded).'+(k>1&&r>0?' With one error alone, the same distance would hold '+pc(1-tail(1,q))+' percent.':''));
+ D.say('m','Q has mean '+k+' and standard deviation '+D.fmt(Math.sqrt(2*k))+'.');
+ D.say('d','This draw (orange): the errors add to '+D.fmt(S)+', and their squares add to Q = '+D.fmt(Q)+(Q>30?', beyond the right edge.':'.'))}
+P.drag({points:function(){return[[r*r,.012]]},move:function(i,x){r=Math.min(5.4,Math.round(100*Math.sqrt(x))/100);R.set(r);draw()},press:function(x){r=Math.max(0,Math.min(5.4,Math.round(100*Math.sqrt(Math.max(0,x)))/100));R.set(r);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

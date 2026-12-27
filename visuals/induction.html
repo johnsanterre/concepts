@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far does the proof reach?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far does the proof reach?</h1>
+<p>Each row is the claim at one whole number n, and the list goes on forever. Choose a claim, then choose the row where the proof starts by pressing a row or moving the slider. The proof can only travel down through steps that work.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A column of claims for n from 1 to 8, joined by steps that work or break, with the proved claims filled"></canvas></div>
+<div><div id="ui"></div><p style="margin:0">A circle marks a true claim and a square a false one. Filled means that the proof reaches it. A solid arrow is a step that works, and a red cross is a step that breaks.</p><div class="say" aria-live="polite"><p id="b"></p><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>For the first claim, find the smallest start from which the proof reaches every later row. The step already works a little earlier, so what stops the proof there? Then find a claim whose every step works and which is still never proved.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=8,c=0,s=5,out,RED='#b3261e';function up(n){return String(n).split('').map(function(d){return'\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'[+d]}).join('')}
+function odd(n){var t=0,i;for(i=1;i<=n;i++)t+=2*i-1;return t}
+var C=[
+{name:'2\u207f > n\u00b2',P:function(n){return Math.pow(2,n)>n*n},S:function(n){return 2*n*n>=(n+1)*(n+1)},from:3,p:function(n){return'2'+up(n)+' = '+Math.pow(2,n)+(this.P(n)?' > ':' is not > ')+n*n},q:function(n){return'2 \u00b7 '+n*n+' = '+2*n*n+(this.S(n)?' \u2265 ':' < ')+(n+1)*(n+1)},true_:'true from 5 onward'},
+{name:'Same-color candles',P:function(n){return n==1},S:function(n){return n-1>=1},from:2,p:function(n){return n==1?'1 candle has one color':n+' candles can differ in color'},q:function(n){return n==1?'the two groups share no candle':'the two groups share '+(n-1)}},
+{name:'n = n + 1',P:function(n){return n==n+1},S:function(n){return true},from:1,p:function(n){return n+' = '+(n+1)+' is false'},q:function(n){return'add 1 to both sides'}},
+{name:'Odd sums are n\u00b2',P:function(n){return odd(n)==n*n},S:function(n){return n*n+2*n+1==(n+1)*(n+1)},from:1,p:function(n){return(n<4?[1,'1 + 3','1 + 3 + 5'][n-1]:'1 + 3 + ... + '+(2*n-1))+' = '+odd(n)},q:function(n){return'add '+(2*n+1)+' to get '+(n+1)*(n+1)}}];
+var P=D.plot('cv',{x:[0,10],y:[-8.95,-.5],ratio:1.12,pad:[4,4,4,4]});
+var B=D.buttons('ui',C.map(function(k){return k.name}),function(k){c=k;draw()},{pick:0,label:'Claim'});
+var S=D.slider('ui',{id:'n0',label:'Start at n',min:1,max:N,step:1,value:s,on:function(v){s=v;draw()}});
+function draw(){var K=C[c],base=K.P(s),n,end=0,g;if(base){end=s;while(end<400&&K.S(end))end++;if(end>=400)end=Infinity}
+ P.begin();g=P.g;var small=P.W<400?12:13.5;
+ P.rect(.05,-s+.33,9.95,-s-.33,'#f1f0ea');
+ for(n=1;n<=N;n++){var y=-n,ok=K.P(n),pr=base&&n>=s&&n<=end,st=K.S(n),used=pr&&n<end,a=P.X(.9),y0=P.Y(y)+13,y1=P.Y(y-1)-14;
+  P.dot(.9,y,pr?D.blue:'#fff',12,ok?'o':'s',ok?D.blue:D.orange);P.text(String(n),.9,y,pr?'#fff':D.ink,'center',13,0,0,1);P.text(K.p(n),1.75,y,D.ink,'left',small+.5,0,0,pr);if(n==s)P.text('start',9.8,y,D.ink,'right',12,0,0,1);
+  g.strokeStyle=st?(used?D.blue:D.gray):RED;g.lineWidth=used?3.5:1.6;
+  if(st){g.beginPath();g.moveTo(a,y0);g.lineTo(a,y1);g.stroke();g.beginPath();g.moveTo(a-5,y1-5);g.lineTo(a,y1+1);g.lineTo(a+5,y1-5);g.stroke()}else P.dot(.9,y-.5,RED,5,'x');
+  P.text((st?'step works: ':'step breaks: ')+K.q(n),2.3,y-.5,st?D.ink2:RED,'left',small-1)}
+ out={c:c,s:s,base:base,end:end,P:[],S:[]};for(n=1;n<=N;n++){out.P.push(K.P(n));out.S.push(K.S(n))}if(end===Infinity)out.end='all';
+ D.say('b',base?'The base case holds, because the claim is true at '+s+'.':'The base case fails, because the claim is false at '+s+'.');
+ D.say('s',!base?'So nothing is proved, '+(K.S(s)?'although the step out of row '+s+' works.':'and the step out of row '+s+' breaks as well.'):end===Infinity?'Every step from '+s+' onward works, so the claim is proved for every n from '+s+' onward.':end==s?'The very first step, from '+s+' to '+(s+1)+', breaks. Only the claim at '+s+' is proved, by the base case itself.':'The proof stops at '+end+', where the step breaks.');
+ D.say('t',K.from==1?'For this claim the step works at every n.':'For this claim the step works from n = '+K.from+' onward and breaks before that.')}
+P.drag({press:function(x,y){s=Math.max(1,Math.min(N,Math.round(-y)));S.set(s);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

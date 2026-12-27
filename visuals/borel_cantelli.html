@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is there a last failure?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is there a last failure?</h1>
+<p>Each row is one program, followed from day 1 to day 1,000,000. A mark is a day on which it fails. The chance of failure on day n shrinks to zero in all three cases. Drag the triangle to choose day N, and look at the failures after it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twenty-four rows of failure days on a scale where each step is ten times, with a movable day N"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>For each case, move N to the right and watch how many programs still fail after it. Two of the cases have the same chance on every single day. Why do they look so different?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var DAY=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000,500000,1000000],M=1e6,K=24,v=3,mode=0,seed=3,runs,out,L=Math.log10;
+// The next failure is drawn at once from its exact distribution, instead of trying each day.
+// Independent 1/n: no failure from N+1 to m has chance N/m. Independent 1/n^2: N(m+1)/((N+1)m).
+function next(N,u){if(mode==0){var c=u*(N+1)/N;return c<=1?Infinity:Math.max(N+1,Math.ceil(1/(c-1)))}return Math.max(N+1,Math.ceil(N/u))}
+function gen(){var r=D.rng(seed*7+mode),i,n,a,u;runs=[];for(i=0;i<K;i++){if(mode==2){u=1-r();runs.push({last:Math.max(1,Math.ceil(1/u)-1)});continue}a=[];for(n=1;n<=M;n=next(n,1-r()))a.push(n);runs.push({a:a,last:a[a.length-1]})}}
+var P=D.plot('cv',{x:[-.15,6.15],y:[-1.6,24.4],ratio:.95,pad:[12,12,8,38]});
+D.buttons('ui',['1/n\u00b2, separate days','1/n, separate days','1/n, shared luck'],function(i){mode=i;gen();draw()},{pick:0,label:'Chance of failure on day n'});
+var S=D.slider('ui',{id:'v',label:'Day N',min:0,max:18,step:1,value:v,show:function(i){return D.fmt(DAY[i],0)},on:function(x){v=x;draw()}});
+S.label.style.gridTemplateColumns='4em 1fr 5.2em';
+D.buttons('ui',['New programs'],function(){seed++;gen();draw()});
+function draw(){var N=DAY[v],i,c=0;P.begin().axes([0,1,2,3,4,5,6],[],'day (each step is ten times)','',function(x){return x>=6?'1M':x>=4?D.fmt(Math.pow(10,x-3),0)+'K':D.fmt(Math.pow(10,x),0)});
+ P.rect(L(N),-1.6,6.15,24.4,'rgba(194,87,26,.07)');P.line([L(N),-1.6],[L(N),24.4],D.ink,1.5);
+ runs.forEach(function(r,i){var y=23.5-i,n;function d(n){P.dot(L(n),y,n>N?D.orange:D.blue,n>N?4:3,n>N?'s':'o')}
+  if(Math.min(r.last,M)>N)c++;
+  if(r.a)r.a.forEach(d);else{var e=Math.min(r.last,M);if(e>1){P.line([0,y],[L(Math.min(e,N)),y],D.blue,4);if(e>N)P.line([L(N),y],[L(e),y],D.orange,4)}d(e)}});
+ P.dot(L(N),-.7,D.ink,9,'t');
+ var pic=N==M?0:mode==1?1-N/M:mode==0?1-N/(N+1)*(M+1)/M:1/(N+1),ever=mode==1?1:1/(N+1),day=D.fmt(N,0),one='1 in '+D.fmt(N+1,0);
+ out={N:N,mode:mode,c:c,pic:pic,ever:ever,last:runs.map(function(r){return r.last}),n:runs.map(function(r){return r.a?r.a.filter(function(x){return x>10&&x<=1000}).length:null})};
+ D.say('s',mode==1?'With probability 1, every program fails again after day '+day+'.':'After day '+day+', the chance that a program ever fails again is '+one+'.');
+ D.say('w',mode==0?'The chances 1/n\u00b2 have a finite sum. What is left after day '+day+' adds to less than '+(N==1?'1':'1/'+day)+', so with probability 1 there is a last failure.':mode==1?'The chances 1/n have an infinite sum and the days are independent, so there is never a last failure.':'The chances 1/n have an infinite sum, but the days are not independent. One number U is drawn for each program, and it fails on day n when U < 1/n. With probability 1 there is a last failure.');
+ D.say('m',N==M?'The picture ends at this day, so it shows no later failure.':'In the picture, '+c+' of the 24 programs fail'+(c==1?'s':'')+' after day '+day+'.')}
+function go(x){var b=0;DAY.forEach(function(d,i){if(Math.abs(L(d)-x)<Math.abs(L(DAY[b])-x))b=i});v=b;S.set(v);draw()}
+P.drag({points:function(){return[[L(DAY[v]),-.7]]},move:function(i,x){go(x)},press:function(x){go(x)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

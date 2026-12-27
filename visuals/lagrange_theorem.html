@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Slices that never overlap</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Slices that never overlap</h1>
+<p>The group is the numbers from 1 to p - 1, multiplied modulo p. The first slice is the set H. Press a number in the top strip that has not been placed yet. The page multiplies all of H by it and writes the results as the next slice. A placed number turns blue in the strip, and a number placed more than once turns orange.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A strip with all the numbers of the group, and below it the slices found so far, one in each row"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Finish the slices, and then change a to get other sets H. Which sizes occur for p = 13, and which numbers below 12 never do? Then use the set {1, 2, 3}, which is not a subgroup, and finish the slices again. What goes wrong?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=13,a=3,sub=true,reps,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.74,pad:[0,0,0,0]});
+D.buttons('ui',['p = 7','p = 11','p = 13'],function(i){p=[7,11,13][i];A.el.max=p-1;a=Math.min(a,p-1);A.set(a);start()},{pick:2,label:'Modulus p'});
+var W=D.buttons('ui',['H = powers of a','H = {1, 2, 3}'],function(i){sub=i==0;A.el.disabled=!sub;start()},{pick:0,label:'The set H'});
+var A=D.slider('ui',{id:'a',label:'Number a',min:1,max:12,step:1,value:a,on:function(v){a=v;start()}});
+D.buttons('ui',['Next slice','All slices','Start again'],function(i){if(i==2)return start();var f=free();if(i==0&&f.length)add(f[0]);while(i==1&&free().length)add(free()[0]);draw()});
+function set(){if(!sub)return[1,2,3];var h=[1],x=a%p;while(x!==1){h.push(x);x=x*a%p}return h}
+function slice(g){return set().map(function(h){return g*h%p})}
+function count(){var c={};reps.forEach(function(g){slice(g).forEach(function(v){c[v]=(c[v]||0)+1})});return c}
+function free(){var c=count(),f=[],i;for(i=1;i<p;i++)if(!c[i])f.push(i);return f}
+function add(g){reps.push(g)}
+function start(){reps=[1];draw()}
+function geo(){var w=P.W,h=P.H,m=8,cw=(w-2*m)/(p-1),top=m+22+Math.min(cw,40),n=set().length,rows=Math.max(sub?(p-1)/n:5,reps.length),lab=44,aw=Math.min(130,(w-lab-m)/n),ah=Math.min(58,(h-top-34-m)/rows);return{m:m,cw:cw,ch:Math.min(cw,40),top:top,lab:lab,aw:aw,ah:ah,y0:top+34}}
+function draw(){P.o.ratio=P.c.clientWidth<420?1.02:.74;P.begin();var g=P.g,q=geo(),c=count(),fr=free(),H=set(),i,seen={},twice=[],fs=P.W<380?12:15;
+ function T(s,x,y,col,al,b,z){g.font=(b?'650 ':'')+(z||fs)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign=al||'center';g.textBaseline='middle';g.fillText(s,x,y)}
+ function box(x,y,w,h,fill,st,lw){g.fillStyle=fill;g.fillRect(x+1.5,y+1.5,w-3,h-3);if(st){g.strokeStyle=st;g.lineWidth=lw||1;g.strokeRect(x+1.5,y+1.5,w-3,h-3)}}
+ T('The whole group',q.m+1,q.m+8,D.ink2,'left',0,13);
+ for(i=1;i<p;i++){var x=q.m+(i-1)*q.cw,t=c[i]||0;box(x,q.m+20,q.cw,q.ch,t?(t>1?'#f6d3c0':'#d6e6f9'):'#fff',t>1?D.ink:t?null:D.line,t>1?2:1);T(String(i),x+q.cw/2,q.m+20+q.ch/2,D.ink,'center',!t)}
+ T('The slices',q.m+1,q.y0-12,D.ink2,'left',0,13);
+ reps.forEach(function(r,k){var y=q.y0+k*q.ah;T(r===1?'H':r+'H',q.m+2,y+q.ah/2,D.ink,'left',1);slice(r).forEach(function(v,j){var x=q.lab+j*q.aw,d=seen[v];if(d&&twice.indexOf(v)<0)twice.push(v);seen[v]=1;box(x,y,q.aw,q.ah,d?'#f6d3c0':'#d6e6f9',d?D.ink:null,2);T(String(v),x+q.aw/2,y+q.ah/2,D.ink,'center',d)})});
+ var n=H.length,m=reps.length,done=!fr.length,pl=p-1-fr.length;twice.sort(function(x,y){return x-y});
+ function sl(k){return k+(k==1?' slice':' slices')}
+ D.say('s',done?(m==1?'H is the whole group, so there is only one slice.':twice.length?'All '+(p-1)+' numbers are placed, but '+twice.join(', ')+(twice.length==1?' appears':' appear')+' more than once.':'The '+sl(m)+' contain each of the '+(p-1)+' numbers exactly once.'):(m==1?'One slice contains ':sl(m)+' contain ')+pl+' of the '+(p-1)+' numbers. '+(twice.length?'The slices overlap: '+twice.join(', ')+(twice.length==1?' appears':' appear')+' more than once.':m==1?'Choose a number that is not in it yet.':'No number appears twice.'));
+ D.say('w',sub?(done?'So '+(p-1)+' = '+m+' \u00b7 '+n+', and the size of H divides the size of the group.':'H has '+n+(n==1?' member':' members')+', and so does every slice.'):'H is not a subgroup, because 2 \u00b7 2 = 4 is not in it. '+(done?m+' \u00b7 3 = '+3*m+(3*m==p-1?', which equals the size of the group here.':', which is more than '+(p-1)+'.'):'Nothing guarantees that its slices stay apart.'));
+ out={p:p,H:H,reps:reps.slice(),rows:reps.map(slice),twice:twice,free:fr,done:done,q:q}}
+P.drag({press:function(u,v){var q=geo(),x=u*P.W,y=(1-v)*P.H;if(y<q.m+16||y>q.m+24+q.ch)return;var i=Math.floor((x-q.m)/q.cw)+1;if(free().indexOf(i)>=0){add(i);draw()}}});
+window.T={state:function(){return out}};reps=[1,2];D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

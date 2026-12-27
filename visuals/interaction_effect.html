@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What does light add? It depends on the water</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What does light add? It depends on the water</h1>
+<p>Each solid point is the average height gained by one group of seedlings, in invented numbers. The hollow point is where the group with much light and much water would be if the two gains simply added up. Drag any solid point up or down, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Average height gained at little and much light, one line for each water level, with the additive prediction as a hollow point"></canvas></div>
+<div><div id="sc"></div><div id="ui"></div><div id="bt" style="margin-top:8px"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Light goes with</th><th scope="col" id="un"></th></tr><tr><th scope="row">little water, &beta;<sub>1</sub></th><td id="b1"></td></tr><tr><th scope="row">much water, &beta;<sub>1</sub> + &beta;<sub>3</sub></th><td id="b13"></td></tr><tr><th scope="row">Interaction, &beta;<sub>3</sub></th><td id="b3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move one point until the interaction is zero. What do the two lines do? Then press the second example and switch the scale. Did the seedlings change, or only the question?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// cells: 0 little light little water, 1 much light little water, 2 little light much water, 3 much light much water
+var out,log=false,held=null,P=D.plot('cv',{x:[-.3,1.3],y:[0,32],ratio:.88,pad:[34,8,10,30]});
+D.buttons('sc',['Millimeters','Logarithm'],function(k){log=k===1;draw()},{pick:0,label:'Scale'});
+var N=['Neither','Light only','Water only','Both'],S=[10,14,13,25].map(function(v,i){return D.slider('ui',{id:'m'+i,label:N[i],min:5,max:60,step:1,value:v,on:draw})});
+D.buttons('bt',['Seedlings','Light doubles, water triples'],function(k){[[10,14,13,25],[10,20,30,60]][k].forEach(function(v,i){S[i].set(v)});draw()});
+function draw(){var m=S.map(function(s){return s.get()}),t=log?Math.log:function(v){return v},b1=t(m[1])-t(m[0]),b13=t(m[3])-t(m[2]),b3=b13-b1,add=log?m[1]*m[2]/m[0]:m[1]+m[2]-m[0],zero=log?m[3]*m[0]===m[1]*m[2]:m[3]===add;if(zero)b3=0;
+out={m:m,log:log,b0:t(m[0]),b1:b1,b2:t(m[2])-t(m[0]),b3:b3,add:add,zero:zero};
+if(!held){var all=m.concat(add),lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);P.o.y=log?[Math.log(Math.min(4,lo*.8)),Math.log(Math.max(35,hi*1.25))]:[lo<3?lo-6:0,Math.max(32,hi*1.08+1)]}
+var span=log?0:P.o.y[1]-P.o.y[0],st=span>100?40:span>50?20:10,ticks=[],v;if(log)ticks=[1,2,5,10,20,50,100,200,500].map(Math.log).filter(function(v){return v>P.o.y[0]&&v<P.o.y[1]});else for(v=Math.ceil(P.o.y[0]/st)*st;v<P.o.y[1];v+=st)ticks.push(v);
+P.begin().axes([],ticks,'','',null,log?function(v){return D.fmt(Math.exp(v),0)}:null);P.text(log?'mm gained, log scale':'mm gained',-.3,P.o.y[1],D.ink2,'left',12,6,8);
+P.text('little light',0,P.o.y[0],D.ink2,'center',13,0,14).text('much light',1,P.o.y[0],D.ink2,'center',13,0,14);
+P.line([0,t(m[2])],[1,t(add)],D.blue,2,[6,5]);P.line([0,t(m[0])],[1,t(m[1])],D.orange,3).line([0,t(m[2])],[1,t(m[3])],D.blue,3);
+if(!zero)P.line([1.09,t(add)],[1.09,t(m[3])],D.green,4);
+P.dot(1,t(add),'#fff',9,'s',D.blue);P.dot(0,t(m[0]),D.orange,7).dot(1,t(m[1]),D.orange,7).dot(0,t(m[2]),D.blue,7,'s').dot(1,t(m[3]),D.blue,7,'s');
+P.text(D.fmt(b3,log?2:0),1.12,(t(add)+t(m[3]))/2,D.green,'left',14,4,0,1);
+var up=m[2]>=m[0],gap=Math.abs(P.Y(t(m[2]))-P.Y(t(m[0]))),o=Math.max(0,(32-gap)/2);[['much',D.blue,2,up?-1:1],['little',D.orange,0,up?1:-1]].forEach(function(k){P.text(k[0],0,t(m[k[2]]),k[1],'right',13,-12,k[3]*o-7,1).text('water',0,t(m[k[2]]),k[1],'right',13,-12,k[3]*o+7,1)});
+D.$('un').textContent=log?'log units':'mm';D.$('b1').textContent=D.fmt(b1,log?2:0);D.$('b13').textContent=D.fmt(b13,log?2:0);D.$('b3').textContent=D.fmt(b3,log?2:0);
+function g(b,r){return b===0?'no difference':log?D.fmt(r,2)+' times the height':D.fmt(Math.abs(b),0)+' mm '+(b>0?'more':'less')}
+D.say('s',zero?'The lines are parallel on this scale. Light goes with '+g(b1,m[1]/m[0])+' at both water levels, so one number answers the question.':'Much light goes with '+g(b1,m[1]/m[0])+' when water is little, and with '+g(b13,m[3]/m[2])+' when water is much. No single number answers the question.');
+D.say('w',zero?'On this scale, adding the two gains gives the group with both exactly.':'The group with both is '+(m[3]>add?'above':'below')+' the additive prediction of '+D.fmt(add,1)+' mm.')}
+P.drag({points:function(){var t=log?Math.log:function(v){return v};return out.m.map(function(v,i){return[i%2,t(v)]})},move:function(i,x,y){held=true;S[i].set(Math.max(5,Math.min(60,Math.round(log?Math.exp(y):y))));draw()},done:function(){held=null;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

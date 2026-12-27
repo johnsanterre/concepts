@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Do you need to guess what the other will do?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Do you need to guess what the other will do?</h1>
+<p>Two cafés each choose a high or a low price without seeing the other's choice. The picture belongs to café 1. At the left edge café 2 is certainly low, at the right edge certainly high, and in between café 1 is unsure. Each line shows what one price earns on average. Drag the ends of the lines to change the payoffs, or drag the triangle to change the belief. Café 2 has the same payoffs with the roles exchanged.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two straight lines, the average payoff of a low and of a high price, against the chance that cafe 2 is high, with movable ends and a movable belief"></canvas></div>
+<div><table style="margin-bottom:8px"><tr><th></th><th scope="col">Café 2: high</th><th scope="col">Café 2: low</th></tr><tr><th scope="row">Café 1: high</th><td id="hh"></td><td id="hl"></td></tr><tr><th scope="row">Café 1: low</th><td id="lh"></td><td id="ll"></td></tr></table><div id="ui"></div><p style="margin:8px 0 2px">Payoffs of café 1, own price first:</p><div id="en"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the triangle from edge to edge. Does the best answer ever change? Then change one payoff so that it does, while the largest number in the table stays in the same row. What must be true of the two lines for a price to be best without any guess?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// U: payoff of cafe 1. a high/high, b high/low, c low/high, d low/low (own price first)
+var U={a:6,b:1,c:8,d:3},q=.5,S={},out,P=D.plot('cv',{x:[0,1],y:[-1,10],ratio:.86,pad:[34,22,40,50]});
+var B=D.slider('ui',{id:'q',label:'2 is high',min:0,max:1,step:.05,value:q,show:D.pct,on:function(v){q=v;draw()}});
+[['c','low v. high'],['a','high v. high'],['d','low v. low'],['b','high v. low']].forEach(function(k){S[k[0]]=D.slider('en',{id:k[0],label:k[1],min:0,max:10,step:1,value:U[k[0]],on:function(v){U[k[0]]=v;draw()}})});
+D.buttons('en',['Back to the start'],function(){U={a:6,b:1,c:8,d:3};q=.5;B.set(q);for(var k in S)S[k].set(U[k]);draw()});
+var K=['c','a','d','b'];
+P.drag({points:function(){return[[1,U.c],[1,U.a],[0,U.d],[0,U.b],[q,-.45]]},move:function(i,x,y){if(i==4)belief(x);else{U[K[i]]=Math.round(y);S[K[i]].set(U[K[i]]);draw()}},press:function(x){belief(Math.max(0,Math.min(1,x)))}});
+function belief(x){q=Math.round(x*20)/20;B.set(q);draw()}
+function n(v){return D.fmt(v,2)}
+function draw(){var g=P.begin().g,lo=q*U.c+(1-q)*U.d,hi=q*U.a+(1-q)*U.b,x=U.c-U.a,y=U.d-U.b,e=1e-9;
+ P.axes([0,.25,.5,.75,1],[0,2,4,6,8,10],'','',D.pct);P.text('chance that café 2 is high',.5,-1,D.ink2,'center',12,0,36);
+ P.text('payoff of café 1',0,10,D.ink2,'left',12,-26,-28);
+ var X=P.W-172;g.fillStyle=D.blue;g.fillRect(X,10,22,4);P.text('low price',0,10,D.blue,'left',12,X+27-P.X(0),-28,true);g.fillStyle=D.orange;g.fillRect(X+102,10,8,4);g.fillRect(X+113,10,8,4);P.text('high',0,10,D.orange,'left',12,X+126-P.X(0),-28,true);
+ P.line([q,-1],[q,10],D.line,1.5);P.line([0,U.d],[1,U.c],D.blue,3.5);P.line([0,U.b],[1,U.a],D.orange,3,[8,5]);
+ P.dot(0,U.d,D.blue,8).dot(1,U.c,D.blue,8);P.dot(0,U.b,D.orange,6,'s').dot(1,U.a,D.orange,6,'s');P.dot(q,lo,D.blue,4.5).dot(q,hi,D.orange,4,'s');
+ P.dot(q,-.45,D.ink,8,'t');
+ D.$('hh').textContent=U.a+', '+U.a;D.$('hl').textContent=U.b+', '+U.c;D.$('lh').textContent=U.c+', '+U.b;D.$('ll').textContent=U.d+', '+U.d;
+ var best=lo>hi+e?'low':hi>lo+e?'high':'both';
+ D.say('s',(q==0?'If café 2 is certainly low':q==1?'If café 2 is certainly high':'If café 2 is high with chance '+D.pct(q))+', a low price earns '+n(lo)+(q==0||q==1?'':' on average')+' and a high price '+n(hi)+'. '+(best=='both'?'Both are best responses.':'The best response is '+best+'.'));
+ var dom=x>0&&y>0?'low':x<0&&y<0?'high':'',kind=dom?'strict':x==0&&y==0?'same':x>=0&&y>=0||x<=0&&y<=0?'weak':'none',z=null,t;
+ if(dom)t='The '+dom+' line is above the other everywhere, so '+dom+' is strictly dominant. No guess is needed.';
+ else if(kind=='same')t='The two prices earn the same against every choice of café 2, so there is nothing to decide.';
+ else if(kind=='weak'){var w=x>0||y>0?'low':'high';t='A '+w+' price is never worse, but the two tie when café 2 is certainly '+(x==0?'high':'low')+'. It dominates only weakly.'}
+ else{z=y/(y-x);t='The lines cross at '+D.pct(z)+'. '+(x>0?'Low':'High')+' is better above that chance and '+(x>0?'high':'low')+' below it, so neither price is dominant, and café 1 needs a guess.'}
+ D.say('w',t);
+ var own=dom=='low'?U.d:U.a,oth=dom=='low'?U.a:U.d;
+ if(dom)t='Café 2 reasons the same way. Both choose '+dom+' and earn '+own+' each. '+(oth>own?'Both would earn '+oth+' at '+(dom=='low'?'high':'low')+' prices, but neither gets there alone. This is a prisoner\'s dilemma.':oth==own?'Both prices chosen together would pay the same.':'The other price chosen by both would pay only '+oth+'.');
+ else{var m=Math.max(U.a,U.b,U.c,U.d),L=Math.max(U.c,U.d)==m,H=Math.max(U.a,U.b)==m;t='The largest payoff of café 1 is '+m+', '+(L&&H?'and it appears in both rows.':'in the row "'+(L?'low':'high')+'". That alone does not make '+(L?'low':'high')+' the right choice.')}
+ D.say('r',t);out={U:U,q:q,lo:lo,hi:hi,best:best,kind:kind,dom:dom,cross:z}}
+window.T={state:function(){return JSON.parse(JSON.stringify(out))},px:function(k){return k=='q'?[P.X(q),P.Y(-.45)]:[P.X(k=='a'||k=='c'?1:0),P.Y(U[k])]},at:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One tree, hung from any vertex</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One tree, hung from any vertex</h1>
+<p>Pick up the tree at any vertex and let the rest hang down. The six edges stay the same. Tap a vertex to hang the tree from it, and drag the vertex with the ring to another one to choose the target. The thick line is the path between the two. Circles are an even number of steps from the top, and squares an odd number.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A tree with seven numbered vertices, hanging from a chosen top vertex, with the path to a target vertex drawn thick"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Hang the tree from 1, then from 4. Which vertices are leaves each time? Do any two change from the same shape to different shapes? Then join the top to the target. Which edges could you now cut without separating the graph?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var E=[[1,2],[2,3],[2,4],[4,5],[4,6],[6,7]],top=3,to=7,join=false,pos,out;
+var P=D.plot('cv',{x:[-.6,4.3],y:[-.5,4.5],ratio:.84,pad:[4,4,4,4]}),g=P.g;
+var A=D.slider('ui',{id:'a',label:'Top',min:1,max:7,step:1,value:top,on:function(k){top=k;draw()}});
+var B=D.slider('ui',{id:'b',label:'Target',min:1,max:7,step:1,value:to,on:function(k){to=k;draw()}});
+var J=D.buttons('ui',['Tree as it is','Join top and target'],function(k){join=!!k;draw()},{pick:0,label:'Extra edge'});
+function nb(v){return E.filter(function(e){return e[0]===v||e[1]===v}).map(function(e){return e[0]===v?e[1]:e[0]}).sort()}
+function hang(){var up={},dep={},x={},n=0,path=[],v;up[top]=0;dep[top]=0;(function go(v){nb(v).forEach(function(w){if(!(w in up)){up[w]=v;dep[w]=dep[v]+1;go(w)}})})(top);
+ for(v=to;v;v=up[v])path.unshift(v);
+ // the branch with the target always hangs on the right, so that an extra edge has free room there
+ (function lay(v){var c=nb(v).filter(function(w){return up[w]===v}).sort(function(a,b){return path.indexOf(a)-path.indexOf(b)||a-b});if(!c.length){x[v]=n++;return}c.forEach(lay);x[v]=(x[c[0]]+x[c[c.length-1]])/2})(top);
+ pos={};for(v=1;v<=7;v++)pos[v]=[x[v]+(3.4-(n-1))/2,4-dep[v]];return{up:up,dep:dep,path:path}}
+function words(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var h=hang(),p=h.path,on={},v,leaf=[1,2,3,4,5,6,7].filter(function(v){return nb(v).length===1}),same=top===to,near=p.length===2,ex=join&&!same&&!near,c=ex?D.orange:D.ink;p.forEach(function(v,i){if(i)on[p[i-1]+'-'+v]=on[v+'-'+p[i-1]]=1});
+ P.begin();E.forEach(function(e){var t=on[e[0]+'-'+e[1]];P.line(pos[e[0]],pos[e[1]],t?c:D.line,t?6:2.5)});
+ if(ex){var a=pos[top],b=pos[to],R=P.X(4.6);g.strokeStyle=c;g.lineWidth=4;g.setLineDash([8,6]);g.beginPath();g.moveTo(P.X(a[0]),P.Y(a[1]));g.bezierCurveTo(R,P.Y(a[1]),R,P.Y(b[1]),P.X(b[0]),P.Y(b[1]));g.stroke();g.setLineDash([])}
+ for(v=1;v<=7;v++){var odd=h.dep[v]%2;if(v===to){g.beginPath();g.arc(P.X(pos[v][0]),P.Y(pos[v][1]),25,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle=D.ink;g.lineWidth=2;g.stroke()}P.dot(pos[v][0],pos[v][1],odd?D.green:D.blue,16,odd?'s':'o');P.text(String(v),pos[v][0],pos[v][1],'#fff','center',15,0,1,true)}
+ out={top:top,to:to,join:join,path:p,dep:h.dep,up:h.up,leaf:leaf,pos:pos,ex:ex};
+ D.say('s',ex?'Now there are 7 edges for 7 vertices, so this is no longer a tree. There is exactly one cycle, with '+p.length+' edges, and cutting any one of them leaves a tree again.':'Below '+top+' hang six vertices. Each has exactly one edge going up, and that counts every edge once. So 7 vertices need 7 - 1 = 6 edges.');
+ D.say('w',same?'The top and the target are the same vertex, so the path has no edges'+(join?', and there is nothing to join.':'.'):ex?'Between '+top+' and '+to+' there are now two paths: the new edge, and the old way '+p.join(', ')+'.':'The only path from '+top+' to '+to+' is '+p.join(', ')+'.'+(join?' These two are joined already, so no edge is added.':''));
+ var lv=leaf.filter(function(v){return!(ex&&(v===top||v===to))});D.say('l',!lv.length?'No vertex has only one edge.':(lv.length===1?'The leaf, the vertex with only one edge, is '+lv[0]:'The leaves, the vertices with only one edge, are '+words(lv))+'.'+(lv.indexOf(top)>=0?' The top is one of them, although it hangs above the others.':''))}
+function nearest(x,y){var b=1,d=1e9;for(var v=1;v<=7;v++){var e=Math.hypot(pos[v][0]-x,pos[v][1]-y);if(e<d){d=e;b=v}}return b}
+var drop=null;P.drag({points:function(){return[pos[to]]},move:function(i,x,y){var v=nearest(x,y);if(drop===null)drop=pos;drop=v},done:function(){if(typeof drop==='number'&&drop!==to){to=drop;B.set(to);draw()}drop=null},press:function(x,y){var v=nearest(x,y);if(Math.hypot(P.X(pos[v][0])-P.X(x),P.Y(pos[v][1])-P.Y(y))<30){top=v;A.set(v);draw()}}});
+window.T={state:function(){return out},at:function(v){return[P.X(pos[v][0]),P.Y(pos[v][1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

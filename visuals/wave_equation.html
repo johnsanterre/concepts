@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Only a bent piece is pushed</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Only a bent piece is pushed</h1>
+<p>A string 0.75 m long is fixed at both ends and let go from rest. The thick orange part is one piece, 15 cm long. The tension pulls it at both ends, and the two orange arrows show the sideways part of each pull. Drag the piece along the string, and move time forward. Heights are drawn about 100 times too large.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A string at one moment, with one short piece marked and an arrow at each end of the piece for the sideways pull"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Pull at the left end</th><td id="a"></td></tr><tr><th scope="row">Pull at the right end</th><td id="b"></td></tr><tr><th scope="row">Net push</th><td id="n"></td></tr><tr><th scope="row">Acceleration of the piece</th><td id="q"></td></tr><tr><th scope="row">Velocity of its middle</th><td id="v"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first shape, find a moment when the piece moves fastest. How large is its acceleration then? In the second shape, find a piece that is tilted and has no net push. Can a piece with no net push be moving?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=.75,R=.0036,H=.15,A=.002,W=.1,x=.375,t=0,T=81,k=0,out,S=A/(L/2-W/2);
+// starting shapes with slope, as odd functions of period 2L
+function red(x){x=((x+L)%(2*L)+2*L)%(2*L)-L;return x}
+function f(x){if(k==0)return A*Math.sin(Math.PI*x/L);x=red(x);var s=x<0?-1:1,d=Math.abs(Math.abs(x)-L/2);return s*S*(d<W?L/2-(d*d+W*W)/(2*W):L/2-d)}
+function df(x){if(k==0)return A*Math.PI/L*Math.cos(Math.PI*x/L);x=red(x);var d=Math.abs(x)-L/2;return S*Math.max(-1,Math.min(1,-d/W))}
+function c(){return Math.sqrt(T/R)}
+function u(x,t){return(f(x+c()*t)+f(x-c()*t))/2}function ux(x,t){return(df(x+c()*t)+df(x-c()*t))/2}function ut(x,t){return c()*(df(x+c()*t)-df(x-c()*t))/2}
+var P=D.plot('cv',{x:[0,L],y:[-3.4,3.4],ratio:.8,pad:[34,14,10,38]});
+D.buttons('ui',['One arch','Pulled up in the middle'],function(i){k=i;draw()},{pick:0,label:'Starting shape'});
+D.slider('ui',{id:'t',label:'Time (ms)',min:0,max:10,step:.1,value:0,on:function(v){t=v/1000;draw()}});
+var X=D.slider('ui',{id:'x',label:'Piece at (m)',min:.075,max:.675,step:.005,value:x,show:function(v){return D.fmt(v,3)},on:function(v){x=v;draw()}});
+D.slider('ui',{id:'T',label:'Tension (N)',min:9,max:162,step:9,value:T,on:function(v){T=v;draw()}});
+function arrow(x,F){var g=P.g,X=P.X(x),Y=P.Y(1000*u(x,t)),l=-F*P.H*.22,s=l<0?-1:1;P.dot(x,1000*u(x,t),D.orange,4);if(Math.abs(l)<3)return;g.strokeStyle=g.fillStyle=D.orange;g.lineWidth=2.5;g.beginPath();g.moveTo(X,Y);g.lineTo(X,Y+l-(Math.abs(l)>8?s*6:0));g.stroke();g.beginPath();g.moveTo(X,Y+l);g.lineTo(X-5,Y+l-s*9);g.lineTo(X+5,Y+l-s*9);g.fill()}
+function z(v,e){return Math.abs(v)<e?0:v}
+function draw(){var l=x-H/2,r=x+H/2,a=z(-T*ux(l,t),1e-9),b=z(T*ux(r,t),1e-9),n=z(a+b,1e-9),q=n/(R*H),v=z(ut(x,t),1e-9),i,p=[],m=[];
+ for(i=0;i<=300;i++)p.push([L*i/300,1000*u(L*i/300,t)]);for(i=0;i<=30;i++)m.push([l+H*i/30,1000*u(l+H*i/30,t)]);
+ P.begin().axes([0,.15,.3,.45,.6,.75],[-2,0,2],'x (m)','height (mm)');P.path(p.map(function(e){return[e[0],1000*f(e[0])]}),D.line,1.5,null,[5,5]);P.path(p,D.blue,2.5);P.path(m,D.orange,6);P.dot(0,0,D.ink,5,'s').dot(L,0,D.ink,5,'s');arrow(l,a);arrow(r,b);
+ out={x:x,t:t,T:T,k:k,a:a,b:b,n:n,q:q,v:v,c:c(),h:u(x,t)};
+ D.say('a',D.fmt(a,3)+' N');D.say('b',D.fmt(b,3)+' N');D.say('n',D.fmt(n,3)+' N');D.say('q',D.fmt(q,0)+' m/s²');D.say('v',D.fmt(v,2)+' m/s');
+ var still=Math.abs(v)<.005,no=Math.abs(n)<5e-4;
+ D.say('s',no?(Math.abs(a)<5e-4?'The piece is level and not bent, so neither end is pulled sideways. ':'The two pulls are equal and opposite, so there is no net push. ')+(still?'The piece is at rest at this moment.':'The piece still moves '+(v>0?'up':'down')+', because it keeps the velocity it already has.')
+ :'The '+(n<0?'slope falls':'slope rises')+' from the left end of the piece to the right end, so the net push is '+(n<0?'down':'up')+'. '+(still?'The piece is at rest at this moment, but it is being accelerated.':(v>0)==(n>0)?'It moves '+(v>0?'up':'down')+' and is gaining speed.':'It moves '+(v>0?'up':'down')+' and is being slowed.'));
+ D.say('w','Shapes run along this string at '+D.fmt(c(),0)+' m/s. That is not the velocity of the piece.')}
+function mv(v){x=Math.max(.075,Math.min(.675,Math.round(v/.005)*.005));X.set(x);draw()}
+P.drag({points:function(){return[[x,1000*u(x,t)]]},move:function(i,v){mv(v)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
