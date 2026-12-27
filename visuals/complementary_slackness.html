@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Never both at once</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Never both at once</h1>
+<p>A shop makes three products, which earn 3, 4 and 2 per unit. They use x1 + 2x2 + x3 of resource 1 (8 in stock) and 3x1 + x2 + x3 of resource 2 (9 in stock). You also set a price p and r for the resources. Bars to the left show what is unused, or by how much the resources in a unit are worth more than the unit earns. Bars to the right show the price or the amount made. Above each row, the two numbers are multiplied. Each bar has its own scale. Drag the round ends.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five rows, one for each resource and product, each with a slack bar to the left and a price or amount bar to the right"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Try to empty one side of every row without breaking a limit. Where does the gap go? Then set everything to zero. Every row gives zero there too, so why does that pair prove nothing?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// whole numbers inside: amounts X in halves, prices R in tenths, so that zero means zero
+var X=[2,4,2],R=[20,10],out,Z=[],M=[30,30,6,8,16],F=[9/8,1,1,9/5,9/4],NM=['Resource 1','Resource 2','Product 1','Product 2','Product 3'];
+var P=D.plot('cv',{x:[-9.6,9.6],y:[0,5],ratio:.86,pad:[6,6,24,4]});
+['x1','x2','x3'].forEach(function(n,i){Z[i+2]=D.slider('ui',{id:n,label:'Make '+n,min:0,max:M[i+2]/2,step:.5,value:X[i]/2,on:function(v){X[i]=Math.round(2*v);draw()}})});
+['p','r'].forEach(function(n,i){Z[i]=D.slider('ui',{id:n,label:'Price '+n,min:0,max:3,step:.1,value:R[i]/10,on:function(v){R[i]=Math.round(10*v);draw()}})});
+D.buttons('ui',['Best pair','First pair'],function(k){X=k?[2,4,2]:[4,6,0];R=k?[20,10]:[18,4];X.forEach(function(v,i){Z[i+2].set(v/2)});R.forEach(function(v,i){Z[i].set(v/10)});draw()});
+function amt(i){return i<2?R[i]:X[i-2]}
+function hx(i){return 9*amt(i)/M[i]}
+function draw(){var S=[16-X[0]-2*X[1]-X[2],18-3*X[0]-X[1]-X[2],R[0]+3*R[1]-30,2*R[0]+R[1]-40,R[0]+R[1]-20],i,sum=0,both=[],broke=[],g=P.g;
+ P.begin();P.text('slack',0,5,D.ink2,'right',13,-10,-11,true);P.text('price or amount',0,5,D.ink2,'left',13,10,-11,true);
+ for(i=0;i<5;i++){var y=4.3-i,s=S[i]/(i<2?2:10),a=amt(i)/(i<2?10:2),pr=S[i]*amt(i);sum+=pr;if(S[i]<0)broke.push(i);else if(pr>0)both.push(i);
+  if(i==2)P.line([-9.6,5-i],[9.6,5-i],D.line,1);
+  P.text(NM[i]+': '+(S[i]<0?'limit broken by '+D.fmt(-s):D.fmt(s)+' \u00d7 '+D.fmt(a)+' = '+D.fmt(pr/20)),0,y+.42,pr>0?D.orange:D.ink,'center',13,0,2,pr>0);
+  if(S[i]>0)P.rect(-Math.min(9.3,s*F[i]),y-.22,0,y+.14,D.green);if(S[i]<0){g.setLineDash([5,4]);P.rect(-Math.min(9.3,-s*F[i]),y-.22,0,y+.14,null,D.orange,2);g.setLineDash([])}
+  P.rect(0,y-.22,hx(i),y+.14,D.blue);P.dot(hx(i),y-.04,D.blue,6,'o',true)}
+ var e=(3*X[0]+4*X[1]+2*X[2])/2,c=(8*R[0]+9*R[1])/10,ok=!broke.length;out={x:X.map(function(v){return v/2}),p:R.map(function(v){return v/10}),slack:S.map(function(v,i){return v/(i<2?2:10)}),earn:e,ceil:c,sum:sum/20,ok:ok,both:both.length};
+ var zero=S.every(function(v,i){return v*amt(i)===0});
+ D.say('s',!ok?(broke.length==1?NM[broke[0]]+' breaks its limit':broke.length+' limits are broken')+', so this pair proves nothing'+(zero?', although every row gives zero.':'.'):both.length?'The plan earns '+D.fmt(e)+', and the prices show that no plan earns more than '+D.fmt(c)+'. The gap of '+D.fmt(c-e)+' is the sum of the five row results.':'No row has bars on both sides. The gap is zero: the plan earns '+D.fmt(e)+', the prices allow no more than '+D.fmt(c)+', and both are the best possible.');
+ D.say('w',!ok?'A dashed bar shows a broken limit: '+(broke[0]<2?'the plan uses more than the stock.':'the prices value a unit at less than it earns.'):both.length?(both.length==1?'One row has':both.length+' rows have')+' bars on both sides, and '+(both.length==1?'it holds the whole gap.':'together they hold the whole gap.'):'Either side of a row may be zero, but a row can never have both bars at a best pair.')}
+P.drag({points:function(){return[0,1,2,3,4].map(function(i){return[hx(i),4.26-i]})},move:function(i,x){var v=Math.max(0,Math.min(M[i],Math.round(x/9*M[i])));if(i<2){R[i]=v;Z[i].set(v/10)}else{X[i-2]=v;Z[i].set(v/2)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

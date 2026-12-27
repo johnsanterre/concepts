@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What does a failed attempt cost?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What does a failed attempt cost?</h1>
+<p>Two players watch the same coin. One waits for heads then heads (HH), the other for heads then tails (HT). The height of a circle is the exact mean number of flips still needed from there. A green arrow finishes the pattern, and an orange arrow is a failed attempt. Flip the coin and watch the two square markers, or change the coin.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two ladders of states, one for each pattern, at heights equal to the mean number of flips still needed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="f"></p><p id="s" class="k"></p><p id="h"></p><p id="t"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Flip until HH loses its progress. Where does HT stand after the same flip? Then change the coin until both players wait equally long on average. Are HH and HT equally likely in two given flips of that coin?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.5,seq='',r=D.rng(11),pos=[0,0],end=[0,0],out,last='';
+var P=D.plot('cv',{x:[0,10],y:[-2,21],ratio:.95,pad:[30,6,8,6]});
+D.slider('ui',{id:'p',label:'Chance of heads',min:.3,max:.8,step:.01,value:p,on:function(v){p=v;clear();draw()}});
+var B=D.buttons('ui',['Flip once','Start over'],function(k){if(k)clear();else if(end[0]*end[1]==0)flip(r()<p?'H':'T');draw()});
+function clear(){seq='';pos=[0,0];end=[0,0];last=''}
+function flip(c){seq+=c;last='';if(!end[0]){if(c=='H'){pos[0]++;if(pos[0]==2)end[0]=seq.length}else{if(pos[0]==1)last='HH';pos[0]=0}}if(!end[1]){if(c=='H'){if(pos[1]==1)last='HT';pos[1]=1}else if(pos[1]==1){pos[1]=2;end[1]=seq.length}}}
+// solves the two first-step equations k = 1 + Q k for the two unfinished states
+function solve(Q){var a=1-Q[0][0],b=-Q[0][1],c=-Q[1][0],d=1-Q[1][1],e=a*d-b*c;return[(d-b)/e,(a-c)/e]}
+function arrow(a,b,col,bend,w){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),mx=(x0+x1)/2+bend[0]*P.sx,my=(y0+y1)/2-bend[1]*P.sy,q=function(t){return[(1-t)*(1-t)*x0+2*t*(1-t)*mx+t*t*x1,(1-t)*(1-t)*y0+2*t*(1-t)*my+t*t*y1]},R=17,s=0,e=1;while(s<.5&&Math.hypot(q(s)[0]-x0,q(s)[1]-y0)<R)s+=.01;while(e>.5&&Math.hypot(q(e)[0]-x1,q(e)[1]-y1)<R+2)e-=.01;g.strokeStyle=col;g.lineWidth=w||2;g.beginPath();for(var i=0;i<=30;i++){var z=q(s+(e-s)*i/30);i?g.lineTo(z[0],z[1]):g.moveTo(z[0],z[1])}g.stroke();var u=q(e),v=q(e-.06),n=Math.atan2(u[1]-v[1],u[0]-v[0]);g.fillStyle=col;g.beginPath();g.moveTo(u[0],u[1]);g.lineTo(u[0]-9*Math.cos(n-.45),u[1]-9*Math.sin(n-.45));g.lineTo(u[0]-9*Math.cos(n+.45),u[1]-9*Math.sin(n+.45));g.fill()}
+function loop(x,y,col,dir,w){var g=P.g,X=P.X(x)+23*Math.cos(dir),Y=P.Y(y)+23*Math.sin(dir),t=dir+Math.PI,a0=t+.75,a1=t+2*Math.PI-.95,ex=X+11*Math.cos(a1),ey=Y+11*Math.sin(a1),n=a1+Math.PI/2+.25;g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.arc(X,Y,11,a0,a1);g.stroke();ex+=5*Math.cos(n);ey+=5*Math.sin(n);g.fillStyle=col;g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-9*Math.cos(n-.45),ey-9*Math.sin(n-.45));g.lineTo(ex-9*Math.cos(n+.45),ey-9*Math.sin(n+.45));g.fill()}
+function draw(){var q=1-p,K=[solve([[q,p],[q,0]]),solve([[q,p],[0,p]])],f=function(v){return D.fmt(v,2)},cur;P.begin();[0,4,8,12,16].forEach(function(v){P.line([0,v],[10,v],D.grid,1);P.text(D.fmt(v),0,v,D.ink2,'right',12,-6,0)});P.line([5,-2],[5,21],D.line,1);
+ [0,1].forEach(function(j){var o=j*5,X=[o+1.15,o+2.75,o+4.35],Y=[K[j][0],K[j][1],0],nm=['start','H',j?'HT':'HH'];cur=pos[j];P.text(j?'Waits for HT':'Waits for HH',o+.25,20,D.ink,'left',14,0,0,true);
+  arrow([X[0],Y[0]],[X[1],Y[1]],D.gray,[0,0]);arrow([X[1],Y[1]],[X[2],Y[2]],D.green,[.1,.3],3);
+  if(j){loop(X[1],Y[1],D.orange,2.1,3)}else arrow([X[1],Y[1]],[X[0],Y[0]],D.orange,[-.75,-2.6],3);loop(X[0],Y[0],D.gray,Math.PI,2);
+  X.forEach(function(x,i){var g=P.g;P.dot(x,Y[i],i==2?'#e3f0e7':'#fff',15,'o',i==2?D.green:D.ink2);if(i==cur)P.dot(x,Y[i],j?D.orange:D.blue,9,'s');P.text(nm[i],x,Y[i],D.ink2,'center',12,0,i==2?25:-25);if(i<2)P.text(f(Y[i]),x,Y[i],D.ink,'center',14,0,-40,true)})});
+ out={p:p,K:K,seq:seq,pos:pos.slice(),end:end.slice(),last:last};B.el[0].disabled=end[0]*end[1]>0;B.el[0].style.opacity=end[0]*end[1]>0?.45:1;
+ var st=function(n,j){return n+(end[j]?' finished at flip '+end[j]:' is still waiting')};
+ D.say('f',seq?'Flips: '+(seq.length>24?'\u2026':'')+seq.slice(-24).split('').join(' ')+'. '+st('HH',0)+', '+st('HT',1)+'.'+(last=='HH'?' That tail sent HH back to the start.':last=='HT'?' That head did not finish HT, but it kept its progress.':''):'No flips yet.');
+ var a=K[0][0],b=K[1][0];D.say('s','Mean wait from the start: '+f(a)+' flips for HH and '+f(b)+' for HT.');
+ D.say('h','HH after one head: 1 + '+f(q)+' \u00d7 '+f(a)+' = '+f(K[0][1])+'. A failed attempt goes back to the start.');
+ D.say('t','HT after one head: 1 + '+f(p)+' \u00d7 '+f(K[1][1])+' = '+f(K[1][1])+'. A failed attempt stays where it is.');
+ D.say('w',Math.abs(p-.5)<1e-9?'In any two given flips, HH and HT are equally likely, at 0.25 each. The waits still differ.':'In any two given flips, HH has chance '+D.fmt(p*p,4)+' and HT has '+D.fmt(p*q,4)+'. '+(Math.abs(a-b)<.05?'The mean waits are almost equal.':a>b?(p>.5?'HH is the likelier pattern, and it still takes longer on average.':'HH is less likely, and it takes longer on average.'):'HH is now so much likelier that it comes sooner on average.'))}
+window.T={state:function(){return out},flip:function(c){flip(c);draw()}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

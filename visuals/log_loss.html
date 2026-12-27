@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One confident mistake</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One confident mistake</h1>
+<p>A forecaster states a chance of rain p for three days. It rains on days 1 and 3 (circles) and stays dry on day 2 (square). A rainy day is charged −ln p, and a dry day is charged −ln(1−p). The dashed line is the average of the three charges, which is the log loss. Drag the days left and right.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two curves of the charge against the stated chance of rain, with three movable days on them and a dashed line at the average charge"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chance given to what happened</th><th scope="col">Charge</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="a"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Move days 1 and 3 so that their charges almost vanish. Then move day 2 to the right until the three of them together are worse than always saying 0.5. How many answers were right on the way there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var y=[1,0,1],p=[.9,.6,.8],S=[],out,TOP=5,h='';
+var P=D.plot('cv',{x:[0,1],y:[-.5,TOP],ratio:.84,pad:[30,56,30,38]});
+D.buttons('ui',['Page example','Always 0.5','Sure of rain every day'],function(k){p=[[.9,.6,.8],[.5,.5,.5],[.99,.99,.99]][k].slice();draw()});
+y.forEach(function(o,i){S.push(D.slider('ui',{id:'p'+i,label:'Day '+(i+1)+(o?', rain':', dry'),min:0,max:1,step:.01,value:p[i],on:function(v){p[i]=v;draw()}}));h+='<tr><th scope="row">Day '+(i+1)+'</th><td id="g'+i+'"></td><td id="c'+i+'"></td></tr>'});D.$('tb').innerHTML=h+'<tr><th scope="row">Average</th><td></td><td id="m" style="font-weight:650"></td></tr>';
+function draw(){var g=p.map(function(v,i){return y[i]?v:Math.round(1e9*(1-v))/1e9}),c=g.map(function(v){return v>0?Math.max(0,-Math.log(v)):null}),bad=[],T=0,ok=0;
+ c.forEach(function(v,i){S[i].set(p[i]);if(v==null)bad.push(i+1);else T+=v;if((p[i]>=.5)==!!y[i])ok++;D.$('g'+i).textContent=D.fmt(g[i],2);D.$('c'+i).textContent=v==null?'infinite':D.fmt(v,3)});if(bad.length)T=null;var M=T==null?null:T/3;
+ P.begin().axes([0,.25,.5,.75,1],[0,1,2,3,4,5],'stated chance of rain p');P.clip();P.fn(function(x){return x<=.001?9:-Math.log(x)},D.blue,2.5);P.fn(function(x){return x>=.999?9:-Math.log(1-x)},D.orange,2.5);P.g.restore();
+ P.text('if it rains',0,TOP,D.blue,'left',13,0,-15,true);P.text('if it stays dry',1,TOP,D.orange,'right',13,0,-15,true);
+ if(M!=null){P.line([0,M],[1,M],D.ink,2,[7,5]);P.text('average',1,M,D.ink,'left',12,6,0,true)}
+ var q=p.map(function(v,i){return[v,c[i]==null?TOP:Math.min(c[i],TOP)]}),lab=[0,1,2];q.forEach(function(a,i){for(var j=0;j<i;j++)if(Math.hypot((a[0]-q[j][0])*P.sx,(a[1]-q[j][1])*P.sy)<21){var f=lab[i],t=lab[j];lab=lab.map(function(l){return l==f?t:l})}});
+ q.forEach(function(a,i){P.dot(a[0],a[1],y[i]?D.blue:D.orange,10,y[i]?null:'s','#fff')});
+ [0,1,2].forEach(function(l){var w=[0,1,2].filter(function(i){return lab[i]==l});if(!w.length)return;var a=q[w[0]];if(w.length==1)P.text(String(w[0]+1),a[0],a[1],'#fff','center',12,0,.5,true);else{var u=Math.max.apply(null,w.map(function(i){return q[i][1]})),hi=TOP-u<.5,e=a[0]<.08?1:a[0]>.92?-1:0;var t='days '+w.map(function(i){return i+1}).join(', '),al=e>0?'left':e<0?'right':'center',dx=hi?e*16:-e*8,dy=hi?24:-22;P.g.font='650 12px system-ui,sans-serif';var tw=P.g.measureText(t).width+6,bx=P.X(a[0])+dx-(e>0?3:e<0?tw-3:tw/2);P.g.fillStyle='#fff';P.g.fillRect(bx,P.Y(u)+dy-8,tw,16);P.text(t,a[0],u,D.ink,al,12,dx,dy,true)}});
+ var z=0;if(T)c.forEach(function(v,i){if(v>c[z])z=i});out={p:p.slice(),g:g,c:c,T:T,M:M,ok:ok};D.$('m').textContent=M==null?'infinite':D.fmt(M,3);
+ var pr=g[0]*g[1]*g[2];
+ D.say('s',T==null?'What happened on day '+bad.join(' and day ')+' had been given no chance at all. The charge is infinite, and no number of good days can bring the average back.':T==0?'Every day was foretold with certainty, and nothing is charged.':'The three chances multiply to '+(pr<.001?pr.toExponential(1).replace(/e-(\d+)/,function(m,d){return' × 10⁻'+d.replace(/\d/g,function(x){return'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]})}):D.fmt(pr,3))+', and −ln of that product is the total charge, '+D.fmt(T,3)+'.'+(c[z]/T>.5?' Day '+(z+1)+' alone makes up '+(c[z]/T>.994&&c[z]<T?'more than 99%':D.pct(c[z]/T))+' of it.':''));
+ D.say('a','Taken as yes or no, with 0.5 or more meaning rain, '+(ok==3?'all three answers are':ok==0?'none of the answers is':ok==1?'one of the three answers is':'two of the three answers are')+' right.');
+ D.say('r',M==null?'':'Always saying 0.5 would cost '+D.fmt(Math.LN2,3)+(Math.abs(M-Math.LN2)<1e-9?', the same as this forecaster.':M<Math.LN2?', more than this forecaster.':', less than this forecaster.'))}
+P.drag({points:function(){return p.map(function(v,i){return[v,out.c[i]==null?TOP:Math.min(out.c[i],TOP)]})},move:function(i,x){p[i]=Math.round(x*100)/100;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

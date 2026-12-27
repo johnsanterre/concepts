@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Listening to a pump</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Listening to a pump</h1>
+<p>A pump is healthy or worn, and nobody can see which. Each day it is heard to be quiet or loud. A healthy pump is loud with chance 0.2. The bar is the chance that it is worn, given every sound up to that day. The dashed line is the chance just before the sound of that day was heard. Click a day to change its sound.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row of quiet and loud days, with a bar for each day that shows the chance that the pump is worn"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="m" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep today loud and change only an earlier day. Does the chance of a loud day tomorrow move? Then find two different settings of the sliders for which the earlier days stop mattering.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var o=[1,1,0,1,1,1],T=2,h=.9,w=.8,l=.7,out,P=D.plot('cv',{x:[.4,7.6],y:[0,1.3],ratio:.8,pad:[38,8,8,40]});
+var ST=D.slider('ui',{id:'T',label:'Today is day',min:1,max:6,step:1,value:T,on:function(v){T=v;draw()}});
+D.buttons('ui',["Change today's sound"],function(){o[T-1]=1-o[T-1];draw()});
+D.slider('ui',{id:'h',label:'Healthy stays',min:.5,max:1,step:.05,value:h,on:function(v){h=v;draw()}});
+D.slider('ui',{id:'w',label:'Worn stays',min:.5,max:1,step:.05,value:w,on:function(v){w=v;draw()}});
+D.slider('ui',{id:'l',label:'Loud if worn',min:.2,max:1,step:.05,value:l,on:function(v){l=v;draw()}});
+function run(x){var a=[.8,.2],pre=[],post=[],i,H,W,s;for(i=0;i<x.length;i++){if(i)a=[a[0]*h+a[1]*(1-w),a[0]*(1-h)+a[1]*w];pre.push(a[1]);H=a[0]*(x[i]?.2:.8);W=a[1]*(x[i]?l:1-l);s=H+W;a=[H/s,W/s];post.push(a[1])}s=a[0]*(1-h)+a[1]*w;return{pre:pre,post:post,nw:s,next:.2*(1-s)+l*s}}
+function draw(){var x=o.slice(0,T),r=run(x),lo=2,hi=-1,k,i,y,v;for(k=0;k<1<<(T-1);k++){y=[];for(i=0;i<T-1;i++)y.push(k>>i&1);y.push(o[T-1]);v=run(y).next;lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ P.begin().axes([],[0,.25,.5,.75,1]);P.line([.4,1.04],[7.6,1.04],D.line,1);
+ for(i=1;i<=7;i++)P.text(i,i,0,i==T?D.ink:D.ink2,'center',13,0,12,i==T);P.text('day',7.6,0,D.ink2,'right',12,0,29);P.text('chance worn',.4,0,D.ink2,'left',12,0,29);
+ for(i=0;i<T;i++){P.rect(i+.68,0,i+1.32,r.post[i],i==T-1?D.orange:'#e6b594');P.line([i+.55,r.pre[i]],[i+1.45,r.pre[i]],D.ink,2,[4,3]);if(o[i])P.dot(i+1,1.2,D.orange,8,'t');else P.dot(i+1,1.2,'#fff',6,'o',D.blue);P.text(o[i]?'loud':'quiet',i+1,1.2,D.ink2,'center',12,0,18)}
+ P.line([T+.55,r.nw],[T+1.45,r.nw],D.ink,2,[4,3]);P.text('?',T+1,1.2,D.ink,'center',16,0,0,1);
+ var F=function(v){return D.fmt(v,3)},p=r.post[T-1],q=r.pre[T-1];out={T:T,o:x,post:r.post,pre:r.pre,next:r.next,lo:lo,hi:hi,h:h,w:w,l:l};
+ D.say('s','Today is '+(o[T-1]?'loud':'quiet')+'. The chance that the pump is worn '+(Math.abs(p-q)<1e-9?'stays at '+F(p):F(p)==F(q)?'moves by less than 0.001 and is about '+F(p):(p>q?'rises':'falls')+' from '+F(q)+' to '+F(p))+'.');
+ D.say('t','Tomorrow is loud with chance '+F(r.next)+'.'+(T>1?' Over all histories of '+T+' days that end with the same sound, that chance '+(F(lo)==F(hi)?(hi-lo>1e-9?'varies by less than 0.001.':'is always the same.'):'runs from '+F(lo)+' to '+F(hi)+'.'):''));
+ D.say('m',T==1?'No earlier day has been heard yet.':hi-lo>1e-9?"Today's sound does not settle tomorrow's chance. The earlier sounds still matter, because they carry evidence about the hidden state.":l==.2?'A worn pump now sounds like a healthy one, so no sound says anything about the state.':h==.5&&w==.5?'The state is now drawn afresh each day, so earlier sounds say nothing about tomorrow.':'This sound reveals the state for certain, so earlier sounds add nothing.')}
+P.drag({press:function(x){var d=Math.round(x);if(d>=1&&d<=T){o[d-1]=1-o[d-1];draw()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out},X:function(d){return[P.X(d),P.Y(1.2)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which report still matters?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which report still matters?</h1>
+<p>In this toy climate, tomorrow's weather depends on today's by two fixed chances. You have a weather report for each of the last four days. Tap a day to change its report from sun to rain to not known. The bottom row shows how far the forecast would move if that one report said the opposite.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four days with their weather reports, the chance of sun tomorrow, and the effect of reversing each report"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Reverse yesterday's report while today's is known. Then set today to not known and reverse yesterday's again. Why does the same report matter now? Last, find settings of the two chances for which no report ever matters.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['3 days ago','2 days ago','Yesterday','Today'],R=['s','s','r','s'],a=.8,b=.4,S=[],out;
+var P=D.plot('cv',{x:[0,5],y:[.2,3.3],ratio:.66});
+N.forEach(function(n,i){var l=document.createElement('label'),t=document.createElement('span'),e=document.createElement('select');l.className='pick';t.textContent=n;e.id='d'+i;[['s','Sun'],['r','Rain'],['u','Not known']].forEach(function(o){var q=document.createElement('option');q.value=o[0];q.textContent=o[1];e.appendChild(q)});e.value=R[i];e.addEventListener('input',function(){R[i]=e.value;draw()});l.appendChild(t);l.appendChild(e);D.$('ui').appendChild(l);S.push(e)});
+D.slider('ui',{id:'a',label:'Sun after sun',min:.05,max:.95,step:.05,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'Sun after rain',min:.05,max:.95,step:.05,value:b,on:function(v){b=v;draw()}});
+// adds up every one of the 16 weather histories that agrees with the reports; the first day has the long-run chances
+function chance(r){var pi=b/(1-a+b),t=0,u=0,h,i,q,d,e;for(h=0;h<16;h++){q=1;e=null;for(i=0;i<4;i++){d=!(h>>i&1);if(r[i]=='s'&&!d||r[i]=='r'&&d)q=0;q*=i==0?(d?pi:1-pi):(e?(d?a:1-a):(d?b:1-b));e=d}t+=q;u+=q*(e?a:b)}return u/t}
+function icon(k,x,y,r){var g=P.g,X=P.X(x),Y=P.Y(y),i;r*=P.sx;if(k=='s'){g.strokeStyle=D.orange;g.lineWidth=2;for(i=0;i<8;i++){var c=Math.cos(i*Math.PI/4),s=Math.sin(i*Math.PI/4);g.beginPath();g.moveTo(X+c*r*.72,Y+s*r*.72);g.lineTo(X+c*r,Y+s*r);g.stroke()}g.beginPath();g.arc(X,Y,r*.52,0,7);g.fillStyle=D.orange;g.fill()}
+ else if(k=='r'){g.fillStyle=D.gray;[[-.42,0,.36],[.02,-.2,.46],[.45,0,.34]].forEach(function(c){g.beginPath();g.arc(X+c[0]*r,Y+c[1]*r-.15*r,c[2]*r,0,7);g.fill()});g.strokeStyle=D.blue;g.lineWidth=2.5;[-.4,0,.4].forEach(function(c){g.beginPath();g.moveTo(X+c*r+.08*r,Y+.4*r);g.lineTo(X+c*r-.08*r,Y+.85*r);g.stroke()})}
+ else P.text('?',x,y,D.gray,'center',26)}
+function sg(v){v=Math.abs(v)<5e-7?0:v;return v&&Math.abs(v)<.0005?'< 0.001':v>0?'+'+D.fmt(v,3):v<0?'\u2212'+D.fmt(-v,3):'0'}
+function draw(){var f=chance(R),last=-1,z=Math.max(12,Math.min(14,P.c.clientWidth/36)),F=R.map(function(r,i){if(r=='u')return null;last=i;var q=R.slice();q[i]=r=='s'?'r':'s';return chance(q)-f});P.begin();
+ N.concat('Tomorrow').forEach(function(n,i){var w=n.split(' '),x=i+.5;if(w.length>2){P.text(w[0]+' '+w[1],x,3.1,D.ink2,'center',z);P.text(w[2],x,2.88,D.ink2,'center',z)}else P.text(n,x,2.88,D.ink2,'center',z,0,0,i>2)});
+ R.forEach(function(r,i){P.rect(i+.07,1.72,i+.93,2.68,r=='u'?'#f3f2ee':'#fff',i==last?D.ink:D.line,i==last?3:1);icon(r,i+.5,2.2,.33);if(F[i]!=null){P.text(sg(F[i]),i+.5,.55,Math.abs(F[i])<5e-7?D.gray:D.ink,'center',z+1,0,0,Math.abs(F[i])>5e-7)}else P.text('no report',i+.5,.55,D.gray,'center',12)});
+ P.rect(4.07,1.72,4.93,1.72+.96*f,'rgba(194,87,26,.35)');P.rect(4.07,1.72,4.93,2.68,null,D.orange,2);P.text(D.fmt(f,3),4.5,2.2,D.ink,'center',z+2,0,0,true);P.text('sun',4.5,1.5,D.ink2,'center',z);
+ if(last>=0){P.text('latest',last+.5,1.5,D.ink2,'center',z)}
+ P.line([.07,1.24],[4.93,1.24],D.grid,1);P.text('Change in the forecast if this report is reversed',.07,1.02,D.ink2,'left',z);
+ out={R:R.slice(),a:a,b:b,f:f,F:F,last:last};
+ D.say('m','Chance of sun tomorrow: '+D.fmt(f,3)+'.');
+ var same=Math.abs(a-b)<1e-9,T=['the report from three days ago','the report from two days ago',"yesterday's report","today's report"],known=R.filter(function(r){return r!='u'}).length;
+ D.say('s',last<0?'Nothing is reported, so the forecast is the long-run chance of sun.':same?'The two chances are equal, so no report changes the forecast. Here the days are independent.':known==1?'The forecast rests on '+T[last]+', the only one you have.':'Only '+T[last]+', the latest one, matters. Reversing any earlier report changes nothing.');
+ D.say('w',same||last<0?'':last==3?'Today is known, and that is enough. The past is not needed.':'Today is not known, so the past does help. It tells you something about today, and today decides tomorrow.')}
+P.drag({press:function(x,y){var i=Math.floor(x);if(i<4&&i>=0&&y>1.6&&y<2.75){R[i]={s:'r',r:'u',u:'s'}[R[i]];S[i].value=R[i];draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

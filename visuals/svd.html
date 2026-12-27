@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Turn, stretch, turn</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Turn, stretch, turn</h1>
+<p>The matrix A is carried out in three moves. Slide from 0 to 3 to follow the unit circle and two perpendicular arrows through them. The dashed curve is where A sends the circle. Then change A.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The unit circle and two perpendicular arrows, moved part of the way to the image of the circle under the matrix"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m" class="k"></p><table><tr><th scope="col">i</th><th scope="col">v</th><th scope="col">&sigma;</th><th scope="col">u</th></tr><tr><th scope="row">1</th><td id="v1"></td><td id="s1"></td><td id="u1"></td></tr><tr><th scope="row">2</th><td id="v2"></td><td id="s2"></td><td id="u2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="e"></p></div></div></div>
+<p class="try"><b>Try this</b>Which of the three moves changes the shape, and which only turn it? Find a matrix whose last move needs a mirror reflection, and one that flattens the circle to a segment. Then look for a matrix where the arrows end on the lines where they began.</p>
+<p>Changing the signs of v&#8322; and u&#8322; together gives the same matrix, so another source may list the opposite pair.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[2,-1,2,2],t=1.5,out;
+var P=D.plot('cv',{x:[-4.4,4.4],y:[-4.4,4.4],ratio:1,equal:true,pad:[8,8,8,8]});
+D.slider('ui',{id:'t',label:'Move',min:0,max:3,step:.05,value:t,on:function(v){t=v;draw()}});
+['Row 1, left','Row 1, right','Row 2, left','Row 2, right'].forEach(function(n,i){D.slider('ui',{id:'a'+i,label:n,min:-2,max:2,step:.5,value:A[i],on:function(v){A[i]=v;draw()}})});
+// A = U S V^T with V always a rotation; U carries the mirror reflection when the determinant is negative
+function svd(A){var a=A[0],b=A[1],c=A[2],d=A[3],p=a*a+c*c,q=a*b+c*d,r=b*b+d*d,det=a*d-b*c,h=Math.hypot((p-r)/2,q),s1=Math.sqrt((p+r)/2+h),s2=s1>0?Math.abs(det)/s1:0,th=h<1e-12?0:.5*Math.atan2(2*q,p-r),v1=[Math.cos(th),Math.sin(th)],v2=[-v1[1],v1[0]];
+ var u1=s1>0?[(a*v1[0]+b*v1[1])/s1,(c*v1[0]+d*v1[1])/s1]:v1.slice(),m=det<0?-1:1,u2=[-u1[1]*m,u1[0]*m];return{s1:s1,s2:s2,th:th,v1:v1,v2:v2,u1:u1,u2:u2,m:m,det:det,ph:Math.atan2(u1[1],u1[0])}}
+function rot(t,p){var c=Math.cos(t),s=Math.sin(t);return[c*p[0]-s*p[1],s*p[0]+c*p[1]]}
+function at(R,t,p){var x=Math.min(1,t),y=Math.max(0,Math.min(1,t-1)),z=Math.max(0,t-2);p=rot(-R.th*x,p);p=[p[0]*(1+(R.s1-1)*y),p[1]*(1+(R.s2-1)*y)];p=[p[0],p[1]*(R.m<0?1-2*z:1)];return rot(R.ph*z,p)}
+function arrow(q,col,dash){var g=P.g,x=P.X(q[0]),y=P.Y(q[1]),n=Math.hypot(q[0],q[1]);if(n<.04){P.dot(0,0,col,5);return}P.line([0,0],q,col,4,dash);var k=Math.atan2(y-P.Y(0),x-P.X(0));g.fillStyle=col;g.beginPath();g.moveTo(x+4*Math.cos(k),y+4*Math.sin(k));g.lineTo(x-11*Math.cos(k-.5),y-11*Math.sin(k-.5));g.lineTo(x-11*Math.cos(k+.5),y-11*Math.sin(k+.5));g.fill()}
+function lab(s,q,col,alt){var n=Math.hypot(q[0],q[1]),d=n<.04?alt:[q[0]/n,q[1]/n];P.text(s,q[0],q[1],col,'center',14,d[0]*20,-d[1]*17,true)}
+function vec(v){return'('+D.fmt(v[0])+', '+D.fmt(v[1])+')'}
+function draw(){var R=svd(A),i,C=[],E=[],O=[],p;for(i=0;i<=120;i++){p=[Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60)];O.push(p);C.push(at(R,t,p));E.push([A[0]*p[0]+A[1]*p[1],A[2]*p[0]+A[3]*p[1]])}
+ P.begin();for(i=-4;i<=4;i++){P.line([i,-4.4],[i,4.4],i?D.grid:D.line,1);P.line([-4.4,i],[4.4,i],i?D.grid:D.line,1)}
+ P.path(O,D.line,1.5);P.path(E,D.gray,2,null,[6,5]);P.path(C,D.ink,2.5,'rgba(42,120,214,.10)');var a=at(R,t,R.v1),b=at(R,t,R.v2);arrow(a,D.blue);arrow(b,D.orange,[7,4]);
+ lab(t==0?'v\u2081':t==3?'Av\u2081':'1',a,D.blue,[1,0]);lab(t==0?'v\u2082':t==3?'Av\u2082':'2',b,D.orange,[-R.u1[1],R.u1[0]]);
+ var tr=A[0]+A[3],q=tr*tr-4*R.det;out={A:A.slice(),t:t,s1:R.s1,s2:R.s2,v1:R.v1,v2:R.v2,u1:R.u1,u2:R.u2,m:R.m,a:a,b:b,disc:q};
+ D.say('v1',vec(R.v1));D.say('v2',vec(R.v2));D.say('u1',vec(R.u1));D.say('u2',vec(R.u2));D.say('s1',D.fmt(R.s1));D.say('s2',D.fmt(R.s2));
+ D.say('m',t==0?'Start: the unit circle, before any move.':t<=1?'Move 1, the turn V\u1d40: the arrows go to the axes.':t<=2?'Move 2, the stretch \u03a3: along the axes only.':'Move 3, U: '+(R.m<0?'a turn with a mirror reflection.':'a turn.'));
+ D.say('s',R.s1==0?'A is the zero matrix, and the circle shrinks to a point.':R.s2==0?'The circle is flattened to a segment that reaches '+D.fmt(R.s1)+' on each side. The second direction is sent to zero.':R.s1-R.s2<1e-9?'Both stretches are '+D.fmt(R.s1)+', so the circle stays a circle, and any perpendicular pair could serve as v\u2081 and v\u2082.':'The circle becomes an ellipse with semi-axes '+D.fmt(R.s1)+' and '+D.fmt(R.s2)+'. The arrows are perpendicular at the start and at the end.');
+ var w=Math.sqrt(Math.abs(q))/2,h=tr/2;D.say('e',q<0?'The eigenvalues of A are '+(h?D.fmt(h)+' \u00b1 ':'\u00b1')+(D.fmt(w)=='1'?'':D.fmt(w))+'i, so A keeps no real direction, and yet these two frames are real.':q==0?'A has the one eigenvalue '+D.fmt(h)+'. Compare it with the \u03c3 column.':'The eigenvalues of A are '+D.fmt(h+w)+' and '+D.fmt(h-w)+'. Compare them with the \u03c3 column.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Charged by your own forecast</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Charged by your own forecast</h1>
+<p>Three kinds of birds visit a feeder with true shares p = (0.7, 0.2, 0.1). A forecaster states shares q. Each time a bird comes, the charge is log₂(1/q) bits for that bird. In the top picture the width of a bar is how often the bird really comes, and its height is the charge. The total area is the cross-entropy H(p, q). The black lines are the charges for a forecaster who states the truth. Drag the two triangles.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three bars with width equal to the true share and height equal to the charge under the forecast, with black lines at the charges under the truth"></canvas><canvas id="cq" aria-label="The stated shares as a strip with two movable dividers, below a strip of the true shares"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Floor, H(p)</th><td id="h"></td></tr><tr><th scope="row">Price of being wrong, D(p ‖ q)</th><td id="d"></td></tr><tr><th scope="row">Cross-entropy, H(p, q)</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep bird A the favorite and find a forecast that is charged more than one that says a third for each bird. Then find out which mistake costs more: stating 0.05 too much for bird C, or 0.05 too little.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['A','B','C'],C=[D.blue,D.orange,D.green],F=['rgba(42,120,214,.25)','rgba(194,87,26,.25)','rgba(47,125,79,.25)'],p=[.7,.2,.1],q=[.6,.3,.1],S=[],out,TOP=7.4;
+var P=D.plot('cv',{x:[0,1],y:[0,TOP],ratio:.7,pad:[42,18,28,26]}),Q=D.plot('cq',{x:[0,1],y:[0,1],ratio:.3,pad:[42,18,8,8]});P.c.style.cursor='default';
+D.buttons('ui',['First forecaster','Second forecaster','The truth','A third each'],function(k){q=[[.6,.3,.1],[.98,.01,.01],[.7,.2,.1],[1/3,1/3,1/3]][k].slice();draw()});
+N.forEach(function(n,i){S.push(D.slider('ui',{id:'q'+i,label:'Stated for '+n,min:0,max:1,step:.01,value:q[i],show:function(v){return D.fmt(v,2)},on:function(v){var r=0,j;for(j=0;j<3;j++)if(j!=i)r+=q[j];for(j=0;j<3;j++)if(j!=i)q[j]=r>1e-9?q[j]/r*(1-v):(1-v)/2;q[i]=v;draw(i)}}))});
+function join(a){return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(me){var u=q.map(function(v){return v>1e-9?Math.log2(1/v):null}),H=0,X=0,zero=[],over=[],under=[],x=0,off=false;
+ p.forEach(function(a,i){if(i!==me)S[i].set(q[i]);H+=a*Math.log2(1/a);if(u[i]==null)zero.push(N[i]);else X+=a*u[i];if(q[i]>a+1e-9)over.push(N[i]);if(q[i]<a-1e-9)under.push(N[i])});if(zero.length)X=null;var d=X==null?null:over.length?X-H:0;
+ P.begin().axes([],[0,1,2,3,4,5,6,7]);p.forEach(function(a,i){var h=u[i]==null?TOP:Math.min(u[i],TOP);if(u[i]==null||u[i]>TOP)off=true;P.rect(x,0,x+a,h,F[i],C[i],2);P.line([x,Math.log2(1/a)],[x+a,Math.log2(1/a)],D.ink,3);P.text(N[i],x+a/2,0,C[i],'center',14,0,13,true);x+=a});P.text('charge in bits',0,TOP,D.ink2,'left',12,0,-14);
+ Q.begin();[[p,.78,1],[q,.3,.54]].forEach(function(r,k){var x=0;Q.text(k?'q':'p',0,(r[1]+r[2])/2,D.ink,'right',14,-10,0,true);r[0].forEach(function(v,i){if(v>1e-9){Q.rect(x,r[1],x+v,r[2],F[i],C[i],2);if(v*Q.sx>16)Q.text(N[i],x+v/2,(r[1]+r[2])/2,C[i],'center',13,0,1,true)}x+=v})});cuts().forEach(function(v){Q.dot(v,.13,D.ink,8,'t')});
+ out={q:q.slice(),H:H,X:X,d:d,u:u};D.$('h').textContent=D.fmt(H,3)+' bits';D.$('d').textContent=d==null?'infinite':D.fmt(d,3)+' bits';D.$('c').textContent=X==null?'infinite':D.fmt(X,3)+' bits';
+ var m=Math.max.apply(null,q),fav=[];q.forEach(function(v,i){if(v>m-1e-9)fav.push(i)});
+ D.say('s',X==null?'The forecast gives no chance at all to '+(zero.length>1?'birds ':'bird ')+join(zero)+', which will come. That charge is infinite, and so is the average.':d==0?'The forecast is the truth. The average charge is the floor, and no forecast can do better.':'The forecast is too high for '+join(over)+' and too low for '+join(under)+'. Savings on '+join(over)+' do not make up for the extra charges on '+join(under)+'.'+(off?' A bar runs off the top of the picture.':''));
+ D.say('t',fav.length>1?'The forecast has no single favorite.':'The favorite is bird '+N[fav[0]]+'. Naming it every time would be right in '+D.pct(p[fav[0]])+' of visits, however confident the forecast is.')}
+function cuts(){return[q[0],q[0]+q[1]]}
+Q.drag({points:function(){return cuts().map(function(v){return[v,.13]})},move:function(i,x){x=Math.round(x*100)/100;var c=cuts();c[i]=x;if(i)c[0]=Math.min(c[0],x);else c[1]=Math.max(c[1],x);q=[c[0],c[1]-c[0],1-c[1]].map(function(v){return v<1e-9?0:v});draw()}});
+window.T={state:function(){return out}};D.ready(function(){draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

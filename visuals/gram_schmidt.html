@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Take away the overlap, then rescale</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Take away the overlap, then rescale</h1>
+<p>Three gray arrows in space start at one point. The process handles them in order. Move the step slider to build the perpendicular unit arrows one at a time. Drag the picture sideways to look from another side.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three leaning arrows in space and the perpendicular unit arrows built from them so far"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m" class="k"></p><p id="n"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Go through all the steps, then handle the arrows in the order 3, 2, 1. Which unit arrow is certain to point along one of the originals? Then change the third vector until the process stops. What do the numbers you chose have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a3=[0,1,1],st=3,SG=[],turn=70,rev=false,out,K=[
+ 'Step 1: rescale the first arrow to length 1.','Step 2: find the part of the second arrow along q\u2081.','Step 3: take that part away.','Step 4: rescale what is left.',
+ 'Step 5: find the parts of the third arrow along q\u2081 and q\u2082.','Step 6: take both parts away.','Step 7: rescale what is left.'],col=[D.blue,D.orange,D.green];
+var P=D.plot('cv',{x:[-2.35,2.35],y:[-2,2.4],ratio:.95,equal:true,pad:[4,4,4,4]});
+var ST=D.slider('ui',{id:'st',label:'Step',min:0,max:7,step:1,value:st,on:function(v){st=v;draw()}}),TU=D.slider('ui',{id:'turn',label:'View',min:0,max:360,step:5,value:turn,show:function(v){return v+'\u00b0'},on:function(v){turn=v;draw()}});
+var T=['Third, x','Third, y','Third, z'].map(function(n,i){return D.slider('ui',{id:'c'+i,label:n,min:-1.5,max:1.5,step:.5,value:a3[i],on:function(v){a3[i]=v;draw()}})});
+D.buttons('ui',['Order 1, 2, 3','Order 3, 2, 1'],function(k){rev=k===1;draw()},{pick:0,label:'Order'});
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function sc(a,k){return a.map(function(x){return x*k})}function sub(a,b){return a.map(function(x,i){return x-b[i]})}function add(a,b){return a.map(function(x,i){return x+b[i]})}
+function pr(p){var t=turn*Math.PI/180,e=.42,x=-Math.sin(t)*p[0]+Math.cos(t)*p[1],d=Math.cos(t)*p[0]+Math.sin(t)*p[1];return[x,p[2]*Math.cos(e)-d*Math.sin(e)]}
+function seg(a,b,c,w,dash){if(c!==D.grid)SG.push([pr(a),pr(b)]);P.line(pr(a),pr(b),c,w,dash)}
+function arrow(a,b,c,w,dash){var g=P.g,p=pr(a),q=pr(b),x=P.X(q[0]),y=P.Y(q[1]),X=P.X(p[0]),Y=P.Y(p[1]),n=Math.hypot(x-X,y-Y);if(n<3)return P.dot(q[0],q[1],c,w);seg(a,b,c,w,dash);var k=Math.atan2(y-Y,x-X),h=Math.min(n,4+2*w);g.fillStyle=c;g.beginPath();g.moveTo(x+2*Math.cos(k),y+2*Math.sin(k));g.lineTo(x-h*Math.cos(k-.45),y-h*Math.sin(k-.45));g.lineTo(x-h*Math.cos(k+.45),y-h*Math.sin(k+.45));g.fill()}
+// a label goes to the place near the tip that is freest of arrows, of other labels and of the edge
+function lab(s,p,c,taken){var q=pr(p),bx=P.X(q[0]),by=P.Y(q[1]),out=Math.atan2(by-P.Y(0),bx-P.X(0)),best=-1,X,Y,i,k,x,y,m,w=s==='rest'?1.35:1;for(k=0;k<32;k++){var g=out+(k%2?1:-1)*Math.ceil((k%16)/2)*Math.PI/8,rr=k<16?18:27;x=bx+rr*w*Math.cos(g);y=by+rr*Math.sin(g);m=Math.min(x-8,P.W-x-8,y-4,P.H-y-4,13);
+ SG.forEach(function(e){var ax=P.X(e[0][0]),ay=P.Y(e[0][1]),dx=P.X(e[1][0])-ax,dy=P.Y(e[1][1])-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot((x-ax-t*dx)/w,y-ay-t*dy))});
+ taken.forEach(function(e){m=Math.min(m,Math.max(Math.abs(e[0]-x)-14*w,Math.abs(e[1]-y)-5))});if(m>best+.5){best=m;X=x;Y=y}}if(X==null){X=x;Y=y}taken.push([X,Y]);P.text(s,0,0,c,'center',14,X-P.X(0),Y-P.Y(0),true)}
+function run(A){var Q=[],U=[],R=[],i,j,u,L;for(i=0;i<3;i++){u=A[i];L=[];for(j=0;j<i;j++){var c=dot(Q[j],A[i]);L.push(c);u=sub(u,sc(Q[j],c))}var n=Math.sqrt(dot(u,u));U.push(u);R.push(L);if(n<1e-9)return{Q:Q,U:U,R:R,stop:i};Q.push(sc(u,1/n))}return{Q:Q,U:U,R:R,stop:-1}}
+function vec(v){return'('+v.map(function(x){return D.fmt(x)}).join(', ')+')'}
+function draw(){var A=[[1,1,0],[1,0,1],a3.slice()],id=['1','2','3'],sub1=['\u2081','\u2082','\u2083'],r,O=[0,0,0],i,tk=[],need,s=st,built,z=[0,0,0];if(rev){A.reverse();id.reverse();sub1.reverse()}r=run(A);
+ // the step at which a zero remainder shows up
+ var hit=r.stop<0?99:[1,3,6][r.stop];if(s>hit)s=hit;built=s>=7?3:s>=4?2:s>=1?1:0;if(r.stop>=0)built=Math.min(built,r.stop);
+ SG=[];var lim=1.22*Math.max(1.45,Math.sqrt(dot(a3,a3)));P.o.x[0]=-lim;P.o.x[1]=lim;P.o.y[0]=-.9*lim;P.o.y[1]=lim;
+ P.begin();[[1,0,0],[0,1,0],[0,0,1]].forEach(function(e,i){seg(sc(e,-1.6),sc(e,1.6),D.grid,1.5)});
+ A.forEach(function(a,i){arrow(O,a,'#a9a69c',3)});
+ var c=s>=5?2:s>=2?1:0,on=(s>=2&&s<=3)||(s>=5&&s<=6),from=O,k;
+ if(on){var part=O;for(k=0;k<c;k++)part=add(part,sc(r.Q[k],r.R[c][k]));
+  if(s===2||s===5){for(k=0;k<c;k++){var e=add(from,sc(r.Q[k],r.R[c][k]));seg(from,e,col[k],7);from=e}seg(part,A[c],D.ink,1.5,[4,4])}
+  else{seg(O,A[c],'#a9a69c',1);seg(A[c],r.U[c],D.ink,1.5,[4,4]);arrow(O,r.U[c],D.purple,4,[8,4])}}
+ for(i=0;i<built;i++)arrow(O,r.Q[i],col[i],on&&(s===2||s===5)?3:4.5);
+ A.forEach(function(a,i){if(dot(a,a)>0)lab('a'+sub1[i],a,D.ink2,tk)});for(i=0;i<built;i++)lab('q'+['\u2081','\u2082','\u2083'][i],r.Q[i],col[i],tk);
+ if((s===3||s===6)&&dot(r.U[c],r.U[c])>1e-12)lab('rest',r.U[c],D.purple,tk);
+ var stopped=r.stop>=0&&st>=hit;out={A:A,Q:r.Q,U:r.U,R:r.R,stop:r.stop,built:built,stopped:stopped,st:st};
+ D.say('m',stopped?'The process stops. Nothing is left to rescale.':st===0?'Start: the three arrows as given.':K[st-1]);
+ var q1='a'+sub1[c],t='';if(stopped)t=r.stop===0?'The first arrow has length 0.':r.stop===1?'All of a'+sub1[1]+' lies along q\u2081.':'All of a'+sub1[2]+' lies in the plane of q\u2081 and q\u2082, so the three arrows are dependent.';
+ else if(st===0)t='They are taken in the order a'+sub1.join(', a')+'.';
+ else if(st===2||st===5)t='The thick '+(c===1?'segment is the part':'segments are the parts')+' of '+q1+' along the unit '+(c===1?'arrow. Its length is ':'arrows. Their lengths are ')+r.R[c].map(function(x){return D.fmt(Math.abs(x))}).join(' and ')+'.';
+ else if(st===3||st===6)t='The rest is '+vec(r.U[c])+', with length '+D.fmt(Math.sqrt(dot(r.U[c],r.U[c])))+'. It is perpendicular to '+(c===1?'q\u2081':'q\u2081 and q\u2082')+'.';
+ else t='q'+['\u2081','\u2082','\u2083'][built-1]+' is '+vec(r.Q[built-1])+'.';
+ D.say('n',t);
+ D.say('s',built===0?'No unit arrow is built yet.':built===1?'q\u2081 spans the same line as a'+sub1[0]+'.':built===2?'q\u2081 and q\u2082 are perpendicular, and they span the same plane as a'+sub1[0]+' and a'+sub1[1]+'.':'The three unit arrows are perpendicular to one another, and they span all of space, as the three originals do.')}
+var last=null;P.c.addEventListener('pointerdown',function(e){last=[e.clientX,turn];P.c.setPointerCapture(e.pointerId)});P.c.addEventListener('pointermove',function(e){if(!last)return;turn=((Math.round((last[1]-(e.clientX-last[0])*.6)/5)*5)%360+360)%360;TU.set(turn);draw()});['pointerup','pointercancel'].forEach(function(n){P.c.addEventListener(n,function(){last=null})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

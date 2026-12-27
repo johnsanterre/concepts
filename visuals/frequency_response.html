@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One arrow for each frequency</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One arrow for each frequency</h1>
+<p>A wave goes into a rule for daily numbers (blue dots) and a wave comes out (orange squares). Below, each gray arrow is one weight of the rule, turned by its delay. The orange arrow is their sum, H(ω). Drag the black triangle around the circle to change ω, the angle the wave gains per day.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="An input wave as blue dots and the output wave as orange squares over sixteen days"></canvas><canvas id="cp" aria-label="The complex plane with a unit circle, the weights of the rule as gray arrows laid tip to tail, and their sum as an orange arrow"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="pa"></p><p id="pb"></p><p id="pc"></p></div></div></div>
+<p class="try"><b>Try this</b>For each average, find the wave that it removes. What do the gray arrows do there? Then make the wave faster still in the three-day average. Does it stay small? What does a pure delay do to the length of the orange arrow?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var RULES=[[[0,.5],[1,.5]],[[-1,1/3],[0,1/3],[1,1/3]],[[2,1]]],NAME=['y[n] = ½x[n] + ½x[n-1]','y[n] = ⅓(x[n-1] + x[n] + x[n+1])','y[n] = x[n-2]'],q=0,w=90,out;
+var P=D.plot('cv',{x:[-.4,16.4],y:[-1.25,1.25],ratio:.42,pad:[34,10,10,40]}),Q=D.plot('cp',{x:[-1.45,1.45],y:[-1.25,1.25],ratio:.72,equal:true,pad:[24,8,8,26]});
+D.buttons('ui',['Two-day average','Centered three-day average','Delay by two days'],function(i){q=i;draw()},{pick:0,label:'Rule'});
+var S=D.slider('ui',{id:'w',label:'Angle ω',min:0,max:180,step:5,value:w,show:function(v){return v+'°'},on:function(v){w=v;draw()}});
+function H(t){var a=0,b=0;RULES[q].forEach(function(k){a+=k[1]*Math.cos(t*k[0]);b-=k[1]*Math.sin(t*k[0])});return[a,b]}
+function arrow(a,b,col,wd){Q.line(a,b,col,wd);var X=Q.X(b[0]),Y=Q.Y(b[1]),u=X-Q.X(a[0]),v=Y-Q.Y(a[1]),d=Math.hypot(u,v),g=Q.g,s=Math.min(9,d*.5);if(d<3)return;u/=d;v/=d;g.beginPath();g.moveTo(X,Y);g.lineTo(X-s*u+s*.55*v,Y-s*v-s*.55*u);g.lineTo(X-s*u-s*.55*v,Y-s*v+s*.55*u);g.closePath();g.fillStyle=col;g.fill()}
+function draw(){var t=w*Math.PI/180,h=H(t),G=Math.hypot(h[0],h[1]),ph,x=function(n){return Math.cos(t*n)},n,y=[],i,c=[],a=[],b=[];if(G<1e-9){G=0;h=[0,0]}ph=G?Math.round(Math.atan2(h[1],h[0])*18e5/Math.PI)/1e4:null;if(ph===-180)ph=180;if(ph===0)ph=0;
+ for(n=0;n<=16;n++)y.push(RULES[q].reduce(function(s,k){return s+k[1]*x(n-k[0])},0));
+ P.begin().axes([0,2,4,6,8,10,12,14,16],[-1,0,1],'day n','');for(i=0;i<=400;i++){n=-.4+16.8*i/400;a.push([n,x(n)]);b.push([n,G*Math.cos(t*n+(ph||0)*Math.PI/180)])}P.path(a,'rgba(42,120,214,.35)',1.6);P.path(b,'rgba(194,87,26,.45)',1.6);
+ for(n=0;n<=16;n++)P.dot(n,x(n),D.blue,5.5);y.forEach(function(v,n){P.dot(n,v,D.orange,4,'s')});
+ Q.begin().axes([-1,0,1],[-1,0,1],'','',null,function(v){return v?(v<0?'-i':'i'):'0'});for(i=0;i<=120;i++)c.push([Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60)]);Q.path(c,D.line,1.4);
+ var at=[0,0];arrow([0,0],h,D.orange,5);RULES[q].forEach(function(k){var to=[at[0]+k[1]*Math.cos(t*k[0]),at[1]-k[1]*Math.sin(t*k[0])];arrow(at,to,D.ink2,2);at=to});if(!G)Q.dot(0,0,D.orange,6,'s');Q.dot(Math.cos(t),-Math.sin(t),D.ink,9,'t');
+ out={q:q,w:w,H:h,G:G,ph:ph,y:y};var f=D.fmt,im=f(Math.abs(h[1])),cx=im=='0'?f(h[0]):(f(h[0])=='0'?(h[1]<0?'-':''):f(h[0])+(h[1]<0?' - ':' + '))+(im=='1'?'':im)+'i',dy=function(v){v=f(v);return v+(v=='1'?' day':' days')};
+ D.say('pa',NAME[q]+'. '+(w?'The wave gains '+w+'° per day, a cycle of '+dy(360/w)+'.':'With ω = 0 the wave is a constant.')+' Here H = '+cx+'.');
+ D.say('pb',!G?'The gray arrows cancel, so the gain is 0. This wave is removed, and a phase has no meaning.':'The gain is '+f(G,3)+', so the wave comes out '+(Math.abs(G-1)<1e-9?'at full size. ':'at '+f(100*G,G<.01?1:0)+'% of its size. ')+(ph===0?'The phase is 0°, so it is not shifted.':ph===180?'The phase is 180°, so its sign is reversed: peaks become valleys.':ph<0?'The phase is '+f(ph,1)+'°, which reads as a delay of '+dy(-ph/w)+'.':'The phase is '+f(ph,1)+'°. That is '+dy(ph/w)+' early or '+dy((360-ph)/w)+' late. The repeating wave cannot tell the two apart.'));
+ D.say('pc',!G?'The input is a full wave, and the output is 0 on every day.':w?'The output still gains '+w+'° per day. The rule changes the size and the shift of the wave, and never its frequency.':'Every rule here has weights that add to 1, so a constant passes unchanged.')}
+function mv(i,x,y){var d=Math.atan2(-y,x)*180/Math.PI;if(d<0)d=x<0?180:0;w=Math.round(d/5)*5;S.set(w);draw()}
+Q.drag({points:function(){var t=w*Math.PI/180;return[[Math.cos(t),-Math.sin(t)]]},move:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Water finds the nearest town first</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Water finds the nearest town first</h1>
+<p>Water leaves S at time 0 and runs along every road at the same speed. The number on a road is its length in minutes. A blue square is a town that the water has reached, and its time is final. An orange circle has only an estimate, the best route found so far through reached towns. A black line marks the road by which the water first came to a town.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six towns joined by nine roads, with water spreading from S and a time or an estimate at each town"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Stop when T gets its first estimate. Is that the time at which the water arrives there? Go on and find out which town changes it. Then look for a length of the road CD at which the first estimate of T is already right.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={S:[1,4],A:[4.6,7],B:[4.6,1],C:[9.2,7],D:[9.2,1],T:[12.8,4]},W={SA:4,SB:2,AB:1,AC:5,BC:8,BD:10,CD:2,CT:6,DT:3},E=Object.keys(W),K='SABCDT'.split(''),t=0,inf=Infinity,out;
+var P=D.plot('cv',{x:[0,13.8],y:[-.5,8.5],ratio:.74,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'t',label:'Minutes',min:0,max:14,step:.5,value:0,on:function(v){t=v;draw()}});
+D.buttons('ui',['Next town','Back to 0'],function(k){if(k)t=0;else{var r=run(t);if(r.next)t=r.d[r.next]}A.set(t);draw()});
+D.slider('ui',{id:'cd',label:'Road CD',min:0,max:8,step:1,value:2,on:function(v){W.CD=v;draw()}});
+// Dijkstra's algorithm, stopped before it settles a town later than the limit
+function run(lim){var d={},done=[],par={},u;K.forEach(function(k){d[k]=inf});d.S=0;for(;;){u=null;K.forEach(function(k){if(done.indexOf(k)<0&&d[k]<inf&&(u===null||d[k]<d[u]))u=k});if(u===null||d[u]>lim)return{d:d,done:done,par:par,next:u};done.push(u);E.forEach(function(e){var v=e[0]===u?e[1]:e[1]===u?e[0]:null;if(v&&done.indexOf(v)<0&&d[u]+W[e]<d[v]){d[v]=d[u]+W[e];par[v]=u}})}}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var g=P.begin().g,R=run(t),F=run(inf),q=Math.max(12,Math.min(18,P.W/28)),is=function(k){return R.done.indexOf(k)>=0};
+ E.forEach(function(e){var a=V[e[0]],b=V[e[1]];P.line(a,b,'#dddcd4',9);[[e[0],a,b],[e[1],b,a]].forEach(function(h){if(!is(h[0]))return;var f=W[e]?Math.min(1,(t-R.d[h[0]])/W[e]):1;if(f>0)P.line(h[1],[h[1][0]+f*(h[2][0]-h[1][0]),h[1][1]+f*(h[2][1]-h[1][1])],'#86b6ef',9)})});
+ R.done.forEach(function(k){if(R.par[k])P.line(V[k],V[R.par[k]],D.ink,2.5)});
+ E.forEach(function(e){var a=V[e[0]],b=V[e[1]],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];P.dot(m[0],m[1],'#fff',11,'o',D.line);P.text(String(W[e]),m[0],m[1],D.ink,'center',13,0,1,1)});
+ K.forEach(function(k){var p=V[k],up=k==='A'||k==='C'||k==='T'||k==='S'?-1:1,dn=is(k),v=R.d[k];if(dn)P.dot(p[0],p[1],D.blue,q,'s',D.ink);else P.dot(p[0],p[1],'#fff',q,'o',v<inf?D.orange:D.line);P.text(k,p[0],p[1],dn?'#fff':D.ink,'center',15,0,1,1);P.text(v===inf?'none':D.fmt(v,1)+(dn?'':'?'),p[0],p[1],dn?D.ink:v<inf?D.orange:D.gray,'center',v===inf?12:15,0,up*(q+13),v<inf)});
+ out={t:t,d:K.map(function(k){return R.d[k]===inf?-1:R.d[k]}),done:R.done.slice(),next:R.next,f:K.map(function(k){return F.d[k]}),cd:W.CD};
+ var one=R.done.length===1;D.say('s','After '+D.fmt(t,1)+(t===1?' minute':' minutes')+' the water has reached '+(R.done.length===6?'every town':one?'only S':list(R.done))+'. '+(one?'Its time is':'Their times are')+' final.');
+ var bad=K.filter(function(k){return!is(k)&&R.d[k]<inf&&R.d[k]>F.d[k]}),un=K.filter(function(k){return!is(k)&&R.d[k]<inf}),r=['T'];while(R.done.length===6&&r[0]!=='S')r.unshift(R.par[r[0]]);
+ D.say('w',R.next?'The smallest estimate is '+R.d[R.next]+', at '+R.next+', so the water comes to '+R.next+' next. A route through another town not yet reached cannot be shorter.':'A shortest route to T is '+r.join(', ')+', with '+F.d.T+' minutes.');
+ D.say('z',!R.next?'No estimate is left.':bad.length?'Still too large: '+list(bad.map(function(k){return k+' with '+R.d[k]+' (really '+F.d[k]+')'}))+'.':un.length===1?'The one estimate is already right, but the algorithm knows this only when its town is reached.':'All '+un.length+' estimates are already right, but the algorithm knows this only when a town is reached.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

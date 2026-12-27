@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Finding the recipe one wave at a time</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Finding the recipe one wave at a time</h1>
+<p>The dashed line is the function f. The blue curve is your mixture of seven waves, and the shaded part is what is left over. Drag the squares in the lower picture to change how much of each wave you use.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One period of a dashed target function, a blue sum of waves, and the shaded difference between them"></canvas><canvas id="cb" aria-label="Seven bars, one for the amount of each wave, that can be dragged up and down"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="b"></p><p id="e"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose wave 3 and find its best amount by hand, using only the size of the error. Then change wave 1 a lot and find the best amount of wave 3 again. Did it move? What do the even waves contribute?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=7,N=2800,L=Math.PI,kind=0,sel=3,c=[4/L,0,0,0,0,0,0],out,A,W,nm;
+var F=[function(x){return x>0?1:-1},function(x){return Math.abs(x)}],V=[function(n,x){return Math.sin(n*x)},function(n,x){return Math.cos(n*x)}],Y=[[-2,2],[-1,4.2]];
+var P=D.plot('cv',{x:[-L,L],y:Y[0],ratio:.56,pad:[34,12,10,26]}),B=D.plot('cb',{x:[.4,7.6],y:[-1.5,1.5],ratio:.46,pad:[34,12,22,40]});
+D.buttons('ui',['Square wave','f(x) = |x|'],function(i){kind=i;P.o.y=Y[i];c=c.map(function(v,j){return j?0:best(1)});pick(sel)},{pick:0,label:'Function'});
+W=D.slider('ui',{id:'n',label:'Wave n',min:1,max:K,step:1,value:sel,on:function(v){pick(v)}});
+A=D.slider('ui',{id:'a',label:'Its amount',min:-1.4,max:1.4,step:.01,value:0,on:function(v){c[sel-1]=v;draw()}});
+D.buttons('ui',['Use the integral for this wave','Use it for all seven','Set all to 0'],function(i){c=c.map(function(v,j){return i==2?0:i==1||j==sel-1?best(j+1):v});pick(sel)});
+function pick(n){sel=n;W.set(n);A.set(c[n-1]);draw()}
+function S(x){var s=kind?L/2:0,n;for(n=1;n<=K;n++)s+=c[n-1]*V[kind](n,x);return s}
+function mean(g){var s=0,i;for(i=0;i<N;i++)s+=g(-L+(i+.5)*2*L/N);return s/N}
+function best(n){return 2*mean(function(x){return F[kind](x)*V[kind](n,x)})}
+function draw(){var f=F[kind],i,x,n,pt=[],q=[],name=(kind?'cos ':'sin ')+(sel>1?sel:'')+'x',let_=(kind?'a':'b');
+ P.begin().axes([-L,-L/2,0,L/2,L],kind?[0,1,2,3,4]:[-2,-1,0,1,2],'','',function(v){return['-π','-π/2','0','π/2','π'][Math.round(v/(L/2))+2]});P.clip();
+ for(i=0;i<=560;i++){x=-L+2*L*i/560;pt.push([x,S(x)]);q.push([x,f(x)])}P.path(pt.concat(q.slice().reverse()),null,0,'rgba(194,87,26,.2)');
+ if(kind)P.path(q,D.ink,2.2,null,[7,5]);else{P.line([-L,-1],[0,-1],D.ink,2.2,[7,5]);P.line([0,1],[L,1],D.ink,2.2,[7,5])}P.path(pt,D.blue,3);P.g.restore();
+ B.begin().axes([1,2,3,4,5,6,7],[-1,0,1],'wave n','');B.text('amount '+let_+'ₙ',.4,1.5,D.ink2,'left',12,4,-11);B.line([.4,0],[7.6,0],D.line,1.5);
+ for(n=1;n<=K;n++){B.line([n,0],[n,c[n-1]],n==sel?D.blue:D.gray,n==sel?7:4);B.dot(n,c[n-1],n==sel?D.blue:D.gray,8,'s',n==sel)}
+ var left=2*mean(function(x){return(f(x)-S(x))*V[kind](sel,x)}),err=mean(function(x){return Math.pow(f(x)-S(x),2)}),bs=c.map(function(v,j){return best(j+1)}),wrong=c.filter(function(v,j){return Math.abs(v-bs[j])>=.0051}).length;
+ out={kind:kind,sel:sel,c:c.slice(),left:left,best:bs[sel-1],err:err,wrong:wrong};
+ D.say('r','Multiply f by '+name+', integrate over the period and divide by π. The result is '+D.fmt(bs[sel-1],3)+'. You use '+D.fmt(c[sel-1],3)+'.');
+ D.say('b',Math.abs(left)<.0051?'To two decimals, that is the right amount. No other amount of this wave gives a smaller error, whatever the other six are.':'The same integral of what is left over gives '+D.fmt(left,3)+'. '+(left>0?'Add ':'Take away ')+D.fmt(Math.abs(left),3)+' of this wave, and the error becomes as small as this wave can make it.');
+ D.say('e','The average squared error is '+D.fmt(err,4)+'. '+(wrong?(wrong==1?'One of the seven amounts is':['','','Two','Three','Four','Five','Six','All'][wrong]+(wrong<7?' of the seven':' seven')+' amounts are')+' still off.':'All seven amounts are right. What is left belongs to faster waves.')+(kind?' The average of f, π/2, is always included.':''))}
+function mv(i,x,y){c[i]=Math.max(-1.4,Math.min(1.4,Math.round(y*100)/100));pick(i+1)}
+B.drag({points:function(){return c.map(function(v,i){return[i+1,v]})},move:mv,press:function(x){pick(Math.max(1,Math.min(K,Math.round(x))))}});
+window.T={state:function(){return out}};A.set(c[sel-1]);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

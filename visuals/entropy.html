@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Chance times surprise</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Chance times surprise</h1>
+<p>A weather station sends one of four reports. Each bar is one report. Its width is the chance p of that report, and its height is the surprise, log₂(1/p) bits. So its area is what the report adds to the average, and the four areas together are the entropy H. The dashed box is 1 wide and H high, and has the same total area. Drag a triangle to move chance from one report to the next.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four bars side by side, with width equal to chance and height equal to surprise, and a dashed line at the average height"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chance</th><th scope="col">Surprise</th><th scope="col">Area</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make snow rarer and rarer, and watch the height and the area of its bar. Which chance gives a single bar its largest area? Is that also the setting where the whole entropy is largest?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['Clear','Cloud','Rain','Snow'],C=[D.blue,D.orange,D.green,D.purple],F=['rgba(42,120,214,.25)','rgba(194,87,26,.25)','rgba(47,125,79,.25)','rgba(120,60,160,.25)'],p=[.5,.25,.125,.125],S=[],out,TOP=7.4;
+var P=D.plot('cv',{x:[0,1],y:[-.8,TOP],ratio:.86,pad:[30,34,26,36]});
+D.buttons('ui',['Weather','Equal chances','Nearly certain'],function(k){p=[[.5,.25,.125,.125],[.25,.25,.25,.25],[.97,.01,.01,.01]][k].slice();draw()});
+N.forEach(function(n,i){S.push(D.slider('ui',{id:'p'+i,label:n,min:0,max:1,step:.005,value:p[i],show:function(v){return D.fmt(v,3)},on:function(v){var r=0,j;for(j=0;j<4;j++)if(j!=i)r+=p[j];for(j=0;j<4;j++)if(j!=i)p[j]=r>1e-9?p[j]/r*(1-v):(1-v)/3;p[i]=v;draw(i)}}))});
+$tb();function $tb(){var h='';N.forEach(function(n,i){h+='<tr><th scope="row" style="color:'+C[i]+'">'+n+'</th><td id="c'+i+'"></td><td id="u'+i+'"></td><td id="a'+i+'"></td></tr>'});D.$('tb').innerHTML=h}
+function cuts(){return[p[0],p[0]+p[1],p[0]+p[1]+p[2]]}
+function join(a){return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(me){var u=p.map(function(q){return q>1e-9?Math.log2(1/q):null}),a=p.map(function(q,i){return u[i]==null?0:q*u[i]}),H=a.reduce(function(x,y){return x+y},0),x=0,m=0,live=0,off=false;
+ p.forEach(function(q,i){if(i!==me)S[i].set(q);D.$('c'+i).textContent=D.fmt(q,3);D.$('u'+i).textContent=u[i]==null?'none':D.fmt(u[i],3);D.$('a'+i).textContent=D.fmt(a[i],3);if(u[i]!=null){live++;m=Math.max(m,u[i])}});
+ P.begin().axes([0,.25,.5,.75,1],[0,1,2,3,4,5,6,7],'chance');
+ p.forEach(function(q,i){if(u[i]==null)return;var h=Math.min(u[i],TOP);if(u[i]>TOP)off=true;P.rect(x,0,x+q,h,F[i],C[i],2);x+=q});
+ P.line([0,H],[1,H],D.ink,2,[7,5]);P.line([1,0],[1,H],D.ink,2,[7,5]);P.text('H',1,H,D.ink,'left',15,8,0,true);P.text('surprise in bits',.98,TOP,D.ink2,'right',12,0,-13);
+ cuts().forEach(function(v){P.dot(v,-.4,D.ink,8,'t')});
+ out={p:p.slice(),u:u,a:a,H:H};
+ var big=[],ar=0;N.forEach(function(n,i){if(u[i]!=null&&u[i]>m-1e-6){big.push(n.toLowerCase());ar+=a[i]}});
+ D.say('s',live==1?'One report is certain, so it never surprises and the entropy is 0 bits.':'The entropy is '+D.fmt(H,3)+' bits. Four equal chances would give 2 bits, the most possible with four reports.');
+ D.say('w',live==1?'The three reports that never come add nothing.':big.length==live?(live==4?'All four are equally likely, so no report is more surprising than another.':'The '+live+' reports that can come are equally likely, so the entropy is the logarithm of '+live+'.'):(big.length==1?'The most surprising report is '+big[0]+', with ':'The most surprising reports are '+join(big)+', with ')+D.fmt(m,2)+' bits'+(big.length>1?' each':'')+'. '+(big.length>1?'Together they add ':'It adds ')+D.fmt(ar,3)+' to the average, '+D.pct(ar/H)+' of the entropy.'+(off?' A bar runs off the top of the picture.':''))}
+function mv(i,x){x=Math.round(x*200)/200;var c=cuts();c[i]=x;for(var j=0;j<3;j++){if(j<i)c[j]=Math.min(c[j],x);if(j>i)c[j]=Math.max(c[j],x)}p=[c[0],c[1]-c[0],c[2]-c[1],1-c[2]].map(function(q){return q<1e-9?0:q});draw()}
+P.drag({points:function(){return cuts().map(function(v){return[v,-.4]})},move:mv});
+window.T={state:function(){return out}};D.ready(function(){draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

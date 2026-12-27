@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One formula, read two ways</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:8.6em 1fr 3em}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>One formula, read two ways</h1>
+<p>A bent coin with chance &theta; of heads is tossed 10 times. The bars fix &theta; and show how probable each number of heads is. The curve fixes the number of heads that was seen and shows how probable it is for every &theta;. That curve is the likelihood. The dark bar and the round dot always have the same height. Drag the dots, or click a bar to change what was seen.</p>
+<div class="wrap"><div><canvas id="cb" aria-label="Eleven bars, one for each number of heads, with the observed number dark"></canvas><canvas id="cv" aria-label="The likelihood curve over all values of theta, with a round dot and a square dot for two values"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">If &theta; is</th><th scope="col" id="h1"></th><th scope="col">In one exact order</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the round dot and see which picture takes a new shape. Then change the number of heads and see which one does so now. Find two different values of &theta; that explain 7 heads equally well.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=10,k=7,a=.7,b=.5,top=.35,out;
+var Bo={x:[-.6,10.6],y:[0,.35],ratio:.42,pad:[42,12,28,40]},Co={x:[0,1],y:[0,.35],ratio:.46,pad:[42,12,28,40]},B=D.plot('cb',Bo),P=D.plot('cv',Co);
+var K=D.slider('ui',{id:'k',label:'Heads seen',min:0,max:10,step:1,value:k,on:function(v){k=v;draw()}});
+var A=D.slider('ui',{id:'a',label:'\u03b8, round dot',min:0,max:1,step:.01,value:a,on:function(v){a=v;draw()}});
+var Z=D.slider('ui',{id:'b',label:'\u03b8, square dot',min:0,max:1,step:.01,value:b,on:function(v){b=v;draw()}});
+function ch(k){var c=1,i;for(i=0;i<k;i++)c=c*(n-i)/(i+1);return Math.round(c)}
+function ord(t,k){return Math.pow(t,k)*Math.pow(1-t,n-k)}function pr(t,k){return ch(k)*ord(t,k)}
+function sm(v){if(!v)return'0';if(v>=.001)return D.fmt(v,v>=.01?4:6);if(v>=1e-6)return D.fmt(v,7);return'below 0.000001'}
+function draw(){var bars=[],i,mx,sum=0,ar=0;for(i=0;i<=n;i++){bars.push(pr(a,i));sum+=bars[i]}mx=Math.max(Math.max.apply(0,bars),pr(k/n,k));top=mx<.33?.35:mx<.57?.6:1.05;Bo.y[1]=Co.y[1]=top;
+ for(i=0;i<=1000;i++)ar+=pr(i/1000,k)*(i%1000?i%2?4:2:1)/3000;
+ var tk=top<.4?[0,.1,.2,.3]:top<.7?[0,.2,.4,.6]:[0,.5,1],La=pr(a,k),Lb=pr(b,k);
+ B.begin().axes([],tk,'Number of heads','');B.text('Probability of each number of heads, if \u03b8 = '+D.fmt(a),-.6,top,D.ink2,'left',12,-34,-15);
+ bars.forEach(function(v,i){B.rect(i-.38,0,i+.38,v,i==k?D.ink:'#b9d2f0');B.text(String(i),i,0,i==k?D.ink:D.ink2,'center',12,0,10,i==k)});
+ P.begin().axes([0,.2,.4,.6,.8,1],tk,'\u03b8','');P.text('Likelihood of each \u03b8, if '+k+(k==1?' head was':' heads were')+' seen',0,top,D.ink2,'left',12,-34,-15);
+ P.fn(function(t){return pr(t,k)},D.blue,3);P.line([a,0],[a,La],D.ink,2);P.line([b,0],[b,Lb],D.orange,2,[5,4]);P.dot(b,Lb,D.orange,8,'s',true);P.dot(a,La,D.ink,8,'o','#fff');
+ D.$('h1').textContent=k+(k==1?' head':' heads');
+ D.$('tb').innerHTML=[[a,La],[b,Lb]].map(function(q,i){return'<tr><th scope="row">'+D.fmt(q[0])+(i?', square':', round')+'</th><td>'+sm(q[1])+'</td><td>'+sm(ord(q[0],k))+'</td></tr>'}).join('');
+ var hi=Math.max(La,Lb),lo=Math.min(La,Lb),r=lo>0?hi/lo:Infinity,x=La>=Lb?a:b,y=La>=Lb?b:a;
+ D.say('s',a==b?'Both dots are at the same \u03b8, so there is nothing to compare.':!hi?'What was seen is impossible under both values.':!lo?'What was seen is impossible if \u03b8 is '+D.fmt(y)+', and possible if it is '+D.fmt(x)+'.':r<1.005?'What was seen is about equally probable under both values.':'What was seen is '+(r>=1e6?'over a million':D.fmt(r,r<100?2:0))+' times as probable if \u03b8 is '+D.fmt(x)+' as if it is '+D.fmt(y)+'. The ratio is the same for one exact order.');
+ D.say('w','The bars add up to '+D.fmt(sum,3)+'. The area under the curve is '+D.fmt(ar,3)+', not 1, so the curve is not a probability distribution over \u03b8.');
+ out={k:k,a:a,b:b,La:La,Lb:Lb,oa:ord(a,k),sum:sum,ar:ar,bars:bars,r:r,pa:[P.X(a),P.Y(La)],x4:P.X(.4),b3:[B.X(3),B.Y(top/20)]}}
+P.drag({points:function(){return[[a,pr(a,k)],[b,pr(b,k)]]},move:function(i,x){x=Math.round(100*x)/100;if(i){b=x;Z.set(x)}else{a=x;A.set(x)}draw()},press:function(x){a=Math.max(0,Math.min(1,Math.round(100*x)/100));A.set(a);draw()}});
+B.drag({press:function(x){k=Math.max(0,Math.min(10,Math.round(x)));K.set(k);draw()}});D.$('cb').style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

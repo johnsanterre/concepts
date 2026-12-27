@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Nine numbers, how many directions?</title><link rel="stylesheet" href="demo.css"><style>#tb{margin:0 0 10px}#tb td{padding:3px}#tb button{width:58px;padding:6px 0}</style></head><body><main>
+<h1>Nine numbers, how many directions?</h1>
+<p>The numbered arrows are the three columns of a table A, drawn in space. The dots are some of the outputs Ax, for numbers in x from -1 to 1. The rank is the number of independent directions that the outputs fill. Drag the picture to turn it. Choose an entry of the table and change it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three column arrows and a cloud of outputs in space, which can be turned"></canvas></div>
+<div><table id="tb"><tbody></tbody></table><div id="ui"></div><div class="say" aria-live="polite"><p>Rank: <b id="r"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Change one entry of the first table by 1 and look at the cloud edge on. What happens to the rank, and how thick is the cloud? Then find a table with no zero in it that has rank 1, and one with six zeros that has rank 3.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A,pick=8,out,az=.6,el=.35,B=[],edge=null,sets=[[[-2,1,1],[1,-2,1],[1,1,-2]],[[1,1,1],[1,1,1],[1,1,1]],[[1,0,0],[0,1,0],[0,0,1]],[[1,2,4],[3,4,6],[5,6,8]]],col=[D.blue,D.orange,D.green],Rt=[[1,0,0],[0,0,1]];
+var P=D.plot('cv',{x:[-1.15,1.15],y:[-1.15,1.15],equal:true,ratio:.92,pad:[6,6,6,6]});
+var tb=document.querySelector('#tb tbody');[0,1,2].forEach(function(i){var r=tb.insertRow();[0,1,2].forEach(function(j){var b=document.createElement('button');b.type='button';b.onclick=function(){pick=3*i+j;E.set(A[i][j]);draw()};r.insertCell().appendChild(b);B.push(b)})});
+var E=D.slider('ui',{id:'e',label:'This entry',min:-9,max:9,step:1,value:-2,on:function(v){A[Math.floor(pick/3)][pick%3]=v;M.set(-1);edge=null;draw()}});
+var M=D.buttons('ui',['Zero row sums','All ones','Identity','Sums p + q'],function(k){load(k)},{pick:0,label:'Example tables'});
+D.buttons('ui',['See it face on','See it edge on'],function(k){edge=k+1;draw()});
+var V=D.slider('ui',{id:'v',label:'Turn',min:-180,max:180,step:1,value:34,show:function(v){return v+'°'},on:function(v){az=v*Math.PI/180;edge=null;draw()}});
+function load(k){A=sets[k].map(function(r){return r.slice()});edge=null;E.set(A[Math.floor(pick/3)][pick%3]);draw()}
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t}return a}
+// exact elimination with whole numbers: count the pivots
+function rank(m){m=m.map(function(r){return r.slice()});var r=0,c,i,j;for(c=0;c<3&&r<3;c++){for(i=r;i<3&&!m[i][c];i++);if(i==3)continue;var t=m[i];m[i]=m[r];m[r]=t;for(i=r+1;i<3;i++){var f=m[i][c],h=m[r][c],g=0;for(j=0;j<3;j++){m[i][j]=m[i][j]*h-m[r][j]*f;g=gcd(g,m[i][j])}if(g)for(j=0;j<3;j++)m[i][j]/=g}r++}return r}
+// eigenvectors of A times its transpose by Jacobi turns: the directions in which the cloud is long, middling and thin
+function dirs(){var S=[0,1,2].map(function(i){return[0,1,2].map(function(j){return A[i][0]*A[j][0]+A[i][1]*A[j][1]+A[i][2]*A[j][2]})}),Q=[[1,0,0],[0,1,0],[0,0,1]],n,k;for(n=0;n<40;n++)[[0,1],[0,2],[1,2]].forEach(function(pq){var p=pq[0],q=pq[1];if(Math.abs(S[p][q])<1e-14)return;var h=.5*Math.atan2(2*S[p][q],S[q][q]-S[p][p]),c=Math.cos(h),s=Math.sin(h),a,b;for(k=0;k<3;k++){a=S[k][p];b=S[k][q];S[k][p]=c*a-s*b;S[k][q]=s*a+c*b}for(k=0;k<3;k++){a=S[p][k];b=S[q][k];S[p][k]=c*a-s*b;S[q][k]=s*a+c*b}for(k=0;k<3;k++){a=Q[k][p];b=Q[k][q];Q[k][p]=c*a-s*b;Q[k][q]=s*a+c*b}});
+ return[0,1,2].map(function(i){return{s:Math.sqrt(Math.max(0,S[i][i])),v:[Q[0][i],Q[1][i],Q[2][i]]}}).sort(function(a,b){return b.s-a.s})}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function draw(){var r=rank(A),rr=rank([0,1,2].map(function(j){return A.map(function(q){return q[j]})})),U=dirs(),C=[0,1,2].map(function(j){return[A[0][j],A[1][j],A[2][j]]}),pts=[],i,j,k,mx=0,z=A.join().split(',').filter(function(x){return +x==0}).length;
+ for(i=-2;i<3;i++)for(j=-2;j<3;j++)for(k=-2;k<3;k++)pts.push([0,1,2].map(function(t){return(i*A[t][0]+j*A[t][1]+k*A[t][2])/2}));
+ pts.forEach(function(p){mx=Math.max(mx,Math.sqrt(dot(p,p)))});mx=mx||1;
+ if(edge)Rt=[U[0].v,U[edge].v];else{var ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);Rt=[[-sa,ca,0],[-se*ca,-se*sa,ce]]}
+ var F=function(p){return[dot(p,Rt[0])/mx,dot(p,Rt[1])/mx]};P.begin();
+ if(!edge)[[1,0,0],[0,1,0],[0,0,1]].forEach(function(a,i){var q=F([a[0]*mx,a[1]*mx,a[2]*mx]);P.line([-q[0],-q[1]],q,D.line,1);P.text('xyz'[i],q[0]*1.09,q[1]*1.09,D.ink2,'center',12)});
+ pts.forEach(function(p){var q=F(p);P.dot(q[0],q[1],'rgba(82,81,78,.38)',2.4)});
+ var at=C.map(F),seen=[];at.forEach(function(q,i){var x=P.X(q[0]),y=P.Y(q[1]),dx=x-P.X(0),dy=y-P.Y(0),h=Math.hypot(dx,dy);P.line([0,0],q,col[i],7-2*i);if(h>8){var g=P.g;g.fillStyle=col[i];g.beginPath();g.moveTo(x+dx/h*7,y+dy/h*7);g.lineTo(x-dy/h*7-dx/h*5,y+dx/h*7-dy/h*5);g.lineTo(x+dy/h*7-dx/h*5,y-dx/h*7-dy/h*5);g.fill()}
+  var o=seen.filter(function(s){return Math.hypot(s.x-x,s.y-y)<20})[0];if(o)o.t+=', '+(i+1);else seen.push({x:x,y:y,dx:h>1?dx/h:0,dy:h>1?dy/h:-1,t:String(i+1),c:col[i]})});
+ seen.forEach(function(s){var g=P.g;g.font='650 13px system-ui,-apple-system,"Segoe UI",sans-serif';var w=g.measureText(s.t).width/2,x=Math.max(w+6,Math.min(P.W-w-6,s.x+s.dx*(w+12))),y=Math.max(12,Math.min(P.H-12,s.y+s.dy*20+(Math.abs(s.dy)<.3?-14:0)));g.textAlign='center';g.textBaseline='middle';g.strokeStyle='#fff';g.lineWidth=5;g.strokeText(s.t,x,y);g.fillStyle=D.ink;g.fillText(s.t,x,y)});
+ B.forEach(function(b,i){var v=A[Math.floor(i/3)][i%3];b.textContent=v;b.setAttribute('aria-pressed',String(i==pick));b.setAttribute('aria-label','Row '+(Math.floor(i/3)+1)+', column '+(i%3+1)+', now '+v)});
+ var th=U[0].s?U[2].s/U[0].s:0;out={A:A,r:r,rr:rr,s:U.map(function(u){return u.s}),zeros:z,edge:!!edge,Rt:Rt};
+ D.say('r',r+' (independent columns: '+r+', independent rows: '+rr+')');
+ D.say('s',['Every entry is zero, so the only output is the zero vector.','All outputs lie on one line. Every column is a multiple of one direction.','All outputs lie in one flat sheet. Two columns are enough to build the third.','The outputs fill space. No column can be built from the other two.'][r]);
+ D.say('w',r==3?(th<.1?'The cloud is thin, though: its smallest stretch is '+(100*th<.1?'less than 0.1':'only '+D.fmt(100*th,1))+'% of its largest. Rank counts directions and does not say how thin.':'Its smallest stretch is '+D.fmt(100*th,0)+'% of its largest.'):r==2&&U[1].s/U[0].s<.25?'The sheet is a narrow strip: its second stretch is '+(100*U[1].s/U[0].s<.1?'less than 0.1':D.fmt(100*U[1].s/U[0].s,1))+'% of its largest. See it face on to find the width.':r?(z==0?'No entry of the table is zero, and the rank is still below 3.':'The table has '+z+(z==1?' zero.':' zeros.')+' The rank comes from how the columns are related, not from the number of zeros.'):'')}
+var g0=null;P.c.addEventListener('pointerdown',function(e){g0=[e.clientX,e.clientY];P.c.setPointerCapture(e.pointerId)});P.c.addEventListener('pointermove',function(e){if(!g0)return;edge=null;az-=(e.clientX-g0[0])*.01;el=Math.max(-1.5,Math.min(1.5,el+(e.clientY-g0[1])*.01));g0=[e.clientX,e.clientY];az=Math.atan2(Math.sin(az),Math.cos(az));V.set(Math.round(az*180/Math.PI));draw()});['pointerup','pointercancel'].forEach(function(n){P.c.addEventListener(n,function(){g0=null})});
+az=34*Math.PI/180;A=sets[0].map(function(r){return r.slice()});window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

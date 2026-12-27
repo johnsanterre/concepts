@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which route needs no steering?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which route needs no steering?</h1>
+<p>Two points on a sphere of radius 1 have the same latitude. The dashed orange route follows the parallel, and the solid blue route follows a great circle. The lower picture cuts the sphere through its axis and shows the acceleration of a traveler on the parallel who turns about the axis at unit angular speed.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A sphere with two points joined by a parallel and by a great circle"></canvas><canvas id="cut" aria-label="A cut through the axis of the sphere, with the acceleration on the parallel split into a part perpendicular to the surface and a part along it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Parallel</th><th scope="col">Great circle</th></tr><tr><th scope="row">Length</th><td id="l1"></td><td id="l2"></td></tr><tr><th scope="row">Acceleration along the surface</th><td id="a1"></td><td id="a2">0</td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div>
+<p>In the cut, the black arrow is the whole acceleration. The gray arrow is its part perpendicular to the surface, which only holds the traveler on the sphere. The thick orange arrow is its part along the surface, which is felt as steering.</p></div></div>
+<p class="try"><b>Try this</b>Find the one parallel in the picture that needs no steering. Then bring the two points close together at latitude 60°. The two lengths become almost equal. Does the steering on the parallel go away?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var lat=60,gap=180,out,R=Math.PI/180,E=30*R;
+var P=D.plot('cv',{x:[-1.12,1.12],y:[-1.05,1.05],ratio:.8,equal:true,pad:[6,6,6,6]}),C=D.plot('cut',{x:[-.35,1.35],y:[-.12,1.12],ratio:.62,equal:true,pad:[6,6,6,6]});
+var A=D.slider('ui',{id:'lat',label:'Latitude',min:0,max:85,step:1,value:lat,show:function(v){return v+'°'},on:function(v){lat=v;draw()}});
+D.slider('ui',{id:'gap',label:'Longitudes apart',min:10,max:180,step:1,value:gap,show:function(v){return v+'°'},on:function(v){gap=v;draw()}});
+// the viewer stands at longitude 0, halfway between the points, and looks down by 30 degrees
+function pr(p){return[p[1],p[2]*Math.cos(E)-p[0]*Math.sin(E)]}function dep(p){return p[0]*Math.cos(E)+p[2]*Math.sin(E)}
+function sph(a,b){return[Math.cos(a)*Math.cos(b),Math.cos(a)*Math.sin(b),Math.sin(a)]}
+function curve(f,a,b,col,w,dash){var i,t=[];for(i=0;i<=120;i++)t.push(f(a+(b-a)*i/120));P.path(t.map(pr),col,w,null,dash)}
+function grid(f,a,b){var i,p,run=[];for(i=0;i<=120;i++){p=f(a+(b-a)*i/120);if(dep(p)>=0)run.push(pr(p));else{if(run.length>1)P.path(run,D.line,1);run=[]}}if(run.length>1)P.path(run,D.line,1)}
+function arrow(Z,a,b,col,w){var x=Z.X(a[0]),y=Z.Y(a[1]),u=Z.X(b[0]),v=Z.Y(b[1]),l=Math.hypot(u-x,v-y);if(l<2)return;var g=Z.g,c=(u-x)/l,s=(v-y)/l,k=Math.min(l,6+2*w);g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(u-c*k*.8,v-s*k*.8);g.stroke();g.beginPath();g.moveTo(u,v);g.lineTo(u-c*k-s*k*.5,v-s*k+c*k*.5);g.lineTo(u-c*k+s*k*.5,v-s*k-c*k*.5);g.closePath();g.fill()}
+function draw(){var f=lat*R,h=gap*R/2,c=Math.cos(f),s=Math.sin(f),mx=c*Math.cos(h),mz=s,ml=Math.hypot(mx,mz),half=Math.atan2(c*Math.sin(h),ml),m=ml<1e-9?[1,0,0]:[mx/ml,0,mz/ml],i,q=[];
+ function great(t){return[m[0]*Math.cos(t),Math.sin(t),m[2]*Math.cos(t)]}function par(b){return sph(f,b)}
+ var L1=2*h*c,L2=2*half,T=s*c,N=c*c;
+ P.begin();for(i=0;i<=120;i++)q.push([Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60)]);P.path(q,D.ink2,1.5,'#fbfbf8');
+ [-60,-30,0,30,60].forEach(function(a){grid(function(b){return sph(a*R,b)},-Math.PI,Math.PI)});for(i=0;i<12;i++)(function(b){grid(function(a){return sph(a,b)},-Math.PI/2,Math.PI/2)})(i*30*R);
+ curve(great,-half,half,D.blue,5);curve(par,-h,h,D.orange,3,[8,5]);P.dot(pr(par(h))[0],pr(par(h))[1],D.ink,7);P.dot(pr(par(-h))[0],pr(par(-h))[1],D.ink,7);
+ C.begin();q=[];for(i=-6;i<=96;i++)q.push([Math.cos(i*R),Math.sin(i*R)]);C.path(q,D.line,3);C.line([0,-.1],[0,1.1],D.line,1.5,[4,4]);C.text('axis',0,.3,D.ink2,'right',12,-8,0);C.line([c+.32*s,s-.32*c],[c-.32*s,s+.32*c],D.line,1.5);
+ arrow(C,[c,s],[c-N*c,s-N*s],D.gray,3);arrow(C,[c,s],[0,s],D.ink,2);arrow(C,[c,s],[c-T*s,s+T*c],D.orange,5);C.dot(c,s,D.ink,6);
+ var eq=lat===0;out={lat:lat,gap:gap,L1:L1,L2:L2,T:T,N:N};
+ D.say('l1',D.fmt(L1,3));D.say('l2',D.fmt(L2,3));D.say('a1',D.fmt(T,3));
+ D.say('s',eq?'This parallel is the equator, which is a great circle. Its acceleration is perpendicular to the surface, so it is a geodesic and the two routes are one.':'The parallel is not a geodesic. Part of its acceleration lies along the surface and points toward the pole, so the traveler must keep turning that way.');
+ D.say('w',eq?'':'The great circle turns only with the surface, never within it. Here it is also shorter, by '+(L1-L2<.001?'less than 0.001':D.fmt(L1-L2,3))+'.')}
+C.drag({points:function(){return[[Math.cos(lat*R),Math.sin(lat*R)]]},move:function(i,x,y){lat=Math.max(0,Math.min(85,Math.round(Math.atan2(y,Math.max(x,1e-6))/R)));A.set(lat);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

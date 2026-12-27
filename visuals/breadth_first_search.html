@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Why the search takes from the front</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Why the search takes from the front</h1>
+<p>Ten houses stand in a ring, and the search looks for the distance from each house to its nearest pump. The pumps start with distance 0 in the queue. Each step takes one house from the queue, a blue square from then on, and gives its new neighbors a distance one larger. Those wait at the back of the queue as orange circles. A pump has a second ring around it. Tap a house, or its button, to add or remove a pump.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Ten houses in a ring with their recorded distances, and the waiting houses in a row below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Run all steps while taking from the front, and watch the distances in the queue. Then take from the back instead and run again. At which step does the first wrong distance appear? Can you place the pumps so that both ways give the right distances?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pumps=[0,4],back=0,n=3,out,U=Math.PI/5;
+var P=D.plot('cv',{x:[-6.2,6.2],y:[-6.5,4.4],ratio:.88,pad:[2,2,2,2]});
+var A=D.slider('ui',{id:'n',label:'Steps',min:0,max:10,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Take from the front','Take from the back'],function(k){back=k;draw()},{pick:0,label:'Which end'});
+var h=document.createElement('p');h.textContent='Pumps';h.style.margin='0 0 4px';D.$('ui').appendChild(h);
+var B=D.buttons('ui',[0,1,2,3,4,5,6,7,8,9].map(String),tog,{label:'Pumps at houses'});
+function tog(k){var i=pumps.indexOf(k);if(i<0){pumps.push(k);pumps.sort()}else if(pumps.length>1)pumps.splice(i,1);draw()}
+function at(k,f){return[Math.sin(k*U)*4.9*f,Math.cos(k*U)*3.3*f+.2]}
+function run(m){var d={},par={},q=pumps.slice(),done=[],i;q.forEach(function(p){d[p]=0});for(i=0;i<m&&q.length;i++){var u=back?q.pop():q.shift();done.push(u);[(u+1)%10,(u+9)%10].forEach(function(v){if(!(v in d)){d[v]=d[u]+1;par[v]=u;q.push(v)}})}return{d:d,par:par,q:q,done:done}}
+function tru(k){return Math.min.apply(0,pumps.map(function(p){var a=Math.abs(p-k);return Math.min(a,10-a)}))}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var R=run(n),P0=P.begin(),r=Math.max(13,Math.min(19,P.W/26)),k,bad=[];
+ for(k=0;k<10;k++)P.line(at(k,1),at(k+1,1),D.line,1.5);
+ for(k in R.par)P.line(at(+k,1),at(R.par[k],1),D.ink,4);
+ for(k=0;k<10;k++){var p=at(k,1),e=R.done.indexOf(k)>=0,w=R.q.indexOf(k)>=0,m=k%5,side=k<5?-1:1,up=p[1]>.2?1:-1,wrong=k in R.d&&R.d[k]!==tru(k);if(wrong)bad.push(k);if(pumps.indexOf(k)>=0)P.dot(p[0],p[1],'#fff',r+5,e?'s':'o',D.ink);P.dot(p[0],p[1],e?D.blue:w?D.orange:'#fff',r,e?'s':'o',e||w?D.ink:D.line);P.text(String(k),p[0],p[1],e||w?'#fff':D.ink,'center',14,0,1,1);
+  if(k in R.d)P.text(R.d[k]+(wrong?', not '+tru(k):''),p[0],p[1],D.ink,m===2||m===3?(side<0?'right':'left'):'center',14,m===2||m===3?side*(r+(pumps.indexOf(k)>=0?13:9)):m?side*8:0,m===2||m===3?1+up*4:up*(r+(pumps.indexOf(k)>=0?18:14)),1)}
+ var bw=1.12,y=-5.45;P.text('Queue, front first: house number, and its distance below',-6,-4.3,D.ink2,'left',P.W<400?11.5:13);
+ R.q.forEach(function(v,i){var nx=i===(back?R.q.length-1:0),x=-6+i*bw+i*.08;P.rect(x,y-.55,x+bw,y+.55,nx?D.orange:'#fff',D.ink,1.5);P.text(String(v),x+bw/2,y,nx?'#fff':D.ink,'center',14,0,1,1);P.text(String(R.d[v]),x+bw/2,y-.55,D.ink,'center',13,0,9)});
+ if(!R.q.length)P.text('empty',-6,y,D.ink2,'left',14);
+ B.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(pumps.indexOf(i)>=0))});
+ var Q=R.q.map(function(v){return R.d[v]}),F=run(99).d,hi=0;out={d:R.d,q:R.q,Q:Q,done:R.done,pumps:pumps.slice(),bad:bad,px:[0,1,2,3,4,5,6,7,8,9].map(function(i){var a=at(i,1);return[P.X(a[0]),P.Y(a[1])]})};
+ var sorted=Q.every(function(v,i){return!i||v>=Q[i-1]}),span=Q.length?Math.max.apply(0,Q)-Math.min.apply(0,Q):0;
+ D.say('s',R.q.length?(n===1?'After 1 step, ':'After '+n+' steps, ')+'house '+(back?R.q[R.q.length-1]:R.q[0])+' is next, from the '+(back?'back':'front')+' of the queue.':'The queue is empty, and every house has a distance.');
+ D.say('w',Q.length<2?(Q.length?'One house is waiting, with distance '+Q[0]+'.':'All ten houses have been taken from the queue.'):'The waiting distances are '+Q.join(', ')+'. '+(sorted&&span<2?'They never fall, and they '+(span?'take two neighboring values.':'are all equal.'):sorted?'They are more than 1 apart.':'They fall somewhere, so a far house can be taken before a near one.'));
+ for(k=0;k<10;k++)hi=Math.max(hi,tru(k));var far=[0,1,2,3,4,5,6,7,8,9].filter(function(k){return tru(k)===hi});
+ D.say('z',bad.length?(bad.length===1?'House '+bad[0]+' has':'Houses '+list(bad)+' have')+' a distance that is too large.':R.q.length?'Every distance given so far is right.':'Every distance is right. '+(hi?(far.length===1?'House '+far[0]+' is':'Houses '+list(far)+' are')+' farthest from a pump, at distance '+hi+'.':'Every house has its own pump.'))}
+P.drag({points:function(){return[0,1,2,3,4,5,6,7,8,9].map(function(k){return at(k,1)})},move:function(){},done:tog});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

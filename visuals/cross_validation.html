@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every point is held out once</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every point is held out once</h1>
+<p>The orange squares are held out. The blue line is fitted to the round points only, and the orange bars are its misses on the squares. The thin gray lines are the fits from the other folds. Go through the folds, and drag any point up or down to change the data.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six points, the held-out fold, the line fitted without it and its misses"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><thead><tr><th scope="col">Held out: x</th><th scope="col" id="hd"></th><th scope="col">Squared misses</th></tr></thead><tbody id="t"></tbody></table><p id="w" style="margin-top:8px"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>With three folds, watch the line move as you change the fold. Which one of these lines does the final score describe? Then hold out one point at a time and drag the last point to the bottom. Which fold suffers most, and which procedure wins now?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[1,2,3,4,5,6],Y=[1,3,2,5,4,6],KS=[2,3,6],k=3,f=0,m=0,out;
+var P=D.plot('cv',{x:[0,6.6],y:[-.4,7.3],ratio:.9,pad:[30,12,12,38]});
+D.buttons('ui',['Mean of the outcomes','Line b times x'],function(i){m=i;draw()},{pick:0,label:'Procedure'});
+D.buttons('ui',['2 folds','3 folds','6 folds'],function(i){k=KS[i];f=0;draw()},{pick:1,label:'Number of folds'});
+D.buttons('ui',['Next fold'],function(){f=(f+1)%k;draw()});
+function fit(ix,q){var a=0,b=0;ix.forEach(function(i){a+=q?X[i]*Y[i]:Y[i];b+=q?X[i]*X[i]:1});return a/b}
+function pr(c,q,x){return q?c*x:c}
+function run(q){var R=[],j,s=0,all=[0,1,2,3,4,5],c,t=0;for(j=0;j<k;j++){var h=all.filter(function(i){return i%k==j}),r=all.filter(function(i){return i%k!=j}),e=0;c=fit(r,q);h.forEach(function(i){e+=Math.pow(Y[i]-pr(c,q,X[i]),2)});R.push({h:h,c:c,e:e});s+=e}c=fit(all,q);all.forEach(function(i){t+=Math.pow(Y[i]-pr(c,q,X[i]),2)});return{R:R,cv:s/6,c:c,tr:t/6}}
+function draw(){var A=[run(0),run(1)],a=A[m],r=a.R[f],F=D.fmt,q=m;
+ P.begin().axes([0,1,2,3,4,5,6],[0,2,4,6],'x','y');P.clip();a.R.forEach(function(o,j){if(j!=f)P.line([0,pr(o.c,q,0)],[6.6,pr(o.c,q,6.6)],D.line,1.5)});P.line([0,pr(r.c,q,0)],[6.6,pr(r.c,q,6.6)],D.blue,3);
+ r.h.forEach(function(i){P.line([X[i],Y[i]],[X[i],pr(r.c,q,X[i])],D.orange,4)});X.forEach(function(x,i){r.h.indexOf(i)<0?P.dot(x,Y[i],D.blue,6.5,'o','#fff'):P.dot(x,Y[i],D.orange,7.5,'s','#fff')});P.g.restore();
+ out={k:k,f:f,m:m,Y:Y.slice(),A:A};
+ function ls(h){return h.map(function(i){return X[i]}).join(', ')}
+ D.say('s','Fold '+(f+1)+' of '+k+'. The model fitted without '+(r.h.length>1?'these '+r.h.length+' points':'this point')+(q?' has slope b = '+F(r.c,3):' predicts '+F(r.c,3)+' everywhere')+'.');
+ D.$('hd').textContent=q?'Slope b':'Mean';
+ D.$('t').innerHTML=a.R.map(function(o,j){return'<tr'+(j==f?' style="background:#e8eef6"':'')+'><th scope="row">'+ls(o.h)+'</th><td>'+F(o.c,3)+'</td><td>'+F(o.e,3)+'</td></tr>'}).join('');
+ D.say('w','The cross-validated error is '+F(a.cv,3)+', the mean squared miss over all '+k+' folds. One fit to all six points has '+(a.cv-a.tr>1e-9?'a smaller mean squared miss on them, '+F(a.tr,3)+', because it has seen their answers.':'the same mean squared miss on them.'));
+ var d=A[0].cv-A[1].cv;D.say('v',Math.abs(d)<1e-9?'The two procedures have equal scores here.':(d>0?'The line b times x':'The mean')+' has the lower cross-validated error with '+k+' folds: '+F(Math.min(A[0].cv,A[1].cv),3)+' against '+F(Math.max(A[0].cv,A[1].cv),3)+'.')}
+P.drag({points:function(){return X.map(function(x,i){return[x,Y[i]]})},move:function(i,x,y){Y[i]=Math.max(0,Math.min(7,Math.round(y*4)/4));draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Erase edges and watch the count</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Erase edges and watch the count</h1>
+<p>On the torus, sides with the same letter are glued. On the sphere, the outside region is one more face. Click the round handle on an edge to erase or restore the edge. Squares with the same number belong to one face.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square grid whose edges can be erased, with every square labeled by the number of its face"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="eq"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>On the torus, erase as many edges as you can while every face stays a disk. How many edges and faces are left? Then do the same on the sphere. Why do the two surfaces stop at different values?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=0,m=3,n=3,off={},cur=0,ED,out,P=D.plot('cv',{x:[-.45,4.45],y:[-.75,4.45],ratio:1.04,equal:true});
+D.buttons('ui',['Torus','Sphere'],function(k){S=k;reset()},{pick:0,label:'Surface'});
+D.slider('ui',{id:'m',label:'Columns',min:1,max:4,step:1,value:m,on:function(v){m=v;reset()}});
+D.slider('ui',{id:'n',label:'Rows',min:1,max:4,step:1,value:n,on:function(v){n=v;reset()}});
+var C=D.slider('ui',{id:'e',label:'Edge',min:1,max:18,step:1,value:1,on:function(v){cur=v-1;draw()}});
+D.buttons('ui',['Erase or restore this edge','Restore all edges'],function(k){if(k)off={};else flip(cur);draw()});
+function flip(i){if(off[i])delete off[i];else off[i]=1}
+// an edge: the squares on its two sides, and every place where it is drawn. Square -1 is the region outside the grid.
+function build(){var i,j;ED=[];function c(i,j){if(S)return i<0||j<0||i>=m||j>=n?-1:j*m+i;return((j+n)%n)*m+(i+m)%m}
+ for(j=0;j<n+S;j++)for(i=0;i<m;i++){var d=[[i,j,i+1,j]];if(!S&&j==0)d.push([i,n,i+1,n]);ED.push({a:c(i,j-1),b:c(i,j),d:d})}
+ for(j=0;j<n;j++)for(i=0;i<m+S;i++){d=[[i,j,i,j+1]];if(!S&&i==0)d.push([m,j,m,j+1]);ED.push({a:c(i-1,j),b:c(i,j),d:d})}}
+function reset(){off={};cur=0;build();C.el.max=ED.length;C.set(1);draw()}
+function draw(){var g=4/Math.max(m,n),x0=(4-m*g)/2,y0=(4-n*g)/2,N=m*n+S,L=[],i,j,k,ch;function X(i){return x0+i*g}function Y(j){return y0+j*g}
+ for(i=0;i<N;i++)L.push(i);function q(c){return c<0?m*n:c}
+ do{ch=0;ED.forEach(function(e,i){if(off[i]){var a=L[q(e.a)],b=L[q(e.b)];if(a!=b){var lo=Math.min(a,b);L=L.map(function(v){return v==a||v==b?lo:v});ch=1}}})}while(ch);
+ // a face is a disk exactly when squares minus erased edges inside it is 1
+ var id={},F=0,H=[];L.forEach(function(v){if(!(v in id)){id[v]=F++;H.push(0)}H[id[v]]++});ED.forEach(function(e,i){if(off[i])H[id[L[q(e.a)]]]--});
+ var V=S?(m+1)*(n+1):m*n,E=ED.length-Object.keys(off).length,bad=H.filter(function(h){return h!=1}).length,val=V-E+F,chi=S?2:0;
+ P.begin();function col(f){return H[f]==1?'#e4eefa':'#f8dcc9'}
+ if(S)P.rect(-.42,-.42,4.42,4.42,col(id[L[m*n]]));
+ for(j=0;j<n;j++)for(i=0;i<m;i++)P.rect(X(i),Y(j),X(i+1),Y(j+1),col(id[L[j*m+i]]));
+ ED.forEach(function(e,i){e.d.forEach(function(d){var a=[X(d[0]),Y(d[1])],b=[X(d[2]),Y(d[3])];if(i==cur)P.line(a,b,'#f0c419',11);P.line(a,b,off[i]?D.gray:D.ink,off[i]?1:3,off[i]?[3,5]:null)})});
+ ED.forEach(function(e,i){e.d.forEach(function(d){P.dot((X(d[0])+X(d[2]))/2,(Y(d[1])+Y(d[3]))/2,'#fff',5.5,'o',off[i]?D.gray:D.ink)})});
+ for(j=0;j<=n;j++)for(i=0;i<=m;i++){var again=!S&&(i==m||j==n);P.dot(X(i),Y(j),again?'#fff':D.ink,5,'s',D.ink)}
+ for(j=0;j<n;j++)for(i=0;i<m;i++){k=id[L[j*m+i]];P.text(String(k+1),X(i+.5),Y(j+.5),H[k]==1?D.blue:D.orange,'center',17,0,0,true)}
+ if(S){k=id[L[m*n]];P.text('Outside region: face '+(k+1),2,-.58,H[k]==1?D.blue:D.orange,'center',13,0,0,true)}
+ else{P.text('a',X(0),2,D.ink2,'center',15,-13,0,true).text('a',X(m),2,D.ink2,'center',15,13,0,true).text('b',2,Y(0),D.ink2,'center',15,0,14,true).text('b',2,Y(n),D.ink2,'center',15,0,-14,true);P.text('White corners repeat black ones. They are not counted.',2,-.6,D.ink2,'center',12)}
+ out={S:S,m:m,n:n,off:Object.keys(off).map(Number),V:V,E:E,F:F,bad:bad,val:val,hand:ED.map(function(e){var d=e.d[0];return[P.X((X(d[0])+X(d[2]))/2),P.Y((Y(d[1])+Y(d[3]))/2)]})};
+ D.say('eq','V \u2212 E + F = '+V+' \u2212 '+E+' + '+F+' = '+val);
+ var nm=S?'sphere':'torus';
+ D.say('s',bad?(bad==1?'One face is':bad+' faces are')+' not a disk, shown in orange. The count '+val+' is not the Euler characteristic of the '+nm+', which is '+chi+'.':'Every face is a disk, so the count is the Euler characteristic of the '+nm+': '+chi+'.');
+ var e=ED[cur],same=L[q(e.a)]==L[q(e.b)];
+ D.say('w',off[cur]?'The yellow edge is erased.':same?'The yellow edge has the same face on both sides. Erasing it lowers E and leaves F alone, so the count goes up by 1.':'The yellow edge separates two different faces. Erasing it lowers both E and F by 1, so the count stays.')}
+P.drag({press:function(x,y){var g=4/Math.max(m,n),x0=(4-m*g)/2,y0=(4-n*g)/2,b=g*.36,k=null;ED.forEach(function(e,i){e.d.forEach(function(d){var t=Math.hypot(x0+g*(d[0]+d[2])/2-x,y0+g*(d[1]+d[3])/2-y);if(t<b){b=t;k=i}})});if(k!=null){cur=k;C.set(k+1);flip(k);draw()}}});
+window.T={state:function(){return out}};build();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

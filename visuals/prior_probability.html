@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A prior already makes predictions</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:8.6em 1fr 3.4em}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>A prior already makes predictions</h1>
+<p>One die is drawn at random from a bag and rolled out of sight. The dice in the bag set the prior. The columns show how likely each result is before the roll, and the shading shows which kind of die it would come from. Click a column to announce that result. Its shading, stretched to full width, is the lower bar.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve stacked columns, one for each result, shaded by the kind of die"></canvas><canvas id="cb" aria-label="Two bars that show the probability of each kind of die before and after the result"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Kind of die</th><th scope="col">Prior</th><th scope="col" id="hd"></th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With a result of 5, make the 12-sided kind the more probable one by changing only the bag. Then take one kind out of the bag. Is there any result that brings it back? Which results tell you the most about the die?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[4,6,12],N=[3,2,1],C=[D.blue,'#e39a6f',D.ink2],k=5,out,name=['4-sided','6-sided','12-sided'];
+var P=D.plot('cv',{x:[.4,12.6],y:[0,.27],ratio:.6,pad:[40,10,28,40]}),Q=D.plot('cb',{x:[0,1],y:[0,2],ratio:.24,pad:[58,12,8,8]});
+S.forEach(function(n,i){D.slider('ui',{id:'n'+n,label:name[i]+' dice',min:0,max:6,step:1,value:N[i],on:function(v){N[i]=v;draw()}})});
+var R=D.slider('ui',{id:'k',label:'Result',min:0,max:12,step:1,value:k,show:function(v){return v?String(v):'hidden'},on:function(v){k=v;draw()}});
+D.buttons('ui',['Hide the result','Bag as at the start'],function(b){if(!b){k=0;R.set(0)}else{N=[3,2,1];S.forEach(function(n,i){D.$('n'+n).value=N[i];D.$('n'+n).dispatchEvent(new Event('input'))})}draw()});
+// pattern as well as color: stripes on the 6-sided kind
+function fill(p,x0,y0,x1,y1,i){p.rect(x0,y0,x1,y1,C[i],'#fff',1);if(i!=1)return;var g=p.g,a=p.X(x0),b=p.X(x1),t=p.Y(y1),u=p.Y(y0),z;g.save();g.beginPath();g.rect(a,t,b-a,u-t);g.clip();g.strokeStyle='#8f3d10';g.lineWidth=1.5;for(z=a-(u-t);z<b;z+=7){g.beginPath();g.moveTo(z,u);g.lineTo(z+(u-t),t);g.stroke()}g.restore()}
+function a(v){return(v==8||v==11?'an ':'a ')+v}
+function pct(v){return v==null?'none':D.fmt(100*v,1)+'%'}
+function draw(){var n=N[0]+N[1]+N[2],W=N.map(function(c){return n?c/n:null}),J=[],r,e=0,le=0;
+ P.begin().axes([],[0,.1,.2],'Result of the roll','',null,D.pct);P.text('Chance before the roll',.4,.27,D.ink2,'left',12,-34,-14);
+ for(r=1;r<=12;r++){var y=0,j=[];if(r==k)P.rect(r-.5,0,r+.5,.27,'#f1efe6');for(var i=0;i<3;i++){var v=n&&r<=S[i]?W[i]/S[i]:0;j.push(v);if(v>0)fill(P,r-.4,y,r+.4,y+v,i);y+=v}J.push(y);if(r<=4)le+=y;P.text(String(r),r,0,r==k?D.ink:D.ink2,'center',12,0,10,r==k);if(r==k){e=y;out=j;P.rect(r-.5,0,r+.5,.27,null,D.ink,2)}}
+ var A=k&&e>0?out.map(function(v){return v/e}):null;
+ Q.begin();[[W,1.08,1.88,'Before'],[k?A:null,.12,.92,k?'After '+a(k):'After']].forEach(function(b,q){Q.text(b[3],0,(b[1]+b[2])/2,D.ink,'right',12,-6,0);var x=0;if(b[0]&&n)b[0].forEach(function(v,i){if(v>0)fill(Q,x,b[1],x+v,b[2],i);x+=v});else{Q.rect(0,b[1],1,b[2],'#fff',D.line,1);Q.text(!n?'the bag is empty':!k?'no result announced yet':'cannot happen with this bag',.5,(b[1]+b[2])/2,D.ink2,'center',12)}});
+ D.$('hd').textContent=k?'After '+a(k):'After';
+ D.$('tb').innerHTML=S.map(function(s,i){return'<tr><th scope="row"><svg width="14" height="14" style="vertical-align:-2px" aria-hidden="true"><rect width="14" height="14" fill="'+C[i]+'"/>'+(i==1?'<path d="M0 7L7 0M0 14L14 0M7 14L14 7" stroke="#8f3d10" stroke-width="1.5"/>':'')+'</svg> '+name[i]+'</th><td>'+pct(W[i])+'</td><td>'+(k?pct(A&&A[i]):'')+'</td></tr>'}).join('');
+ var t,w='',kinds=N.filter(function(a){return a>0}).length;
+ if(!n)t='The bag is empty, so there is no prior and no prediction.';
+ else{t='Before the roll, this bag gives a result of 4 or less the chance '+pct(le)+(k?', and it gives '+a(k)+' the chance '+pct(e):'')+'.';
+  if(!k)w='Nothing has been announced, so the prior is still the best statement about the die.';
+  else if(!(e>0))w='No die in this bag can show '+a(k)+'. The prior rules this result out.';
+  else{var m=Math.max.apply(0,A),top=[];A.forEach(function(v,i){if(m-v<1e-9)top.push(i)});
+   w=kinds==1?'Only the '+name[top[0]]+' kind is in the bag, so no result can change its probability of 100%.':top.length>1?'After '+a(k)+', the most probable kinds are tied: '+top.map(function(i){return name[i]}).join(' and ')+', at '+pct(m)+' each.':'After '+a(k)+', the '+name[top[0]]+' kind is the most probable, at '+pct(m)+'. Before the result it had '+pct(W[top[0]])+'.'}
+  if(k&&e>0&&kinds==2)w+=' The '+name[N.indexOf(0)]+' kind has prior 0 and stays at 0.'}
+ D.say('s',t);D.say('w',w);
+ out={N:N.slice(),k:k,W:W,A:A,e:e,le:le,J:J,cx:[1,9].map(P.X),cy:P.Y(.1)}}
+P.drag({press:function(x){var r=Math.max(1,Math.min(12,Math.round(x)));k=r;R.set(k);draw()}});D.$('cv').style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

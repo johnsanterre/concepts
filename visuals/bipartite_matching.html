@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Stuck, or finished?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Stuck, or finished?</h1>
+<p>A line means that the person can do the job. Press a line to make that pair, or to undo it. A new pair replaces any pair that shares its person or its job. Press a person or a job to mark it with a dark ring. If every line has a marked end, the number of marks is a limit on the number of pairs.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="Four people on the left and four jobs on the right, lines for allowed pairs, thick lines for chosen pairs, dark rings for marked circles"></canvas></div>
+<div><div id="ui"></div><div class="row"><select id="e" aria-label="A line"></select><button type="button" id="eb">Pair or undo</button></div><div class="row"><select id="m" aria-label="A circle"></select><button type="button" id="mb">Mark or unmark</button></div><div class="say" aria-live="polite"><p><b id="a"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>At the start no line can be added. Find a third pair all the same. Then mark circles so that every line has a marked end, with as few marks as you can. What does the number of marks tell you?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['Ana','Ben','Cal','Dee','Job 1','Job 2','Job 3','Job 4'],base=[[0,4],[0,5],[1,4],[2,5],[2,6],[2,7],[3,5]],E=base.slice(),M=[[0,4],[2,5]],K=[2],out;
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.86});
+D.buttons('ui',['Dee: job 2 only','Dee: jobs 2 and 4'],function(j){E=base.concat(j?[[3,7]]:[]);M=M.filter(function(p){return has(E,p)});fill();draw()},{pick:0,label:'Jobs that Dee can do'});
+function pos(i){return[i<4?2.7:7.3,8.6-2.4*(i%4)]}function same(a,b){return a[0]==b[0]&&a[1]==b[1]}function has(L,p){return L.some(function(q){return same(p,q)})}
+function fill(){D.$('e').innerHTML=E.map(function(p,i){return'<option value="'+i+'">'+N[p[0]]+', '+N[p[1]].toLowerCase()+'</option>'}).join('')}
+D.$('m').innerHTML=N.map(function(n,i){return'<option value="'+i+'">'+n+'</option>'}).join('');fill();
+function pair(p){if(has(M,p))M=M.filter(function(q){return!same(p,q)});else{M=M.filter(function(q){return q[0]!=p[0]&&q[1]!=p[1]});M.push(p)}draw()}
+function mark(i){var j=K.indexOf(i);j<0?K.push(i):K.splice(j,1);draw()}
+D.$('eb').onclick=function(){pair(E[+D.$('e').value])};D.$('mb').onclick=function(){mark(+D.$('m').value)};
+// largest matching by augmenting paths
+function most(){var at={},c=0;function go(u,seen){return E.some(function(e){var v=e[1];if(e[0]!=u||seen[v])return false;seen[v]=1;if(at[v]==null||go(at[v],seen)){at[v]=u;return true}return false})}for(var u=0;u<4;u++)if(go(u,{}))c++;return c}
+function draw(){var max=most(),n=M.length,used={},free;M.forEach(function(p){used[p[0]]=used[p[1]]=1});free=E.filter(function(p){return!used[p[0]]&&!used[p[1]]});var open=E.filter(function(p){return K.indexOf(p[0])<0&&K.indexOf(p[1])<0}),k=K.length;
+ P.begin();E.forEach(function(e){if(!has(M,e))P.line(pos(e[0]),pos(e[1]),has(open,e)?D.ink2:D.line,has(open,e)?2:1.5,has(open,e)?[6,5]:null)});M.forEach(function(e){P.line(pos(e[0]),pos(e[1]),D.blue,7);if(has(open,e))P.line(pos(e[0]),pos(e[1]),'#fff',2,[6,5])});
+ N.forEach(function(t,i){var p=pos(i);P.dot(p[0],p[1],used[i]?D.blue:'#fff',11,i<4?'o':'s',D.line);if(K.indexOf(i)>=0){P.g.beginPath();P.g.arc(P.X(p[0]),P.Y(p[1]),18,0,7);P.g.strokeStyle=D.ink;P.g.lineWidth=3.5;P.g.stroke()}P.text(t,p[0],p[1],D.ink,i<4?'right':'left',14,i<4?-25:25,0,true)});
+ out={pairs:n,max:max,free:free.length,open:open.length,marks:k,M:M,K:K,E:E};
+ D.say('a',n+(n==1?' pair, ':' pairs, ')+k+(k==1?' mark':' marks'));
+ D.say('s',n==max?'No choice of pairs has more than '+max+'.':free.length?'A pair can still be added without changing the others.':'You are stuck: no line can be added to these pairs. But this is not the largest matching.');
+ D.say('w',open.length?(open.length==1?'1 line has':open.length+' lines have')+' no marked end (dashed), so the marks prove nothing yet.':'Every line has a marked end. Each pair uses up at least one mark, and no two pairs share one, so at most '+k+(k==1?' pair is':' pairs are')+' possible. '+(k==n?'You have '+n+', so this is proved to be the best.':k==max?'You have '+n+'.':'With fewer marks the limit can be made sharper.'))}
+P.drag({press:function(x,y){var i,p,q=[P.X(x),P.Y(y)],b=17,at=null;for(i=0;i<8;i++){p=pos(i);if(Math.hypot(P.X(p[0])-q[0],P.Y(p[1])-q[1])<22)return mark(i)}
+ E.forEach(function(e){var a=pos(e[0]),c=pos(e[1]),ax=P.X(a[0]),ay=P.Y(a[1]),dx=P.X(c[0])-ax,dy=P.Y(c[1])-ay,t=Math.max(0,Math.min(1,((q[0]-ax)*dx+(q[1]-ay)*dy)/(dx*dx+dy*dy))),d=Math.hypot(ax+t*dx-q[0],ay+t*dy-q[1]);if(d<b){b=d;at=e}});if(at)pair(at)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

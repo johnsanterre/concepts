@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut the box and nothing changes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut the box and nothing changes</h1>
+<p>The field is F = (x&sup2;, y&sup2;, z&sup2;) on a box with one corner at the origin. The orange wall cuts the box in two. For each part we count the outflow through its six faces, and separately add up the divergence 2(x + y + z) inside. Drag the wall up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A box cut by a movable horizontal wall, with arrows for the flow through its faces"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Outflow</th><th scope="col">Divergence inside</th></tr><tr><th scope="row">Upper part</th><td id="u1"></td><td id="u2"></td></tr><tr><th scope="row">Lower part</th><td id="l1"></td><td id="l2"></td></tr><tr><th scope="row">Whole box</th><td id="t1"></td><td id="t2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the wall through its whole range and watch the two parts and the total. Then ask what would happen with many walls. Which faces of the box have no flow through them, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=1,b=2,c=3,h=.5,out,P=D.plot('cv',{x:[-1.75,3.8],y:[-1.5,4.6],ratio:1,equal:true,pad:[4,4,4,4]});
+D.slider('ui',{id:'a',label:'Width x',min:.5,max:2,step:.25,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'Length y',min:.5,max:2,step:.25,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'c',label:'Height z',min:.5,max:3,step:.25,value:c,on:function(v){c=v;draw()}});
+var S=D.slider('ui',{id:'h',label:'Wall at',min:0,max:1,step:.05,value:h,show:function(v){return D.fmt(100*v,0)+'%'},on:function(v){h=v;draw()}});
+// y runs right, z up, x toward the viewer (down and left)
+function J(x,y,z){return[y*1.15-.5*x,z*1.15-.42*x]}
+function faces(z0,z1){var d=z1-z0;return[a*a*b*d,b*b*a*d,z1*z1*a*b,-z0*z0*a*b]}
+function inside(z0,z1){var n=6,s=0,i,j,k,d=z1-z0;for(i=0;i<n;i++)for(j=0;j<n;j++)for(k=0;k<n;k++)s+=2*((i+.5)*a/n+(j+.5)*b/n+z0+(k+.5)*d/n);return s*a*b*d/(n*n*n)}
+function sum(v){return v.reduce(function(p,q){return p+q},0)}
+function arrow(p,q,col,w){var L=Math.hypot(q[0]-p[0],q[1]-p[1]),u=[(q[0]-p[0])/L,(q[1]-p[1])/L],k=11/P.sx,e=[q[0]-k*u[0],q[1]-k*u[1]];P.line(p,e,col,w);P.path([q,[e[0]-k*.5*u[1],e[1]+k*.5*u[0]],[e[0]+k*.5*u[1],e[1]-k*.5*u[0]]],null,0,col)}
+function draw(){var z=h*c,L=faces(0,z),U=faces(z,c),W=faces(0,c),li=inside(0,z),ui=inside(z,c),wi=inside(0,c),E=D.ink,g=D.gray;
+ P.begin();function ln(p,q,col,w,d){P.line(J.apply(null,p),J.apply(null,q),col,w,d)}function fc(v,f,col){v=v.map(function(p){return J.apply(null,p)});v.push(v[0]);P.path(v,col,2,f)}
+ ln([0,0,0],[a,0,0],g,1.5,[4,4]);ln([0,0,0],[0,b,0],g,1.5,[4,4]);ln([0,0,0],[0,0,c],g,1.5,[4,4]);
+ fc([[a,0,0],[a,b,0],[a,b,c],[a,0,c]],'rgba(42,120,214,.10)',E);fc([[a,b,0],[0,b,0],[0,b,c],[a,b,c]],'rgba(42,120,214,.20)',E);fc([[a,0,c],[a,b,c],[0,b,c],[0,0,c]],'rgba(42,120,214,.05)',E);
+ fc([[a,0,z],[a,b,z],[0,b,z],[0,0,z]],'rgba(194,87,26,.30)',D.orange);
+ var t=J(a/2,b/2,c),s=J(a/2,b,.75*c),f=J(a,b/2,.4*c);arrow(t,[t[0],t[1]+.8],D.blue,3);P.text('top '+D.fmt(W[2]),t[0],t[1]+.8,D.ink,'center',13,0,-12);arrow(s,[s[0]+.7,s[1]],D.blue,3);P.text('side '+D.fmt(W[1]),s[0]+.7,s[1],D.ink,'left',13,5,0);arrow(f,[f[0]-.45,f[1]-.38],D.blue,3);P.g.fillStyle='#e9f1fb';P.g.fillRect(P.X(f[0]-.45)-32,P.Y(f[1]-.38)+3,64,18);P.text('front '+D.fmt(W[0]),f[0]-.45,f[1]-.38,D.ink,'center',13,0,12);
+ out={a:a,b:b,c:c,z:z,lo:sum(L),up:sum(U),all:sum(W),li:li,ui:ui,wi:wi,cut:L[2]};[['u1',sum(U)],['u2',ui],['l1',sum(L)],['l2',li],['t1',sum(W)],['t2',wi]].forEach(function(q){D.$(q[0]).textContent=D.fmt(q[1])});
+ D.say('s',h==0?'The wall lies on the floor, where the field has no upward part. The lower part has no volume, so everything is in the upper part.':h==1?'The wall lies on the top. The upper part has no volume, so what enters it from below leaves it at the top.':'Through the wall at z = '+D.fmt(z)+', the lower part loses '+D.fmt(L[2])+' and the upper part gains the same '+D.fmt(L[2])+'. In the sum the wall cancels.');
+ D.say('w','The two parts add up to '+D.fmt(sum(L)+sum(U))+', which is the flow through the outer faces alone. In every row the two columns agree.')}
+function to(y){h=Math.max(0,Math.min(1,Math.round(((y+.21*a)/1.15/c)*20)/20));S.set(h);draw()}
+P.drag({points:function(){return[J(a/2,b/2,h*c),J(a,0,h*c),J(0,b,h*c),J(a,b,h*c)]},move:function(i,x,y){to(y-[0,-.21*a,.21*a,-.21*a][i])}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

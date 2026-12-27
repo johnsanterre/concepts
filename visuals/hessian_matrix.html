@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One table, every direction</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One table, every direction</h1>
+<p>The function is f(x, y) = x²y + y³. The upper picture cuts its graph along a straight line through the chosen point: black is f, and dashed blue is the parabola built from the gradient and the Hessian. The lower picture gives the second derivative in every direction. Turn the cut with the slider, or press and drag in the lower picture.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The function along a line through the point, with the parabola of the second-order approximation"></canvas><canvas id="c2" aria-label="The second derivative against the direction of the cut from 0 to 180 degrees, with the two entries on the diagonal marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table aria-label="Hessian matrix"><tr><th>H</th><th scope="col">x</th><th scope="col">y</th></tr><tr><th scope="row">x</th><td id="hxx"></td><td id="hxy"></td></tr><tr><th scope="row">y</th><td id="hyx"></td><td id="hyy"></td></tr></table><p id="r" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>At the point (1, 1), find the direction with the smallest second derivative. Is it one of the axes? Then set y to 0 and x to 1, where both diagonal entries are zero. Is the surface flat there in every direction?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=1,y=1,th=45,out,q=Math.PI/180;
+var P=D.plot('cv',{x:[-1,1],y:[-4,8],ratio:.56,pad:[38,14,24,38]}),Q=D.plot('c2',{x:[0,180],y:[-15,15],ratio:.5,pad:[38,22,24,38]});
+function f(x,y){return x*x*y+y*y*y}
+var T=D.slider('ui',{id:'th',label:'Direction',min:0,max:180,step:1,value:th,show:function(v){return D.fmt(v,0)+'°'},on:function(v){th=v;draw()}});
+D.slider('ui',{id:'x',label:'Point x',min:-1.5,max:1.5,step:.1,value:x,on:function(v){x=v;draw()}});
+D.slider('ui',{id:'y',label:'Point y',min:-1.5,max:1.5,step:.1,value:y,on:function(v){y=v;draw()}});
+function z(v){return Math.abs(v)<1e-9?0:v}
+function draw(){x=z(x);y=z(y);var a=2*y,b=2*x,d=6*y,u=Math.cos(th*q),v=Math.sin(th*q),k=z(a*u*u+2*b*u*v+d*v*v),m=(a+d)/2,R=Math.hypot((a-d)/2,b),lo=z(m-R),hi=z(m+R),s0=f(x,y),g=2*x*y*u+(x*x+3*y*y)*v;
+ // the direction of the largest value, from the double angle
+ var top=(Math.atan2(b,(a-d)/2)/q/2+180)%180,bot=(top+90)%180;
+ out={k:k,lo:lo,hi:hi,g:g,f:s0,H:[a,b,b,d],top:top,bot:bot};
+ var h=.6,F=function(t){return f(x+t*u,y+t*v)-s0},M=function(t){return g*t+k*t*t/2},lim=[1,2,4,8,16].filter(function(L){for(var t=-1;t<=1.001;t+=.05)if(Math.abs(F(t))>L)return false;return true})[0]||32;P.o.y=[-1.15*lim,lim];
+ P.begin().axes([-1,-.5,0,.5,1],[-lim,-lim/2,0,lim/2,lim],'distance t along the cut');P.text('f minus its value at the point',-1,lim,D.ink2,'left',12,2,-12);P.line([-1,0],[1,0],D.line,1);
+ P.fn(F,D.ink,2.5);P.fn(M,D.blue,3,[7,5]);P.dot(0,0,D.ink,6);
+ var top2=[4,8,12,16].filter(function(L){return L>=Math.max(Math.abs(lo),Math.abs(hi))-1e-9})[0];Q.o.y=[-1.15*top2,top2];
+ Q.begin().axes([0,45,90,135,180],[-top2,-top2/2,0,top2/2,top2],'direction of the cut','',function(v){return v+'°'});Q.text('second derivative',0,top2,D.ink2,'left',12,2,-12);Q.line([0,0],[180,0],D.line,1.5);
+ Q.fn(function(t){var c=Math.cos(t*q),s=Math.sin(t*q);return a*c*c+2*b*c*s+d*s*s},D.blue,2.5);
+ [[0,a],[90,d],[180,a]].forEach(function(e){Q.dot(e[0],e[1],D.green,6)});Q.line([th,0],[th,k],D.orange,3);Q.dot(th,k,D.orange,7,'s');
+ D.$('hxx').textContent=D.fmt(a);D.$('hxy').textContent=D.$('hyx').textContent=D.fmt(b);D.$('hyy').textContent=D.fmt(d);
+ D.say('r','Along this cut the second derivative is '+D.fmt(k,3)+'. '+(k===0?'To second order the graph does not bend here.':Math.abs(k)<.05?'The graph hardly bends at the point.':k>0?'The graph bends upward at the point.':'The graph bends downward at the point.'));
+ var all=!a&&!b&&!d;
+ D.say('s',all?'All entries are zero, so the second derivative is zero in every direction.':'Over all directions it runs from '+D.fmt(lo,3)+' to '+D.fmt(hi,3)+', the two eigenvalues of H.'+(b?' The smallest is at '+D.fmt(bot,1)+'° and the largest at '+D.fmt(top,1)+'°.':''));
+ D.say('w',all?'':b?'The green dots are the diagonal entries. The other entry, '+D.fmt(b)+', makes the curve go beyond them.':'The other entry is zero, so the two diagonal entries, the green dots, are the extremes.')}
+function turn(t){th=Math.round(Math.max(0,Math.min(180,t)));T.set(th);draw()}
+Q.drag({points:function(){return[[th,out.k]]},move:function(i,t){turn(t)},press:turn});P.c.style.cursor='default';P.c.style.touchAction='auto';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One limit for every shape</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One limit for every shape</h1>
+<p>Daily high temperatures have mean 20 degrees and standard deviation 3 degrees. All four shapes below have exactly that mean and that spread. Heights in the upper chart are probabilities, and for the bell curve they are probability per 3 degrees. Drag a triangle to set how far out counts as far. The lower chart compares the true share of far days (solid) with the Chebyshev limit 1/k&sup2; (dashed) at every distance.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The chosen distribution of temperature, with the values at k or more standard deviations from the mean in orange"></canvas><canvas id="cu" style="margin-top:8px" aria-label="The true share of far days and the Chebyshev limit as the distance k grows"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Limit</th><th scope="col">This shape</th></tr><tr><th scope="row">Far on either side</th><td id="b"></td><td id="t"></td></tr><tr><th scope="row">Far on the high side</th><td id="c"></td><td id="h"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a shape and a distance where the truth reaches the either-side limit. Where does its probability sit, and why can no other place do as well? Then find a shape for which half of the limit would be wrong for the high side.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=Math.sqrt(35/12),k=2,sh=0,out,N=['Bell curve','Six equal values','Three values','Lopsided'];
+// each shape in standard deviations from the mean: [place, probability]
+var A=[null,[1,2,3,4,5,6].map(function(v){return[(v-3.5)/r,1/6]}),[[-2,.125],[0,.75],[2,.125]],[[-.5,.8],[2,.2]]];
+var P=D.plot('cv',{x:[6,34],y:[-.1,.9],ratio:.46,pad:[42,12,10,36]}),Q=D.plot('cu',{x:[0,4.1],y:[0,1.05],ratio:.46,pad:[42,12,10,36]});
+D.buttons('ui',N,function(i){sh=i;draw()},{pick:0,label:'Shape'});
+var K=D.slider('ui',{id:'k',label:'Distance k',min:.5,max:4,step:.05,value:k,on:function(v){k=v;draw()}});
+function phi(z){return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)}
+function up(z){var n=200,h=z/n,s=phi(0)+phi(z),i;for(i=1;i<n;i++)s+=(i%2?4:2)*phi(i*h);return .5-s*h/3}
+function high(z){if(!A[sh])return up(z);return A[sh].reduce(function(s,p){return s+(p[0]>=z-1e-9?p[1]:0)},0)}
+function low(z){if(!A[sh])return up(z);return A[sh].reduce(function(s,p){return s+(-p[0]>=z-1e-9?p[1]:0)},0)}
+function pc(v){return D.pct(v,v<.001?3:v<.1?2:1)}
+function draw(){var b=Math.min(1,1/k/k),c=1/(1+k*k),h=high(k),t=h+low(k),a=20-3*k,z=20+3*k,i,q;
+ out={k:k,shape:sh,bound:b,one:c,share:t,high:h,pts:A[sh]};
+ P.begin();P.rect(6,0,a,.9,'#fbeee6');P.rect(z,0,34,.9,'#fbeee6');P.axes([8,14,20,26,32],[0,.4,.8],'degrees');P.line([6,0],[34,0],D.line,1);
+ if(!A[sh]){var area=function(u,v,col){var g=[[u,0]],i;for(i=0;i<=60;i++){var x=u+(v-u)*i/60;g.push([x,phi((x-20)/3)])}g.push([v,0]);P.path(g,null,0,col)};area(a,z,'#a9c9ef');area(6,a,D.orange);area(z,34,D.orange);q=[];for(i=0;i<=200;i++)q.push([6+.14*i,phi((6+.14*i-20)/3)]);P.path(q,D.ink,1.5)}
+ else A[sh].forEach(function(p){var x=20+3*p[0],far=Math.abs(p[0])>=k-1e-9;P.line([x,0],[x,p[1]],far?D.orange:D.blue,5);P.dot(x,p[1],far?D.orange:D.blue,6,far?'s':'o')});
+ P.line([a,0],[a,.9],D.ink2,1.2,[3,3]);P.line([z,0],[z,.9],D.ink2,1.2,[3,3]);P.dot(a,-.055,D.ink,8,'t');P.dot(z,-.055,D.ink,8,'t');
+ Q.begin().axes([0,1,2,3,4],[0,.5,1],'distance k, in standard deviations','',null,function(v){return D.pct(v)});Q.line([k,0],[k,1.05],D.line,1.5);
+ if(!A[sh]){q=[];for(i=0;i<=205;i++)q.push([i/50,2*up(i/50)]);Q.path(q,D.blue,3)}
+ else{var d=[0],e;A[sh].forEach(function(p){e=Math.abs(p[0]);if(!d.some(function(y){return Math.abs(y-e)<1e-9}))d.push(e)});d.sort(function(x,y){return x-y});for(i=1;i<d.length;i++){e=high(d[i])+low(d[i]);Q.line([d[i-1],e],[d[i],e],D.blue,3);Q.line([d[i],e],[d[i],i+1<d.length?high(d[i+1])+low(d[i+1]):0],D.blue,1)}Q.line([d[d.length-1],0],[4.1,0],D.blue,3)}
+ q=[[0,1]];for(i=50;i<=205;i++)q.push([i/50,2500/i/i]);Q.path(q,D.purple,2.5,null,[7,5]);Q.dot(k,b,D.purple,6);Q.dot(k,t,D.blue,6,'s');
+ D.say('b',pc(b));D.say('t',pc(t));D.say('c',pc(c));D.say('h',pc(h));
+ D.say('s','Far means '+D.fmt(a)+' degrees or below, or '+D.fmt(z)+' or above. '+(k<=1?'At one standard deviation or less, the either-side limit is 100% and rules out nothing.':t<1e-12?'This shape has no days that far out. The limit is still true.':Math.abs(t-b)<1e-9?'This shape reaches the limit exactly, so no smaller limit could hold for every shape.':'This shape has '+pc(t)+' of its days there. The limit of '+pc(b)+' is true, and it is '+D.fmt(b/t,1)+' times the real share.'));
+ D.say('w',k>1&&h>b/2+1e-9?'The high side alone holds more than half of the either-side limit, so halving that limit would be wrong here.':'')}
+function go(x){k=Math.max(.5,Math.min(4,Math.round(20*x)/20));K.set(k);draw()}
+P.drag({points:function(){return[[20-3*k,-.055],[20+3*k,-.055]]},move:function(i,x){go((i?1:-1)*(x-20)/3)},press:function(x){go(Math.abs(x-20)/3)}});
+Q.drag({press:function(x){go(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

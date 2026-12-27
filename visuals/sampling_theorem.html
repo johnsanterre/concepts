@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Copies that must not touch</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Copies that must not touch</h1>
+<p>Above is the spectrum of a signal with nothing beyond B hertz. Taking f<sub>s</sub> samples per second adds a copy of it at every multiple of f<sub>s</sub>. Drag the triangle to move the first copy. Below, the orange dashed curve is rebuilt from the samples alone, by keeping only the shaded band of the sum.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A flat-topped spectrum around zero, its copies at multiples of the sampling rate, their sum, and a shaded band around zero"></canvas><canvas id="ct" aria-label="The signal over time, its samples as dots, and the curve rebuilt from the samples"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the smallest rate at which the rebuilt curve still covers the signal. Then change B and find it again. Once the copies are apart, what do you gain by sampling still faster?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var B=3,F=5,out;
+var P=D.plot('cv',{x:[-10,10],y:[-.42,3.1],ratio:.56,pad:[12,12,24,40]}),Q=D.plot('ct',{x:[-1,1],y:[-.45,1.15],ratio:.5,pad:[34,12,24,40]});
+var S=D.slider('ui',{id:'fs',label:'Rate fₛ',min:3,max:9,step:.1,value:F,show:function(v){return D.fmt(v,1)},on:function(v){F=v;draw()}});
+D.slider('ui',{id:'B',label:'Highest B',min:1,max:4,step:.1,value:B,show:function(v){return D.fmt(v,1)},on:function(v){B=v;draw()}});
+D.buttons('ui',['5 per second','6 per second','7 per second'],function(i){F=5+i;S.set(F);draw()});
+function sinc(u){return Math.abs(u)<1e-9?1:Math.sin(Math.PI*u)/(Math.PI*u)}function x(t){return sinc(1.8*B*t)*sinc(.2*B*t)}
+function tri(f){return Math.max(0,Math.min(1,(B-Math.abs(f))/(.2*B)))}function shape(c){return[[c-B,0],[c-.8*B,1],[c+.8*B,1],[c+B,0]]}function sum(f){var s=0,k;for(k=-9;k<=9;k++)s+=tri(f-k*F);return s}
+function rebuild(t,y){var s=0,n;for(n=-200;n<=200;n++)s+=y[n+200]*sinc(F*t-n);return s}
+function draw(){var k,i,a=[],n,y=[],t,u=[],r=[],e=0,gap=Math.round((F-2*B)*10)/10,lab=function(v){return D.fmt(v,1)};
+ P.begin().axes([-9,-6,-3,0,3,6,9],[],'frequency f in hertz','');P.rect(-F/2,0,F/2,3.1,'rgba(47,125,79,.13)');P.line([-10,0],[10,0],D.line,1.2);P.clip();
+ for(k=-9;k<=9;k++)if(k)P.path(shape(k*F),D.gray,1.6);P.path(shape(0),D.blue,1.5,'rgba(42,120,214,.25)');
+ for(i=0;i<=800;i++)a.push([-10+i/40,sum(-10+i/40)]);P.path(a,D.orange,2.6,null,[6,4]);P.path(shape(0),D.blue,2);P.g.restore();P.dot(F,-.2,D.ink,9,'t');
+ P.text('original blue, copies gray, sum dashed',-10,3.1,D.ink2,'left',12,0,-12);
+ for(n=-200;n<=200;n++)y.push(x(n/F));for(i=0;i<=240;i++){t=-1+i/120;u.push([t,x(t)]);r.push([t,rebuild(t,y)]);e=Math.max(e,Math.abs(u[i][1]-r[i][1]))}
+ Q.begin().axes([-1,-.5,0,.5,1],[0,.5,1],'time t in seconds','');Q.text('signal blue, rebuilt dashed',-1,1.15,D.ink2,'left',12,4,-12);Q.path(u,D.blue,4);Q.path(r,D.orange,2.4,null,[6,4]);for(n=Math.ceil(-F-1e-9);n<=F+1e-9;n++)Q.dot(n/F,x(n/F),D.ink,5);
+ out={F:F,B:B,gap:gap,err:e,at:[.1,.37,.8].map(function(t){return rebuild(t,y)})};
+ D.say('a','The Nyquist rate is 2B = '+lab(2*B)+' samples per second. You take '+lab(F)+'.');
+ D.say('b',gap>0?'The copies stay apart, with a gap of '+lab(gap)+' hertz between neighbors. The shaded band contains the original and nothing else.':gap==0?'The copies just touch at '+lab(B)+' hertz. No gap is left.':'The original and the first copy overlap from '+lab(F-B)+' to '+lab(B)+' hertz. There the samples hold only a sum, and the band no longer returns the original.');
+ D.say('c',gap>0?'The rebuilt curve is the signal, at every time and not only at the dots.':gap==0?'This signal is still recovered, because its spectrum falls to zero at the edge. A pure wave at exactly B hertz could vanish from the samples, so the theorem asks for more than 2B.':'The rebuilt curve passes through every dot and is still wrong between them, by up to '+D.fmt(e,e<.01?4:2)+' in this picture.')}
+P.drag({points:function(){return[[F,-.2]]},move:function(i,v){F=Math.max(3,Math.min(9,Math.round(v*10)/10));S.set(F);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

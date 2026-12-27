@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Freeze one input, move the other</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Freeze one input, move the other</h1>
+<p>The upper picture is a map of f(x, y) = x²y + 3y². Gray lines join places of equal value, 4 apart, and f is 0 on the dark ones. The colored line keeps one input frozen, and the lower picture shows f along that line only. Drag the round point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A contour map with a movable point and a straight line through it along one coordinate direction"></canvas><canvas id="c2" aria-label="The values of f along the chosen line, with the tangent at the point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Value of f</th><td id="v"></td></tr><tr><th scope="row">Rate in x, with y frozen</th><td id="fx"></td></tr><tr><th scope="row">Rate in y, with x frozen</th><td id="fy"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Switch between the two buttons without moving the point. The point is the same, so why does the slope change? Then find a place where f rises when x grows and falls when y grows. Is there a place where both rates are 0?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=2,y=1,k=0,out,seg={};function f(x,y){return x*x*y+3*y*y}
+var P=D.plot('cv',{x:[-3,3],y:[-2,2],ratio:.66,pad:[34,12,24,36]}),Qo={x:[-3,3],y:[-10,32],ratio:.52,pad:[34,12,24,36]},Q=D.plot('c2',Qo);
+var B=D.buttons('ui',['Freeze y','Freeze x'],function(i){k=i;draw()},{pick:0,label:'Which input is frozen'});
+var X=D.slider('ui',{id:'x',label:'x',min:-3,max:3,step:.1,value:x,on:function(v){x=r(v);draw()}}),Y=D.slider('ui',{id:'y',label:'y',min:-2,max:2,step:.1,value:y,on:function(v){y=r(v);draw()}});
+function r(v){return Math.round(v*10)/10}
+// contour lines: on each triangle of a fine grid, join the two edges that the level crosses
+(function(){var n=72,m=48,c,i,j;for(c=-4;c<30;c+=4){if(!c)continue;// level 0 is y = 0 and y = -x²/3, drawn exactly below
+var L=seg[c]=[],e=c+1e-7;for(i=0;i<n;i++)for(j=0;j<m;j++){var q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(function(p){var a=-3+6*p[0]/n,b=-2+4*p[1]/m;return[a,b,f(a,b)-e]});[[0,1,2],[0,2,3]].forEach(function(t){var h=[];for(var z=0;z<3;z++){var a=q[t[z]],b=q[t[(z+1)%3]];if(a[2]*b[2]<0){var w=a[2]/(a[2]-b[2]);h.push([a[0]+w*(b[0]-a[0]),a[1]+w*(b[1]-a[1])])}}if(h.length==2)L.push(h)})}}})();
+function draw(){var v=f(x,y),fx=2*x*y,fy=x*x+6*y,col=k?D.orange:D.blue,sl=k?fy:fx,at=k?y:x,s=k?function(t){return f(x,t)}:function(t){return f(t,y)};
+ P.begin().axes([-3,-2,-1,0,1,2,3],[-2,-1,0,1,2],'x').text('y',-3,2,D.ink2,'left',12,0,-12);Object.keys(seg).forEach(function(c){seg[c].forEach(function(h){P.line(h[0],h[1],'#a9a79c',1)})});P.line([-3,0],[3,0],D.ink2,1.8);P.fn(function(t){return-t*t/3},D.ink2,1.8);
+ if(k)P.line([x,-2],[x,2],col,3.5);else P.line([-3,y],[3,y],col,3.5);P.dot(x,y,col,8,'o',true);
+ Qo.x=k?[-2,2]:[-3,3];Q.begin().axes(k?[-2,-1,0,1,2]:[-3,-2,-1,0,1,2,3],[-10,0,10,20,30],k?'y':'x').text(k?'f along the line x = '+D.fmt(x):'f along the line y = '+D.fmt(y),Qo.x[0],32,D.ink2,'left',12,0,-12);Q.fn(function(t){return v+sl*(t-at)},D.gray,2,[7,5]);Q.fn(s,col,3);Q.dot(at,v,col,7,'o',true);
+ out={x:x,y:y,k:k,v:v,fx:fx,fy:fy,sl:sl};D.$('v').textContent=D.fmt(v,3);D.$('fx').textContent=D.fmt(fx,2);D.$('fy').textContent=D.fmt(fy,2);
+ var z=Math.abs(sl)<1e-9;D.say('s',(k?'x is frozen at '+D.fmt(x)+', and only y moves. ':'y is frozen at '+D.fmt(y)+', and only x moves. ')+'Along this line, f '+(z?'has slope 0 at the point.':'is '+(sl>0?'rising':'falling')+' at the point, at a rate of '+D.fmt(sl,2)+' per unit of '+(k?'y':'x')+'.'));
+ var a=Math.abs(fx),b=Math.abs(fy);D.say('w',a<1e-9&&b<1e-9?'Both rates are 0 here.':Math.abs(a-b)<1e-9?'The two rates have the same size here.':'At this point f responds more strongly to a small change in '+(a>b?'x than in y.':'y than in x.'))}
+function mv(a,b){x=r(Math.max(-3,Math.min(3,a)));y=r(Math.max(-2,Math.min(2,b)));X.set(x);Y.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){mv(a,b)},press:mv});
+window.T={state:function(){return out},seg:seg};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The score is not the distance</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The score is not the distance</h1>
+<p>The rule adds up the score s(x) = w₁x₁ + w₂x₂ + b and says +1 on the shaded side, where the score is positive. The black line is the boundary, where the score is 0. The arrow starts on the boundary and has length 1 in the direction of w. Drag the point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A plane cut by a straight boundary, with an arrow perpendicular to it and a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Weights and intercept used</th><td id="u"></td></tr><tr><th scope="row">Score s(x)</th><td id="sc"></td></tr><tr><th scope="row">Length of w</th><td id="ln"></td></tr><tr><th scope="row">Signed distance, score ÷ length</th><td id="ds"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Multiply everything by 10 and see which numbers move and what the picture does. Then change only b, and then only w₁. Which of them turns the boundary, and which slides it? Find a point with a large score that lies close to the boundary.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w1=3,w2=4,b=-12,m=1,x=4,y=2,lo=-4,hi=6,out;
+var P=D.plot('cv',{x:[lo,hi],y:[lo,hi],ratio:1,equal:true,pad:[30,12,26,36]});
+D.slider('ui',{id:'w1',label:'Weight w₁',min:-5,max:5,step:.5,value:w1,on:function(v){w1=v;draw()}});
+D.slider('ui',{id:'w2',label:'Weight w₂',min:-5,max:5,step:.5,value:w2,on:function(v){w2=v;draw()}});
+D.slider('ui',{id:'b',label:'Intercept b',min:-20,max:20,step:1,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'m',label:'Multiply all',min:1,max:10,step:1,value:m,show:function(v){return'×'+v},on:function(v){m=v;draw()}});
+var A=D.slider('ui',{id:'x',label:'Point x₁',min:-3.8,max:5.8,step:.1,value:x,on:function(v){x=v;draw()}}),B=D.slider('ui',{id:'y',label:'Point x₂',min:-3.8,max:5.8,step:.1,value:y,on:function(v){y=v;draw()}});
+function n(v){return D.fmt(v).replace('-','−')}
+function draw(){var W=[m*w1,m*w2],c=m*b,s=Math.round((W[0]*x+W[1]*y+c)*1e9)/1e9,L=Math.hypot(W[0],W[1]),none=L<1e-9,d=none?null:s/L,g=function(q){return w1*q[0]+w2*q[1]+b},p=[[lo,lo],[hi,lo],[hi,hi],[lo,hi]],pos=[],seen=0,cls=s>0?1:s<0?-1:0;
+ p.forEach(function(q,j){var t=p[(j+1)%4],a=g(q),e=g(t);if(a>=0)pos.push(q);if(a*e<0){var f=a/(a-e);pos.push([q[0]+f*(t[0]-q[0]),q[1]+f*(t[1]-q[1])])}if(a*e<=0&&!none)seen=1});
+ P.begin();if(pos.length>2)P.path(pos,null,0,'rgba(42,120,214,.13)');P.axes([-4,-2,0,2,4,6],[-4,-2,0,2,4,6],'x₁');P.text('x₂',lo,hi,D.ink2,'center',12,0,-15);
+ if(!none){var l=Math.hypot(w1,w2),u=[w1/l,w2/l],r=(w1*1+w2*1+b)/l,F=[1-r*u[0],1-r*u[1]],q=g([x,y])/l;P.clip();P.line([F[0]-30*u[1],F[1]+30*u[0]],[F[0]+30*u[1],F[1]-30*u[0]],D.ink,3);
+  P.line([x-q*u[0],y-q*u[1]],[x,y],D.orange,2.5,[6,4]);
+  // the arrow is drawn on the boundary near the middle of the picture, away from the point's own foot
+  var foot=[x-q*u[0],y-q*u[1]],tx=[-u[1],u[0]],k=(foot[0]-F[0])*tx[0]+(foot[1]-F[1])*tx[1],o=Math.abs(k)<1?(k>0?-1.6:1.6):0,a=[F[0]+o*tx[0],F[1]+o*tx[1]],e=[a[0]+u[0],a[1]+u[1]],h=[e[0]-.28*u[0],e[1]-.28*u[1]];
+  P.line(a,h,D.blue,4);P.path([e,[h[0]+.17*u[1],h[1]-.17*u[0]],[h[0]-.17*u[1],h[1]+.17*u[0]]],null,0,D.blue);P.g.restore()}
+ P.dot(x,y,cls>0?D.blue:cls<0?D.orange:D.ink,9,cls>0?'s':'o',true);
+ out={w:W,b:c,x:x,y:y,s:s,L:L,d:d,cls:cls,seen:seen};
+ D.$('u').textContent='('+n(W[0])+', '+n(W[1])+'), '+n(c);D.$('sc').textContent=n(s);D.$('ln').textContent=n(L);D.$('ds').textContent=none?'none':n(d);
+ if(none){D.say('s','With both weights 0 the score is '+n(c)+' everywhere. There is no boundary, and this is not a classifier.');D.say('k','');return}
+ D.say('s',cls?'The score is '+(cls>0?'positive':'negative')+', so the class is '+(cls>0?'+1':'−1')+'. The point is '+n(Math.abs(d))+' away from the boundary, measured along the dashed line.':'The score is 0, so the point lies on the boundary and the rule needs a convention.');
+ D.say('k',(m>1?'Multiplying by '+m+' made the score and the length of w '+m+' times as large. The boundary, the class and the distance are those of ×1.':'')+(seen?'':(m>1?' ':'')+'The boundary lies outside the picture.'))}
+function go(a,c){x=Math.max(-3.8,Math.min(5.8,Math.round(a*10)/10));y=Math.max(-3.8,Math.min(5.8,Math.round(c*10)/10));A.set(x);B.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,c){go(a,c)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

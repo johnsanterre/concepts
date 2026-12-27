@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Climb to the best rate</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:8.6em 1fr 3em}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>Climb to the best rate</h1>
+<p>Three lamps burned out at the times marked by triangles. A rate &lambda; gives the density curve above, and the posts show the density it gives to each lamp. The lower curve scores every rate by its log-likelihood, measured from the highest point. Drag the dot along it to try a rate, or drag a lamp.</p>
+<div class="wrap"><div><canvas id="ct" aria-label="A falling density curve over lifetime, with a post at each of three lamps that can be moved"></canvas><canvas id="cv" aria-label="The log-likelihood of each rate, with a movable dot and the slope at the dot"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">At the dot</th><th scope="col">At the peak</th></tr><tr><th scope="row">Rate &lambda;</th><td id="r1"></td><td id="r2"></td></tr><tr><th scope="row">Mean life 1/&lambda;</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">Slope of log-likelihood</th><td id="g1"></td><td>0</td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Bring the dot to the peak by watching the slope. Then drag the longest-lived lamp and see where the peak goes. Next, add more sets of lamps with the same three lifetimes. What changes at the peak, and what stays?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var t=[1,2,6],l=.6,m=1,out;
+var To={x:[0,10.4],y:[0,.65],ratio:.46,pad:[42,14,28,40]},Tp=D.plot('ct',To),P=D.plot('cv',{x:[0,1.2],y:[-6,.5],ratio:.52,pad:[42,14,28,40]});
+var A=D.slider('ui',{id:'l',label:'Rate \u03bb',min:.02,max:1.2,step:.01,value:l,on:function(v){l=v;draw()}});
+var Z=t.map(function(v,i){return D.slider('ui',{id:'t'+i,label:'Lamp '+(i+1)+' lasts',min:1,max:10,step:.1,value:v,on:function(x){t[i]=x;draw()}})});
+D.slider('ui',{id:'m',label:'Sets of lamps',min:1,max:20,step:1,value:1,on:function(v){m=v;draw()}});
+D.buttons('ui',['Go to the peak','Lamps as at the start'],function(k){if(k){t=[1,2,6];Z.forEach(function(z,i){z.set(t[i])})}else{l=peak();A.set(l);A.el.nextSibling.textContent=D.fmt(l)}draw()});
+function sum(){return t[0]+t[1]+t[2]}function peak(){return 3/sum()}function ll(x){return m*(3*Math.log(x)-sum()*x)}
+function draw(){var S=sum(),h=peak(),top=l<=.62?.65:1.3,mx=ll(h),rel=function(x){return ll(x)-mx},g=m*(3/l-S),y=rel(l);To.y=[-.16*top,top];
+ Tp.begin().axes([0,2,4,6,8,10],top<1?[0,.2,.4,.6]:[0,.4,.8,1.2],'Lifetime, thousand hours','');Tp.text('Density, if \u03bb = '+D.fmt(l),0,top,D.ink2,'left',12,-34,-15);
+ Tp.line([0,0],[10.4,0],D.line,1.5);Tp.fn(function(x){return l*Math.exp(-l*x)},D.blue,3);t.forEach(function(v){Tp.line([v,0],[v,l*Math.exp(-l*v)],D.orange,4)});t.forEach(function(v){Tp.dot(v,-.085*top,D.orange,8,'t','#fff')});
+ P.begin().axes([0,.2,.4,.6,.8,1,1.2],[-6,-4,-2,0],'Rate \u03bb','');P.text('Log-likelihood, from the highest point',0,.5,D.ink2,'left',12,-34,-15);
+ P.line([h,-6],[h,0],D.green,2,[5,4]);var pts=[],i,x;for(i=1;i<=600;i++){x=1.2*i/600;pts.push([x,Math.max(-60,rel(x))])}P.clip();P.path(pts,D.blue,3);if(y>-6)P.line([l-.12,y-.12*g],[l+.12,y+.12*g],D.ink,2);P.g.restore();
+ if(y>-6)P.dot(l,y,D.ink,9,'o','#fff');else P.text('\u2193',l,-6,D.ink,'center',22,0,-12,true);
+ function st(i,v,d){D.$(i).textContent=D.fmt(v,d)}st('r1',l,3);st('r2',h,3);st('m1',1/l);st('m2',1/h);st('g1',g);
+ var up=t.filter(function(v){return v<1/l-1e-9}).length*m,dn=t.filter(function(v){return v>1/l+1e-9}).length*m,ex=Math.abs(l-h)<1e-9,nr=Math.abs(l-h)<=.00501;
+ function c(n,w){return n+(n==1?' lamp':' lamps')+w}
+ D.say('s',ex?'The dot is at the peak. The slope is zero, and every other rate gives these lifetimes a smaller density.':nr?'The dot is as close to the peak as the slider can come.':'Raising \u03bb a little would raise the density at '+c(up,'')+' and lower it at '+dn+'. '+(g>0?'In the log-likelihood the gain is larger, so the peak is at a higher rate.':'In the log-likelihood the loss is larger, so the peak is at a lower rate.'));
+ var se=h/Math.sqrt(3*m);
+ D.say('w','The peak gives a mean life of '+D.fmt(1/h)+' thousand hours, which is the average of the lifetimes. With '+3*m+' lamps the approximate standard error of the rate is '+D.fmt(se,3)+'.'+(m==1?' Three lamps are few for this formula.':''));
+ out={l:l,t:t.slice(),m:m,h:h,g:g,y:y,se:se,up:up,dn:dn,dot:[P.X(l),P.Y(Math.max(-5.6,y))],x9:P.X(.9),lamp:[Tp.X(t[2]),Tp.Y(To.y[0]/2)],l9:Tp.X(9)}}
+P.drag({points:function(){return[[l,Math.max(-5.6,ll(l)-ll(peak()))]]},move:function(i,x){l=Math.max(.02,Math.round(100*x)/100);A.set(l);draw()},press:function(x){l=Math.max(.02,Math.min(1.2,Math.round(100*x)/100));A.set(l);draw()}});
+Tp.drag({points:function(){return t.map(function(v){return[v,To.y[0]/2]})},move:function(i,x){t[i]=Math.max(1,Math.min(10,Math.round(10*x)/10));Z[i].set(t[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

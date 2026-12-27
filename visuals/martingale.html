@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fair from every situation</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Fair from every situation</h1>
+<p>An urn holds red and blue balls. Draw one at random, put it back, and add one new ball. Every dot is a fraction of red that can arise, and a larger dot is more likely. Click a dot to stand there. The two thick lines are the possible next steps, and the orange triangle is the average of the two results, weighted by their chances.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="All possible fractions of red after zero to six draws, with the two next steps and the expected next value from the chosen one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Add the other color, and start with 1 red and 1 blue ball. The mean over all situations never moves. Is the process a martingale? Find a dot that settles the question.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=2,B=1,rule=0,n=0,j=0,N=6,out,P=D.plot('cv',{x:[-.25,6.25],y:[0,1],ratio:.86,pad:[38,12,12,40]});
+D.buttons('ui',['Add the same color','Add the other color'],function(k){rule=k;draw()},{pick:0,label:'Which ball is added'});
+D.slider('ui',{id:'R',label:'Red at start',min:1,max:5,step:1,value:R,on:function(v){R=v;draw()}});
+D.slider('ui',{id:'B',label:'Blue at start',min:1,max:5,step:1,value:B,on:function(v){B=v;draw()}});
+var SN=D.slider('ui',{id:'n',label:'Draws',min:0,max:5,step:1,value:n,on:function(v){n=v;j=Math.min(j,n);draw()}});
+var SJ=D.slider('ui',{id:'j',label:'Reds added',min:0,max:5,step:1,value:j,on:function(v){j=Math.min(v,n);draw()}});
+function val(n,j){return(R+j)/(R+B+n)}
+function up(n,j){var f=val(n,j);return rule?1-f:f}
+function probs(){var p=[[1]],a,i;for(a=0;a<N;a++){p.push([]);for(i=0;i<=a+1;i++)p[a+1].push((i<=a?p[a][i]*(1-up(a,i)):0)+(i?p[a][i-1]*up(a,i-1):0))}return p}
+function draw(){SN.set(n);SJ.set(j);var p=probs(),a,i,u=up(n,j),m=val(n,j),hi=val(n+1,j+1),lo=val(n+1,j),e=u*hi+(1-u)*lo,mean=p.map(function(q,a){return q.reduce(function(s,x,i){return s+x*val(a,i)},0)});
+ P.begin().axes([0,1,2,3,4,5,6],[0,.25,.5,.75,1],'draws','fraction of red');
+ for(a=0;a<N;a++)for(i=0;i<=a;i++){P.line([a,val(a,i)],[a+1,val(a+1,i+1)],'#dddcd4',1);P.line([a,val(a,i)],[a+1,val(a+1,i)],'#dddcd4',1)}
+ P.line([n,m],[n+1,m],D.ink,1.5,[5,4]);
+ P.line([n,m],[n+1,hi],D.blue,1+7*u).line([n,m],[n+1,lo],D.blue,1+7*(1-u));
+ for(a=0;a<=N;a++)for(i=0;i<=a;i++)P.dot(a,val(a,i),D.gray,2+9*Math.sqrt(p[a][i]));
+ P.dot(n+1,hi,D.blue,6).dot(n+1,lo,D.blue,6).dot(n,m,D.ink,8);P.dot(n+1,e,D.orange,8,'t','#fff');
+ var d=e-m,fair=Math.abs(d)<1e-9,F=function(v){return D.fmt(v,3)};
+ out={R:R,B:B,rule:rule,n:n,j:j,m:m,u:u,hi:hi,lo:lo,e:e,mean:mean,p:p,fair:fair};
+ D.say('a','There are '+(R+j)+' red and '+(B+n-j)+' blue balls, so the fraction of red is '+F(m)+'. It rises to '+F(hi)+' with chance '+F(u)+' and falls to '+F(lo)+' with chance '+F(1-u)+'.');
+ D.say('s','The expected next value is '+F(e)+(fair?', equal to the present value.':', which is '+(d>0?'higher':'lower')+' than the present value.'));
+ var flat=Math.max.apply(0,mean)-Math.min.apply(0,mean)<1e-9;
+ D.say('w',rule==0?'The same holds at every dot, so this process is a martingale.':(flat?'Averaged over all situations, the mean stays at '+F(mean[0])+' at every step. ':'Averaged over all situations, the mean goes from '+F(mean[0])+' at the start to '+F(mean[N])+' after 6 draws. ')+(fair?'This dot is fair, but others are not, so the process is not a martingale.':'This one dot is enough to show that the process is not a martingale.'))}
+P.drag({press:function(x,y){var b=1e9,k=null,a,i,d;for(a=0;a<N;a++)for(i=0;i<=a;i++){d=Math.hypot((x-a)*P.sx,(y-val(a,i))*P.sy);if(d<b){b=d;k=[a,i]}}n=k[0];j=k[1];draw()}});
+P.c.style.cursor='pointer';window.T={state:function(){return out},at:function(a,i){return[P.X(a),P.Y(val(a,i))]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

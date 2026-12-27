@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the segment leave the set?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the segment leave the set?</h1>
+<p>The shaded region is the set, and its curved edge belongs to it. In the first two sets, the product is the across number times the up number, both positive. Drag the round points x and y. The segment between them is blue where it lies in the set and orange and dashed where it does not. The diamond is the point tx + (1 - t)y.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shaded set in the plane, two movable points and the segment between them, with the parts outside the set dashed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first set, find a pair whose segment stays inside. What does that pair prove? Then look for a bad pair in each of the other sets. In which of them is there none, and what would it take to be sure?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=0,A=[1,4],B=[4,1],t=.5,out,S={};
+// each set: g(p) says whether p is in it; cuts lists the circles or the curve where the edge is
+var R=[{g:function(p){return p[0]*p[1]<=4+1e-9},hy:1},{g:function(p){return p[0]*p[1]>=4-1e-9},hy:1},{c:[[3.5,3.5,2.5]]},{c:[[2,2,1.4],[5,5,1.4]]}];
+R.forEach(function(r){if(r.c)r.g=function(p){return r.c.some(function(c){return Math.hypot(p[0]-c[0],p[1]-c[1])<=c[2]+1e-9})}});
+var P0=[[[1,4],[4,1]],[[1,5],[5,1]],[[2,5],[5,2]],[[2,2.5],[5,4.5]]];
+var P=D.plot('cv',{x:[0,7],y:[0,7],ratio:1,equal:true,pad:[24,10,10,26]});
+D.buttons('ui',['Product at most 4','Product at least 4','One disk','Two disks'],function(k){K=k;A=P0[k][0].slice();B=P0[k][1].slice();sync();draw()},{pick:0,label:'Set'});
+[['ax','x, across',0,0],['ay','x, up',0,1],['bx','y, across',1,0],['by','y, up',1,1]].forEach(function(q){S[q[0]]=D.slider('ui',{id:q[0],label:q[1],min:.2,max:6.8,step:.1,value:(q[2]?B:A)[q[3]],on:function(v){(q[2]?B:A)[q[3]]=v;draw()}})});
+D.slider('ui',{id:'t',label:'t',min:0,max:1,step:.05,value:t,on:function(v){t=v;draw()}});
+function sync(){S.ax.set(A[0]);S.ay.set(A[1]);S.bx.set(B[0]);S.by.set(B[1])}
+function at(s){return[s*A[0]+(1-s)*B[0],s*A[1]+(1-s)*B[1]]}
+function roots(a,b,c){if(Math.abs(a)<1e-12)return Math.abs(b)<1e-12?[]:[-c/b];var d=b*b-4*a*c;return d<=1e-12?[]:[(-b-Math.sqrt(d))/2/a,(-b+Math.sqrt(d))/2/a]}
+// exact places where the segment crosses an edge, from a quadratic equation in t
+function parts(){var u=A[0]-B[0],v=A[1]-B[1],r=R[K],z=[0,1];(r.hy?[roots(u*v,u*B[1]+v*B[0],B[0]*B[1]-4)]:r.c.map(function(c){var p=B[0]-c[0],q=B[1]-c[1];return roots(u*u+v*v,2*(u*p+v*q),p*p+q*q-c[2]*c[2])})).forEach(function(a){a.forEach(function(s){if(s>1e-9&&s<1-1e-9)z.push(s)})});z.sort(function(a,b){return a-b});
+ return z.slice(1).map(function(s,i){return{a:z[i],b:s,ok:r.g(at((z[i]+s)/2))}})}
+function f(p){return'('+D.fmt(p[0])+', '+D.fmt(p[1])+')'}
+function draw(){var r=R[K],L='rgba(42,120,214,.16)',i,h=[];P.begin().axes([0,1,2,3,4,5,6,7],[1,2,3,4,5,6,7]);P.clip();
+ if(r.hy){for(i=0;i<=120;i++){var x=4/7+(7-4/7)*i/120;h.push([x,4/x])}P.path((K?[[7,7]]:[[7,0],[0,0],[0,7]]).reduce(function(a,p){return a.concat([p])},h.slice()),null,0,L);P.path(h,D.ink2,1.5)}
+ else r.c.forEach(function(c){P.dot(c[0],c[1],L,c[2]*P.sx,'o',D.ink2)});
+ var q=parts(),miss=0,inA=r.g(A),inB=r.g(B),m=at(t),same=Math.hypot(A[0]-B[0],A[1]-B[1])<1e-9,inM=r.g(m);
+ if(same)q=[];q.forEach(function(e){if(!e.ok)miss+=e.b-e.a;P.line(at(e.a),at(e.b),e.ok?D.blue:D.orange,4,e.ok?null:[7,5])});
+ P.dot(A[0],A[1],D.ink,8);P.dot(B[0],B[1],D.ink,8);var g=P.g,X=P.X(m[0]),Y=P.Y(m[1]);g.beginPath();g.moveTo(X,Y-9);g.lineTo(X+9,Y);g.lineTo(X,Y+9);g.lineTo(X-9,Y);g.closePath();g.fillStyle='#fff';g.fill();g.strokeStyle=inM?D.blue:D.orange;g.lineWidth=3;g.stroke();
+ var lx=A[0]<=B[0]?-1:1,ly=A[1]>=B[1]?-1:1;P.text('x',A[0],A[1],D.ink,'center',16,lx*13,ly*13,true);P.text('y',B[0],B[1],D.ink,'center',16,-lx*13,-ly*13,true);g.restore();
+ out={K:K,A:A,B:B,t:t,m:m,miss:miss,inA:inA,inB:inB,inM:inM};
+ D.say('s',!inA||!inB?(!inA&&!inB?'Neither x nor y is':'The point '+(inA?'y':'x')+' is not')+' in the set, so this pair tests nothing. The rule is only about pairs in the set.':same?'The points x and y coincide, so the segment is one point of the set.':miss>1e-9?(miss>1-1e-9?'Both ends are in the set, and everything between them is outside.':'Both ends are in the set, but '+(miss<.01?'less than 1%':D.pct(miss))+' of the segment is outside.')+' This one pair proves that the set is not convex.':'The whole segment is in the set. One good pair does not prove that the set is convex, because the rule is about every pair.');
+ var pr=m[0]*m[1];D.say('w','At t = '+D.fmt(t)+' the diamond is '+(t==1?'x itself, ':t==0?'y itself, ':'at ')+f(m)+(r.hy?', with product '+D.fmt(pr,3)+'. ':'. ')+(inM?'It is in the set.':'It is not in the set.'))}
+P.drag({points:function(){return[A,B]},move:function(i,x,y){var p=i?B:A;p[0]=Math.round(Math.max(.2,Math.min(6.8,x))*10)/10;p[1]=Math.round(Math.max(.2,Math.min(6.8,y))*10)/10;sync();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

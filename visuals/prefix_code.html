@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where does the word end?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where does the word end?</h1>
+<p>Digits arrive one at a time with no marks between the words. In the tree, go left for 0 and right for 1. Squares are codewords, and an orange square is a word that begins a longer word. Under the stream, each row is one way to cut the digits read so far. A dashed block is a word that has begun and not ended. Black rings show where in the tree the reader may be. Tap a digit to flip it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The codewords as a binary tree, with rings at the places where the reader may be"></canvas><canvas id="cs" aria-label="The stream of nine digits, with one row below for each possible way to cut it into codewords"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>With the first code, flip only the first digit and compare the messages. With the second code, find the digit at which the first word becomes certain. Then make a stream for the third code that can be cut in only one way.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var W=[['0','10','110','111'],['0','01','11'],['0','1','00','01']],ST=['110011110','011101111','001011010'],c=0,d=ST[0].split(''),n=9,out,ROWS=4;
+var P=D.plot('cv',{x:[0,1],y:[-3.35,.3],ratio:.52,pad:[8,8,8,4]}),Q=D.plot('cs',{x:[0,9],y:[-4.7,1.1],ratio:.44,pad:[8,8,6,4]});P.c.style.cursor='default';Q.c.style.cursor='pointer';
+D.buttons('ui',W.map(function(w){return w.join(', ')}),function(k){c=k;d=ST[k].split('');n=9;N.set(9);draw()},{pick:0,label:'Code'});
+var N=D.slider('ui',{id:'n',label:'Digits read',min:1,max:9,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Flip the last digit read'],function(){flip(n-1)});
+function flip(i){d[i]=d[i]=='0'?'1':'0';draw()}
+function name(w){return'ABCD'[W[c].indexOf(w)]}
+// every way to cut s into codewords, with the last piece either a whole word or the beginning of a longer one
+function cuts(s){var R=[];(function go(at,L){if(at==s.length){R.push({w:L,open:''});return}W[c].forEach(function(w){if(s.substr(at,w.length)==w)go(at+w.length,L.concat(w))});var r=s.slice(at);if(W[c].some(function(w){return w.length>r.length&&w.indexOf(r)==0}))R.push({w:L,open:r})})(0,[]);return R.sort(function(a,b){return(a.open?1:0)-(b.open?1:0)})}
+function pos(s){var a=0,b=1;s.split('').forEach(function(x){var m=(a+b)/2;if(x=='0')b=m;else a=m});return[(a+b)/2,-s.length]}
+function draw(){var s=d.join('').slice(0,n),R=cuts(s),K=R.filter(function(r){return!r.open}),w=W[c],nodes={'':1},at={};w.forEach(function(x){for(var i=1;i<=x.length;i++)nodes[x.slice(0,i)]=1});R.forEach(function(r){at[r.open||r.w[r.w.length-1]]=1});
+ function inner(x){return w.some(function(y){return y!=x&&y.indexOf(x)==0})}
+ P.begin();Object.keys(nodes).forEach(function(k){if(!k)return;var a=pos(k.slice(0,-1)),b=pos(k);P.line(a,b,D.gray,2)});
+ Object.keys(nodes).forEach(function(k){if(!k)return;var a=pos(k.slice(0,-1)),b=pos(k),l=k.slice(-1);P.text(l,(a[0]+b[0])/2,(a[1]+b[1])/2,D.ink2,l=='0'?'right':'left',13,l=='0'?-9:9,-5)});
+ Object.keys(nodes).forEach(function(k){var a=pos(k),word=w.indexOf(k)>=0;if(at[k])P.dot(a[0],a[1],'#fff',word?17:11,null,true);P.dot(a[0],a[1],word?(inner(k)?D.orange:D.blue):D.gray,word?11:5,word?'s':null);if(word){P.text(name(k),a[0],a[1],'#fff','center',13,0,.5,true)}});
+ Q.begin();d.forEach(function(x,i){Q.rect(i+.06,.1,i+.94,1,i<n?'#fff':'#f1efe6',i<n?D.ink:D.line,i<n?2:1);Q.text(x,i+.5,.55,i<n?D.ink:D.gray,'center',16,0,.5,true)});
+ var show=R.length>ROWS?ROWS-1:R.length;R.slice(0,show).forEach(function(r,k){var x=0,y=-.25-k*1.1;r.w.forEach(function(v){Q.rect(x+.06,y-.85,x+v.length-.06,y,'rgba(42,120,214,.2)',D.blue,1.5);Q.text(name(v),x+v.length/2,y-.42,D.ink,'center',13,0,.5,true);x+=v.length});if(r.open){Q.g.setLineDash([4,3]);Q.rect(x+.06,y-.85,x+r.open.length-.06,y,null,D.ink2,1.5);Q.g.setLineDash([]);Q.text('?',x+r.open.length/2,y-.42,D.ink2,'center',13,0,.5)}});
+ if(R.length>show)Q.text('and '+(R.length-show)+' more ways',.06,-.25-show*1.1-.45,D.ink2,'left',13);if(!R.length)Q.text('no way to cut these digits',.06,-.7,D.ink2,'left',13);
+ out={code:c,s:s,ways:R.length,whole:K.length,first:K.length?K[0].w:null,open:R.length==1?R[0].open:null};
+ var last=R.length&&!R[0].open?R[0].w[R[0].w.length-1]:'',q=n==1?'1 digit':n+' digits';
+ D.say('s',!R.length?'No message in this code begins with these '+q+'.':R.length==1?'After '+q+' there is one way to cut the stream.':'After '+q+' there are '+R.length+' ways to cut the stream, and the reader cannot choose yet.');
+ var bad=[];w.forEach(function(x){w.forEach(function(y){if(x!=y&&y.indexOf(x)==0)bad.push(x+' begins '+y)})});
+ D.say('t',bad.length?'This is not a prefix code: '+(bad.length>1?bad.slice(0,-1).join(', ')+' and ':'')+bad[bad.length-1]+'.':'This is a prefix code. '+(last?'The last digit completed '+last+', and no longer word begins with '+last+', so the cut is certain at once.':(R[0].open.length==1?'The last digit, '+R[0].open+', begins a word and is not a word itself':'The last digits, '+R[0].open+', begin a word and are not a word themselves')+', so the reader waits.'));
+ D.say('m',K.length==1?'If the stream stops here, the message is '+K[0].w.map(name).join(', ')+'.':K.length?'If the stream stops here, '+K.length+' different messages fit it.':'If the stream stops here, it is not a whole message.')}
+Q.c.addEventListener('click',function(e){var r=Q.c.getBoundingClientRect(),v=Q.inv(e.clientX-r.left,e.clientY-r.top),i=Math.floor(v[0]);if(v[1]>0&&i>=0&&i<9)flip(i)});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

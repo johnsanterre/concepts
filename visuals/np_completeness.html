@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A question about logic, asked of a graph</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A question about logic, asked of a graph</h1>
+<p>Each clause of the formula has become a group of points, one for each of its literals. Solid lines join the points of one clause. Dashed lines join opposite literals of different clauses. Press points to choose them. The goal is one point for each clause, with no line between any two of them. The second formula has two literals in each clause and is translated in the same way.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="A graph built from a formula, with points for literals, lines inside clauses, dashed lines between opposite literals, and the chosen points"></canvas></div>
+<div><div id="ui"></div><div class="row"><select id="v" aria-label="A point"></select><button type="button" id="vb">Choose or undo</button></div><div class="say" aria-live="polite"><p><b id="f"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Reach the goal for the first formula, and read off values that make it true. Then try the second formula. If you fail there, what have you learned about the formula?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var FS=[[[1,2,3],[-1,-2,3]],[[1,2],[1,-2],[-1,2],[-1,-2]]],F,V,E,S,out,L='xyz',ang=[[[125,180,235],[55,0,-55]],[[118,152],[62,28],[242,208],[298,332]]];
+var P=D.plot('cv',{x:[-1.25,1.25],y:[-1.25,1.25],ratio:.84});
+D.buttons('ui',['First formula','Second formula'],function(j){load(j);draw()},{pick:0,label:'Formula'});
+function lit(l){return(l<0?'not ':'')+L[Math.abs(l)-1]}
+function load(j){F=FS[j];V=[];E=[];S=[];F.forEach(function(c,i){c.forEach(function(l,m){var a=ang[j][i][m]*Math.PI/180;V.push({c:i,l:l,p:[Math.cos(a),Math.sin(a)]})})});V.forEach(function(a,i){V.forEach(function(b,k){if(k>i&&(a.c==b.c||a.l==-b.l))E.push([i,k,a.c==b.c])})});if(!j)S=[0,3];
+ D.$('v').innerHTML=V.map(function(a,i){return'<option value="'+i+'">clause '+(a.c+1)+': '+lit(a.l)+'</option>'}).join('')}
+function tog(i){var k=S.indexOf(i);k<0?S.push(i):S.splice(k,1);draw()}D.$('vb').onclick=function(){tog(+D.$('v').value)};
+// largest set of points without a line, by trying every set
+function most(){var m=0,b,n;for(b=0;b<1<<V.length;b++){if(E.some(function(e){return b>>e[0]&1&&b>>e[1]&1}))continue;n=V.filter(function(a,i){return b>>i&1}).length;if(n>m)m=n}return m}
+function draw(){var k=F.length,bad=E.filter(function(e){return S.indexOf(e[0])>=0&&S.indexOf(e[1])>=0}),m=most(),val={};P.begin();
+ E.forEach(function(e){var b=bad.indexOf(e)>=0;P.line(V[e[0]].p,V[e[1]].p,b?D.orange:e[2]?D.gray:D.line,b?6:2,e[2]?null:[7,5])});
+ V.forEach(function(a,i){var on=S.indexOf(i)>=0;P.dot(a.p[0],a.p[1],on?D.blue:'#fff',23,'o',on?D.ink:D.gray);P.text(lit(a.l),a.p[0],a.p[1],on?'#fff':D.ink,'center',a.l<0?13:16,0,0,true)});
+ S.forEach(function(i){var l=V[i].l;val[Math.abs(l)]=l>0});var done=!bad.length&&S.length==k,vars=F===FS[0]?[1,2,3]:[1,2];out={S:S.slice(),bad:bad.length,max:m,k:k,done:done,val:val,F:F,V:V,E:E};
+ D.say('f',F.map(function(c){return'('+c.map(lit).join(' or ')+')'}).join(' and '));
+ D.say('s','Points chosen: '+S.length+'. Goal: '+k+'. '+(bad.length?(bad.length==1?'1 line joins':bad.length+' lines join')+' two chosen points (thick).':done?'No line joins two of them. Goal reached.':S.length?'No line joins two chosen points so far.':''));
+ D.say('w',done?'Read it as logic: '+vars.map(function(q){return L[q-1]+(q in val?val[q]?' true':' false':' either way')}).join(', ')+'. Every clause then has a true literal.':m==k?'The goal can be reached, and so the formula can be made true.':'The page tried every set: at most '+m+' points have no line between them. So no values of x and y make the formula true.')}
+P.drag({press:function(x,y){V.forEach(function(a,i){if(Math.hypot((x-a.p[0])*P.sx,(y-a.p[1])*P.sy)<25)tog(i)})}});
+window.T={state:function(){return out}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

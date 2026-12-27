@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Steep is not the same as close</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Steep is not the same as close</h1>
+<p>Four runners train X units a week and get a race score Y. The blue line is the best straight line for their points, and the orange dashes are what it misses. Drag the round handle to tilt the line, and use Scatter to move the points nearer to it or farther away. The start is the four runners of the example.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four points, their best straight line with a movable handle, and dashed vertical gaps from the points to the line"></canvas><canvas id="cb" aria-label="A bar divided into the share of the variance of Y that the line removes and the share left over"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Slope of the line</th><td id="t1"></td></tr><tr><th scope="row">Covariance</th><td id="t2"></td></tr><tr><th scope="row">Correlation</th><td id="t3" class="k"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press Halve Y. The line gets flatter, so what happens to the correlation, and why? Then make a line that is almost flat and has a correlation above 0.99 or below -0.99. Last, make the line steep and the correlation as weak as you can.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=[1,2,3,4],r=[-.1,-.7,1.7,-.9],b=-1.4,w=1,out;
+var P=D.plot('cv',{x:[.4,5],y:[-1,15],ratio:.78,pad:[32,12,12,38]}),Q=D.plot('cb',{x:[0,1],y:[0,1],ratio:.17,pad:[12,12,32,10]});
+var B=D.slider('ui',{id:'b',label:'Slope',min:-3,max:3,step:.01,value:b,on:function(v){b=v;draw()}});
+var W=D.slider('ui',{id:'sc',label:'Scatter',min:0,max:2,step:.01,value:w,on:function(v){w=v;draw()}});
+var N=D.buttons('ui',['Halve Y','Double Y','Flip Y','Start again'],function(k){if(k==0){b/=2;w/=2}else if(k==1){b*=2;w*=2}else if(k==2)flip();else{b=-1.4;w=1;r=[-.1,-.7,1.7,-.9]}B.set(b);W.set(w);draw()});
+function pc(v){return v>1e-9&&v<.01?'under 1%':v<1-1e-9&&v>.99?'over 99%':D.pct(v)}
+function flip(){b=-b;r=r.map(function(v){return-v})}
+function draw(){if(Math.abs(b)<1e-6)b=0;if(w<1e-6)w=0;var y=x.map(function(v,i){return 7+b*(v-2.5)+w*r[i]}),sxy=0,syy=0;y.forEach(function(v,i){sxy+=(x[i]-2.5)*(v-7);syy+=(v-7)*(v-7)});var ok=syy>1e-9,rho=ok?sxy/Math.sqrt(5*syy):NaN,R=rho*rho;if(Math.abs(rho)<1e-9)rho=0;
+ P.begin().axes([1,2,3,4],[0,2,4,6,8,10,12,14],'training X','score Y');P.clip();P.line([.4,7-2.1*b],[4.6,7+2.1*b],D.blue,3);
+ y.forEach(function(v,i){P.line([x[i],v],[x[i],7+b*(x[i]-2.5)],D.orange,2,[4,3])});P.g.restore();
+ y.forEach(function(v,i){P.dot(x[i],v,D.ink,6.5,'s','#fff')});P.dot(4.6,7+2.1*b,'#fff',8,'o',D.blue);
+ Q.begin();if(ok){Q.rect(0,0,R,1,D.blue);Q.rect(R,0,1,1,'#fff',D.orange,2);Q.rect(0,0,1,1,null,D.ink2,1);Q.text('Removed by the line: '+pc(R),0,1,D.blue,'left',12,0,-14);Q.text('Left over: '+pc(1-R),1,1,D.orange,'right',12,0,-14)}else{Q.rect(0,0,1,1,null,D.line,1);Q.text('Y has no variance to divide',0,1,D.ink2,'left',12,0,-14)}
+ N.el[1].disabled=Math.abs(b)>1.5||w>1;
+ out={y:y,b:b,w:w,rho:ok?rho:null,cov:sxy/4};D.$('t1').textContent=D.fmt(b);D.$('t2').textContent=D.fmt(sxy/4);D.$('t3').textContent=D.fmt(w>0&&Math.abs(rho)>.999?(rho>0?.999:-.999):rho,3);
+ var a=Math.abs(rho);
+ D.say('s',!ok?'Every score is the same, so the standard deviation of Y is 0 and the correlation is not defined.':w==0?'All four points lie exactly on a '+(b>0?'rising':'falling')+' line, so the correlation is '+(b>0?'1':'-1')+' at any slope except 0.':b==0?'The best line is flat and removes nothing, so the correlation is 0.':'The best line removes '+pc(R)+' of the variance of Y. That share is the square of the correlation.');
+ D.say('w',!ok||b==0?'':Math.abs(b)<.5&&a>.9?'The line is nearly flat, yet the correlation is strong.':Math.abs(b)>=1&&a<.7?'The line is steep, yet the correlation is only moderate because the points lie far from it.':'')}
+P.drag({points:function(){return[[4.6,7+2.1*b]]},move:function(i,u,v){b=Math.max(-3,Math.min(3,Math.round((v-7)/2.1*100)/100));B.set(b);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Follow the thread</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Follow the thread</h1>
+<p>The search goes on from the newest place until all neighbors there are marked, and then it backs up. Orange circles are open, and the thick orange thread joins them. Blue squares are finished. Below the map, each place gets a bar from its start time to its finish time, one row lower than the bar of the place that found it. Drag the clock line, or use the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five places joined by arrows, and below them a bar for each place from start to finish with a movable clock line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="b"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the clock and compare the thread with the bars under the clock line. Can two bars ever overlap only in part? Then add the arrow from A to D. Does the thread to D become shorter? What if every list is read backward?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={A:[5,10.6],B:[1.5,8.2],C:[8.5,8.2],D:[5,5.9],E:[12,10.6]},G,t=3,rev=0,ad=0,R,out;
+var P=D.plot('cv',{x:[-.7,13.4],y:[-.9,11.8],ratio:.88,pad:[2,2,2,2]});
+var A=D.slider('ui',{id:'t',label:'Clock',min:0,max:10,step:1,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['Without A to D','With A to D'],function(k){ad=k;draw()},{pick:0,label:'Extra arrow'});
+D.buttons('ui',['Lists forward','Lists backward'],function(k){rev=k;draw()},{pick:0,label:'Order of the neighbors'});
+function search(){G={A:ad?['B','C','D']:['B','C'],B:['D'],C:['D'],D:['B'],E:['C']};if(rev)for(var k in G)G[k].reverse();var c=0,d={},f={},par={},dep={},ev=[];function visit(u,p){d[u]=++c;par[u]=p;dep[u]=p?dep[p]+1:0;ev.push(['s',u]);G[u].forEach(function(v){if(!d[v])visit(v,u)});f[u]=++c;ev.push(['f',u])}Object.keys(G).forEach(function(u){if(!d[u])visit(u,null)});return{d:d,f:f,par:par,dep:dep,ev:ev}}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function X(c){return .6+c*1.2}
+function arrow(u,v,col,w,r){var g=P.g,a=V[u],b=V[v],x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0),p=(x1-x0)/L,q=(y1-y0)/L,o=(u+v==='BD'||u+v==='DB')?6:0;x0-=q*o;y0+=p*o;x1-=q*o;y1+=p*o;x1-=p*(r+3);y1-=q*(r+3);var h=w>3?6:4.5;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x0+p*r,y0+q*r);g.lineTo(x1-9*p,y1-9*q);g.stroke();g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-12*p+h*q,y1-12*q-h*p);g.lineTo(x1-12*p-h*q,y1-12*q+h*p);g.fill()}
+function draw(){R=search();P.begin();var r=Math.max(13,Math.min(18,P.W/27)),K=Object.keys(V),open=K.filter(function(k){return R.d[k]<=t&&t<R.f[k]}).sort(function(a,b){return R.d[a]-R.d[b]}),i;
+ K.forEach(function(u){G[u].forEach(function(v){var tree=R.par[v]===u&&R.d[v]<=t,on=tree&&t<R.f[v];arrow(u,v,on?D.orange:tree?D.blue:D.gray,on?5.5:tree?3:1.4,r)})});
+ K.forEach(function(k){var p=V[k],o=open.indexOf(k)>=0,e=R.f[k]<=t;P.dot(p[0],p[1],o?D.orange:e?D.blue:'#fff',r,e?'s':'o',o||e?D.ink:D.line);P.text(k,p[0],p[1],o||e?'#fff':D.ink,'center',15,0,1,1)});
+ for(i=0;i<=10;i++){P.line([X(i),.1],[X(i),4.5],D.grid,1);P.text(String(i),X(i),-.4,D.ink2,'center',12)}
+ K.forEach(function(k){if(R.d[k]>t)return;var y=3.9-R.dep[k]*1.05,e=Math.min(t,R.f[k]),o=t<R.f[k];P.rect(X(R.d[k]),y-.42,X(e)+(e===R.d[k]?.12:0),y+.42,o?'#f3d3bf':'#c9def7',o?D.orange:D.blue,2);P.text(k,X(R.d[k]),y,D.ink,'left',14,5+(e===R.d[k]?2:0),1,1)});
+ P.line([X(t),-.05],[X(t),4.55],D.ink,2);P.dot(X(t),4.75,D.ink,8,'t');
+ var e=t?R.ev[t-1]:null,u=e&&e[1],br=R.ev.slice(0,t).map(function(e,i){return e[0]==='s'?(i&&true?' ':'')+'('+e[1]:' '+e[1]+')'}).join('').trim();
+ out={t:t,open:open,d:R.d,f:R.f,par:R.par,br:br,cx:[P.X(X(t)),P.Y(4.75)],x7:P.X(X(7))};
+ D.say('s','At time '+t+(open.length?' the thread is '+open.join(', ')+'.':t===0?' nothing has started.':t===10?' everything is finished.':' the thread is empty, because '+R.ev[t-1][1]+' was its last place.'));
+ D.say('w',!e?'The first start will be A.':e[0]==='s'?(R.par[u]?u+' starts, because '+R.par[u]+' has an arrow to it and it had no mark.':u+' starts '+(t===1?'first.':'as a new beginning, because no finished place led to it.')):u+' finishes, because '+(G[u].length===1?'its only neighbor '+G[u][0]+' is marked.':'its neighbors '+list(G[u])+' are all marked.'));
+ D.say('b',br?'Brackets so far: '+br:'No bracket has been opened.');
+ var rt=['D'];while(R.par[rt[0]])rt.unshift(R.par[rt[0]]);var few=ad?1:2,len=rt.length-1;
+ D.say('z',R.d.D>t?'D has not been found yet.':'D was found by the route '+rt.join(', ')+', which has '+len+(len===1?' arrow.':' arrows.')+(len>few?' The arrow from A to D alone would have been enough.':' No route from A has fewer.'))}
+function go(x){t=Math.max(0,Math.min(10,Math.round((x-.6)/1.2)));A.set(t);draw()}
+P.drag({points:function(){return[[X(t),4.75],[X(t),2.4]]},move:function(i,x){go(x)},press:function(x,y){if(y<5)go(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

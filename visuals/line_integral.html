@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same ends, different work</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Same ends, different work</h1>
+<p>The field is F = (y, 2x), drawn in gray at a reduced length. A route runs from (0, 0) to (1, 1) along y = x<sup>p</sup>. At the dot, the thin arrow is the field and the thick arrow is its part along the route. Only that part counts. Drag the dot, or bend the route.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A field, a route between two fixed ends, and the part of the field along the route at one point"></canvas><canvas id="cs" aria-label="The contribution per unit time against time, with the area so far shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Work so far</th><td id="a1"></td></tr><tr><th scope="row">Whole route</th><td id="a2"></td></tr><tr><th scope="row">Straight line, same direction</th><td id="a3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare p = 1 with p = 2. Can you bend the route so that the total is larger than 1.7? What does the backward direction do to the picture below, and to the total?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=2,t=.7,b=0,out,P=D.plot('cv',{x:[-.12,1.6],y:[-.12,1.8],ratio:.74,equal:true,pad:[24,8,8,24]}),Q=D.plot('cs',{x:[0,1],y:[-7.5,7.5],ratio:.42,pad:[28,12,10,34]});
+D.slider('ui',{id:'p',label:'Bend p',min:.5,max:3,step:.25,value:p,on:function(v){p=v;draw()}});
+var A=D.slider('ui',{id:'t',label:'Time t',min:0,max:1,step:.02,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['Forward','Backward'],function(k){b=k;draw()},{pick:0,label:'Direction'});
+function r(t){var u=b?1-t:t;return[u,Math.pow(u,p)]}
+function F(q){return[q[1],2*q[0]]}
+// F(r(t)) . r'(t); x y' is written p u^p so that it stays finite at u = 0
+function g(t){var u=b?1-t:t,w=Math.pow(u,p);return(b?-1:1)*(w+2*p*w)}
+function work(p,t){var c=(1+2*p)/(p+1);return b?-c*(1-Math.pow(1-t,p+1)):c*Math.pow(t,p+1)}
+function arrow(a,v,col,w,h){var L=Math.hypot(v[0],v[1]);if(L<1e-6)return;var u=[v[0]/L,v[1]/L],e=[a[0]+v[0],a[1]+v[1]],q=Math.min(h/P.sx,L*.6),c=[e[0]-q*u[0],e[1]-q*u[1]];P.line(a,c,col,w);P.path([e,[c[0]-q*.5*u[1],c[1]+q*.5*u[0]],[c[0]+q*.5*u[1],c[1]-q*.5*u[0]]],null,0,col)}
+function draw(){var i,j,R=[],G=[],Z=[[0,0]],q=r(t),f=F(q),u=q[0],d=p>=1?[1,p*Math.pow(u,p-1)]:[Math.pow(u,1-p),p],L=Math.hypot(d[0],d[1]),T=[d[0]/L,d[1]/L],c=f[0]*T[0]+f[1]*T[1],s=(b?-1:1)*c;
+ for(i=0;i<=200;i++){R.push(r(i/200));G.push([i/200,g(i/200)]);Z.push([t*i/200,g(t*i/200)])}Z.push([t,0]);
+ P.begin().axes([0,.5,1,1.5],[0,.5,1,1.5]);P.clip();for(i=0;i<=6;i++)for(j=0;j<=7;j++)arrow([i/4,j/4],[j/4*.09,2*i/4*.09],'#b5b3a8',1.3,5);P.line([0,0],[1,1],D.gray,1.5,[5,5]);P.path(R,D.blue,3);
+ arrow(q,[f[0]*.35,f[1]*.35],D.ink,2,9);arrow(q,[c*T[0]*.35,c*T[1]*.35],s>=0?D.green:D.orange,5,14);P.g.restore();P.dot(0,0,D.ink,5,b?'o':'s');P.dot(1,1,D.ink,5,b?'s':'o');P.dot(q[0],q[1],D.blue,7,'o',true);
+ Q.begin().axes([0,.5,1],[-6,-3,0,3,6],'time t');Q.path(Z,null,0,b?'rgba(194,87,26,.25)':'rgba(47,125,79,.25)');Q.line([0,0],[1,0],D.gray,1);Q.path(G,b?D.orange:D.green,2.5);Q.dot(t,g(t),D.blue,6,'o',true);Q.text('field \u00b7 velocity',0,b?7.5:-7.5,D.ink2,'left',12,8,b?10:-10);
+ out={p:p,t:t,b:b,g:g(t),w:work(p,t),all:work(p,1),str:work(1,1),s:s};D.$('a1').textContent=D.fmt(out.w,3);D.$('a2').textContent=D.fmt(out.all,3);D.$('a3').textContent=D.fmt(out.str,3);
+ D.say('s',Math.abs(s)<1e-9?'At this point the field is zero, so it neither helps nor resists.':s>0?'Here the field pushes along the direction of travel, so the work is growing. It is the shaded area.':'Here the field pushes against the direction of travel, so the work is falling. It is the shaded area, counted as negative.');
+ D.say('w',p==1?'This is the straight line itself. Bend it to compare.':'This route has the same ends as the dashed straight line, but its total differs by '+D.fmt(Math.abs(out.all-out.str),3)+'. For this field the route matters.')}
+function to(x,y){var best=9,k=0,i,q,e;for(i=0;i<=50;i++){q=r(i/50);e=Math.hypot(q[0]-x,q[1]-y);if(e<best){best=e;k=i/50}}t=k;A.set(t);draw()}
+P.drag({points:function(){return[r(t)]},move:function(i,x,y){to(x,y)},press:to});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

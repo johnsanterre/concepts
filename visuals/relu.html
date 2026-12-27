@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Switches, then a straight-line rule</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Switches, then a straight-line rule</h1>
+<p>Three units read the point (x₁, x₂), and the output is 2h₁ − h₂ + ½h₃. Each line is the wall where one unit switches, and its short tick points to the side where the unit is on. The colored patch is the set of points with the same switches as yours. Drag the point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The input plane cut into patches by three lines, with a movable point and its patch colored"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Unit</th><th scope="col">Input z</th><th scope="col">max(0, z)</th><th scope="col">Switch</th></tr><tr><th scope="row">h₁</th><td id="z1"></td><td id="h1"></td><td id="s1"></td></tr><tr><th scope="row">h₂</th><td id="z2"></td><td id="h2"></td><td id="s2"></td></tr><tr><th scope="row">h₃</th><td id="z3"></td><td id="h3"></td><td id="s3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Move inside the colored patch and watch the rule. Then cross one line at a time. Which numbers in the rule change at each line? Press the button to hold a rule, and find a point outside its patch where the held rule is far from the network.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// each unit: z = a x1 + b x2 + c, with outgoing weight v
+var U=[{a:1,b:-1,c:0,v:2,col:D.blue},{a:0,b:1,c:-2,v:-1,col:D.orange},{a:1,b:1,c:-1,v:.5,col:D.green}],x=2,y=1,held=null,out;
+var P=D.plot('cv',{x:[-3,4],y:[-3,4],ratio:1,equal:true,pad:[30,12,26,36]});
+var A=D.slider('ui',{id:'x',label:'Input x₁',min:-2.8,max:3.8,step:.1,value:x,on:function(v){x=v;draw()}}),B=D.slider('ui',{id:'y',label:'Input x₂',min:-2.8,max:3.8,step:.1,value:y,on:function(v){y=v;draw()}});
+D.buttons('ui',['Hold the rule of this patch'],function(){held=rule(on(x,y));draw()});
+function r1(v){return Math.max(-2.8,Math.min(3.8,Math.round(v*10)/10))}
+function zs(x,y){return U.map(function(u){return Math.round((u.a*x+u.b*y+u.c)*1e9)/1e9})}
+function on(x,y){return zs(x,y).map(function(z){return z>0})}
+function rule(s){var r=[0,0,0];U.forEach(function(u,i){if(s[i]){r[0]+=u.v*u.a;r[1]+=u.v*u.b;r[2]+=u.v*u.c}});return r}
+function at(r,x,y){return r[0]*x+r[1]*y+r[2]}
+function words(r){var t='';[[r[0],'x₁'],[r[1],'x₂'],[r[2],'']].forEach(function(q){var m=Math.abs(q[0]);if(m<1e-9)return;t+=(t?(q[0]<0?' − ':' + '):(q[0]<0?'−':''))+(q[1]&&m===1?'':D.fmt(m))+q[1]});return t||'0'}
+// the patch: cut the square by each unit's half plane
+function patch(s){var p=[[-3,-3],[4,-3],[4,4],[-3,4]];U.forEach(function(u,i){var g=function(q){return(u.a*q[0]+u.b*q[1]+u.c)*(s[i]?1:-1)},n=[];p.forEach(function(q,j){var t=p[(j+1)%p.length],a=g(q),b=g(t);if(a>=0)n.push(q);if(a*b<0){var f=a/(a-b);n.push([q[0]+f*(t[0]-q[0]),q[1]+f*(t[1]-q[1])])}});p=n});return p}
+function draw(){var z=zs(x,y),s=on(x,y),h=z.map(function(v){return Math.max(0,v)}),o=0,r=rule(s),e;U.forEach(function(u,i){o+=u.v*h[i]});e=at(r,x,y);
+ P.begin().axes([-3,-2,-1,0,1,2,3,4],[-3,-2,-1,0,1,2,3,4],'x₁');P.text('x₂',-3,4,D.ink2,'center',12,0,-15);P.clip();P.path(patch(s),null,0,'rgba(120,60,160,.16)');
+ [[[-3,-3],[4,4],[-1.5,-1.5]],[[-3,2],[4,2],[-1.8,2]],[[-3,4],[4,-3],[3,-2]]].forEach(function(l,i){var u=U[i],n=Math.hypot(u.a,u.b);P.line(l[0],l[1],u.col,2.5);P.line(l[2],[l[2][0]+.4*u.a/n,l[2][1]+.4*u.b/n],u.col,5)});P.g.restore();
+ P.text('h₁',-1.5,-1.5,D.blue,'right',14,-6,-10,1).text('h₂',-1.8,2,D.orange,'center',14,0,13,1).text('h₃',3,-2,D.green,'right',14,-8,8,1);
+ P.dot(x,y,D.ink,8);
+ out={x:x,y:y,z:z,s:s,o:o,r:r,e:e,held:held,area:patch(s)};
+ [1,2,3].forEach(function(i){D.$('z'+i).textContent=D.fmt(z[i-1]);D.$('h'+i).textContent=D.fmt(h[i-1]);D.$('s'+i).textContent=z[i-1]>0?'on':z[i-1]<0?'off':'at the wall'});
+ var c=s.filter(Boolean).length;
+ D.say('s',(c?'With these switches the network is the straight-line rule '+words(r)+'.':'No unit is on, so the network is the constant 0 in this patch.')+' Its output here is '+D.fmt(o)+'.');
+ var hv=held&&at(held,x,y);D.say('k',!held?'No rule is held yet.':'The held rule '+words(held)+' says '+D.fmt(hv)+' here, '+(Math.abs(hv-o)<1e-9?'which is also the output of the network.':'and the network says '+D.fmt(o)+'.'));}
+function go(a,b){x=r1(a);y=r1(b);A.set(x);B.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){go(a,b)},press:function(a,b){go(a,b)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

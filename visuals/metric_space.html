@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is this formula a distance?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is this formula a distance?</h1>
+<p>Choose a formula for the distance between two points of the plane, then try to catch it breaking one of the three rules of a metric. Drag A, B or C, or move B with the sliders. Points snap to the half-unit grid. The solid path goes through B, and the dashed path goes from A to C directly.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three movable points A, B and C on a grid, joined by lines that carry the chosen distance"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">A to B</th><th scope="col">B to C</th><th scope="col">A to C</th></tr><tr><th scope="row">d</th><td id="ab"></td><td id="bc"></td><td id="ac"></td></tr></table><p id="r1" style="margin-top:8px"></p><p id="r2"></p><p id="r3"></p><p id="w" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Two of the five formulas are not metrics. For each of them, find three points that break a rule, and say which rule it is. Then use City blocks and find a B off the straight line from A to C where the detour costs nothing extra.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[[0,0],[1,0],[2,0]],N='ABC',m=2,out,names=['Straight line','City blocks','Straight line squared','Across only','0 or 1'];
+function d(a,b){var u=Math.abs(a[0]-b[0]),v=Math.abs(a[1]-b[1]);return[Math.sqrt(u*u+v*v),u+v,u*u+v*v,u,u||v?1:0][m]}
+var P=D.plot('cv',{x:[-1.5,4.7],y:[-1.4,4.8],ratio:1,equal:true,pad:[26,12,12,26]}),col=[D.blue,D.orange,D.green],sh=['o','s','t'];
+D.buttons('ui',names,function(k){m=k;draw()},{pick:m,label:'Formula for the distance'});
+var sx=D.slider('ui',{id:'bx',label:'B across',min:-1,max:4,step:.5,value:1,on:function(v){p[1][0]=v;draw()}}),sy=D.slider('ui',{id:'by',label:'B up',min:-1,max:4,step:.5,value:0,on:function(v){p[1][1]=v;draw()}});
+function f(v){return D.fmt(v,2)}
+function leg(a,b,c,w,dash){if(m==1)P.path([a,[b[0],a[1]],b],c,w,null,dash);else if(m==3){P.path([a,b],D.line,1.5,null,[2,4]);P.path([[a[0],a[1]],[b[0],a[1]]],c,w,null,dash)}else P.path([a,b],c,w,null,dash)}
+function draw(){var t=[-1,0,1,2,3,4];P.begin().axes(t,t);
+ leg(p[0],p[2],D.ink,2,[7,5]);leg(p[0],p[1],D.purple,3);leg(p[1],p[2],D.purple,3);
+ p.forEach(function(q,i){P.dot(q[0],q[1],col[i],8,sh[i],'#fff')});
+ p.forEach(function(q,i){for(var j=0;j<i;j++)if(p[j][0]==q[0]&&p[j][1]==q[1])return;var s=N[i];for(j=i+1;j<3;j++)if(p[j][0]==q[0]&&p[j][1]==q[1])s+=' and '+N[j];var hw=s.length>1?s.length*4.2:8;P.g.fillStyle='#fff';P.g.fillRect(P.X(q[0])-hw,P.Y(q[1])-29,2*hw,17);P.text(s,q[0],q[1],D.ink,'center',14,0,-20,true)});
+ var e=[[0,1],[1,2],[0,2]].map(function(z){return d(p[z[0]],p[z[1]])});D.$('ab').textContent=f(e[0]);D.$('bc').textContent=f(e[1]);D.$('ac').textContent=f(e[2]);
+ var bad1=null,bad3=null,x=-1;[[0,1],[1,2],[0,2]].forEach(function(z,i){var a=p[z[0]],b=p[z[1]];if(!bad1&&e[i]==0&&(a[0]!=b[0]||a[1]!=b[1]))bad1=z});
+ [[0,1,2],[1,0,2],[0,2,1]].forEach(function(z){var a=d(p[z[0]],p[z[2]]),b=d(p[z[0]],p[z[1]])+d(p[z[1]],p[z[2]]);if(a-b>1e-9&&a-b>x){x=a-b;bad3={z:z,a:a,b:b}}});
+ out={p:p,m:m,e:e,bad1:!!bad1,bad3:bad3};
+ D.say('r1',bad1?'Rule 1, zero only for equal points: broken. '+N[bad1[0]]+' and '+N[bad1[1]]+' are different points at distance 0.':'Rule 1, zero only for equal points: holds here.');
+ D.say('r2','Rule 2, same in both directions: holds here.');
+ D.say('r3',bad3?'Rule 3, no detour is shorter: broken. From '+N[bad3.z[0]]+' to '+N[bad3.z[2]]+' directly is '+f(bad3.a)+', and through '+N[bad3.z[1]]+' it is '+f(bad3.b)+'.':'Rule 3, no detour is shorter: holds here.');
+ D.say('w',bad1||bad3?'So this formula is not a metric. One failure is enough.':m==2||m==3?'These three points do not catch it, but others do. This formula is not a metric.':'No choice of points can break this formula. It is a metric.')}
+P.drag({points:function(){return[p[1],p[0],p[2]]},move:function(i,x,y){var k=[1,0,2][i];p[k]=[x,y].map(function(v){return Math.max(-1,Math.min(4,Math.round(v*2)/2))+0});if(k==1){sx.set(p[1][0]);sy.set(p[1][1])}draw()}});
+window.T={state:function(){return out},box:function(i){return[P.X(p[i][0]),P.Y(p[i][1]),P.sx]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

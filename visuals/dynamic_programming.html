@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Answer each question once</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Answer each question once</h1>
+<p>A musician cannot play two nights in a row. B(i) is the best total from nights 1 to i, and it is the larger of B(i-1) and B(i-2) plus the fee of night i. Each mark is one call of the recursion, with its i inside. A blue circle is a question asked for the first time, and an orange square is a question that was asked before. Tap a mark to find all calls with the same question.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A tree of recursive calls. Circles are first calls and squares are repeated calls."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tbody id="t"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Which question is asked most often without storage? Go from 5 nights to 6 and watch the number of calls. Then store the answers and go back and forth again. How many calls does one more night add in each case?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[4,9,6,1,8,5],n=6,store=0,look=2,N,out;
+var P=D.plot('cv',{x:[-.6,12.6],y:[-5.6,.6],ratio:.72,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'n',label:'Nights',min:2,max:6,step:1,value:n,on:function(v){n=v;if(look>n)look=n;K.el.max=n;K.set(look);draw()}});
+D.buttons('ui',['Compute every time','Store each answer'],function(k){store=k;draw()},{pick:0,label:'Storage'});
+var K=D.slider('ui',{id:'k',label:'Find B(i)',min:0,max:6,step:1,value:look,on:function(v){look=v;draw()}});
+// the full tree gives the places; the run marks which calls are really made
+function build(){var leaf=0,seen={},memo={};N=[];
+ function place(i,dep){var q={i:i,y:-dep,c:[]};N.push(q);if(i<2){q.x=leaf++;return q}q.c=[place(i-1,dep+1),place(i-2,dep+1)];q.x=(q.c[0].x+q.c[1].x)/2;return q}
+ function run(q){q.made=1;q.again=seen[q.i]?1:0;seen[q.i]=1;if(store&&q.i in memo)return memo[q.i];var a=q.i===0?0:q.i===1?F[0]:0;if(q.i>1){var s=run(q.c[0]),p=run(q.c[1])+F[q.i-1];a=Math.max(s,p)}memo[q.i]=a;return a}
+ var top=place(n,0),sh=(12-(leaf-1))/2;N.forEach(function(q){q.x+=sh});return{ans:run(top),memo:memo}}
+function count(m,st){var c=[1,1],i;if(st)return 2*m-1;for(i=2;i<=m;i++)c.push(1+c[i-1]+c[i-2]);return c[m]}
+function draw(){var R=build(),g=P.begin().g,r=Math.min(15,P.sx*.44),made=N.filter(function(q){return q.made}),same=made.filter(function(q){return q.i===look}).length,first=made.filter(function(q){return!q.again}).length;
+ N.forEach(function(q){q.c.forEach(function(c){P.line([q.x,q.y],[c.x,c.y],c.made?D.gray:D.grid,c.made?1.6:1)})});
+ N.forEach(function(q){if(!q.made){P.dot(q.x,q.y,'#e1e0d9',3);return}var on=q.i===look;if(on)P.dot(q.x,q.y,'#fff',r+3.5,q.again?'s':'o',D.ink);P.dot(q.x,q.y,q.again?D.orange:D.blue,r,q.again?'s':'o');P.text(String(q.i),q.x,q.y,'#fff','center',Math.max(12,r),0,1,1)});
+ var h='<tr><th scope="row">i</th>',b='<tr><th scope="row">Fee</th>',e='<tr><th scope="row">B(i)</th>',i;for(i=0;i<=n;i++){h+='<th scope="col">'+i+'</th>';b+='<td>'+(i?F[i-1]:'')+'</td>';e+='<td>'+R.memo[i]+'</td>'}D.$('t').innerHTML=h+'</tr>'+b+'</tr>'+e+'</tr>';
+ out={n:n,ans:R.ans,calls:made.length,first:first,same:same,look:look,px:N.filter(function(q){return q.made}).map(function(q){return[q.i,P.X(q.x),P.Y(q.y)]})};
+ D.say('s','B('+n+') = '+R.ans+' takes '+made.length+' calls, but there are only '+first+' different questions. '+(made.length-first===0?'Nothing is asked twice.':store?(made.length-first===1?'The 1 repeated call reads':'The '+(made.length-first)+' repeated calls read')+' a stored answer and '+(made.length-first===1?'goes':'go')+' no deeper.':(made.length-first===1?'1 call repeats':(made.length-first)+' calls repeat')+' work that was already done.'));
+ D.say('w','B('+look+') is asked '+(same===1?'once':same+' times')+' and worked out '+(store||same===1?'once.':same+' times.'));
+ D.say('z','For 30 nights the count would be '+D.fmt(count(30,store),0)+' calls '+(store?'with':'without')+' storage.')}
+function hit(x,y){var b=null,m=1e9;N.forEach(function(q){if(!q.made)return;var d=Math.hypot((q.x-x)*P.sx,(q.y-y)*P.sy);if(d<m){m=d;b=q}});if(b&&m<26){look=b.i;K.set(look);draw()}}
+P.drag({press:hit});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

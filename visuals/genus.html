@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many cuts before it falls apart?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many cuts before it falls apart?</h1>
+<p>The cube frame is seen straight from the front. Only the surface of the bars counts, as if they were hollow tubes. Click a bar to cut the surface once around it, or to mend the cut. Parts with the same letter and color are still connected.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A frame of thick bars that can be cut, colored by connected piece"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="v"></p><p id="t"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Cut as many bars of the cube frame as you can while the surface stays in one piece. Mend everything and try other bars. Can you ever make one cut for each of the 6 windows?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var SH=[
+{n:'Cube frame',p:[[-1,-1],[1,-1],[1,1],[-1,1],[-.42,-.42],[.42,-.42],[.42,.42],[-.42,.42]],b:[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]],t:'The frame has 6 windows and genus 5, because one window is the outside of the others.'},
+{n:'Tetrahedron frame',p:[[-1.05,-.8],[1.05,-.8],[0,1.05],[0,-.18]],b:[[0,1],[1,2],[2,0],[0,3],[1,3],[2,3]],t:'The frame has 4 windows and genus 3, because one window is the outside of the others.'},
+{n:'Plate with two holes',p:[[-1.05,-.6],[0,-.6],[1.05,-.6],[1.05,.6],[0,.6],[-1.05,.6]],b:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[1,4]],t:'The plate has 2 holes and genus 2.'}],
+COL=['#a9c9ef','#f3b78f','#a8d5b7','#cdb0e0','#e8d48a','#c9c7bd','#f0b3c4','#9fd6d8'],K=0,cut={},cur=0,out,P=D.plot('cv',{x:[-1.3,1.3],y:[-1.25,1.25],ratio:.96,equal:true});
+D.buttons('ui',SH.map(function(s){return s.n}),function(k){K=k;cut={};cur=0;A.el.max=SH[k].b.length;A.set(1);draw()},{pick:0,label:'Shape'});
+var A=D.slider('ui',{id:'bar',label:'Bar',min:1,max:12,step:1,value:1,on:function(v){cur=v-1;draw()}});
+D.buttons('ui',['Cut or mend this bar','Mend all'],function(k){if(k)cut={};else flip(cur);draw()});
+function flip(i){if(cut[i])delete cut[i];else cut[i]=1}
+function draw(){var S=SH[K],L=S.p.map(function(q,i){return i}),ch,n=0,id={},c=Object.keys(cut).length,g=S.b.length-S.p.length+1,G=P.g;
+ do{ch=0;S.b.forEach(function(b,i){if(!cut[i]&&L[b[0]]!=L[b[1]]){var lo=Math.min(L[b[0]],L[b[1]]);L[b[0]]=L[b[1]]=lo;ch=1}})}while(ch);
+ L=L.map(function(v){if(!(v in id))id[v]=n++;return id[v]});P.begin();G.lineCap='round';var w=Math.max(17,P.W*.055);
+ function at(b,t){var p=S.p[b[0]],q=S.p[b[1]];return[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]}
+ function pass(extra,fill){S.b.forEach(function(b,i){(cut[i]?[[0,.42,0],[.58,1,1]]:[[0,1,0]]).forEach(function(r){G.lineCap='butt';P.line(at(b,r[0]),at(b,r[1]),fill?COL[L[b[r[2]]]]:D.ink,w+extra)})});S.p.forEach(function(p,i){P.dot(p[0],p[1],fill?COL[L[i]]:D.ink,(w+extra)*.62)})}
+ pass(4,false);pass(0,true);
+ S.b.forEach(function(b,i){var m=at(b,.5);if(cut[i]){P.dot(m[0],m[1],D.orange,5,'x')}else P.dot(m[0],m[1],'#fff',5,'o',D.ink2);if(i==cur){G.beginPath();G.arc(P.X(m[0]),P.Y(m[1]),12,0,7);G.strokeStyle=D.ink;G.lineWidth=2;G.stroke()}});
+ S.p.forEach(function(p,i){P.text(String.fromCharCode(65+L[i]),p[0],p[1],D.ink,'center',14,0,0,true)});
+ out={K:K,g:g,c:c,n:n,cut:Object.keys(cut).map(Number),b:S.b,hand:S.b.map(function(b){var m=at(b,.5);return[P.X(m[0]),P.Y(m[1])]})};
+ D.say('v',c+(c==1?' cut':' cuts')+', and the surface is in '+n+(n==1?' piece.':' pieces.'));
+ D.say('t',n==1?(c==g?'This is the greatest number of cuts that leaves one piece. The genus is '+g+', and any further cut separates the surface.':'It can take '+(g-c)+' more '+(g-c==1?'cut':'cuts')+' around bars and still be in one piece, if you choose the right bars.'):'It fell apart. Mending the right '+(n==2?'cut':(n-1)+' cuts')+' joins everything again and leaves '+(c-n+1)+(c-n+1==1?' cut':' cuts')+' in place.');
+ D.say('w',S.t+' Its Euler characteristic is 2 \u2212 2g = '+(2-2*g<0?'\u2212':'')+Math.abs(2-2*g)+'.')}
+P.drag({press:function(x,y){var S=SH[K],best=.17,k=null;S.b.forEach(function(b,i){var p=S.p[b[0]],q=S.p[b[1]],dx=q[0]-p[0],dy=q[1]-p[1],t=Math.max(.1,Math.min(.9,((x-p[0])*dx+(y-p[1])*dy)/(dx*dx+dy*dy))),d=Math.hypot(p[0]+t*dx-x,p[1]+t*dy-y);if(d<best){best=d;k=i}});if(k!=null){cur=k;A.set(k+1);flip(k);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

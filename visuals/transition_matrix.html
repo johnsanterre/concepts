@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One matrix, read by color or by row</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One matrix, read by color or by row</h1>
+<p>Each band is a station where a bicycle may be today, and its height is the chance of being there. The band is split by that station's row of the matrix, and the color shows where the bicycle goes. So the area of a block is the chance of that move. Tomorrow a bicycle brings in 0, 4 or 8 coins at A, B or C.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square cut into bands for the starting stations, each band split by color into the chances of the next station, with the colors gathered in a bar below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">From</th><th scope="col">Today</th><th scope="col">to A</th><th scope="col">to B</th><th scope="col">to C</th><th scope="col">Mean coins</th></tr><tr><th scope="row">A</th><td id="t00"></td><td id="t01"></td><td id="t02"></td><td id="t03"></td><td id="t04"></td></tr><tr><th scope="row">B</th><td id="t10"></td><td id="t11"></td><td id="t12"></td><td id="t13"></td><td id="t14"></td></tr><tr><th scope="row">C</th><td id="t20"></td><td id="t21"></td><td id="t22"></td><td id="t23"></td><td id="t24"></td></tr></table><p id="c" style="margin-top:8px"></p><p id="r"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Change where the bicycle starts. Which numbers move, the shares by color or the mean coins of each row? Then change a row of the matrix. Can you make the width of a band anything but 1? Can you make a column of the matrix add to more than 2?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mu=[.5,0,.5],Q=[[.5,.5,0],[.25,.5,.25],[0,.5,.5]],c=[0,4,8],row=0,out,L='ABC',C=[D.blue,D.orange,D.green];
+var P=D.plot('cv',{x:[-.13,1.17],y:[-.36,1.09],ratio:.95});
+function r9(v){return Math.round(v*1e9)/1e9}
+function set2(v,i,x){x=r9(x);v[i]=x;v[1-i]=r9(Math.min(v[1-i],1-x));v[2]=r9(1-v[0]-v[1])}
+var S=[0,1].map(function(i){return D.slider('ui',{id:'m'+i,label:'Today at '+L[i],min:0,max:1,step:.05,value:mu[i],on:function(x){set2(mu,i,x);draw()}})});
+D.buttons('ui',['Row A','Row B','Row C'],function(k){row=k;draw()},{pick:0,label:'Row of the matrix to change'});
+var W=[0,1].map(function(i){return D.slider('ui',{id:'q'+i,label:'Row to '+L[i],min:0,max:1,step:.05,value:Q[0][i],on:function(x){set2(Q[row],i,x);draw()}})});
+function draw(){S.forEach(function(s,i){s.set(mu[i])});W.forEach(function(s,i){s.set(Q[row][i]);s.label.firstChild.textContent='Row '+L[row]+' to '+L[i]});
+ var to=[0,1,2].map(function(j){return mu[0]*Q[0][j]+mu[1]*Q[1][j]+mu[2]*Q[2][j]}),ah=Q.map(function(q){return q[0]*c[0]+q[1]*c[1]+q[2]*c[2]}),e1=0,e2=0,i,j,x,y=1,f=function(v){return D.fmt(v,4)};for(i=0;i<3;i++){e1+=to[i]*c[i];e2+=mu[i]*ah[i]}
+ P.begin();P.text('today',-.115,1.05,D.ink2,'left',12);P.text('mean coins',1.155,1.05,D.ink2,'right',12);
+ for(i=0;i<3;i++){var h=mu[i],m=y-h/2,big=h*P.sy>15;x=0;for(j=0;j<3;j++){var w=Q[i][j];if(w>0&&h>0){P.rect(x,y-h,x+w,y,C[j],'#fff',2);if(big&&w*P.sx>42)P.text(f(w)+' to '+L[j],x+w/2,m,'#fff','center',w*P.sx>60?13:11,0,0,true)}x+=w}
+  if(big){P.text(L[i],-.065,m,D.ink,'center',15,0,0,true);P.text(f(ah[i]),1.085,m,D.ink,'center',14)}y-=h}
+ P.text('The same areas gathered by color: tomorrow',0,-.09,D.ink2,'left',12);x=0;for(j=0;j<3;j++){if(to[j]>0){P.rect(x,-.3,x+to[j],-.15,C[j],'#fff',2);if(to[j]*P.sx>24)P.text(to[j]*P.sx>62?L[j]+' '+f(to[j]):L[j],x+to[j]/2,-.225,'#fff','center',13,0,0,true)}x+=to[j]}
+ for(i=0;i<3;i++)[mu[i],Q[i][0],Q[i][1],Q[i][2],ah[i]].forEach(function(v,k){D.$('t'+i+k).textContent=f(v)});
+ var cs=[0,1,2].map(function(j){return r9(Q[0][j]+Q[1][j]+Q[2][j])}),ds=cs.every(function(v){return Math.abs(v-1)<1e-8}),un=mu.every(function(v){return Math.abs(v-1/3)<.02});out={mu:mu.slice(),Q:Q.map(function(q){return q.slice()}),to:to,ah:ah,e1:e1,e2:e2,cs:cs};
+ function sum(p,q){return p.map(function(v,i){return f(v)+' \u00d7 '+f(q[i])}).join(' + ')}
+ D.say('c','By color: tomorrow\u2019s chances times the coins, '+sum(to,c)+' = '+f(e1)+'.');D.say('r','By row: today\u2019s chances times the mean coins, '+sum(mu,ah)+' = '+f(e2)+'.');
+ D.say('s','Both ways give '+f(e1)+' coins, because they add up the same nine blocks.');
+ D.say('w',ds?'Every row adds to 1, and in this matrix every column does too.':'Every row adds to 1. The columns add to '+f(cs[0])+', '+f(cs[1])+' and '+f(cs[2])+', and they need not add to 1.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

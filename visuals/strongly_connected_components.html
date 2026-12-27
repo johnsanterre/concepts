@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>There, and back again?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>There, and back again?</h1>
+<p>Seven web pages and their links. Press two pages, one after the other. The solid blue route leads from the first to the second, and the dashed orange route leads back. Pages with the same fill and shape form one strongly connected component. A white page is a component by itself.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="Seven numbered pages joined by arrows, with the route from one chosen page to another and the route back"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Pages 1 and 2 are in one component, but no link leads from 2 to 1. How do you get back? Then add links until all seven pages form one component. How few new links are enough, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L0=[[1,2],[2,3],[3,1],[3,4],[4,5],[5,4],[5,6],[7,6]],L=L0.slice(),a=1,b=2,turn=0,out,X={1:[5.00,8.80],2:[8.13,7.29],3:[8.90,3.91],4:[6.74,1.20],5:[3.26,1.20],6:[1.10,3.91],7:[1.87,7.29]};
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.8});
+var A=D.slider('ui',{id:'a',label:'From page',min:1,max:7,step:1,value:a,on:function(v){a=v;draw()}}),B=D.slider('ui',{id:'b',label:'To page',min:1,max:7,step:1,value:b,on:function(v){b=v;draw()}});
+var R=D.buttons('ui',['Add this link','Start again'],function(j){if(j){L=L0.slice();a=1;b=2;A.set(1);B.set(2)}else if(a!=b){var i=at(a,b);i<0?L.push([a,b]):L.splice(i,1)}draw()});
+function at(a,b){for(var i=0;i<L.length;i++)if(L[i][0]==a&&L[i][1]==b)return i;return-1}
+// shortest route by breadth-first search, or null
+function route(a,b){var from={},q=[a],u;from[a]=0;while(q.length){u=q.shift();if(u==b){var r=[b];while(r[0]!=a)r.unshift(from[r[0]]);return r}L.forEach(function(e){if(e[0]==u&&!(e[1]in from)){from[e[1]]=u;q.push(e[1])}})}return null}
+function groups(){var G=[],done={},v,u,g;for(v=1;v<8;v++)if(!done[v]){g=[];for(u=1;u<8;u++)if(route(v,u)&&route(u,v)){g.push(u);done[u]=1}G.push(g)}return G}
+// a slightly bent arrow, so that a link and its reverse lie side by side
+function arrow(e,col,w,dash){var g=P.g,p=X[e[0]],q=X[e[1]],x0=P.X(p[0]),y0=P.Y(p[1]),x1=P.X(q[0]),y1=P.Y(q[1]),d=Math.hypot(x1-x0,y1-y0),nx=(y1-y0)/d,ny=-(x1-x0)/d,h=.1*d,cx=(x0+x1)/2+nx*h,cy=(y0+y1)/2+ny*h,r=19,s=Math.hypot(cx-x0,cy-y0),sx=x0+(cx-x0)/s*r,sy=y0+(cy-y0)/s*r,ux=(x1-cx)/s,uy=(y1-cy)/s,ex=x1-ux*(r+1),ey=y1-uy*(r+1),k=6+w;
+ g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(cx,cy,ex-ux*k,ey-uy*k);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-ux*k*1.5-uy*k*.7,ey-uy*k*1.5+ux*k*.7);g.lineTo(ex-ux*k*1.5+uy*k*.7,ey-uy*k*1.5-ux*k*.7);g.fill()}
+function legs(r){var o=[],i;for(i=1;r&&i<r.length;i++)o.push([r[i-1],r[i]]);return o}
+function isin(S,e){return S.some(function(f){return f[0]==e[0]&&f[1]==e[1]})}
+function draw(){var f=route(a,b),k=route(b,a),F=legs(f),K=legs(k),G=groups(),c=0,cols=[D.blue,D.orange,D.green],sh=['o','s','t'];P.begin();
+ L.forEach(function(e){if(!isin(F,e)&&!isin(K,e))arrow(e,D.gray,1.6)});F.forEach(function(e){arrow(e,D.blue,isin(K,e)?8:4.5)});K.forEach(function(e){arrow(e,D.orange,3.5,[7,4])});
+ G.forEach(function(g){var m=g.length>1?c++:-1;g.forEach(function(v){var p=X[v];if(v==a||v==b){P.g.beginPath();P.g.arc(P.X(p[0]),P.Y(p[1]),19,0,7);P.g.fillStyle='#fff';P.g.fill();P.g.strokeStyle=D.ink;P.g.lineWidth=2.5;P.g.stroke()}P.dot(p[0],p[1],m<0?'#fff':cols[m],m==2?15:14,m<0?'o':sh[m],m<0?D.gray:null);P.text(String(v),p[0],p[1],m<0?D.ink:'#fff','center',15,0,m==2?3:1,true)})});
+ var id={},ins={},outs={};G.forEach(function(g,i){g.forEach(function(v){id[v]=i})});L.forEach(function(e){if(id[e[0]]!=id[e[1]]){ins[id[e[1]]]=1;outs[id[e[0]]]=1}});
+ var ni=G.length-Object.keys(ins).length,no=G.length-Object.keys(outs).length;out={a:a,b:b,f:f,k:k,G:G,ni:ni,no:no,L:L,X:X};
+ R.el[0].disabled=a==b;R.el[0].textContent=at(a,b)<0?'Add this link':'Remove this link';
+ D.say('s',a==b?'Page '+a+' reaches itself by a path with no links.':(f?'From '+a+' to '+b+': '+f.join(', ')+'. ':'No route leads from '+a+' to '+b+'. ')+(k?'Back: '+k.join(', ')+'. ':'No route leads '+(f?'back':'from '+b+' to '+a)+'. ')+(f&&k?'So the two pages are in one component.':'So they are in different components.'));
+ D.say('w',(G.length==1?'There is 1 component: ':'There are '+G.length+' components: ')+G.map(function(g){return'{'+g.join(', ')+'}'}).join(', ')+'.');
+ D.say('q',G.length==1?'Every page reaches every other page.':'Components with no link coming in from outside: '+ni+'. Components with no link going out: '+no+'.')}
+P.drag({press:function(x,y){for(var v=1;v<8;v++)if(Math.hypot((x-X[v][0])*P.sx,(y-X[v][1])*P.sy)<25){if(turn%2==0){a=v;A.set(v)}else{b=v;B.set(v)}turn++;draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

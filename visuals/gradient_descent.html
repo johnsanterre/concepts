@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where does the search come to rest?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where does the search come to rest?</h1>
+<p>The curve is f(x) = x⁴/4 &minus; x²/2 + cx. Each step of gradient descent sees only the slope at its own place and moves by &minus;η times that slope. The triangle is the start, and the dots are the steps. Drag the triangle. The tilt c makes one valley deeper than the other.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve with two valleys and a hill between them, with a movable start and the steps of gradient descent"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With no tilt, find a start from which the method never moves. Then set the tilt to 0.2 and find the starts that end in the shallower valley. What does the slope alone tell you when the search stops?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x0=.5,h=.5,c=0,N=2,out;
+var P=D.plot('cv',{x:[-1.7,1.7],y:[-.75,1.1],ratio:.8,pad:[38,10,10,38]});
+function f(x){return x*x*x*x/4-x*x/2+c*x}function d(x){return x*x*x-x+c}
+var S=D.slider('ui',{id:'x0',label:'Start x',min:-1.6,max:1.6,step:.01,value:x0,on:function(v){x0=v;draw()}});
+D.slider('ui',{id:'n',label:'Steps',min:0,max:60,step:1,value:N,on:function(v){N=v;draw()}});
+D.slider('ui',{id:'h',label:'Rate η',min:.05,max:.6,step:.05,value:h,on:function(v){h=v;draw()}});
+D.slider('ui',{id:'c',label:'Tilt c',min:-.3,max:.3,step:.05,value:c,on:function(v){c=Math.abs(v)<1e-9?0:v;draw()}});
+D.buttons('ui',['Start on the hilltop'],function(){x0=top();S.set(x0);draw()});
+// the three places with zero slope, by bisection between the turning points of the slope
+function zero(a,b){var s=d(a)>0,m,i;for(i=0;i<200;i++){m=(a+b)/2;if(d(m)===0)return m;if(d(m)>0===s)a=m;else b=m}return(a+b)/2}
+var q=1/Math.sqrt(3);function top(){return zero(-q,q)}
+function draw(){var L=zero(-2,-q),M=top(),R=zero(q,2),onTop=Math.abs(x0-M)<1e-9,X=[onTop?M:x0],i,x;
+ for(i=0;i<N;i++)X.push(onTop?M:X[i]-h*d(X[i]));x=X[0];for(i=0;i<20000&&!onTop;i++)x-=h*d(x);
+ var end=onTop?'top':Math.abs(x-L)<1e-6?'left':'right',now=X[N],g=onTop?0:d(now),deep=c>0?'left':c<0?'right':'both',rest=Math.abs(g)<.001;
+ out={X:X,g:g,f:f(now),end:end,L:L,M:M,R:R,deep:deep,rest:rest};
+ P.begin().axes([-1.5,-1,-.5,0,.5,1,1.5],[-.5,0,.5,1],'x');P.fn(f,D.ink,2.5);
+ P.clip();if(!onTop)P.line([now-.45,f(now)-.45*g],[now+.45,f(now)+.45*g],D.orange,2,[6,4]);
+ X.forEach(function(x,i){if(i&&i<N)P.dot(x,f(x),D.blue,4)});P.g.restore();P.dot(x0,f(x0),D.ink,9,'t');if(N)P.dot(now,f(now),D.blue,7,'o',true);
+ D.say('r','After '+N+(N==1?' step':' steps')+', x = '+D.fmt(now,4)+', f = '+D.fmt(f(now),4)+', and the slope is '+D.fmt(g,4)+'.');
+ D.say('s',onTop?'The slope is zero at the hilltop, so the method never moves, although lower ground lies on both sides.':rest?'The slope is almost zero, so the steps have almost stopped'+(Math.abs(now-M)<.05?', but this is close to the hilltop and not a minimum. More steps will leave it.':'.'):'The slope is not zero, so the next step goes to the '+(g>0?'left':'right')+'.');
+ D.say('w',onTop?'A place where the search rests need not be a minimum.':'From this start the search ends in the '+end+' valley, near x = '+D.fmt(end=='left'?L:R,3)+'. '+(deep=='both'?'The two valleys are equally deep.':deep==end?'It is the deeper of the two.':'It is the shallower of the two, and the slope there gives no sign of the deeper one.'))}
+function mv(x){x0=Math.round(Math.max(-1.6,Math.min(1.6,x))*100)/100+0;S.set(x0);draw()}
+P.drag({points:function(){return[[x0,f(x0)]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

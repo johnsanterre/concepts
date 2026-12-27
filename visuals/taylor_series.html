@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Do more terms help?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Do more terms help?</h1>
+<p>The black curve is a function and the orange curve is its Taylor polynomial at 0. Drag the triangle to choose the place x. The lower picture shows the size of the error at x for every degree from 0 to 20. Each number on its scale is a hundred times the one below it, and errors under 1/10⁹ are not drawn.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A function and its Taylor polynomial at zero, with a movable place x"></canvas><canvas id="c2" aria-label="The size of the error at x against the degree, on a scale of powers of ten"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Function at x</th><td id="f"></td></tr><tr><th scope="row">Polynomial at x</th><td id="t"></td></tr><tr><th scope="row">Size of the error</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For each function, find out whether the dots in the lower picture fall, rise or stay level as the degree grows. For ln(1 + x), at which place does the behavior change? For the last function, what is the polynomial, and why does no degree help?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[{n:'e^x',y:[-2,8],t:[-2,0,2,4,6,8],f:Math.exp,c:function(k){var q=1;while(k)q*=k--;return 1/q}},{n:'ln(1 + x)',y:[-4,4],t:[-4,-2,0,2,4],f:function(x){return x>-1?Math.log(1+x):NaN},c:function(k){return k?(k%2?1:-1)/k:0}},{n:'e^(-1/x²)',y:[-.5,1],t:[-.5,0,.5,1],f:function(x){return x?Math.exp(-1/x/x):0},c:function(){return 0}}],i=0,x=.5,n=3,out;
+var o={x:[-2.2,2.2],y:F[0].y,ratio:.6,pad:[38,12,12,36]},P=D.plot('cv',o),Q=D.plot('c2',{x:[-.7,20.7],y:[-9,5.5],ratio:.48,pad:[46,12,24,36]});
+D.buttons('ui',F.map(function(q){return q.n}),function(k){i=k;draw()},{pick:0,label:'Function'});
+D.slider('ui',{id:'n',label:'Degree',min:0,max:20,step:1,value:n,on:function(v){n=v;draw()}});
+var X=D.slider('ui',{id:'x',label:'Place x',min:-2,max:2,step:.1,value:x,on:function(v){x=Math.round(v*10)/10;draw()}});
+function T(m,x){var s=0,p=1,k;for(k=0;k<=m;k++){s+=F[i].c(k)*p;p*=x}return s}
+function err(m){var v=F[i].f(x),k,s=0;if(!x)return Math.abs(v-F[i].c(0));if(i==0){for(k=m+60;k>m;k--)s+=F[0].c(k)*Math.pow(x,k);return Math.abs(s)}if(i==1&&Math.abs(x)<1){for(k=m+800;k>m;k--)s+=F[1].c(k)*Math.pow(x,k);return Math.abs(s)}return Math.abs(v-T(m,x))}
+function num(v){return v==0?'0':v<1e-8?'under 0.00000001':v<.001?D.fmt(v,8):v<1000?D.fmt(v,5):D.fmt(v,0)}
+function draw(){var q=F[i],v=q.f(x),t=T(n,x),def=isFinite(v),E=[],m,y0=q.y[0]+.04*(q.y[1]-q.y[0]);if(def)for(m=0;m<=20;m++)E.push(err(m));
+ o.y=q.y;P.begin().axes([-2,-1,0,1,2],q.t,'x');P.clip();P.line([x,q.y[0]],[x,q.y[1]],D.line,1.5);P.g.restore();P.fn(q.f,D.ink,4);P.fn(function(a){return T(n,a)},D.orange,2.5);function dot(y,c,s){if(isFinite(y)&&y>=q.y[0]&&y<=q.y[1])P.dot(x,y,c,6,s)}dot(v,D.ink,'o');dot(t,D.orange,'s');P.dot(x,y0,D.blue,9,'t');
+ Q.begin().axes([0,5,10,15,20],[-8,-6,-4,-2,0,2,4],'degree','',null,function(e){return e<0?'1/10'+sup(-e):e?D.fmt(Math.pow(10,e),0):'1'}).text('size of the error at x',-.7,5.5,D.ink2,'left',12,0,-12);
+ E.forEach(function(e,m){var l=Math.log(e)/Math.LN10;if(e>0&&l>=-9)Q.dot(m,l,m==n?D.orange:D.gray,m==n?7:4,m==n?'s':'o')});
+ var good=i==0||(i==1&&x>-1&&x<=1)||x==0;out={i:i,x:x,n:n,f:def?v:null,t:t,E:E,good:good};
+ D.$('f').textContent=def?num2(v):'not defined';D.$('t').textContent=num2(t);D.$('e').textContent=def?num(E[n]):'not defined';
+ D.say('s',!def?'The function has no value at x = '+D.fmt(x)+', so there is nothing for the series to match.':x==0?'At the center, every degree gives the exact value.':good?'As the degree grows, the error at x = '+D.fmt(x)+' tends to 0. The series equals the function here.':i==1?'As the degree grows, the error at x = '+D.fmt(x)+' grows without bound, although the function has a value here.':'All derivatives at 0 are 0, so the series is 0 at every x. It converges, but not to the function, which is positive here.');
+ D.say('w',!def||x==0||n==20?'':E[n+1]<E[n]?'One more degree makes the error smaller.':E[n+1]>E[n]?'One more degree makes the error larger.':'One more degree changes nothing.')}
+function sup(k){return'⁰¹²³⁴⁵⁶⁷⁸⁹'[k]}
+function num2(v){return Math.abs(v)<1000?D.fmt(v,6):D.fmt(v,0)}
+function mv(v){x=Math.max(-2,Math.min(2,Math.round(v*10)/10));X.set(x);draw()}
+P.drag({points:function(){return[[x,o.y[0]+.04*(o.y[1]-o.y[0])]]},move:function(k,v){mv(v)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

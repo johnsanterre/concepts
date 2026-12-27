@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is a call due?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is a call due?</h1>
+<p>Each row is one simulated night on a ward, and each dot is a call. All rows are lined up at the same moment, "now". Only nights with no call during the last q minutes are shown, so the gray band is empty. Drag the triangle to ask for a longer quiet spell, and watch the blue band that follows.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rows of calls on up to 24 nights that were quiet before the present moment, with the next minutes marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Call in the blue band</th><th scope="col">Exact</th><th scope="col">Simulated</th></tr><tr><th scope="row">All nights</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">After the quiet spell</th><td id="q1"></td><td id="q2"></td></tr></table><p id="s" style="margin-top:8px" class="k"></p><p id="wt"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the two kinds of nights with a quiet spell of 0 minutes, and then with a long one. In which kind is a call due? Look for bunches of dots, and decide which kind of night has them.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=3,q=20,w=20,kind=0,seed=7,M=4000,all,out,P=D.plot('cv',{x:[-60,60],y:[0,26],ratio:.92,pad:[14,14,10,40]});
+D.buttons('ui',['Poisson process','Evenly spaced'],function(k){kind=k;gen();draw()},{pick:0,label:'Kind of night'});
+var SQ=D.slider('ui',{id:'q',label:'Quiet, min',min:0,max:40,step:1,value:q,on:function(v){q=v;draw()}});
+D.slider('ui',{id:'w',label:'Next, min',min:5,max:60,step:5,value:w,on:function(v){w=v;draw()}});
+D.slider('ui',{id:'L',label:'Calls per h',min:1,max:6,step:1,value:L,on:function(v){L=v;gen();draw()}});
+D.buttons('ui',['New nights'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),m,t,a,T=60/L;all=[];for(m=0;m<M;m++){a=[];t=-60+(kind?T*r():-T*Math.log(1-r()));while(t<60){a.push(t);t+=kind?T:-T*Math.log(1-r())}all.push(a)}}
+function has(a,x,y){return a.some(function(t){return t>x&&t<=y})}
+function draw(){var T=60/L,ok=all.filter(function(a){return!has(a,-q,0)}),hit=function(l){return l.filter(function(a){return has(a,0,w)}).length},can=!kind||q<T;
+ var ea=kind?Math.min(1,w/T):1-Math.exp(-w/T),eq=kind?(can?Math.min(1,w/(T-q)):null):ea,wait=kind?(can?(T-q)/2:null):T,h=hit(ok);
+ out={L:L,q:q,w:w,kind:kind,ea:ea,eq:eq,wait:wait,sa:hit(all)/M,n:ok.length,sq:ok.length?h/ok.length:null};
+ P.begin();P.rect(-q,0,0,24.5,'#ecebe5').rect(0,0,w,24.5,'rgba(42,120,214,.13)');
+ [-60,-40,-20,0,20,40,60].forEach(function(v){P.text(D.fmt(v),v,0,D.ink2,'center',12,0,12)});P.line([-60,0],[60,0],D.line,1);P.text('minutes from now',60,0,D.ink2,'right',12,0,28);
+ for(var i=0;i<24;i++){if(ok[i]){P.line([-60,23.8-i],[60,23.8-i],'#e4e3dc',1);ok[i].forEach(function(t){P.dot(t,23.8-i,t>0&&t<=w?D.blue:D.gray,3.4)})}}
+ P.line([0,0],[0,24.5],D.ink,1.5);P.text('now',0,25.3,D.ink,'left',13,14,0,1);P.dot(-q,25.2,D.ink,8,'t');
+ if(!ok.length)P.text('No such night',-30,12,D.ink,'center',14);
+ D.$('a1').textContent=D.pct(ea,1);D.$('a2').textContent=D.pct(out.sa,1);D.$('q1').textContent=can?D.pct(eq,1):'none';D.$('q2').textContent=ok.length?D.pct(out.sq,1):'none';
+ D.say('s',!can?'With a call every '+D.fmt(T,1)+' minutes, a quiet spell of '+q+' minutes cannot happen.':q==0?'With 0 quiet minutes there is no condition yet, so the two rows agree.':!kind?'The quiet spell changes nothing. The chance of a call is the same as on any night.':eq>ea+1e-9?'A call is due. The quiet spell has raised the chance of a call.':'The blue band is long enough to hold a call on every night, quiet or not.');
+ D.say('wt',can?'From now, the mean wait for the next call is '+D.fmt(wait,1)+' minutes'+(kind?'.':', however long the quiet has lasted.'):'');
+ D.say('c',D.fmt(ok.length,0)+' of '+D.fmt(M,0)+' simulated nights were quiet for the last '+q+' minutes'+(ok.length>24?'. The first 24 are drawn.':'.'))}
+function mv(x){q=Math.max(0,Math.min(40,Math.round(-x)));SQ.set(q);draw()}
+P.drag({points:function(){return[[-q,25.2]]},move:function(i,x){mv(x)},press:function(x){if(x<=0)mv(x)}});
+window.T={state:function(){return out},pt:function(v){return[P.X(v),P.Y(25.2)]}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

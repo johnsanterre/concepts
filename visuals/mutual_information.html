@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What an umbrella says about rain</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What an umbrella says about rain</h1>
+<p>In the top picture, the width of the left column is the share of days when someone walks in with an umbrella. The right column is the other days. The blue part of a column is the chance of rain on those days. The bottom picture shows the uncertainty about rain, in bits: the dashed line before you look at the person, and the bars after. Drag the three triangles.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two columns for umbrella and no umbrella, each split into rain and dry"></canvas><canvas id="ce" aria-label="Uncertainty about rain in each column, against the uncertainty before looking"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Before</th><th scope="col">After</th></tr><tr><th scope="row">Uncertainty, bits</th><td id="h0"></td><td id="h1"></td></tr><tr><th scope="row">Best guess is right</th><td id="g0"></td><td id="g1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the mutual information zero in as many different ways as you can. Then find a setting where seeing an umbrella leaves you less certain than before. Can both columns do that at once?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=.5,a=.75,b=.25,out,G='rgba(47,125,79,.38)',O='rgba(194,87,26,.5)';
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.62,pad:[42,18,30,30]}),Q=D.plot('ce',{x:[0,1],y:[0,1.08],ratio:.44,pad:[42,18,30,22]});Q.c.style.cursor='default';
+D.buttons('ui',['Page example','No link','Perfect link','Rare umbrella'],function(k){var v=[[.5,.75,.25],[.5,.4,.4],[.5,1,0],[.2,.5,.05]][k];w=v[0];a=v[1];b=v[2];draw()});
+function pc(v){return D.pct(v,1)}
+var A=D.slider('ui',{id:'wu',label:'Umbrella',min:0,max:1,step:.01,value:w,show:pc,on:function(v){w=v;draw()}}),B=D.slider('ui',{id:'a',label:'Rain, if umbrella',min:0,max:1,step:.01,value:a,show:pc,on:function(v){a=v;draw()}}),E=D.slider('ui',{id:'b',label:'Rain, if none',min:0,max:1,step:.01,value:b,show:pc,on:function(v){b=v;draw()}});
+function h(q){return q<=1e-12||q>=1-1e-12?0:-q*Math.log2(q)-(1-q)*Math.log2(1-q)}function top(q){return Math.max(q,1-q)}
+function names(p,y){[['umbrella',w/2,w],['no umbrella',(1+w)/2,1-w]].forEach(function(n){if(n[2]*p.sx>(n[0].length*6.2+2))p.text(n[0],n[1],0,D.ink2,'center',12,0,y)})}
+function draw(){A.set(w);B.set(a);E.set(b);var r=w*a+(1-w)*b,H=h(r),ha=h(a),hb=h(b),C=w*ha+(1-w)*hb,I=Math.max(0,H-C);if(I<1e-9)I=0;
+ P.begin();[0,.5,1].forEach(function(v){P.text(D.pct(v),0,v,D.ink2,'right',12,-5,0)});
+ P.rect(0,0,w,a,'rgba(42,120,214,.5)').rect(w,0,1,b,'rgba(42,120,214,.5)').rect(0,a,w,1,'#f1efe6').rect(w,b,1,1,'#f1efe6');P.rect(0,0,1,1,null,D.ink2,1);P.line([w,0],[w,1],D.ink,2);
+ if(w>0)P.line([0,a],[w,a],D.blue,3);if(w<1)P.line([w,b],[1,b],D.blue,3);
+ var g=P.g,y=P.Y(1)-15;g.fillStyle='rgba(42,120,214,.5)';g.fillRect(P.X(0),y-6,12,12);g.fillStyle='#f1efe6';g.fillRect(P.X(0)+62,y-6,12,12);g.strokeStyle=D.ink2;g.lineWidth=1;g.strokeRect(P.X(0),y-6,12,12);g.strokeRect(P.X(0)+62,y-6,12,12);P.text('rain',0,1,D.ink2,'left',12,17,-15);P.text('dry',0,1,D.ink2,'left',12,79,-15);
+ pts().forEach(function(q){P.dot(q[0],q[1],D.ink,8,'t','#fff')});names(P,14);
+ Q.begin().axes([],[0,.5,1]);Q.rect(0,0,w,ha,'#dddbd2').rect(w,0,1,hb,'#dddbd2');[[0,w,ha],[w,1,hb]].forEach(function(c){if(c[1]>c[0])Q.rect(c[0],H,c[1],c[2],c[2]<H?G:O)});Q.line([w,0],[w,Math.max(ha,hb,H)],D.ink,2);Q.line([0,H],[1,H],D.ink,2,[7,5]);names(Q,11);Q.text('uncertainty in bits',0,1.08,D.ink2,'left',12,0,-14);
+ out={w:w,a:a,b:b,r:r,H:H,C:C,I:I,ha:ha,hb:hb,g0:top(r),g1:w*top(a)+(1-w)*top(b)};
+ D.$('h0').textContent=D.fmt(H,3);D.$('h1').textContent=D.fmt(C,3);D.$('g0').textContent=pc(out.g0);D.$('g1').textContent=pc(out.g1);
+ var no=w==0||w==1,up=[];if(w>0&&ha>H+1e-9)up.push('umbrella');if(w<1&&hb>H+1e-9)up.push('no umbrella');
+ D.say('s',H==0?'Rain is already settled, so there is no uncertainty to remove. The mutual information is 0.':I==0?(no?'Everybody arrives the same way, so looking tells you nothing. The mutual information is 0.':'The chance of rain is the same in both columns, so the umbrella tells you nothing. The mutual information is 0.'):'The mutual information is '+(I<.0005?'below 0.001':D.fmt(I,3))+' bits, the average drop. Looking removes '+(I/H<.005?'less than 1%':D.pct(I/H))+' of the uncertainty about rain.');
+ D.say('w',I==0?'The bars and the dashed line are at the same height.':up.length?'Seeing '+(up[0]=='umbrella'?'an umbrella':'no umbrella')+' leaves you less certain than before (orange). The green area is still larger than the orange area, so on average you gain.':'The green area between the dashed line and the bars is the mutual information. Neither case leaves you less certain than before.')}
+function pts(){return[[w,.5],[w/2,a],[(1+w)/2,b]]}
+P.drag({points:function(){var q=pts();if(w==0)q[1]=[9,9];if(w==1)q[2]=[9,9];return q},move:function(i,x,y){if(i==0)w=Math.round(x*100)/100;else if(i==1)a=Math.round(y*100)/100;else b=Math.round(y*100)/100;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

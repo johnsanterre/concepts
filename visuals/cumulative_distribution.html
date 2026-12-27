@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the endpoint count?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the endpoint count?</h1>
+<p>F(x) is the probability of a value at or below x. At a jump the filled dot is the value of F, and the open dot is the level just before. The orange bar at the right edge is the probability of the chosen interval. Drag a or b along the bottom. The second example is the time when the later of two friends arrives, each at a random moment of the same hour.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cumulative distribution function with two movable ends of an interval and the rise between them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">F(a)</th><td id="ta"></td></tr><tr><th scope="row">Level just before a</th><td id="tm"></td></tr><tr><th scope="row">F(b)</th><td id="tb"></td></tr><tr><th scope="row" id="np"></th><td id="tp"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the goals, switch between leaving a out and counting it. For which a does the answer change, and by how much? Then do the same with the second friend. Last, put a and b at the same place.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=1,b=2,inc=0,kind=0,out,J=[[0,.3],[1,.4],[2,.3]];
+var P=D.plot('cv',{x:[-.5,2.5],y:[0,1],ratio:.88,pad:[36,26,24,78]});
+D.buttons('ui',['Goals: 0, 1 or 2','Second friend arrives'],function(k){kind=k;if(k){a=.25;b=.75}else{a=1;b=2}sync()},{pick:0,label:'Which quantity'});
+D.buttons('ui',['Leave a out','Count a'],function(k){inc=k;draw()},{pick:0,label:'The left end of the interval'});
+var A=D.slider('ui',{id:'a',label:'Left end a',min:-.5,max:2.5,step:.25,value:a,on:function(v){a=v;if(b<a)b=a;sync()}});
+var B=D.slider('ui',{id:'b',label:'Right end b',min:-.5,max:2.5,step:.25,value:b,on:function(v){b=v;if(a>b)a=b;sync()}});
+function sync(){A.set(a);B.set(b);draw()}
+function F(x){return kind?(x<0?0:x>1?1:x*x):J.reduce(function(s,j){return s+(j[0]<=x?j[1]:0)},0)}
+function before(x){return kind?F(x):J.reduce(function(s,j){return s+(j[0]<x?j[1]:0)},0)}
+function draw(){var lo=inc?before(a):F(a),hi=F(b),pr=hi-lo,g=P.g,jump=F(a)-before(a),n=D.fmt;out={a:a,b:b,Fa:F(a),before:before(a),Fb:hi,p:pr,jump:jump};
+ P.begin().axes([],[0,.25,.5,.75,1]);[0,1,2].forEach(function(v){P.line([v,0],[v,1],D.grid,1);P.text(String(v),v,0,D.ink2,'center',12,0,16)});P.text('F(x)',-.5,1,D.ink2,'left',12,0,-13);P.text(kind?'x, hours':'x, goals',2.5,0,D.ink2,'right',12,0,67);
+ P.rect(a,0,b,1,'rgba(194,87,26,.09)');
+ P.line([a,lo],[2.5,lo],D.orange,1.5,[5,4]);P.line([b,hi],[2.5,hi],D.orange,1.5,[5,4]);
+ if(kind){var q=[[-.5,0],[0,0]],i;for(i=1;i<=60;i++)q.push([i/60,i*i/3600]);q.push([2.5,1]);P.path(q,D.blue,3)}
+ else{var x=-.5,y=0;J.forEach(function(j){P.line([x,y],[j[0],y],D.blue,3);P.line([j[0],y],[j[0],y+j[1]],D.line,1.5,[2,4]);x=j[0];y+=j[1]});P.line([x,1],[2.5,1],D.blue,3);y=0;J.forEach(function(j){P.dot(j[0],y,'#fff',5,'o',D.blue);y+=j[1];P.dot(j[0],y,D.blue,6)})}
+ g.fillStyle=D.orange;if(pr>1e-9)g.fillRect(P.X(2.5)+6,P.Y(hi),12,P.Y(lo)-P.Y(hi));
+ [[a,'a'],[b,'b']].forEach(function(v,i){var X=P.X(v[0])+(a==b?(i?8:-8):0),Y=P.Y(0)+25;g.fillStyle=i?D.ink:D.orange;g.beginPath();g.moveTo(X,Y);g.lineTo(X-7,Y+11);g.lineTo(X+7,Y+11);g.closePath();g.fill();P.text(v[1],v[0],0,D.ink,'center',13,(a==b?(i?8:-8):0),46,true)});
+ var nm='P(a '+(inc?'\u2264':'<')+' X \u2264 b)';D.$('ta').textContent=n(F(a),4);D.$('tm').textContent=n(before(a),4);D.$('tb').textContent=n(hi,4);D.$('np').textContent=nm;D.$('tp').textContent=n(pr,4);
+ D.say('s','P('+n(a)+(inc?' \u2264':' <')+' X \u2264 '+n(b)+') = '+n(hi,4)+' \u2212 '+n(lo,4)+' = '+n(pr,4)+'.'+(a==b&&!inc?' No value is both above a and at most a.':''));
+ D.say('w',jump>1e-9?'F jumps by '+n(jump,4)+' at a, which is the probability of the value '+n(a)+' itself. '+(inc?'It is counted here.':'It is left out here, because F(a) already includes it.'):'F has no jump at a, so the value '+n(a)+' has probability 0, and counting it changes nothing.')}
+function mv(i,x){x=Math.max(-.5,Math.min(2.5,Math.round(4*x)/4));if(i){b=x;if(a>b)a=b}else{a=x;if(b<a)b=a}sync()}
+P.drag({points:function(){var o=a==b?8/P.sx:0,y=-31/P.sy;return[[a-o,y],[b+o,y]]},move:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

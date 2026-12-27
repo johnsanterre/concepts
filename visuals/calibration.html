@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does 80 percent mean 80 percent?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does 80 percent mean 80 percent?</h1>
+<p>An invented model puts 200 parcels in three groups and states one probability of being late for each group. The height of a point is the share that really was late, which you cannot change. Drag a point sideways to change what the model states. The model is calibrated when every black ring lies on the diagonal. Groups given the same number share one ring.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Reliability diagram with three movable groups, stated probability across and observed share upward"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Average gap (calibration error)</th><td id="e"></td></tr><tr><th scope="row">Brier score, part from the gaps</th><td id="g"></td></tr><tr><th scope="row">Brier score, part from mixed groups</th><td id="u"></td></tr><tr><th scope="row">Brier score</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two different ways to make the average gap 0. Which has the lower Brier score, and what can that model do that the other cannot?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=[100,60,40],K=[10,30,26],p=[.2,.5,.8],col=[D.blue,D.orange,D.green],sh=['o','s','t'],out;
+var P=D.plot('cv',{x:[-.05,1.05],y:[-.05,1.05],ratio:.86,pad:[38,10,10,38]});
+D.buttons('ui',['Start','Observed rates','0.33 for all','Squares of the start'],function(k){p=[[.2,.5,.8],[.1,.5,.65],[.33,.33,.33],[.04,.25,.64]][k];put();draw()});
+var S=['Group 1','Group 2','Group 3'].map(function(n,i){return D.slider('ui',{id:'p'+i,label:n,min:0,max:1,step:.01,value:p[i],on:function(v){p[i]=v;draw()}})});
+function put(){S.forEach(function(s,i){s.set(p[i])})}
+function draw(){var G=[],e=0,g=0,u=0,big=null;p.forEach(function(v,i){var h=G.filter(function(q){return Math.abs(q.p-v)<1e-9})[0];if(!h){h={p:v,n:0,k:0};G.push(h)}h.n+=N[i];h.k+=K[i]});
+ G.forEach(function(h){h.r=h.k/h.n;h.gap=Math.abs(h.p-h.r);e+=h.n*h.gap/200;g+=h.n*h.gap*h.gap/200;u+=h.n*h.r*(1-h.r)/200;if(!big||h.gap>big.gap+1e-12)big=h});
+ P.begin().axes([0,.2,.4,.6,.8,1],[0,.2,.4,.6,.8,1],'stated probability','share late');P.line([0,0],[1,1],D.ink2,1.5,[6,5]);
+ G.forEach(function(h){P.line([h.p,h.r],[h.r,h.r],D.ink,2)});p.forEach(function(v,i){P.dot(v,K[i]/N[i],col[i],7,sh[i])});
+ G.forEach(function(h){var c=P.g;c.beginPath();c.arc(P.X(h.p),P.Y(h.r),12,0,7);c.strokeStyle=D.ink;c.lineWidth=2;c.stroke()});
+ var cal=big.gap<1e-9,one=G.length===1,same=p[0]<p[1]&&p[1]<p[2];out={p:p.slice(),e:e,g:g,u:u,b:g+u,cal:cal,groups:G.length};
+ D.$('e').textContent=e.toFixed(3);D.$('g').textContent=g.toFixed(4);D.$('u').textContent=u.toFixed(4);D.$('b').textContent=(g+u).toFixed(4);
+ D.say('s',cal?'Calibrated. Every stated number matches the share that was late among the parcels given that number.':'Not calibrated. The largest gap is at '+D.fmt(big.p)+'. Of the '+big.n+' parcels given that number, '+big.k+' were late, a share of '+D.fmt(big.r,3)+'.');
+ D.say('w',one?'Every parcel gets the same number, so the model cannot tell one parcel from another.':same?'The three groups are in the right order of risk, whether or not the numbers are right.':G.length===2?'Two groups get the same number, so the model cannot tell them apart.':'The groups are not in the right order of risk.')}
+function mv(i,x){p[i]=Math.max(0,Math.min(1,Math.round(x*100)/100));S[i].set(p[i]);draw()}
+P.drag({points:function(){return p.map(function(v,i){return[v,K[i]/N[i]]})},move:function(i,x){mv(i,x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

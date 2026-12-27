@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the radio still say anything about the lamp?</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:9.4em 1fr 3em}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>Does the radio still say anything about the lamp?</h1>
+<p>Each box holds a group of days. The left column is the days with a silent radio, and the right column is the days with a playing radio. The dark part of each column is the days with a dark lamp. If the two dark parts have the same height, the radio says nothing about the lamp in that group. The last slider ties the lamp and the radio directly to each other, but only while the power is on.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three boxes, for all days, for days with the power out and for days with the power on, each split by radio and lamp"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Chance of a dark lamp</th><th scope="col">Radio silent</th><th scope="col">Radio playing</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Change how often the power is out. In which boxes do the heights stay level? Then make all days level too, without touching the last slider. Finally, move the last slider and say why checking one group of days is not enough.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={c:.1,a1:.9,a0:.2,b1:.8,b0:.1,d:0},out;
+var o={x:[0,3.3],y:[0,1],ratio:.86,pad:[40,10,50,48]},P=D.plot('cv',o);
+var pc=function(v){return v+'%'},S={};
+[['c','Power out',10],['a1','Lamp dark if out',90],['a0','Lamp dark if on',20],['b1','Radio silent if out',80],['b0','Radio silent if on',10],['d','Direct link if on',0]].forEach(function(q){S[q[0]]=D.slider('ui',{id:q[0],label:q[1],min:0,max:100,step:5,value:q[2],show:pc,on:function(v){V[q[0]]=v/100;draw()}})});
+D.buttons('ui',['As at the start'],function(){var q={c:10,a1:90,a0:20,b1:80,b0:10,d:0},k;for(k in q){V[k]=q[k]/100;S[k].set(q[k])}draw()});
+// joint table [dark and silent, dark and playing, lit and silent, lit and playing]. d moves the pair from independent to as linked as the two chances allow.
+function tab(a,b,d){var j=a*b+d*(Math.min(a,b)-a*b);return[j,a-j,b-j,1-a-b+j]}
+function sum(t){var b=t[0]+t[2],n=1-b,m=t[0]+t[1]+t[2]+t[3];return{b:b/m,s:b>1e-9?t[0]/b:null,p:n>1e-9&&m-b>1e-9?t[1]/(m-b):null}}
+function pt(v){return v==null?'no days':D.fmt(100*v,1)+'%'}
+function gap(g){return!g||g.s==null||g.p==null?null:g.s-g.p}
+function draw(){var T1=tab(V.a1,V.b1,0),T0=tab(V.a0,V.b0,V.d),T=T1.map(function(v,i){return V.c*v+(1-V.c)*T0[i]}),G=[sum(T),V.c>0?sum(T1):null,V.c<1?sum(T0):null],nm=['All days','Power out','Power on'];
+ P.begin();[0,.5,1].forEach(function(v){P.text(D.pct(v),0,v,D.ink2,'right',11,-4,0)});
+ G.forEach(function(g,i){var x=i*1.15;P.text(nm[i],x+.5,1,D.ink,'center',13,0,-32,true);if(!g){P.rect(x,0,x+1,1,'#fff',D.line,1);P.text('no days',x+.5,.5,D.ink2,'center',12);return}
+  var e=gap(g),lv=e!=null&&Math.abs(e)<1e-9;P.text(e==null?'one column':lv?'level':'not level',x+.5,1,e==null?D.ink2:lv?D.green:D.orange,'center',12,0,-14);
+  [[x,x+g.b,g.s],[x+g.b,x+1,g.p]].forEach(function(q,j){if(q[2]==null)return;P.rect(q[0],0,q[1],1,'#f6e7b4');P.rect(q[0],0,q[1],q[2],j?'#6d7f9c':'#34435c')});
+  if(g.b>1e-9&&g.b<1-1e-9)P.line([x+g.b,0],[x+g.b,1],'#fff',2);P.rect(x,0,x+1,1,null,D.ink2,1);
+  P.text('silent '+D.pct(g.b),x+.5,0,D.ink2,'center',12,0,14)});
+ P.text('Dark: lamp dark. Pale: lamp lit.',0,0,D.ink2,'left',12,0,35);
+ D.$('tb').innerHTML=G.map(function(g,i){return'<tr><th scope="row">'+nm[i]+'</th><td>'+(g?pt(g.s):'no days')+'</td><td>'+(g?pt(g.p):'no days')+'</td></tr>'}).join('');
+ var e=G.map(gap),L=function(v){return v==null||Math.abs(v)<1e-9},a=e[0];
+ D.say('s',a==null?'The radio is always in the same state, so hearing it tells you nothing.':L(a)?'Over all days, the radio says nothing about the lamp.':'Over all days, a silent radio makes a dark lamp '+(a>0?'more':'less')+' probable: '+pt(G[0].s)+', against '+pt(G[0].p)+' when it plays.');
+ var ci=L(e[1])&&L(e[2]);
+ D.say('w',V.c==0||V.c==1?'The power is always '+(V.c?'out':'on')+', so only one group of days exists, and knowing the group adds nothing.':ci?(L(a)?'The same is true once you know the state of the power.':'Once you know the state of the power, the radio adds nothing. The lamp and the radio are conditionally independent given the power.'):'With the power on, the radio still says something about the lamp, so they are not conditionally independent given the power. '+(L(e[1])?'With the power out alone, you would have missed it.':''));
+ out={V:Object.assign({},V),T:T,G:G,e:e,ci:ci}}
+window.T={state:function(){return out}};D.$('cv').style.cursor='default';D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

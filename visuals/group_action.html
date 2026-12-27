@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where can a rotation carry it?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where can a rotation carry it?</h1>
+<p>Rotations carry a cube onto itself. Press a part of the cube to choose it, and it turns into an orange square. Blue rounds are the other places it can reach. It cannot reach the gray rings. Small marks are at the back. Below the cube, each block is one rotation, stacked above the place to which it carries the chosen part.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cube with numbered parts, the chosen one marked, and the places it can reach"></canvas><canvas id="st" aria-label="One column for each place, with one block for every rotation that carries the chosen part there"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep all 24 rotations and change what they move. Which number stays the same? Then use only the 4 turns about the upright axis, and find a face with one reachable place and a face with four. Why does the product not change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[],V=[],SETS,GR,k=0,g=0,x=0,out,i,names=['face','corner','edge','diagonal'],big=['Faces','Corners','Edges','Diagonals'];
+[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]].forEach(function(p){for(var m=0;m<8;m++){var M=[[0,0,0],[0,0,0],[0,0,0]];for(var i=0;i<3;i++)M[i][p[i]]=m>>i&1?-1:1;var d=M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])-M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])+M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]);if(d===1)R.push(M)}});
+function ap(M,v){return M.map(function(r){return r[0]*v[0]+r[1]*v[1]+r[2]*v[2]+0})}
+for(i=0;i<27;i++)V.push([i%3-1,(i/3|0)%3-1,(i/9|0)-1]);V.reverse();
+function kind(n){return V.filter(function(v){return Math.abs(v[0])+Math.abs(v[1])+Math.abs(v[2])===n})}
+SETS=[kind(1).sort(function(a,b){return b[1]-a[1]}),kind(3),kind(2),kind(3).filter(function(v){return v[1]>0})];
+GR=[R,R.filter(function(M){return M[1][1]===1}),R.filter(function(M){return ap(M,[1,1,1]).join()==='1,1,1'})];
+var gn=['The 24 rotations','The 4 turns about the upright axis','The 3 turns about diagonal 1'];
+function find(v){var S=SETS[k],w=k===3&&v[1]<0?v.map(function(t){return -t}):v;for(var i=0;i<S.length;i++)if(S[i][0]===w[0]&&S[i][1]===w[1]&&S[i][2]===w[2])return i}
+var P=D.plot('cv',{x:[-1.85,1.85],y:[-1.75,1.75],ratio:.72,equal:true,pad:[4,4,4,4]}),Q=D.plot('st',{x:[0,12],y:[-1.3,6.6],ratio:.42,pad:[6,6,4,4]});P.c.style.cursor='pointer';Q.c.style.cursor='default';
+function pr(v){var y=k===3?.2:.72,t=k===3?1:.46,c=Math.cos(y),s=Math.sin(y),X=v[0]*c-v[2]*s,Z=v[0]*s+v[2]*c;return[X,v[1]*Math.cos(t)-Z*Math.sin(t),v[1]*Math.sin(t)+Z*Math.cos(t)]}
+var KB=D.buttons('ui',big,function(i){k=i;x=0;fix();draw()},{pick:0,label:'What the rotations move'});
+var GB=D.buttons('ui',['All 24 rotations','4 upright turns','3 diagonal turns'],function(i){g=i;draw()},{pick:0,label:'The group'});
+var S=D.slider('ui',{id:'x',label:'Chosen one',min:1,max:12,step:1,value:1,on:function(v){x=Math.min(v,SETS[k].length)-1;draw()}});
+function fix(){S.el.max=SETS[k].length;S.set(x+1)}
+function mark(p,i,n){var c=i===x?D.orange:n?D.blue:'#fff',b=k<3&&p[2]<-.2;P.dot(p[0],p[1],c,b?9:13,i===x?'s':'o',i===x||n?undefined:D.gray);P.text(String(i+1),p[0],p[1],i===x||n?'#fff':D.ink2,'center',b?11:14,0,0,true)}
+function draw(){var X=SETS[k],G=GR[g],cnt=X.map(function(){return 0});G.forEach(function(M){cnt[find(ap(M,X[x]))]++});var orb=cnt.filter(function(c){return c>0}).length,st=cnt[x];
+ var low=Math.min.apply(null,kind(3).map(function(v){return pr(v)[2]}))+.01;P.begin();kind(3).forEach(function(a){kind(3).forEach(function(b){if(a.join()<b.join()&&Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])===2){var h=pr(a)[2]<low||pr(b)[2]<low,p=pr(a),q=pr(b);P.line(p,q,h?D.line:D.ink2,h?1.5:2,h?[5,5]:[])}})});
+ if(g===1)P.line(pr([0,-1.45,0]),pr([0,1.75,0]),D.green,2.5,[9,4]);if(g===2)P.line(pr([-1.25,-1.25,-1.25]),pr([1.3,1.3,1.3]),D.green,2.5,[9,4]);
+ if(k===3)X.forEach(function(v,i){P.line(pr(v),pr(v.map(function(t){return -t})),i===x?D.orange:cnt[i]?D.blue:D.gray,i===x?4:2)});
+ X.forEach(function(v,i){mark(pr(v),i,cnt[i])});
+ Q.begin();var w=12/X.length;X.forEach(function(v,i){var m=(i+.5)*w;Q.text(String(i+1),m,-.6,i===x?D.orange:D.ink2,'center',14,0,0,true);Q.line([m-.4,0],[m+.4,0],D.line,2);for(var j=0;j<cnt[i];j++)Q.rect(m-.36,j+.12,m+.36,j+.95,i===x?D.orange:D.blue)});
+ out={k:k,g:g,x:x,cnt:cnt,orb:orb,st:st,n:G.length};
+ var nm=names[k]+' '+(x+1);
+ D.say('s',gn[g]+' can carry '+nm+' to '+orb+(orb===1?' place':' places')+', counting its own. That is its orbit.');
+ D.say('w',(st===1?'One rotation leaves ':st===G.length?'All '+st+' rotations leave ':st+' rotations leave ')+nm+' in place'+(k===3?', where exchanging its two ends is allowed':'')+'. '+(st===1?'It is':'They are')+' the stabilizer, the orange column.');
+ D.say('q',(orb===1?'There is one column with ':'Each of the '+orb+' columns that are not empty has ')+st+(st===1?' block':' blocks')+', so the group has '+orb+' × '+st+' = '+G.length+' rotations.')}
+P.drag({press:function(a,b){var d=9,j=-1;SETS[k].forEach(function(v,i){var p=pr(v),e=Math.hypot(p[0]-a,p[1]-b);if(e<d){d=e;j=i}});if(d<.35){x=j;S.set(x+1);draw()}}});P.c.addEventListener('pointerup',function(){P.c.style.cursor='pointer'});
+window.T={state:function(){return out}};fix();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

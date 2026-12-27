@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One recipe fails, another works</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One recipe fails, another works</h1>
+<p>The map f turns every point x of the circle by an angle. A homotopy H carries f(x) back to x as the time s goes from 0 to 1, without leaving the circle. Drag x or f(x), move s, and compare two recipes. The small green dots are images of five neighbors of x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A circle with a point x, its image under a turn, and the position of the image during a deformation"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="v"></p><p id="t"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the angle to 180 with the segment recipe and move s slowly past 0.5. What do the green marks do? Then change the recipe. What does the failure of one recipe say about the maps?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=0,al=90,s=.3,th=20,R=Math.PI/180,out,P=D.plot('cv',{x:[-1.42,1.42],y:[-1.36,1.36],ratio:.95,equal:true});
+D.buttons('ui',['Segment, then push out','Turn around the circle'],function(k){K=k;draw()},{pick:0,label:'Recipe'});
+D.slider('ui',{id:'s',label:'Time s',min:0,max:1,step:.01,value:s,on:function(v){s=v;draw()}});
+var A=D.slider('ui',{id:'al',label:'Angle of f',min:0,max:180,step:1,value:al,show:function(v){return v+'\u00b0'},on:function(v){al=v;draw()}});
+var T=D.slider('ui',{id:'th',label:'Point x at',min:0,max:360,step:1,value:th,show:function(v){return v+'\u00b0'},on:function(v){th=v;draw()}});
+// where the image of the point at angle 0 stands at time s: q before pushing out, h on the circle (null if there is none)
+function pos(){var a=al*R;if(K)return{q:[Math.cos(a*(1-s)),Math.sin(a*(1-s))],h:[Math.cos(a*(1-s)),Math.sin(a*(1-s))]};
+ var q=[(1-s)*(al==180?-1:Math.cos(a))+s,(1-s)*(al==180?0:Math.sin(a))],l=Math.hypot(q[0],q[1]);return{q:q,h:l<1e-9?null:[q[0]/l,q[1]/l]}}
+function rot(p,b){return[p[0]*Math.cos(b)-p[1]*Math.sin(b),p[0]*Math.sin(b)+p[1]*Math.cos(b)]}
+function draw(){var o=pos(),b=th*R,i,pts=[],x=rot([1,0],b),f=rot([1,0],b+al*R),q=rot(o.q,b),h=o.h&&rot(o.h,b),g=P.g;P.begin();
+ for(i=0;i<=120;i++)pts.push([Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60)]);P.path(pts,D.ink,2.5);
+ if(K){pts=[];for(i=0;i<=60;i++)pts.push(rot([1,0],b+al*R*i/60));P.path(pts,'#c9a7dd',7)}else{P.line(f,x,'#c9a7dd',4);if(h)P.line(q,h,D.green,2,[4,4]);P.dot(q[0],q[1],D.purple,5)}
+ if(o.h)for(i=1;i<6;i++){var e=rot(o.h,b+i*Math.PI/12);P.dot(e[0],e[1],'#fff',4,'o',D.green)}
+ P.dot(0,0,D.ink,5,'x');P.text('origin',0,0,D.ink2,'center',12,0,Math.sin(b+al*R/2)>=0?18:-18);
+ P.dot(f[0],f[1],D.orange,10,'s',D.ink);P.dot(x[0],x[1],D.blue,10,'o',D.ink);if(h)P.dot(h[0],h[1],D.green,9,'t',D.ink);
+ function lab(n,v,c,r){P.text(n,v[0]*r,v[1]*r,c,'center',14,0,0,true)}
+ lab(al==0?'x = f(x)':'x',x,D.blue,1.21);if(al>0)lab('f(x)',f,D.orange,1.21);if(h&&Math.hypot(h[0]-x[0],h[1]-x[1])>.3&&Math.hypot(h[0]-f[0],h[1]-f[1])>.3)lab('H(x,s)',h,D.green,1.24);
+ var len=Math.hypot(o.q[0],o.q[1]);out={K:K,al:al,s:s,th:th,h:h,len:len,hand:[[P.X(x[0]),P.Y(x[1])],[P.X(f[0]),P.Y(f[1])]]};
+ D.say('v',K?'H(x,s) is x turned by '+D.fmt(al*(1-s),1)+'\u00b0.':'The point on the segment is '+D.fmt(len,3)+' from the origin.');
+ D.say('t',K?'Every point stays on the circle at every time, for this angle and for every other.':al==180?(o.h?'Every segment runs through the origin. '+(s<.5?'Before s = 0.5 no image has moved from f(x).':'After s = 0.5 every image is already at x.')+' The images jump at s = 0.5.':'All the segment points are at the origin now, and there is no direction in which to push them out. H is not defined.'):al==0?'Here f is the identity, and nothing moves.':'No segment meets the origin, so every point can be pushed out to the circle at every time. The least distance is '+D.fmt(Math.cos(al*R/2),3)+', at s = 0.5.');
+ D.say('w',!K&&al==180?'This recipe gives no homotopy. The other recipe does, so f is still homotopic to the identity.':'This recipe is a homotopy from f to the identity.')}
+function ang(x,y){return(Math.round(Math.atan2(y,x)/R)+360)%360}
+P.drag({points:function(){return[[Math.cos(th*R),Math.sin(th*R)],[Math.cos((th+al)*R),Math.sin((th+al)*R)]]},move:function(i,x,y){if(Math.hypot(x,y)<.1)return;var a=ang(x,y);if(i){a=(a-th+720)%360;al=a>270?0:Math.min(180,a);A.set(al)}else{th=a;T.set(th)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

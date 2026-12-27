@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A ruler for the forecast</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A ruler for the forecast</h1>
+<p>The bars give the chance of each high temperature. The mean stays at 20 °C. The purple ruler is one standard deviation long on each side of the mean, and the green one is the plain average distance from the mean. Drag either outer bar sideways, or change the chance of each far day. The shaded band is measured in standard deviations.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four bars of chance over temperature, with a band of chosen width around the mean and two rulers below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Inside the band</th></tr><tr><th scope="row">This forecast</th><td id="t1" class="k"></td></tr><tr><th scope="row">A normal distribution</th><td id="t2"></td></tr><tr><th scope="row">Any distribution, at least</th><td id="t3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the band at 1 standard deviation. How high can the share inside go, and how low? Can you make the two rulers the same length? Then set the band to 2 and look for the forecast that leaves the most days outside.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.1,d=6,k=1,out;
+var P=D.plot('cv',{x:[4,36],y:[-.24,1],ratio:.86,pad:[42,12,12,36]});
+function phi(z){var n=2000,h=z/n,s=0,i;for(i=0;i<=n;i++)s+=(i==0||i==n?1:i%2?4:2)*Math.exp(-i*h*i*h/2);return 2*s*h/3/Math.sqrt(2*Math.PI)}
+D.slider('ui',{id:'p',label:'Far chance',min:0,max:.5,step:.01,value:p,on:function(v){p=v;draw()}});
+var S=D.slider('ui',{id:'d',label:'Far by, °C',min:3,max:14,step:.5,value:d,on:function(v){d=v;draw()}});
+D.slider('ui',{id:'k',label:'Band, SDs',min:.5,max:3,step:.1,value:k,on:function(v){k=v;draw()}});
+function draw(){var X=[[20-d,p],[18,.5-p],[22,.5-p],[20+d,p]],V=0,a=0,q=0,s;X.forEach(function(x){V+=x[1]*Math.pow(x[0]-20,2);a+=x[1]*Math.abs(x[0]-20)});s=Math.sqrt(V);X.forEach(function(x){if(Math.abs(x[0]-20)<=k*s+1e-9)q+=x[1]});
+ var c=k>1?1-1/k/k:0,N=phi(k);
+ P.begin();P.clip();P.rect(20-k*s,0,20+k*s,1,'rgba(120,60,160,.10)');P.g.restore();P.axes([8,14,20,26,32],[],'high temperature, °C');[0,.2,.4,.6,.8,1].forEach(function(v){P.line([4,v],[36,v],D.grid,1);P.text(D.pct(v),4,v,D.ink2,'right',12,-5,0)});
+ P.line([4,0],[36,0],D.line,1.5);P.line([20,-.24],[20,1],D.ink,1.5,[4,4]);
+ [20-k*s,20+k*s].forEach(function(x){if(x>=4&&x<=36)P.line([x,0],[x,1],D.purple,1.5)});
+ X.forEach(function(x){var i=Math.abs(x[0]-20)<=k*s+1e-9;if(x[1]>1e-9)P.rect(x[0]-.6,0,x[0]+.6,x[1],i?D.blue:'#fff',i?D.blue:D.orange,2)});
+ [[s,-.08,D.purple],[a,-.17,D.green]].forEach(function(r){P.line([20-r[0],r[1]],[20+r[0],r[1]],r[2],5);[-1,1].forEach(function(z){P.line([20+z*r[0],r[1]-.025],[20+z*r[0],r[1]+.025],r[2],2.5)})});
+ out={p:p,d:d,k:k,s:s,a:a,q:q,c:c,N:N};
+ D.$('t1').textContent=D.pct(q);D.$('t2').textContent=D.pct(N,1);D.$('t3').textContent=D.pct(c,1);
+ D.say('s','The standard deviation is '+D.fmt(s)+' °C, and the average distance from the mean is '+D.fmt(a)+' °C. '+(s-a<1e-9?'They are equal because every possible day is equally far from the mean.':'The standard deviation is longer because squaring gives the far days extra weight.'));
+ D.say('w','The band reaches '+D.fmt(k*s)+' °C on each side. '+(q>1-1e-9?'Every possible day is inside it.':q<1e-9?'No possible day is inside it.':'The filled bars are inside it, and the open bars are outside.'))}
+P.drag({points:function(){return[[20-d,p/2],[20+d,p/2]]},move:function(i,x){d=Math.max(3,Math.min(14,Math.round(2*Math.abs(x-20))/2));S.set(d);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One bell, many rulers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One bell, many rulers</h1>
+<p>Heights in a population are modelled as normal (invented values). The shaded area is the share taller than x. The upper ruler counts centimeters. The lower ruler counts z, the number of standard deviations from the mean. Drag the orange point to move x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A bell curve over a ruler in centimeters and a ruler in standard deviations, shaded to the right of a movable value"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Standard score z</th><td id="tz"></td></tr><tr><th scope="row">Share above x</th><td id="ta"></td></tr><tr><th scope="row">Share below x</th><td id="tb"></td></tr><tr><th scope="row">Curve height at x, per cm</th><td id="th"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press "Keep z fixed" and change the mean and the standard deviation. Which rows of the table move, and which do not? Then keep x fixed and make the shaded share as large as you can.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mu=170,sd=8,x=182,keep=0,kz=1.5,out;
+var P=D.plot('cv',{x:[120,220],y:[0,.07],ratio:.84,pad:[40,12,22,84]});
+var A=D.slider('ui',{id:'x',label:'Value x',min:124,max:216,step:.5,value:x,on:function(v){mv(v)}});
+D.slider('ui',{id:'mu',label:'Mean',min:160,max:180,step:1,value:mu,on:function(v){mu=v;hold()}});
+D.slider('ui',{id:'sd',label:'Std dev',min:6,max:12,step:.5,value:sd,on:function(v){sd=v;hold()}});
+D.buttons('ui',['Keep x fixed','Keep z fixed'],function(k){keep=k;if(k){kz=cl((x-mu)/sd);hold()}else draw()},{pick:0,label:'What stays fixed when the bell changes'});
+function cl(z){return Math.max(-3,Math.min(3,z))}
+function hold(){if(keep){x=mu+kz*sd;A.set(x)}draw()}
+function mv(v){x=Math.max(124,Math.min(216,Math.round(2*v)/2));if(keep){kz=cl((x-mu)/sd);x=mu+kz*sd}A.set(x);draw()}
+function f(t){var z=(t-mu)/sd;return Math.exp(-z*z/2)/(sd*Math.sqrt(2*Math.PI))}
+// area by Simpson's rule on the standard curve, from the mean to z
+function Phi(z){var n=400,h=z/n,s=0,i;for(i=0;i<=n;i++)s+=(i==0||i==n?1:i%2?4:2)*Math.exp(-Math.pow(i*h,2)/2);return .5+s*h/3/Math.sqrt(2*Math.PI)}
+function pc(v){return v<.0005?'under 0.1%':v>.9995?'over 99.9%':D.pct(v,1)}
+function draw(){var z=(x-mu)/sd,b=Phi(z),a=Phi(-z),i,pts=[[x,0]],g=P.g;out={mu:mu,sd:sd,x:x,z:z,above:a,below:b,h:f(x)};
+ P.begin().axes([120,140,160,180,200,220],[0,.02,.04,.06]);P.text('height of the curve, per cm',120,.07,D.ink2,'left',12,2,-11);
+ for(i=0;i<=200;i++)pts.push([x+(220-x)*i/200,f(x+(220-x)*i/200)]);pts.push([220,0]);P.path(pts,null,0,'rgba(194,87,26,.35)');
+ P.fn(f,D.blue,3);P.line([x,0],[x,f(x)+.005],D.orange,2.5);
+ P.dot(x,f(x)+.005,D.orange,7);P.text('cm',120,0,D.ink2,'right',12,-14,10);
+ var y=48;g.strokeStyle=D.ink;g.lineWidth=1.5;g.beginPath();g.moveTo(P.X(mu-3*sd),P.Y(0)+y);g.lineTo(P.X(mu+3*sd),P.Y(0)+y);for(i=-3;i<=3;i++){g.moveTo(P.X(mu+i*sd),P.Y(0)+y-5);g.lineTo(P.X(mu+i*sd),P.Y(0)+y+5)}g.stroke();
+ for(i=-3;i<=3;i++)P.text(i<0?'\u2212'+(-i):String(i),mu+i*sd,0,D.ink,'center',12,0,y+17);P.text('z',120,0,D.ink,'right',13,-14,y,true);
+ if(Math.abs(z)<=3.0001){g.fillStyle=D.orange;g.beginPath();var X=P.X(x),Y=P.Y(0)+y-6;g.moveTo(X,Y);g.lineTo(X-6,Y-10);g.lineTo(X+6,Y-10);g.closePath();g.fill()}
+ D.$('tz').textContent=D.fmt(z,2);D.$('ta').textContent=pc(a);D.$('tb').textContent=pc(b);D.$('th').textContent=D.fmt(f(x),4);
+ var az=D.fmt(Math.abs(z),2);
+ D.say('s',(Math.abs(z)<.005?D.fmt(x,1)+' cm is the mean, so half of the population is taller.':D.fmt(x,1)+' cm lies '+az+' standard deviation'+(az=='1'?'':'s')+(z>0?' above':' below')+' the mean. The share taller than that is '+pc(a)+'.'));
+ D.say('w',keep?'With z kept at '+D.fmt(z,2)+', the shares are the same for every mean and every standard deviation.':'The height of the curve is a density. The share is the area.')}
+P.drag({points:function(){return[[x,f(x)+.005]]},move:function(i,v){mv(v)},press:function(v){mv(v)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

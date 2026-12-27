@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which group did this value come from?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which group did this value come from?</h1>
+<p>A hidden choice picks group 1 or group 2, and that group's bell curve produces x. The thick black curve is the density you would see. It is the sum of group 1 (thin solid) and group 2 (dashed), each multiplied by its share. Group 1 has mean 0 and standard deviation 1. Drag the triangle to choose x. The lower chart is the responsibility of group 2, and small squares mark where it equals one half.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The mixture density with its two weighted groups and a movable value x"></canvas><canvas id="cu" style="margin-top:8px" aria-label="The responsibility of group 2 for every x, with a line at one half"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Group 1</th><th scope="col">Group 2</th></tr><tr><th scope="row">Share times density at x</th><td id="f1"></td><td id="f2"></td></tr><tr><th scope="row">Responsibility</th><td id="r1"></td><td id="r2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the shares equal and watch where the responsibility crosses one half. Then set both means to 0 and the spread of group 2 to 3. Where is group 2 the likelier source, and why could a rule based on the nearest mean never find this?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=.2,m=4,s=1,x=2,out;
+var P=D.plot('cv',{x:[-6,10],y:[0,.4],ratio:.5,pad:[42,12,12,24]}),Q=D.plot('cu',{x:[-6,10],y:[0,1.08],ratio:.42,pad:[42,12,8,38]});
+D.slider('ui',{id:'q',label:'Share of 2',min:.05,max:.95,step:.05,value:q,on:function(v){q=v;draw()}});
+D.slider('ui',{id:'m',label:'Mean of 2',min:0,max:6,step:.5,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'sd',label:'Spread of 2',min:.5,max:3,step:.5,value:s,on:function(v){s=v;draw()}});
+var S=D.slider('ui',{id:'x',label:'Value x',min:-6,max:10,step:.1,value:x,on:function(v){x=v;draw()}});
+function g1(x){return(1-q)*Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)}
+function g2(x){return q*Math.exp(-(x-m)*(x-m)/2/s/s)/s/Math.sqrt(2*Math.PI)}
+// logarithm of (group 2 over group 1), a quadratic in x
+function L(x){return Math.log(q/(1-q)/s)-(x-m)*(x-m)/2/s/s+x*x/2}
+function R(x){return 1/(1+Math.exp(-L(x)))}
+function cross(){var a=.5-.5/s/s,b=m/s/s,c=Math.log(q/(1-q)/s)-m*m/2/s/s,d;if(Math.abs(a)<1e-12)return b?[-c/b]:[];d=b*b-4*a*c;if(d<=0)return[];d=Math.sqrt(d);return[(-b-d)/2/a,(-b+d)/2/a].sort(function(u,v){return u-v})}
+function pc(v){return v<.001?'under 0.1%':v>.999?'over 99.9%':D.pct(v,1)}
+function nm(v){return v<.0001?'under 0.0001':D.fmt(v,4)}
+function draw(){var top=0,i,st,ys=[],c=cross(),r=R(x),d1=Math.abs(x),d2=Math.abs(x-m);for(i=0;i<=320;i++)top=Math.max(top,g1(i/20-6)+g2(i/20-6));top*=1.1;st=[.05,.1,.2].filter(function(v){return top/v<=5})[0]||.5;for(i=0;i*st<=top;i++)ys.push(i*st);
+ out={q:q,m:m,s:s,x:x,r:r,g1:g1(x),g2:g2(x),cross:c};
+ P.o.y=[-.12*top,top];P.begin().axes([-4,0,4,8],ys);P.line([-6,0],[10,0],D.line,1);P.line([x,0],[x,top],D.line,1.5);P.fn(function(x){return g1(x)+g2(x)},D.ink,4);P.fn(g1,D.blue,2);P.fn(g2,D.orange,2.5,[7,4]);P.dot(x,-.065*top,D.ink,8,'t');
+ Q.begin().axes([-4,0,4,8],[0,.5,1],'value x','',null,function(v){return D.pct(v)});Q.line([-6,.5],[10,.5],D.gray,1.2,[3,3]);Q.line([x,0],[x,1.08],D.line,1.5);Q.fn(R,D.orange,3);c.forEach(function(v){if(v>=-6&&v<=10)Q.dot(v,.5,D.purple,5,'s')});Q.dot(x,r,D.ink,6);
+ D.say('f1',nm(g1(x)));D.say('f2',nm(g2(x)));D.say('r1',pc(1-r));D.say('r2',pc(r));
+ var near=Math.abs(d1-d2)<1e-9?0:d1<d2?1:2,lik=Math.abs(r-.5)<.005?0:r>.5?2:1;
+ D.say('s',(near?'The nearer mean is that of group '+near+', ':m==0?'The two means are the same, ':'This value is equally near to both means, ')+(lik?(near?(near==lik?'and':'but'):'but')+' group '+lik+' is the likelier source, with responsibility '+pc(lik==2?r:1-r)+'.':(near?'but':'and')+' the two groups are about equally likely to have produced it.'));
+ D.say('w',c.length==2?(s>1?'Group 2 is the likelier source below '+D.fmt(c[0])+' and above '+D.fmt(c[1])+'.':'Group 2 is the likelier source only between '+D.fmt(c[0])+' and '+D.fmt(c[1])+'.'):c.length?'Group 2 is the likelier source above '+D.fmt(c[0])+'.':m==0&&s==1?'The groups have the same curve, so x says nothing and the responsibilities are the shares.':'Group '+(L(0)>0?2:1)+' is the likelier source at every x.')}
+function go(v){x=Math.max(-6,Math.min(10,Math.round(10*v)/10));S.set(x);draw()}
+P.drag({points:function(){return[[x,-.065*P.o.y[1]]]},move:function(i,v){go(v)},press:go});Q.drag({press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

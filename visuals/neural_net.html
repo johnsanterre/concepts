@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The hidden layer moves the points</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The hidden layer moves the points</h1>
+<p>A staircase light is on (orange square) when exactly one of two switches is up. The first picture shows the switches. The second shows the same four cases as the two hidden units see them, h₁ = φ(x₁ + x₂) and h₂ = φ(x₁ + x₂ − c). Here φ(z) is z above zero and mz below zero. The last layer is a straight-line rule on h₁ and h₂, fitted to the four cases by least squares. Shading marks the side where the rule says "on".</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The four switch positions in the input plane, with the region where the network says on"></canvas><canvas id="ch" aria-label="The same cases in the plane of the two hidden units, with the final straight line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Switches</th><th scope="col">h₁</th><th scope="col">h₂</th><th scope="col">Output</th><th scope="col">Light</th></tr><tr><th scope="row">0, 0</th><td id="a0"></td><td id="b0"></td><td id="y0"></td><td>0</td></tr><tr><th scope="row">0, 1 or 1, 0</th><td id="a1"></td><td id="b1"></td><td id="y1"></td><td>1</td></tr><tr><th scope="row">1, 1</th><td id="a2"></td><td id="b2"></td><td id="y2"></td><td>0</td></tr></table><p id="r" style="margin-top:8px"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise m toward 1, which takes the bend out of φ. Watch the points in the second picture and the weights of the last layer. Then set m back to 0 and move the corner c. At which two corners does the network fail, although φ is still bent?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=0,c=1,out,P=D.plot('cv',{x:[-.5,1.5],y:[-.5,1.5],ratio:.62,equal:true,pad:[34,12,24,34]}),Q=D.plot('ch',{x:[-.5,2.5],y:[-2.4,2.4],ratio:.62,pad:[34,12,24,34]});
+D.slider('ui',{id:'m',label:'Slope m',min:0,max:1,step:.05,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'c',label:'Corner c',min:0,max:2,step:.1,value:c,on:function(v){c=v;draw()}});
+function phi(z){return z>0?z:m*z}
+function hid(s){return[phi(s),phi(Math.round((s-c)*1e9)/1e9)]}
+// The three places are at h1 = 0, 1, 2. The last layer u h1 + v h2 + t is exact unless they lie on one line.
+function fit(H){var d=H[0][1]-2*H[1][1]+H[2][1];if(Math.abs(d)<1e-9)return{u:0,v:0,t:.5,ok:false};var v=-2/d,t=-v*H[0][1];return{u:1-t-v*H[1][1],v:v,t:t,ok:true}}
+// part of a polygon where g is above zero
+function half(p,g){var n=[];p.forEach(function(q,j){var t=p[(j+1)%p.length],a=g(q),b=g(t);if(a>=0)n.push(q);if(a*b<0){var f=a/(a-b);n.push([q[0]+f*(t[0]-q[0]),q[1]+f*(t[1]-q[1])])}});return n}
+function num(v){return(v<0?'−':'')+D.fmt(Math.abs(v))}
+function draw(){var H=[0,1,2].map(hid),F=fit(H),Y=H.map(function(h){return F.u*h[0]+F.v*h[1]+F.t}),i,j,N=120,fill='rgba(194,87,26,.16)';
+ P.begin().axes([0,1],[0,1]);P.text('switch x₁',1.5,-.5,D.ink2,'right',12,0,24).text('switch x₂',-.5,1.5,D.ink2,'left',12,0,-12);
+ if(F.ok){P.clip();// the output depends on the sum of the switches only, so the region is a set of strips
+  for(i=0;i<N*2;i++){var a=-1+4*i/(N*2),b=a+4/(N*2),h=hid((a+b)/2);if(F.u*h[0]+F.v*h[1]+F.t>.5)P.path([[a+3,-3],[b+3,-3],[b-3,3],[a-3,3]],null,0,'rgb(246,228,218)')}
+  P.g.restore()}
+ [[0,0,0],[0,1,1],[1,0,1],[1,1,0]].forEach(function(q){P.dot(q[0],q[1],q[2]?D.orange:D.blue,9,q[2]?'s':'o')});
+ Q.begin();if(F.ok){Q.clip();var g=function(q){return F.u*q[0]+F.v*q[1]+F.t-.5};Q.path(half([[-.5,-2.4],[2.5,-2.4],[2.5,2.4],[-.5,2.4]],g),null,0,fill);Q.g.restore()}
+ Q.axes([0,1,2],[-2,-1,0,1,2]);Q.text('hidden h₁',2.5,-2.4,D.ink2,'right',12,0,24).text('hidden h₂',-.5,2.4,D.ink2,'left',12,0,-12);
+ if(F.ok){Q.clip();var k=function(x){return(.5-F.t-F.u*x)/F.v};Q.line([-.5,k(-.5)],[2.5,k(2.5)],D.ink,2);Q.g.restore()}else Q.line([-.25,H[0][1]-.25*(H[1][1]-H[0][1])],[2.25,H[2][1]+.25*(H[2][1]-H[1][1])],D.gray,1.5,[5,4]);
+ H.forEach(function(h,s){Q.dot(h[0],h[1],s==1?D.orange:D.blue,9,s==1?'s':'o')});
+ out={m:m,c:c,H:H,F:F,Y:Y};
+ for(i=0;i<3;i++){D.$('a'+i).textContent=D.fmt(H[i][0]);D.$('b'+i).textContent=D.fmt(H[i][1]);D.$('y'+i).textContent=D.fmt(Y[i])}
+ D.say('r',F.ok?'Last layer: '+(Math.abs(F.u-1)<1e-9?'':num(F.u)+' ')+'h₁ '+(F.v<0?'− ':'+ ')+D.fmt(Math.abs(F.v))+' h₂'+(Math.abs(F.t)<1e-9?'':(F.t<0?' − ':' + ')+D.fmt(Math.abs(F.t)))+'.':'Last layer: the constant 0.5.');
+ var big=Math.abs(F.v)>=10;
+ D.say('s',F.ok?'All four cases are right. The hidden units put the three places off a single line, so one straight cut separates the square from the circles.'+(big?' The places are almost in line, so the last layer needs large weights.':''):(m===1?'Without a bend':'With the corner at '+D.fmt(c))+', the three places lie on one line with the square between the circles. No straight cut works, and the best last layer says 0.5 for every case.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

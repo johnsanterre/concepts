@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Higher and lower, however close</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Higher and lower, however close</h1>
+<p>The upper picture is a map around a level point P, seen from above. Blue ground is higher than P and orange ground is lower. Turn the line through P by its square handle. The lower picture shows the ground along that line, and its height scale adjusts to the line. Positions are measured from P.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Map around the level point with higher ground in blue, lower ground in orange and a line that can be turned"></canvas><canvas id="c2" aria-label="Height above or below the level point along the chosen line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>On the first surface, find the lines on which P is the lowest point, the highest point, and neither. Then choose the third surface and turn the line all the way round. How can P look like a minimum on every line and still be a saddle?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['xy + 2x − y','x² + y³','(y − x²)(y − 3x²)','x² + y²'],k=0,th=45,W=1,out,q=Math.PI/180;
+// heights relative to P, in coordinates measured from P
+var F=[function(x,y){return x*y},function(x,y){return x*x+y*y*y},function(x,y){return(y-x*x)*(y-3*x*x)},function(x,y){return x*x+y*y}],AT=['(1, −2)','(0, 0)','(0, 0)','(0, 0)'];
+var P=D.plot('cv',{x:[-1,1],y:[-1,1],ratio:.8,equal:true,pad:[34,10,10,42]}),Q=D.plot('c2',{x:[-1,1],y:[-1.15,1.15],ratio:.4,pad:[34,14,24,38]});
+D.buttons('ui',N,function(j){k=j;draw()},{pick:0,label:'Surface'});
+var T=D.slider('ui',{id:'th',label:'Direction',min:0,max:180,step:1,value:th,show:function(v){return D.fmt(v,0)+'°'},on:function(v){th=v;draw()}});
+D.slider('ui',{id:'z',label:'Map radius',min:.2,max:1,step:.1,value:W,on:function(v){W=v;draw()}});
+function kind(c,s){if(k==0)return c*s>0?'min':c*s<0?'max':'flat';if(k==1)return c?'min':'neither';return'min'}
+function draw(){var c=Math.cos(th*q),s=Math.sin(th*q),i,j,n=80,g=P.g,f=F[k];if(Math.abs(c)<1e-12)c=0;if(Math.abs(s)<1e-12)s=0;
+ P.o.x=P.o.y=[-W,W];Q.o.x=[-W,W];var K=kind(c,s);
+ P.begin();var x0=P.X(-W),y0=P.Y(W),w=P.X(W)-x0,m=Math.round(w),v;
+ for(i=0;i<m;i+=2)for(j=0;j<m;j+=2){v=f(-W+2*W*(i+1)/m,W-2*W*(j+1)/m);g.fillStyle=v>0?'#d3e3f7':v<0?'#f6d9c8':'#fff';g.fillRect(Math.round(x0)+i,Math.round(y0)+j,2,2)}
+ var tk=[-W,-W/2,0,W/2,W];tk.forEach(function(t){P.text(D.fmt(t),t,-W,D.ink2,'center',12,0,14);P.text(D.fmt(t),-W,t,D.ink2,'right',12,-6,0)});P.text('x from P',W,-W,D.ink2,'right',12,0,30);P.text('y from P',-W,W,D.ink2,'left',12,8,12);
+ if(k==2){var a=[],e=Math.min(W,Math.sqrt(W/2));for(i=-40;i<=40;i++)a.push([e*i/40,2*e*e*i*i/1600]);P.path(a,D.purple,2.5,null,[3,4])}
+ P.line([-.88*W*c,-.88*W*s],[.88*W*c,.88*W*s],D.ink,2);P.dot(.88*W*c,.88*W*s,D.ink,8,'s');P.dot(0,0,D.ink,6);P.text('P',0,0,D.ink,'left',15,c*s>0?9:9,c*s>0?15:-15,true);
+ var top=0;for(i=-100;i<=100;i++)top=Math.max(top,Math.abs(f(i/100*W*c,i/100*W*s)));if(top<1e-15)top=1;
+ Q.begin().axes(tk,[],'distance along the line');Q.line([-W,0],[W,0],D.gray,1.5,[5,4]);Q.text('height',-W,1.15,D.ink2,'left',12,2,-12);Q.text('P',-W,0,D.ink2,'right',13,-7,0);
+ var pts=[],h;for(i=-200;i<=200;i++){h=f(i/200*W*c,i/200*W*s)/top;pts.push([i/200*W,h])}
+ var run=[pts[0]],col=null,cc;for(i=1;i<pts.length;i++){h=pts[i][1]+pts[i-1][1];cc=Math.abs(h)<1e-12?(K=='flat'?D.ink:col):h>0?D.blue:D.orange;if(col&&cc!=col){Q.path(run,col,3.5);run=[pts[i-1]]}col=cc;run.push(pts[i])}Q.path(run,col,3.5);Q.dot(0,0,D.ink,6);
+ out={k:k,th:th,W:W,kind:K,saddle:k!=3};
+ D.say('r','The surface is f(x, y) = '+N[k]+', and P is '+AT[k]+'.');
+ D.say('s',K=='min'?'On this line, P is the lowest point nearby.':K=='max'?'On this line, P is the highest point nearby.':K=='flat'?'Along this line the height does not change at all. This line is part of the contour through P.':'On this line the ground falls on one side of P and rises on the other.');
+ D.say('w',k==3?'There is no lower ground anywhere, so P is a minimum and not a saddle.':k==2?'On every straight line P is the lowest point nearby. But along the dotted curve y = 2x² the height is −x⁴, so lower ground comes as close to P as you like, and P is a saddle.':'Higher and lower ground both come as close to P as you like, so P is a saddle'+(k==0?'.':', although one eigenvalue of its Hessian is zero.'))}
+function turn(x,y){if(Math.hypot(x,y)<.05*W)return;th=Math.round((Math.atan2(y,x)/q+360)%180);T.set(th);draw()}
+P.drag({points:function(){var c=.88*W*Math.cos(th*q),s=.88*W*Math.sin(th*q);return[[c,s]]},move:function(i,x,y){turn(x,y)},press:turn});Q.c.style.cursor='default';Q.c.style.touchAction='auto';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

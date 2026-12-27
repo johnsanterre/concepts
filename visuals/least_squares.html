@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three equations that cannot all hold</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three equations that cannot all hold</h1>
+<p>A line y = c + dt should pass through three points. Each point asks for one equation in c and d, and each equation is a line in the large picture. The black dot is your choice of c and d. Drag it. Along each ring the sum of squared residuals is the same. The small picture shows the line you have chosen and its three residuals.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The plane of c and d with three equation lines, rings of equal sum of squares and a movable dot"></canvas></div>
+<div><canvas id="c2" aria-label="The three data points, the chosen line and the residuals"></canvas><div id="ui" style="margin-top:10px"></div></div></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Sum of squared residuals</th><td id="q"></td></tr><tr><th scope="row">Part that no choice can remove</th><td id="m"></td></tr><tr><th scope="row">Extra, from this choice</th><td id="x"></td></tr></table></div>
+<p class="try"><b>Try this</b>Put the dot where two of the equations hold exactly. Is that the best choice? Then find the smallest sum by hand, using only the two dot products. For which third measurement can the sum reach zero, and what do the three lines do then?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=1,d=1,b=[1,2,4],out,cols=[D.blue,D.green,D.orange],sh=['o','s','t'];
+var P=D.plot('cv',{x:[-1,3.5],y:[-1.5,3.5],ratio:.95,pad:[34,12,12,38]}),Q=D.plot('c2',{x:[-.3,2.3],y:[-1,7],ratio:.62,pad:[28,10,10,36]});
+D.buttons('ui',['Go to the smallest sum'],function(){var h=best();c=h[0];d=h[1];C.set(c);S.set(d);draw()});
+var C=D.slider('ui',{id:'c',label:'c',min:-1,max:3.5,step:.05,value:c,on:function(v){c=v;draw()}});
+var S=D.slider('ui',{id:'d',label:'d',min:-1.5,max:3.5,step:.05,value:d,on:function(v){d=v;draw()}});
+D.slider('ui',{id:'b3',label:'Third y',min:0,max:6,step:.25,value:4,on:function(v){b[2]=v;draw()}});
+function best(){var p=b[0]+b[1]+b[2],q=b[1]+2*b[2];return[(5*p-3*q)/6,(3*q-3*p)/6]}
+function draw(){var h=best(),r=b.map(function(y,i){return y-c-d*i}),ss=r[0]*r[0]+r[1]*r[1]+r[2]*r[2],m=0,i,k,u=c-h[0],v=d-h[1],ex=3*u*u+6*u*v+5*v*v;b.forEach(function(y,i){m+=Math.pow(y-h[0]-h[1]*i,2)});
+ P.begin().axes([-1,0,1,2,3],[-1,0,1,2,3],'c','d');P.clip();
+ // rings: 3u^2+6uv+5v^2 = e, with v free and u = -v + s
+ function ring(e){var a=[],t;for(i=0;i<=90;i++){t=i*Math.PI/45;var vv=Math.sqrt(e/2)*Math.sin(t);a.push([h[0]-vv+Math.sqrt(e/3)*Math.cos(t),h[1]+vv])}return a}
+ [.25,1,2.5,5,9].forEach(function(e){P.path(ring(e),D.line,1)});if(ex>1e-6)P.path(ring(ex),D.ink2,1.5,null,[5,4]);
+ P.line([b[0],-1.5],[b[0],3.5],cols[0],2.5);P.line([-1,b[1]+1],[3.5,b[1]-3.5],cols[1],2.5);P.line([-1,(b[2]+1)/2],[3.5,(b[2]-3.5)/2],cols[2],2.5);
+ P.dot(c,d,D.ink,8);P.g.restore();
+ Q.begin().axes([0,1,2],[0,2,4,6],'t','y');Q.clip();Q.line([-.3,c-.3*d],[2.3,c+2.3*d],D.ink,2.5);b.forEach(function(y,i){Q.line([i,y],[i,c+d*i],cols[i],3,[4,3])});b.forEach(function(y,i){Q.dot(i,y,cols[i],6,sh[i])});Q.g.restore();
+ var p=r[0]+r[1]+r[2],t=r[1]+2*r[2];out={c:c,d:d,r:r,ss:ss,min:m,extra:ex,dots:[p,t],best:h};
+ D.$('q').textContent=D.fmt(ss,3);D.$('m').textContent=D.fmt(m,3);D.$('x').textContent=D.fmt(ex,3);
+ var hold=r.map(function(e,i){return Math.abs(e)<1e-9?i:-1}).filter(function(i){return i>=0}),N=['first','second','third'];
+ D.say('s','The residuals are '+r.map(function(e){return D.fmt(e,3)}).join(', ')+'. '+(hold.length==3?'All three equations hold.':hold.length==2?'The '+N[hold[0]]+' and '+N[hold[1]]+' equations hold exactly, and the '+N[3-hold[0]-hold[1]]+' carries the whole error.':hold.length==1?'Only the '+N[hold[0]]+' equation holds exactly.':'None of the equations holds exactly.'));
+ var z=function(e){return Math.abs(e)<1e-9},say='Their dot product with the column (1, 1, 1) is '+D.fmt(p,3)+', and with the column (0, 1, 2) it is '+D.fmt(t,3)+'. ';
+ D.say('w',say+(z(p)&&z(t)?'Both are zero, so the residual is perpendicular to both columns and no other c and d give a smaller sum.':'The sum of squares can still fall: '+(!z(p)?(p>0?'raise':'lower')+' c a little':'')+(!z(p)&&!z(t)?', or ':'')+(!z(t)?(t>0?'raise':'lower')+' d a little':'')+'.'))}
+function mv(x,y){c=Math.round(x*20)/20;d=Math.round(y*20)/20;c=Math.max(-1,Math.min(3.5,c));d=Math.max(-1.5,Math.min(3.5,d));C.set(c);S.set(d);draw()}
+P.drag({points:function(){return[[c,d]]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two guarantees and the truth</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two guarantees and the truth</h1>
+<p>Each of n independent patients rates pain from 0 to 10. How likely is it that the average misses its mean by t points or more? Each step down the grid is a factor of 100. The solid line is Hoeffding's limit and the dashed curve is Chebyshev's, with the largest possible variance, 25. The small squares are the exact chance when every rating is either 0 or 10. Drag the triangle to choose n.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="On a logarithmic scale, Hoeffding's limit falls along a straight line as n grows, Chebyshev's limit flattens, and squares show the exact chance"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chance of a miss</th></tr><tr><th scope="row">Hoeffding, at most</th><td id="h"></td></tr><tr><th scope="row">Chebyshev, at most</th><td id="c"></td></tr><tr><th scope="row">Exact, ratings 0 or 10</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find an n where the simpler limit is the better one. Then lower the share of tens to 1%. Which marks move and which do not? What does that tell you about what Hoeffding's limit knows?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=300,t=1,q=50,out,LO=-11,LN=Math.LN10,LF=[0],i;for(i=1;i<=500;i++)LF.push(LF[i-1]+Math.log(i));
+var P=D.plot('cv',{x:[0,510],y:[LO,0],ratio:.8,pad:[42,10,12,38]});
+var S=D.slider('ui',{id:'n',label:'Patients n',min:10,max:500,step:10,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'t',label:'Miss t',min:.5,max:2,step:.1,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'q',label:'Share of tens',min:1,max:50,step:1,value:q,show:function(v){return v+'%'},on:function(v){q=v;draw()}});
+function sup(n){return String(n).split('').map(function(c){return c=='-'?'\u207b':'\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'[+c]}).join('')}
+function num(l){if(l>-3.0001){var v=Math.pow(10,l);return D.fmt(v,Math.min(5,2-Math.floor(l+1e-9)))}var e=Math.floor(l+1e-9),m=Math.pow(10,l-e);if(m>=9.95){m=1;e++}return m.toFixed(1)+' \u00d7 10'+sup(e)}
+function H(n){return Math.min(0,(Math.log(2)-2*n*t*t/100)/LN)}
+function C(n){return Math.min(0,Math.log(25/(n*t*t))/LN)}
+// exact binomial chance, summed over the counts of tens that miss by t or more
+function E(n){var p=q/100,s=0,k;for(k=0;k<=n;k++)if(Math.abs(10*k/n-10*p)>=t-1e-9)s+=Math.exp(LF[n]-LF[k]-LF[n-k]+k*Math.log(p)+(n-k)*Math.log(1-p));return Math.log(Math.min(1,s))/LN}
+function draw(){var h=H(n),c=C(n),e=E(n),a=[],b=[],i,v;out={n:n,t:t,q:q,h:h,c:c,e:e};
+ P.begin().axes([0,100,200,300,400,500],[0,-2,-4,-6,-8,-10],'patients n','',null,function(v){return v?'10'+sup(v):'1'});P.clip();P.line([n,LO],[n,0],D.line,1.5);
+ for(i=1;i<=510;i++){a.push([i,H(i)]);b.push([i,C(i)])}for(i=10;i<=500;i+=10){v=E(i);if(v>LO)P.dot(i,v,D.green,2.6,'s')}
+ P.path(b,D.purple,3,null,[8,5]);P.path(a,D.blue,3);P.g.restore();P.dot(n,c,D.purple,6);if(h>=LO)P.dot(n,h,D.blue,6);if(e>=LO)P.dot(n,e,D.green,6,'s');P.dot(n,LO+.35,D.ink,8,'t');
+ function g(l){return l>-1e-12?'1 (no limit)':num(l)}D.say('h',g(h));D.say('c',g(c));D.say('e',num(e));
+ var d=c-h,f=Math.pow(10,Math.abs(d));
+ D.say('s',h>-1e-12&&c>-1e-12?'Neither limit rules out anything here. There are too few patients for so small a miss.':f<1.05?'The two limits are almost equal here.':d>0?'Hoeffding gives the stronger guarantee here. Its limit is '+(f<1e4?D.fmt(f,f<10?1:0):num2(d))+' times smaller than Chebyshev\'s.':'Chebyshev gives the stronger guarantee here, because n is still small for this t.');
+ D.say('w','Each extra patient multiplies Hoeffding\'s formula by '+D.fmt(Math.exp(-2*t*t/100),3)+'.'+(e<LO||h<LO?' Marks below the bottom of the chart are not drawn.':''))}
+function num2(l){var e=Math.floor(l),m=Math.pow(10,l-e);if(m>=9.95){m=1;e++}return m.toFixed(1)+' \u00d7 10'+sup(e)}
+function go(x){n=Math.max(10,Math.min(500,Math.round(x/10)*10));S.set(n);draw()}
+P.drag({points:function(){return[[n,LO+.35]]},move:function(i,x){go(x)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

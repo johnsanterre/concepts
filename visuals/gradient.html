@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two slopes give them all</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two slopes give them all</h1>
+<p>You stand on a hillside in fog. At first the ground rises 3 meters per meter east and 4 meters per meter north. The upper picture is a flat map with you at the center, and the blue arrow is the gradient (3, 4). Turn the orange square to choose your way. The lower picture gives the slope in every direction. You can also drag the tip of the blue arrow.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Flat map with the gradient arrow, the chosen direction and the foot of the perpendicular from the arrow tip to that direction"></canvas><canvas id="c2" aria-label="The slope plotted against the direction from 0 to 360 degrees, a cosine wave whose peak is at the gradient's direction"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the steepest way up, and compare its slope with 3 and 4. Then find the ways that keep your height. Which slope to the east and which to the north would make north-east the steepest way?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=3,b=4,th=0,out,q=Math.PI/180;
+var P=D.plot('cv',{x:[-7.4,7.4],y:[-7.4,7.4],ratio:.8,equal:true,pad:[8,8,8,8]}),Q=D.plot('c2',{x:[0,360],y:[-7,7],ratio:.46,pad:[34,22,24,38]});
+var T=D.slider('ui',{id:'th',label:'Direction',min:0,max:360,step:1,value:th,show:function(v){return D.fmt(v,0)+'°'},on:function(v){th=v;draw()}});
+var A=D.slider('ui',{id:'a',label:'East slope',min:-4.5,max:4.5,step:.5,value:a,on:function(v){a=v;draw()}});
+var B=D.slider('ui',{id:'b',label:'North slope',min:-4.5,max:4.5,step:.5,value:b,on:function(v){b=v;draw()}});
+D.buttons('ui',['Face the steepest way up'],function(){if(a||b){th=dir();T.set(th);draw()}});
+function dir(){return(Math.atan2(b,a)/q+360)%360}
+function arrow(x,y,col){var g=P.g,n=Math.hypot(x,y);if(!n)return;var X=P.X(x),Y=P.Y(y),u=x/n,v=-y/n;P.line([0,0],[x-u*9/P.sx,y+v*9/P.sy],col,4);g.fillStyle=col;g.beginPath();g.moveTo(X,Y);g.lineTo(X-14*u-7*v,Y-14*v+7*u);g.lineTo(X-14*u+7*v,Y-14*v-7*u);g.closePath();g.fill()}
+function draw(){var ux=Math.cos(th*q),uy=Math.sin(th*q),r=a*ux+b*uy,G=Math.hypot(a,b),d=G?Math.abs((th-dir()+540)%360-180):0;if(Math.abs(r)<1e-9)r=0;out={r:r,G:G,d:d,a:a,b:b,th:th,dir:dir()};
+ P.begin();P.line([-7,0],[7,0],D.line,1).line([0,-7],[0,7],D.line,1);P.text('east',7.2,0,D.ink2,'right',13,0,21);P.text('north',0,7.1,D.ink2,'left',13,7,4);
+ P.line([-6.6*ux,-6.6*uy],[6.6*ux,6.6*uy],'rgba(194,87,26,.35)',1.5,[4,4]);P.line([0,0],[6.6*ux,6.6*uy],D.orange,2);
+ if(G){P.line([a,b],[r*ux,r*uy],D.gray,1.5,[5,4]);P.line([0,0],[r*ux,r*uy],D.orange,7);arrow(a,b,D.blue)}P.dot(0,0,D.ink,5);P.dot(6.6*ux,6.6*uy,D.orange,9,'s');
+ Q.begin().axes([0,90,180,270,360],[-5,0,5],'','',function(v){return v+'°'});Q.text('slope',0,7,D.ink2,'left',12,2,-12);Q.line([0,0],[360,0],D.line,1.5);
+ Q.fn(function(x){return a*Math.cos(x*q)+b*Math.sin(x*q)},D.blue,2.5);Q.line([th,0],[th,r],D.orange,3);Q.dot(th,r,D.orange,7,'s');
+ ['east','north','west','south','east'].forEach(function(n,i){Q.text(n,90*i,-7,D.ink2,i==0?'left':i==4?'right':'center',12,i==0?-6:i==4?8:0,25)});
+ D.say('r','In this direction the ground '+(r===0?'is level':r>0?'rises '+D.fmt(r,3)+' meters per meter':'falls '+D.fmt(-r,3)+' meters per meter')+'. The angle to the gradient is '+(G?D.fmt(d,1)+'°.':'not defined.'));
+ D.say('s',!G?'Both slopes are zero, so the gradient is zero and no direction is singled out.':d<1e-6?'This is the steepest way up. No other direction has a larger slope.':d<1?'This is within one degree of the steepest way up.':Math.abs(d-180)<1e-6?'This is the steepest way down, straight against the gradient.':Math.abs(d-180)<1?'This is within one degree of the steepest way down.':r===0?'You face at a right angle to the gradient and keep your height, to first order.':Math.abs(d-90)<1?'You face almost at a right angle to the gradient, and the ground is almost level.':d<90?'You climb, but at only '+D.pct(r/G,0)+' of the largest slope.':'You go down, at '+D.pct(-r/G,0)+' of the fastest descent.');
+ D.say('w',G?'The largest slope is the length of the arrow, '+D.fmt(G,3)+', at '+D.fmt(dir(),1)+'°.'+(a&&b?' It is steeper than along either axis.':' Here it lies along an axis.'):'To first order the ground is level every way.')}
+function turn(x,y){if(Math.hypot(x,y)<.3)return;th=Math.round((Math.atan2(y,x)/q+360)%360);T.set(th);draw()}
+function rd(v){return Math.round(Math.max(-4.5,Math.min(4.5,v))*2)/2+0}
+P.drag({points:function(){return[[6.6*Math.cos(th*q),6.6*Math.sin(th*q)],[a,b]]},move:function(i,x,y){if(i)a=rd(x),b=rd(y),A.set(a),B.set(b),draw();else turn(x,y)},press:turn});
+Q.drag({points:function(){return[]},press:function(x){th=Math.round(Math.max(0,Math.min(360,x)));T.set(th);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

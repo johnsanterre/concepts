@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three filters or one long filter</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three filters or one long filter</h1>
+<p>A filter lasts an exponential time with rate &lambda; per month. The solid curve is the gamma density with shape &alpha;. When &alpha; is a whole number, it describes &alpha; separate filters used one after another. The dashed curve is a single filter whose life is stretched to the same mean. Drag the triangle to choose a time t. The shaded area is the chance that the gamma time is longer than t.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The gamma density with the area beyond the chosen time shaded, and a dashed exponential density with the same mean"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Gamma</th><th scope="col">One stretched life</th></tr><tr><th scope="row">Mean, months</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">Standard deviation</th><td id="d1"></td><td id="d2"></td></tr><tr><th scope="row">Chance of lasting past t</th><td id="p1"></td><td id="p2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise &alpha; from 1 to 8 and watch the two standard deviations. Why do they separate although the means agree? Then change &lambda; alone. What happens to the form of the curve, apart from its scale?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=3,l=.5,t=6,out;
+var P=D.plot('cv',{x:[0,30],y:[0,.2],ratio:.74,pad:[42,10,12,38]});
+D.slider('ui',{id:'a',label:'Shape \u03b1',min:.5,max:8,step:.5,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'l',label:'Rate \u03bb',min:.4,max:1,step:.1,value:l,on:function(v){l=v;draw()}});
+var S=D.slider('ui',{id:'t',label:'Time t',min:0,max:30,step:.5,value:t,on:function(v){t=v;draw()}});
+// the gamma function at whole and half numbers, from its recursion
+function G(x){return x>1?(x-1)*G(x-1):x==1?1:Math.sqrt(Math.PI)}
+function f(x){return Math.pow(l,a)*Math.pow(x,a-1)*Math.exp(-l*x)/G(a)}
+// chance of lasting past x: one minus the series for the lower incomplete gamma function
+function tail(x){var y=l*x,u=1/a,s=u,i;if(!y)return 1;for(i=1;i<400;i++){u*=y/(a+i);s+=u}return Math.max(0,1-s*Math.exp(-y+a*Math.log(y))/G(a))}
+function pc(v){return v<.0001?'under 0.01%':D.pct(v,v<.001?2:1)}
+function draw(){var m=a/l,sd=Math.sqrt(a)/l,p=tail(t),q=Math.exp(-t/m),mode=a>1?(a-1)/l:0,top=1.12*Math.max(a>1?f(mode):a==1?l:2*l,1/m),st=[.02,.05,.1,.2,.5].filter(function(v){return top/v<=5.6})[0]||1,ys=[],i,c=[],g=[];
+ out={a:a,l:l,t:t,mean:m,sd:sd,p:p,q:q,mode:mode};P.o.y=[0,top];for(i=0;i*st<=top;i++)ys.push(i*st);
+ P.begin().axes([0,5,10,15,20,25,30],ys,'time, months');P.clip();
+ for(i=0;i<=600;i++){var x=Math.max(i/20,1e-4);c.push([x,Math.min(f(x),9*top)]);if(x>=t)g.push(c[c.length-1])}if(g.length>1)P.path([[Math.max(t,1e-4),0]].concat(g,[[30,0]]),null,0,'#cfe0f6');
+ P.line([t,0],[t,top],D.line,1.5);P.path(c,D.blue,3.5);P.fn(function(x){return Math.exp(-x/m)/m},D.orange,2.5,[8,5]);P.g.restore();P.dot(t,top*.03,D.ink,9,'t');
+ function w(i,v){D.$(i).textContent=v}w('m1',D.fmt(m));w('m2',D.fmt(m));w('d1',D.fmt(sd));w('d2',D.fmt(m));w('p1',pc(p));w('p2',pc(q));
+ D.say('s',a==1?'With shape 1 the gamma law is the exponential law, so the two curves are the same.':a>1?'The curve has one hump, at '+D.fmt(mode)+' months, before the mean. '+(a%1?'No whole number of filters gives this shape, but the same formula is still a density.':'Short and long lives among the '+a+' filters partly cancel, so their total varies less than one stretched life.'):'With a shape below 1 the curve rises without limit near 0, and the total varies more than an exponential time with the same mean.');
+ D.say('w',t==0?'Every filter lasts past time 0.':'Past '+D.fmt(t)+' months: '+pc(p)+' for the gamma time and '+pc(q)+' for the stretched life.')}
+function go(x){t=Math.max(0,Math.min(30,Math.round(2*x)/2));S.set(t);draw()}
+P.drag({points:function(){return[[t,P.o.y[1]*.03]]},move:function(i,x){go(x)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

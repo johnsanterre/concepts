@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When is everyone back?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When is everyone back?</h1>
+<p>Eight dancers start on the marks with their own numbers. The number beside a disc is the mark, and the number inside is the dancer there now. At each signal, every dancer follows the arrow. A filled disc means that the dancer is home. Press two marks, one after the other, to exchange where their arrows go.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight marks on a circle, with arrows showing where each dancer goes at a signal"></canvas><canvas id="st" aria-label="One row for each loop, with a dot at every number of signals after which the loop is back"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Exchange two arrows in one loop, and then two arrows in different loops. What happens to the number of loops each time? Then make the wait until everyone is back as long as you can.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[2,6,4,3,0,7,1,5],f=F.slice(),k=2,sel=-1,seed=2,out,msg='',col=[D.blue,D.orange,D.green,D.purple,'#52514e','#8c6d00','#a8326e','#1f7a80'];
+var P=D.plot('cv',{x:[-1.42,1.42],y:[-1.36,1.36],ratio:.86,equal:true,pad:[2,2,2,2]}),Q=D.plot('st',{x:[-.6,16.6],y:[0,8],ratio:.43,pad:[70,6,4,22]});P.c.style.cursor=Q.c.style.cursor='pointer';
+var K=D.slider('ui',{id:'k',label:'Signals',min:0,max:16,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['One signal','Back to start'],function(i){k=i?0:Math.min(16,k+1);K.set(k);draw()});
+D.buttons('ui',['Another arrangement','The first arrangement'],function(i){if(i)f=F.slice();else{seed++;f=D.rng(seed).shuffle([0,1,2,3,4,5,6,7])}sel=-1;msg='';draw()});
+function cyc(){var seen={},r=[];for(var i=0;i<8;i++)if(!seen[i]){var c=[],j=i;while(!seen[j]){seen[j]=1;c.push(j);j=f[j]}r.push(c)}return r}
+function gcd(a,b){return b?gcd(b,a%b):a}
+function at(i,r){var t=Math.PI/2-i*Math.PI/4;return[r*Math.cos(t),r*Math.sin(t)]}
+function nm(c){return'('+c.map(function(i){return i+1}).join(' ')+')'}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function arrow(i,j,c){var g=P.g,a=at(i,1),b=at(j,1),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),R=17/P.sx,m=[(a[0]+b[0])/2-dy*.1,(a[1]+b[1])/2+dx*.1];
+ function cut(p,q,r){var l=Math.hypot(q[0]-p[0],q[1]-p[1]);return[p[0]+(q[0]-p[0])*r/l,p[1]+(q[1]-p[1])*r/l]}var A=cut(a,m,R),B=cut(b,m,R+6/P.sx),T=cut(b,m,R),u=[(T[0]-B[0]),(T[1]-B[1])];
+ g.strokeStyle=c;g.lineWidth=2.2;g.beginPath();g.moveTo(P.X(A[0]),P.Y(A[1]));g.quadraticCurveTo(P.X(m[0]),P.Y(m[1]),P.X(B[0]),P.Y(B[1]));g.stroke();P.path([T,[B[0]-u[1]*.8-u[0]*.5,B[1]+u[0]*.8-u[1]*.5],[B[0]+u[1]*.8-u[0]*.5,B[1]-u[0]*.8-u[1]*.5],T],null,0,c)}
+function draw(){var C=cyc(),of=[],i;C.forEach(function(c,n){c.forEach(function(i){of[i]=n})});var here=[];for(i=0;i<8;i++){var j=i;for(var t=0;t<k;t++)j=f[j];here[j]=i}
+ var per=C.reduce(function(l,c){return l*c.length/gcd(l,c.length)},1),back=C.filter(function(c){return k%c.length===0}),not=C.filter(function(c){return k%c.length});
+ P.begin();for(i=0;i<8;i++)if(f[i]!==i)arrow(i,f[i],col[of[i]]);
+ for(i=0;i<8;i++){var p=at(i,1),c=col[of[i]],h=here[i]===i,o=at(i,1.27);if(f[i]===i){P.g.beginPath();P.g.arc(P.X(p[0]),P.Y(p[1]),18,0,7);P.g.strokeStyle=c;P.g.lineWidth=2;P.g.stroke()}P.dot(p[0],p[1],h?c:'#fff',13,'o',c);P.text(String(here[i]+1),p[0],p[1],h?'#fff':c,'center',14,0,0,true);P.text(String(i+1),o[0],o[1],D.ink,'center',14,0,0,i===sel);if(i===sel){P.g.beginPath();P.g.arc(P.X(o[0]),P.Y(o[1]),11,0,7);P.g.strokeStyle=D.ink;P.g.lineWidth=2;P.g.stroke()}}
+ Q.o.y=[0,C.length];Q.begin();Q.rect(k-.45,0,k+.45,C.length,'#e9e7df');C.forEach(function(c,n){var y=C.length-n-.5;Q.line([0,y],[16,y],D.grid,1);Q.text('length '+c.length,-.6,y,col[n],'right',12,-6,0,true);for(var t=0;t<=16;t+=c.length)Q.dot(t,y,col[n],Math.min(5,Q.sy*.4))});for(i=0;i<=16;i+=2)Q.text(String(i),i,0,D.ink2,'center',12,0,11);
+ out={f:f.slice(),k:k,C:C,per:per,here:here,back:back.length};
+ D.say('s','The loops are '+C.map(nm).join('')+'.');
+ D.say('w',k===0?'No signal has been given, so everyone is home.':!not.length?'After '+k+(k===1?' signal':' signals')+', everyone is home'+(k===per?' for the first time.':'. The first time was after '+per+(per===1?' signal.':' signals.')):'After '+k+(k===1?' signal':' signals')+', '+(back.length?list(back.map(nm))+(back.length>1?' are':' is')+' back, and ':'no loop is back: ')+list(not.map(nm))+(not.length>1?' are':' is')+' not.');
+ D.say('q',C.length===1?'There is one loop of length 8, so everyone is first back after 8 signals.':'The lengths are '+list(C.map(function(c){return c.length}))+'. Their least common multiple is '+per+', so everyone is first back after '+per+(per===1?' signal.':' signals.'));
+ D.say('m',sel>=0?'Mark '+(sel+1)+' is chosen. Press another mark to exchange their arrows.':msg)}
+P.drag({press:function(x,y){var b=.42,n=-1;for(var i=0;i<8;i++){var p=at(i,1.1),e=Math.hypot(p[0]-x,p[1]-y);if(e<b){b=e;n=i}}if(n<0)return;if(sel<0)sel=n;else if(sel===n)sel=-1;else{var c0=cyc().length,t=f[sel];f[sel]=f[n];f[n]=t;msg='Exchanging the arrows from '+(sel+1)+' and '+(n+1)+(cyc().length>c0?' cut one loop into two.':' joined two loops into one.');sel=-1}draw()}});
+Q.drag({press:function(x){k=Math.max(0,Math.min(16,Math.round(x)));K.set(k);draw()}});[P,Q].forEach(function(p){p.c.addEventListener('pointerup',function(){p.c.style.cursor='pointer'})});
+window.T={state:function(){return out},put:function(g,s){f=g;k=s;draw()}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two curves become two lines</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two curves become two lines</h1>
+<p>The equations are x² + y² = 4, the blue circle, and xy = 1, the orange curves. They hold together where the curves cross. At the round guess, Newton's method replaces each curve by a dashed straight line, the zero line of its tangent approximation. The square is where the two lines cross, and it is the next guess. Drag the round guess.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A circle and a hyperbola with a movable guess, two dashed lines that replace them and the crossing of those lines"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Guess</th><th scope="col">Next</th></tr><tr><th scope="row">x</th><td id="x1"></td><td id="x2"></td></tr><tr><th scope="row">y</th><td id="y1"></td><td id="y2"></td></tr><tr><th scope="row">Distance to nearest solution</th><td id="e1"></td><td id="e2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Take steps from (2, 0.5) and watch the distance. What happens to its number of zeros? Then drag the guess to a place where x and y are equal, or almost equal. Why does the method fail there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=2,y=.5,n=0,out,r=Math.sqrt(6),t=Math.sqrt(2),Z=[[(r+t)/2,(r-t)/2],[(r-t)/2,(r+t)/2],[-(r+t)/2,-(r-t)/2],[-(r-t)/2,-(r+t)/2]];
+var P=D.plot('cv',{x:[-3.4,3.4],y:[-3.1,3.1],ratio:.92,equal:true,pad:[28,8,8,30]});
+var A=D.slider('ui',{id:'x',label:'Guess x',min:-3,max:3,step:.05,value:x,on:function(v){x=v;n=0;draw()}});
+var B=D.slider('ui',{id:'y',label:'Guess y',min:-3,max:3,step:.05,value:y,on:function(v){y=v;n=0;draw()}});
+var U=D.buttons('ui',['Take the step','Back to (2, 0.5)'],function(k){if(k){x=2;y=.5;n=0}else if(out.ok){x=out.next[0];y=out.next[1];n++}A.set(x);B.set(y);draw()});
+function dist(p){return Math.min.apply(0,Z.map(function(z){return Math.hypot(p[0]-z[0],p[1]-z[1])}))}
+function num(v){return v<1e-12?'below 10⁻¹²':v>=.001?D.fmt(v,4):v.toFixed(Math.min(14,1-Math.floor(Math.log10(v))))}
+function size(p){return Math.hypot(p[0]*p[0]+p[1]*p[1]-4,p[0]*p[1]-1)}
+// the line a(X-x)+b(Y-y)+c=0
+function ln(a,b,c,col){var q=a*a+b*b;if(q<1e-18)return;var px=x-a*c/q,py=y-b*c/q,l=Math.sqrt(q),u=-b/l*30,v=a/l*30;P.line([px-u,py-v],[px+u,py+v],col,2.5,[8,5])}
+function draw(){var F=x*x+y*y-4,G=x*y-1,a=2*x,b=2*y,c=y,d=x,det=a*d-b*c,sing=Math.abs(det)<1e-9,nx=null,e=dist([x,y]),e2=null,i,p=[];
+ if(!sing){nx=[x+(-F*d+b*G)/det,y+(-a*G+c*F)/det];e2=dist(nx)}var inside=nx&&Math.abs(nx[0])<=3&&Math.abs(nx[1])<=3;
+ out={x:x,y:y,det:det,sing:sing,next:nx,e:e,e2:e2,ok:!!inside,n:n};U.el[0].disabled=!inside;U.el[0].style.opacity=inside?1:.45;
+ P.begin().axes([-3,-2,-1,0,1,2,3],[-3,-2,-1,0,1,2,3],'');P.clip();
+ for(i=0;i<=120;i++)p.push([2*Math.cos(i*Math.PI/60),2*Math.sin(i*Math.PI/60)]);P.path(p,D.blue,2.5);
+ [1,-1].forEach(function(s){var h=[];for(i=0;i<=100;i++){var X=.28*Math.pow(3.5/.28,i/100);h.push([s*X,s/X])}P.path(h,D.orange,2.5)});
+ ln(a,b,F,D.blue);ln(c,d,G,D.orange);if(nx)P.line([x,y],nx,D.gray,1.5);P.dot(x,y,D.ink,8);if(nx){P.dot(nx[0],nx[1],'#fff',7.5,'s');P.dot(nx[0],nx[1],D.green,5.5,'s')}P.g.restore();
+ function T(i,v){D.$(i).textContent=v}T('x1',D.fmt(x,5));T('y1',D.fmt(y,5));T('e1',num(e));T('x2',nx?D.fmt(nx[0],5):'none');T('y2',nx?D.fmt(nx[1],5):'none');T('e2',nx?num(e2):'none');
+ var g=nx&&e2>e;
+ D.say('s',sing?(x===0&&y===0?'At the origin both tangent approximations are constant, so there are no lines and no next guess.':'The two lines are parallel, so the matrix J has no inverse here and there is no next guess.'):e<1e-7?'The guess agrees with a solution to at least seven decimals.':!inside?'The lines cross outside the allowed range, so the step is not taken. The next guess would be '+(g?'farther from':'closer to')+' a solution than this one.':g?'This step leads farther from the solutions. The straight lines are poor stand-ins for the curves at this distance.':'This step leads closer to a solution: the distance is '+(e/e2>=1e4?'more than 10,000 times':e/e2>=1.05?D.fmt(e/e2,e/e2<10?1:0)+' times':'only slightly')+' smaller.');
+ D.say('w',sing?'This happens wherever x and y have the same size.':(n?n+(n==1?' step':' steps')+' taken. ':'')+(Math.abs(Math.abs(x)-Math.abs(y))<.15?'The lines are almost parallel, so their crossing is very sensitive to the guess.':'The lines cross at one point, found by solving two linear equations.'))}
+function mv(X,Y){x=Math.round(Math.max(-3,Math.min(3,X))*20)/20+0;y=Math.round(Math.max(-3,Math.min(3,Y))*20)/20+0;n=0;A.set(x);B.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,X,Y){mv(X,Y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

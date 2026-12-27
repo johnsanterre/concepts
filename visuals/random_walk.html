@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Nothing pulls it back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Nothing pulls it back</h1>
+<p>A drone drifts along a road. Each second a gust moves it one meter forward or one meter back. The thin lines are forty separate flights. The thick line is the exact mean, and the shaded band reaches one standard deviation to each side. The bars at the right are the exact chances of each position at the marked time. Drag the triangle to choose the time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Forty random walks against time, with the exact mean, a band of one standard deviation, and bars for the law at the chosen time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Mean position</th><td id="m"></td></tr><tr><th scope="row">Standard deviation</th><td id="d"></td></tr><tr><th scope="row">Exact chance to be in the band</th><td id="q"></td></tr><tr><th scope="row">Flights in the band now</th><td id="k"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the standard deviation after 25 steps and after 100. Then let the first 10 gusts all go forward. Do the later gusts make up for them? Last, set the forward chance to 0.6 and find the time at which the mean equals the standard deviation.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=100,n=100,p=.5,h=0,seed=7,M=40,U,out;
+var P=D.plot('cv',{x:[0,128],y:[-62,62],ratio:.82,pad:[34,8,12,54]});
+var A=D.slider('ui',{id:'n',label:'Steps n',min:1,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'p',label:'Forward chance',min:.3,max:.7,step:.01,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'h',label:'First gusts all forward',min:0,max:10,step:1,value:h,on:function(v){h=v;draw()}});
+D.buttons('ui',['Forty new flights'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i,j;U=[];for(i=0;i<M;i++){U.push([]);for(j=0;j<N;j++)U[i].push(r())}}
+function mean(t){var f=Math.min(t,h);return f+(t-f)*(2*p-1)}function sd(t){return Math.sqrt(4*p*(1-p)*(t-Math.min(t,h)))}
+function law(t){var f=Math.min(t,h),m=t-f,a=[],q=Math.pow(1-p,m),k;for(k=0;k<=m;k++){a.push([f+2*k-m,q]);q*=(m-k)/(k+1)*p/(1-p)}return a}
+function draw(){var W=U.map(function(u){var s=0,a=[[0,0]];u.forEach(function(v,i){s+=i<h||v<p?1:-1;a.push([i+1,s])});return a}),up=[],lo=[],mid=[],t;for(t=0;t<=n;t+=.5){up.push([t,mean(t)+sd(t)]);lo.push([t,mean(t)-sd(t)]);mid.push([t,mean(t)])}
+ var L=law(n),mu=mean(n),s=sd(n),q=0,c=0,mx=0;L.forEach(function(v){if(Math.abs(v[0]-mu)<=s+1e-9)q+=v[1];mx=Math.max(mx,v[1])});W.forEach(function(w){if(Math.abs(w[n][1]-mu)<=s+1e-9)c++});
+ P.begin();[-60,-40,-20,0,20,40,60].forEach(function(v){P.line([0,v],[N,v],D.grid,1);P.text(D.fmt(v),0,v,D.ink2,'right',12,-5,0)});[0,25,50,75,100].forEach(function(v){P.text(D.fmt(v),v,-62,D.ink2,'center',12,0,24)});P.text('steps',50,-62,D.ink2,'center',12,0,42);P.text('meters',2,57,D.ink2,'left',12);
+ P.clip();P.path(up.concat(lo.slice().reverse()),null,0,'rgba(194,87,26,.2)');W.forEach(function(w){P.path(w.slice(0,n+1),'rgba(42,120,214,.3)',1.1);P.dot(n,w[n][1],D.blue,2)});P.line([0,0],[N,0],D.gray,1.5,[5,5]);P.path(up,D.orange,1.5);P.path(lo,D.orange,1.5);P.path(mid,D.orange,3.5);P.line([n,-62],[n,62],D.line,1.5);
+ L.forEach(function(v){P.rect(104,v[0]-.8,104+23*v[1]/mx,v[0]+.8,Math.abs(v[0]-mu)<=s+1e-9?D.orange:D.line)});P.g.restore();P.line([104,-62],[104,62],D.line,1);P.dot(n,-62,D.ink,8,'t');
+ out={n:n,p:p,h:h,mu:mu,s:s,q:q,c:c,law:L};var f=function(v){return D.fmt(v,2)};D.$('m').textContent=f(mu)+' m';D.$('d').textContent=f(s)+' m';D.$('q').textContent=D.pct(q,1);D.$('k').textContent=c+' of 40';
+ var fair=Math.abs(p-.5)<1e-9,g=n-h,dr=Math.abs(g*(2*p-1)),e=Math.abs(dr-s);
+ D.say('s',g<=0?'Every gust so far was fixed in advance, so there is no spread yet.':fair&&!h?'Forward and back are balanced, so the mean is 0. That does not keep the drone near 0: its typical distance from the start is '+f(s)+' m.':fair?(h==1?'The first gust':'The first '+h+' gusts')+' put the drone at '+h+' m, and its mean position stays at '+h+' m. The later gusts do not make up for the start.':'The '+(h?'later gusts shift':'steady push has moved')+' the mean by '+f(dr)+' m, and the noise has a standard deviation of '+f(s)+' m. '+(e<1e-6?'The two are equal at this time.':dr>s?'The push is the larger of the two.':'The noise is the larger of the two.'));
+ D.say('w',g<=0?'Move to a later time to see the noise.':fair?'The mean position divided by n is '+D.fmt(mu/n,3)+(h?'. It falls toward 0 only because n grows.':'. Four times as many steps would double the standard deviation.'):'The shift grows like the number of '+(h?'later ':'')+'steps, and the noise only like its square root.')}
+function at(x){n=Math.max(1,Math.min(N,Math.round(x)));A.set(n);draw()}
+P.drag({points:function(){return[[n,-62]]},move:function(i,x){at(x)},press:at});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

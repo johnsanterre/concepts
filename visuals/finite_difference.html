@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every value sits in its neighbors' equations</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every value sits in its neighbors' equations</h1>
+<p>The blue points are grid values for &minus;u'' = 12x&sup2;, with u = 0 at both ends. The dashed curve is the exact solution. Each inner point has one equation: its second difference must equal 12x&sup2;. In the lower picture, the orange squares are the second differences and the gray curve is 12x&sup2;. Drag a blue point up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Grid values that can be moved, with the exact solution as a dashed curve"></canvas><canvas id="eq" style="cursor:default" aria-label="The second difference at each inner point, against the required value 12 x squared"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" id="t0"></th><td id="l"></td></tr><tr><th scope="row">Required, 12x&sup2;</th><td id="r"></td></tr><tr><th scope="row">Equations that hold</th><td id="c"></td></tr><tr><th scope="row">Largest distance to the curve</th><td id="d"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set all values to zero. Then choose the points one after another and satisfy each equation alone. Do the earlier ones still hold? Go around several times. What do the values approach?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,k=2,u,out,P=D.plot('cv',{x:[-.04,1.04],y:[-.1,.7],ratio:.55,pad:[40,10,10,24]}),Q=D.plot('eq',{x:[-.04,1.04],y:[-2,14],ratio:.48,pad:[40,10,10,38]});
+function f(x){return 12*x*x}function ex(x){return x-x*x*x*x}function X(i){return i/n}function lhs(i){return(2*u[i]-u[i-1]-u[i+1])*n*n}
+function solve(){var c=[0],d=[0],i,m;for(i=1;i<n;i++){m=2-c[i-1]*(i>1?1:0);c[i]=1/m;d[i]=(f(X(i))/n/n+d[i-1])/m}u=[];u[n]=0;for(i=n-1;i>=1;i--)u[i]=d[i]+c[i]*u[i+1];u[0]=0}
+D.buttons('ui',['h = 1/4','h = 1/8'],function(i){k=i?k*(n==4?2:1):Math.max(1,Math.round(k*4/n));n=i?8:4;k=Math.min(k,n-1);K.el.max=n-1;K.set(k);solve();draw()},{pick:0,label:'Grid spacing'});
+var K=D.slider('ui',{id:'k',label:'Point i',min:1,max:3,step:1,value:k,on:function(v){k=v;draw()}});
+var V=D.slider('ui',{id:'v',label:'Value',min:-.1,max:.7,step:.001,value:.4,show:function(){return u?D.fmt(u[k],3):''},on:function(v){u[k]=v;draw()}});
+D.buttons('ui',['Satisfy this equation alone','Solve all equations','Take values from the curve','Set all to zero'],function(b){var i;if(b==0)u[k]=(u[k-1]+u[k+1]+f(X(k))/n/n)/2;else if(b==1)solve();else for(i=1;i<n;i++)u[i]=b==2?ex(X(i)):0;draw()});
+function draw(){V.set(u[k]);var i,c=[],g=[],L=[0],ok=[],m=0,lo=0,hi=12;for(i=0;i<=100;i++){c.push([i/100,ex(i/100)]);g.push([i/100,f(i/100)])}
+ for(i=1;i<n;i++){L[i]=lhs(i);if(Math.abs(L[i]-f(X(i)))<1e-8)ok.push(i);m=Math.max(m,Math.abs(u[i]-ex(X(i))));lo=Math.min(lo,L[i]);hi=Math.max(hi,L[i])}
+ P.begin().axes(n==4?[0,.25,.5,.75,1]:[0,.25,.5,.75,1],[0,.2,.4,.6]);P.path(c,D.ink,2,null,[7,5]);P.path(u.map(function(v,i){return[X(i),v]}),D.blue,1.5);u.forEach(function(v,i){if(i==0||i==n)P.dot(X(i),0,D.ink,5,'s');else P.dot(X(i),v,D.blue,i==k?8:6,'o',i==k)});
+ var st=[2,5,10,20,50].filter(function(q){return(hi-lo)/q<=6})[0]||100,ys=[],v,e=.08*(hi-lo);for(v=Math.ceil(lo/st)*st;v<=hi;v+=st)ys.push(v);Q.o.y=[lo-e,hi+e];Q.begin().axes([0,.25,.5,.75,1],ys,'x');
+ if(lo<0)Q.line([-.04,0],[1.04,0],D.line,1);Q.path(g,D.gray,2.5);for(i=1;i<n;i++){Q.line([X(i),f(X(i))],[X(i),L[i]],D.orange,2);Q.dot(X(i),L[i],D.orange,i==k?7:5,'s',i==k)}
+ out={n:n,k:k,u:u.slice(),L:L,ok:ok,m:m};
+ D.say('t0','Second difference at '+k);D.say('l',D.fmt(L[k],3));D.say('r',D.fmt(f(X(k)),3));D.say('c',ok.length+' of '+(n-1));D.say('d',D.fmt(m,4));
+ var nb=[k-1,k,k+1].filter(function(i){return i>0&&i<n}),on=ok.indexOf(k)>=0,curve=u.every(function(v,i){return Math.abs(v-ex(X(i)))<1e-12});
+ D.say('s',ok.length==n-1?'All equations hold at once. These values are the finite difference solution, and they are close to the curve but not on it.':curve?'These are exact values of the solution, and they fail every equation by a little. A second difference is not quite a second derivative.':on?'The equation at point '+k+' holds, but '+(n-1-ok.length)+' of the others '+(n-1-ok.length==1?'does':'do')+' not.':'The equation at point '+k+' does not hold. Its value is too '+(L[k]>f(X(k))?'high':'low')+' for its neighbors.');
+ D.say('w','The value at point '+k+' appears in the equations at points '+(nb.length==2?nb.join(' and '):nb[0]+', '+nb[1]+' and '+nb[2])+'. Moving it changes '+(nb.length==2?'both.':'all three.'))}
+P.drag({points:function(){return u.slice(1,n).map(function(v,i){return[X(i+1),v]})},move:function(i,x,y){k=i+1;K.set(k);u[k]=Math.round(y*1000)/1000;draw()}});
+window.T={state:function(){return out}};solve();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

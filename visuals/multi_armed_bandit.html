@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Good, or only untested?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Good, or only untested?</h1>
+<p>Arm A succeeds with chance 0.6 and arm B with chance 0.5, but the player sees only results. Each marker shows how often an arm was tried and its average so far. The line above it is the bonus for having been tried rarely, and the bar at the top of the line is the score. A black outline marks the next choice. Drag a marker, or let the player play.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two arms placed by number of tries and average payoff, each with a line up to its average plus bonus"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">A</th><th scope="col">B</th></tr><tr><th scope="row">Average</th><td id="a0"></td><td id="a1"></td></tr><tr><th scope="row">Bonus</th><td id="b0"></td><td id="b1"></td></tr><tr><th scope="row">Score</th><td id="c0"></td><td id="c1"></td></tr></table><p id="s" class="k" style="margin-top:8px"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Load the unlucky start and let the greedy player play 1,000 rounds. Load it again for the player with the bonus. What does each one ever learn about arm A?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=[16,4],k=[8,1],rule=0,seed=1,rnd=D.rng(1),played=0,lost=0,CAP=5000,NA=['A','B'],col=[D.blue,D.orange],sh=['o','s'],SN=[],SM=[],out;
+var P=D.plot('cv',{x:[-.2,3.85],y:[0,2.2],ratio:.8,pad:[36,10,12,40]});
+D.buttons('ui',['Average plus bonus','Greedy'],function(i){rule=i;draw()},{pick:0,label:'How the player chooses'});
+D.buttons('ui',['Play 1','Play 100','Play 1,000'],function(i){play([1,100,1000][i])});
+D.buttons('ui',['First start','Unlucky start'],function(i){n=i?[1,1]:[16,4];k=i?[0,1]:[8,1];seed++;rnd=D.rng(seed);fresh()});
+[0,1].forEach(function(i){SN[i]=D.slider('ui',{id:'n'+i,label:NA[i]+' tries',min:1,max:CAP,step:1,value:n[i],on:function(v){put(i,v,k[i]/n[i])}});SM[i]=D.slider('ui',{id:'m'+i,label:NA[i]+' average',min:0,max:1,step:.01,value:k[i]/n[i],on:function(v){put(i,n[i],v)}})});
+function fresh(){played=lost=0;draw()}
+function put(i,a,m){n[i]=Math.max(1,Math.min(CAP,Math.round(a)));k[i]=Math.max(0,Math.min(n[i],Math.round(m*n[i])));fresh()}
+function calc(){var t=n[0]+n[1],m=[0,1].map(function(i){return k[i]/n[i]}),b=n.map(function(v){return Math.sqrt(2*Math.log(t)/v)}),c=[m[0]+b[0],m[1]+b[1]];function top(v){return Math.abs(v[0]-v[1])<1e-12?-1:v[0]>v[1]?0:1}return{m:m,b:b,c:c,g:top(m),u:top(c)}}
+function play(q){var z,i;while(q-->0&&n[0]+n[1]<CAP){z=calc();i=rule?z.g:z.u;if(i<0)i=rnd()<.5?0:1;n[i]++;k[i]+=rnd()<[.6,.5][i]?1:0;played++;lost+=i}draw()}
+function draw(){var z=calc(),f=function(v){return D.fmt(v,3)},go=rule?z.g:z.u;out={n:n.slice(),k:k.slice(),z:z,rule:rule,go:go,played:played,lost:lost};
+ P.begin().axes([0,1,2,3],[0,.5,1,1.5,2],'tries (each step is ten times more)',null,function(v){return D.fmt(Math.pow(10,v),0)});
+ [0,1].forEach(function(i){var x=Math.log10(n[i])+(i?.045:-.045),c=z.c[i],y=Math.min(c,2.12);P.line([x,z.m[i]],[x,y],col[i],3);
+  if(c>2.12){P.line([x-.05,2.02],[x,2.12],col[i],3).line([x+.05,2.02],[x,2.12],col[i],3)}else P.line([x-.09,y],[x+.09,y],col[i],4);
+  P.dot(x,z.m[i],col[i],8,sh[i],go===i);P.text(NA[i],x,z.m[i],col[i],i?'left':'right',15,i?13:-13,0,1);SN[i].set(n[i]);SM[i].set(z.m[i]);
+  D.$('a'+i).textContent=f(z.m[i]);D.$('b'+i).textContent=f(z.b[i]);D.$('c'+i).textContent=f(c)});
+ var A=go<0?'':'arm '+NA[go],o=go<0?'':NA[1-go];
+ D.say('s',go<0?(rule?'The averages are equal':'The scores are equal')+', so the player picks an arm at random.':rule?'The greedy player chooses '+A+', which has the higher average. The number of tries plays no part.':z.g===go?'The player chooses '+A+', which has the higher average and the higher score.':z.g<0?'The averages are equal. The player chooses '+A+', which has been tried less often.':'The player chooses '+A+' although its average is lower. It has been tried less often than arm '+o+', so it might still be the better one.');
+ D.say('r',played?'In '+D.fmt(played,0)+(played==1?' round':' rounds')+' from here, the player chose B '+D.fmt(lost,0)+(lost==1?' time':' times')+'. Each such choice gives up 0.1 on average, '+D.fmt(.1*lost,1)+' in all.'+(n[0]+n[1]>=CAP?' Play ends at '+D.fmt(CAP,0)+' tries.':''):n[0]+n[1]>=CAP?'Play ends at '+D.fmt(CAP,0)+' tries. Use fewer tries to play on.':'No rounds have been played from this position yet.')}
+P.drag({points:function(){return[0,1].map(function(i){return[Math.log10(n[i])+(i?.045:-.045),k[i]/n[i]]})},move:function(i,x,y){put(i,Math.pow(10,Math.max(0,x-(i?.045:-.045))),Math.min(1,y))}});
+window.T={state:function(){return out},pt:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

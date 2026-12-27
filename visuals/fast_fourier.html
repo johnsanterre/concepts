@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One product, two answers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One product, two answers</h1>
+<p>The list enters on the left, with the even positions above and the odd positions below, split again until single numbers remain. Each later column joins pairs of boxes. The last column is the transform X. Boxes show one decimal. Touch a box to see where its number comes from.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network of boxes. Each column of boxes is computed from pairs of boxes in the column before it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Which box in the last column shares a product with X₀? How many inputs does each box in the middle column of the small network depend on? Then touch an input on the left and change it. Which boxes keep their numbers?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var DATA={4:[1,2,3,4],8:[1,2,3,4,3,2,1,0]},n=4,G=2,x=DATA[4].slice(),s=2,r=1,ord,val,out,SUB='₀₁₂₃₄₅₆₇';
+var P=D.plot('cv',{x:[-.5,2.5],y:[-.6,4.4],ratio:.8,pad:[24,24,0,0]});
+D.buttons('ui',['4 numbers','8 numbers'],function(i){n=i?8:4;G=i?3:2;x=DATA[n].slice();P.o.x=[-.5,G+.5];P.o.ratio=i?1.05:.8;P.o.y=[-.6,n+.4];C.el.max=G;R.el.max=n-1;s=G;r=1;sync()},{pick:0,label:'Length of the list'});
+var C=D.slider('ui',{id:'col',label:'Column',min:0,max:2,step:1,value:s,on:function(v){s=v;sync()}});
+var R=D.slider('ui',{id:'row',label:'Row',min:0,max:3,step:1,value:r,on:function(v){r=v;sync()}});
+var Z=D.slider('ui',{id:'val',label:'Input value',min:-5,max:5,step:1,value:0,on:function(v){if(s==0){x[ord[r]]=v;draw()}}});
+function order(m){if(m==1)return[0];var h=order(m/2);return h.map(function(v){return 2*v}).concat(h.map(function(v){return 2*v+1}))}
+function info(s,r){var m=1<<s,b=r-r%m,k=(r-b)%(m/2);return{m:m,b:b,k:k,p:b+k,q:b+k+m/2,plus:r<b+m/2,w:[Math.cos(2*Math.PI*k/m),-Math.sin(2*Math.PI*k/m)]}}
+function run(){val=[ord.map(function(j){return[x[j],0]})];for(var t=1;t<=G;t++){val.push([]);for(var i=0;i<n;i++){var f=info(t,i),u=val[t-1][f.p],v=val[t-1][f.q],e=f.plus?1:-1;val[t].push([u[0]+e*(f.w[0]*v[0]-f.w[1]*v[1]),u[1]+e*(f.w[0]*v[1]+f.w[1]*v[0])])}}}
+function cx(z,d){var a=D.fmt(z[0],d),b=D.fmt(z[1],d);if(b=='0')return a;var c=(b=='1'?'':b=='-1'?'-':b)+'i';return a=='0'?c:a+(c[0]=='-'?'':'+')+c}
+function sync(){ord=order(n);C.set(s);R.set(r);Z.set(x[ord[r]]);Z.label.style.display=s?'none':'';draw()}
+function used(t,i){return t==0?[ord[i]]:ord.slice(info(t,i).b,info(t,i).b+info(t,i).m)}
+function linked(t,i){if(t==s)return i==r;if(t<s)return Math.floor(i/(1<<t))>=Math.floor(info2(s,r)/(1<<t))&&anc(t,i);return Math.floor(i/(1<<t))==Math.floor(r/(1<<t))&&desc(t,i)}
+function info2(s,r){return r-r%(1<<s)}
+function anc(t,i){var S=[r];for(var a=s;a>t;a--){var N=[];S.forEach(function(j){var f=info(a,j);N.push(f.p,f.q)});S=N}return S.indexOf(i)>=0}
+function desc(t,i){var S=[i];for(var a=t;a>s;a--){var N=[];S.forEach(function(j){var f=info(a,j);N.push(f.p,f.q)});S=N}return S.indexOf(r)>=0}
+function draw(){run();P.begin();var y=function(i){return n-1-i},t,i,g=P.g,w=Math.min(84,P.sx-(P.sx<80?14:26)),h=Math.min(30,P.sy*.66),tw=s?info(s,r):null,mate=s?(tw.plus?tw.q:tw.p):-1;
+ for(var pass=0;pass<2;pass++)for(t=1;t<=G;t++)for(i=0;i<n;i++){var f=info(t,i);[f.p,f.q].forEach(function(j){var on=linked(t,i)&&linked(t-1,j),tm=t==s&&i==mate;if((on||tm)==!!pass)P.line([t-1,y(j)],[t,y(i)],on?D.blue:tm?D.orange:D.line,on||tm?2.4:1.1,tm?[6,4]:null)})}
+ for(t=0;t<=G;t++){P.text(t?t==G?'X':'size '+(1<<t):'input',t,n-.5,D.ink2,'center',12,0,-P.sy*.35);for(i=0;i<n;i++){var me=t==s&&i==r,tm=t==s&&i==mate,on=linked(t,i),X=P.X(t),Y=P.Y(y(i));g.fillStyle=me?D.blue:'#fff';g.fillRect(X-w/2,Y-h/2,w,h);g.strokeStyle=on?D.blue:tm?D.orange:D.line;g.lineWidth=on||tm?2.4:1.2;g.setLineDash(tm?[6,4]:[]);g.strokeRect(X-w/2,Y-h/2,w,h);g.setLineDash([]);var str=cx(val[t][i],1),z=13;g.font='13px system-ui';while(z>8&&g.measureText(str).width>w-6){z-=.5;g.font=z+'px system-ui'}P.text(str,t,y(i),me?'#fff':D.ink,'center',z);if(t==0||t==G)P.text((t?'X':'x')+SUB[t?i:ord[i]],t,y(i),D.ink2,t?'left':'right',12,t?w/2+5:-w/2-5,0)}}
+ var me=val[s][r],last=s==G;out={n:n,s:s,r:r,x:x.slice(),X:val[G],me:me,mate:mate,mults:G*n/2};
+ if(s==0){D.say('a','This box is the input x'+SUB[ord[r]]+' = '+x[ord[r]]+'. It sits in position '+ord[r]+' of the list.');D.say('b','It is used in all '+n+' entries of X. The blue lines show how it gets there. Use the slider to change it.')}
+ else{var u=val[s-1][tw.p],v=val[s-1][tw.q],nm=last?'X'+SUB[r]:'This box',U=last?'E'+SUB[tw.k]:'u',V=last?'O'+SUB[tw.k]:'v';
+ D.say('a',nm+' = '+U+(tw.plus?' + ':' - ')+'w·'+V+', where '+U+' = '+cx(u,2)+', w = '+cx(tw.w,2)+' and '+V+' = '+cx(v,2)+'. The result is '+cx(me,2)+'.');
+ D.say('b','The dashed box '+(last?'X'+SUB[mate]+' ':'')+'uses the same product w·'+V+' with the opposite sign, so one multiplication serves two boxes. The chosen box depends on '+(tw.m==n?'all '+n+' inputs.':tw.m+' of the '+n+' inputs.'))}
+ D.say('c','The whole network needs '+G+' columns of '+n/2+' multiplications, which is '+G*n/2+'. The definition, used directly, needs '+n+' × '+n+' = '+n*n+'.')}
+function hit(a,b){s=Math.max(0,Math.min(G,Math.round(a)));r=Math.max(0,Math.min(n-1,n-1-Math.round(b)));sync()}
+P.drag({press:hit});P.c.style.cursor='pointer';window.T={state:function(){return out}};ord=order(n);D.ready(sync);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
