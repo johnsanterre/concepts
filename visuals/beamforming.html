@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A row of sensors that listens in one direction</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A row of sensors that listens in one direction</h1>
+<p>The sensors stand in a row at the bottom, and the wave has one frequency. The blue curve shows how strongly the row hears each direction. Drag the orange dot to move the source. Steering changes only the delays.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Half circle of directions with a gain curve, a steering line and a movable source"></canvas><canvas id="c2" aria-label="One arrow per sensor, joined end to end, with the total"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="f"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the source to a direction the row cannot hear, and look at the arrows. Then widen the spacing until the row hears a second direction at full strength. How does that spacing depend on the steering?</p>
+<p>In the lower picture each sensor adds one arrow, turned by the phase that is left after the delays. The black line from start to end is the sum. Its length is the gain, and the circle has radius 1.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=6,dl=.5,t0=30,t=12,out,R=Math.PI/180;
+var P=D.plot('cv',{x:[-1.22,1.22],y:[-.16,1.18],ratio:.56,equal:true}),Q=D.plot('c2',{x:[-1.9,1.9],y:[-1.08,1.08],ratio:.57,equal:true});
+D.slider('ui',{id:'t0',label:'Steer to',min:-90,max:90,step:1,value:t0,on:function(v){t0=v;draw()}});
+var S=D.slider('ui',{id:'t',label:'Source at',min:-90,max:90,step:1,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'dl',label:'Spacing in waves',min:.1,max:1.5,step:.05,value:dl,on:function(v){dl=v;draw()}});
+D.slider('ui',{id:'M',label:'Sensors',min:2,max:16,step:1,value:M,on:function(v){M=v;draw()}});
+function arrows(a){var u=2*Math.PI*dl*(Math.sin(t0*R)-Math.sin(a*R)),x=0,y=0,L=[[0,0]],m;for(m=0;m<M;m++){x+=Math.cos(m*u)/M;y+=Math.sin(m*u)/M;L.push([x,y])}return L}
+function gain(a){var e=arrows(a)[M];return Math.hypot(e[0],e[1])}
+function full(){var L=[],k,s;for(k=-4;k<=4;k++){if(k==0)continue;s=Math.sin(t0*R)+k/dl;if(Math.abs(s)<=1+1e-9)L.push(Math.asin(Math.max(-1,Math.min(1,s)))/R)}return L}
+function xy(a,r){return[r*Math.sin(a*R),r*Math.cos(a*R)]}
+function draw(){var i,a=[],b=[[0,0]],G=gain(t),F=full(),L=arrows(t);
+ P.begin();[.5,1].forEach(function(r){var c=[];for(i=-90;i<=90;i+=2)c.push(xy(i,r));P.path(c,D.line,1)});P.line([-1,0],[1,0],D.line,1);
+ [-60,-30,0,30,60].forEach(function(v){P.line([0,0],xy(v,1),D.grid,1);var q=xy(v,1.12);P.text(v,q[0],q[1],D.ink2,'center',12)});P.text('-90',-1.12,.02,D.ink2,'center',12);P.text('90',1.12,.02,D.ink2,'center',12);
+ for(i=-180;i<=180;i++)b.push(xy(i/2,gain(i/2)));b.push([0,0]);P.path(b,D.blue,2.5,'rgba(42,120,214,.16)');P.line([0,0],xy(t0,1),D.ink,1.5,[6,5]);F.forEach(function(v){var q=xy(v,1);P.dot(q[0],q[1],D.purple,7,'x')});
+ var w=.05*dl/.5;for(i=0;i<M;i++)P.dot((i-(M-1)/2)*w,-.09,D.ink2,3.5,'s');var q=xy(t,1);P.dot(q[0],q[1],D.orange,8,'o',true);
+ Q.begin();for(i=0;i<=72;i++)a.push([Math.cos(i*5*R),Math.sin(i*5*R)]);Q.path(a,D.line,1);for(i=0;i<M;i++){Q.line(L[i],L[i+1],i%2?D.blue:D.orange,4)}Q.line(L[0],L[M],D.ink,2);Q.dot(0,0,D.ink,4);Q.dot(L[M][0],L[M][1],D.ink,5,'s');
+ out={M:M,dl:dl,t0:t0,t:t,gain:G,full:F};
+ var same=Math.abs(Math.abs(G)-1)<1e-9;D.say('s',same?(t==t0?'The source is where the row listens. All arrows point the same way, and the gain is 1.':'The gain is 1, although the row is steered elsewhere. The phases from this direction are the same as from the steered one.'):G<1e-9?'The arrows close up exactly. The row does not hear this source at all.':'The arrows turn, so they partly cancel. The gain for this source is '+D.fmt(G,3)+(G<.0005?' after rounding.':'.'));
+ D.say('f',F.length?'The row also listens at full strength toward '+F.map(function(v){return D.fmt(v,1)}).join(', ')+' degrees (purple crosses).':'No other direction is heard at full strength.')}
+P.drag({points:function(){return[xy(t,1)]},move:function(i,x,y){t=Math.round(Math.max(-90,Math.min(90,Math.atan2(x,Math.max(y,0))/R)));S.set(t);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

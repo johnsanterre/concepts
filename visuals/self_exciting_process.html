@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Events that set off events</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Events that set off events</h1>
+<p>Founders, drawn as squares, come by themselves at an average of 1 an hour. Every event, founder or not, may trigger more events, drawn as circles and joined to their parent. The lower picture shows the rate at each moment. It starts at the background rate and jumps at every event, unless you set the triggered number to zero. The largest family is orange if it has more than one member.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Events over 24 hours placed by generation, joined to the events that triggered them"></canvas><canvas id="r" aria-label="The rate of events over 24 hours, with a jump at every event and a decay after it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Value</th></tr><tr><th scope="row">Founders in this run</th><td id="a"></td></tr><tr><th scope="row">Triggered events</th><td id="b"></td></tr><tr><th scope="row">Largest family</th><td id="c"></td></tr><tr><th scope="row">Mean family, in theory</th><td id="d"></td></tr><tr><th scope="row">Long-run events an hour</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise the number of triggered events per event in equal steps. The founders stay where they are. Do the totals grow in equal steps too? Then change only how long the effect lasts. Which of the values in the table should stay the same in the long run, and why do some of them move here?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=24,n=.6,tau=.5,seed=3,F,out;
+var P=D.plot('cv',{x:[0,T],y:[-.6,6],ratio:.5,pad:[34,12,12,40]}),Q=D.plot('r',{x:[0,T],y:[0,10],ratio:.36,pad:[34,12,12,40]});
+D.slider('ui',{id:'n',label:'Triggered per event',min:0,max:.9,step:.05,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'tau',label:'Effect lasts, hours',min:.1,max:3,step:.1,value:tau,on:function(v){tau=v;draw()}});
+D.buttons('ui',['A new day'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed*7919),t=0;F=[];while((t-=Math.log(1-r()))<T)F.push({t:t,s:Math.floor(r()*4e9)})}
+// each event keeps its own random numbers, so a larger n only adds events
+function grow(){var ev=[],i,e,r,m,q,u;F.forEach(function(f,k){ev.push({t:f.t,s:f.s,g:0,p:-1,f:k})});for(i=0;i<ev.length;i++){e=ev[i];r=D.rng(e.s);r();m=0;for(;;){m-=Math.log(1-r());u=-Math.log(1-r());q=Math.floor(r()*4e9);if(m>=n)break;if(e.t+tau*u<T)ev.push({t:e.t+tau*u,s:q,g:e.g+1,p:i,f:e.f})}}return ev}
+function draw(){var ev=grow(),size={},best=-1,G=0;ev.forEach(function(e){size[e.f]=(size[e.f]||0)+1;G=Math.max(G,e.g)});Object.keys(size).forEach(function(k){if(best<0||size[k]>size[best])best=+k});var big=best<0?0:size[best],hot=big>1;
+ var top=Math.max(4,G)+.6,st=Math.ceil(Math.max(4,G)/6),ys=[];for(var i=0;i<=Math.max(4,G);i+=st)ys.push(i);P.o.y[1]=top+top*.14;P.begin().axes([0,6,12,18,24],ys,'hours','');P.text('generation',0,P.o.y[1],D.ink2,'left',12,8,8);
+ ev.forEach(function(e){if(e.p>=0)P.line([ev[e.p].t,e.g-1],[e.t,e.g],hot&&e.f===best?'rgba(194,87,26,.55)':'rgba(42,120,214,.35)',1.2)});ev.forEach(function(e){P.dot(e.t,e.g,hot&&e.f===best?D.orange:D.blue,e.g?3.4:4.6,e.g?'o':'s')});
+ var s=ev.map(function(e){return e.t}).sort(function(a,b){return a-b}),lift=0,x=0,pts=[[0,1]],mx=1,area=0,jump=n/tau;s.concat([T]).forEach(function(t,i){var d=t-x,k,m=Math.min(60,Math.ceil(d/.05));for(k=1;k<=m;k++)pts.push([x+d*k/m,1+lift*Math.exp(-d*k/m/tau)]);area+=d+lift*tau*(1-Math.exp(-d/tau));lift*=Math.exp(-d/tau);if(i<s.length){lift+=jump;pts.push([t,1+lift]);mx=Math.max(mx,1+lift)}x=t});
+ var step=mx>60?20:mx>24?10:mx>10?5:2;Q.o.y[1]=Math.max(4,mx*1.22);ys=[];for(i=0;i<=Q.o.y[1]*.93;i+=step)ys.push(i);Q.begin().axes([0,6,12,18,24],ys,'hours','');Q.path(pts.concat([[T,0],[0,0]]),null,0,'rgba(42,120,214,.13)');Q.path(pts,D.blue,1.8);Q.text('rate, events an hour',0,Q.o.y[1],D.ink2,'left',12,8,8);
+ out={n:n,tau:tau,founders:F.length,total:ev.length,big:big,mean:1/(1-n),area:area,times:s,gen:G};
+ D.$('a').textContent=F.length;D.$('b').textContent=ev.length-F.length;D.$('c').textContent=big;D.$('d').textContent=D.fmt(1/(1-n),2);D.$('e').textContent=D.fmt(1/(1-n),2);
+ D.say('s',n===0?'No event triggers another, so this is an ordinary Poisson process with a constant rate.':'Each event adds '+D.fmt(jump,2)+' to the rate, and this fades with a mean time of '+D.fmt(tau,1)+' hours. The product of the two, '+D.fmt(n,2)+', is the mean number of events it triggers directly.');
+ D.say('w','In the long run, '+D.fmt(100*(1-n),0)+'% of all events are founders. This day began with no history and is cut off at 24 hours, so its counts can differ from the long-run values.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

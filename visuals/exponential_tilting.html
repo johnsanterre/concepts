@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Make the rare month common</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Make the rare month common</h1>
+<p>Twenty machines fail independently in a month, each with chance 0.1. The gray outline shows the chance of each number of failures. The bars show the tilted law, and the orange bars are the event that you want to measure. Drag the triangle to move the event.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Chances of zero to twenty failures under the original law, in outline, and the tilted law, in bars, with the event marked in orange"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><tr><th scope="row">Exact chance</th><td id="x"></td></tr><tr><th scope="row">Weighted estimate</th><td id="y"></td></tr><tr><th scope="row">Typical error, share of answer</th><td id="r"></td></tr></table><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the tilt to 0, which is plain simulation, and look at the estimate. Then find the tilt with the smallest typical error. How does the mean of the tilted law compare with the start of the event? What happens if you tilt much further?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=20,p0=.1,s=1,c=10,K=10000,seed=5,out,i,C=[1];for(i=1;i<=n;i++)C.push(C[i-1]*(n-i+1)/i);
+var P=D.plot('cv',{x:[-.7,20.7],y:[0,.32],ratio:.72,pad:[40,10,10,38]});
+var S=D.slider('ui',{id:'t',label:'Tilt s',min:-1,max:5,step:.1,value:s,on:function(v){s=v;draw()}});
+var E=D.slider('ui',{id:'c',label:'Failures',min:4,max:18,step:1,value:c,show:function(v){return v+'+'},on:function(v){c=v;draw()}});
+D.buttons('ui',['Simulate again'],function(){seed++;draw()});
+function law(p){return C.map(function(m,k){return m*Math.pow(p,k)*Math.pow(1-p,n-k)})}
+function sci(v){if(v===0)return'0';if(v>=.001)return D.fmt(v,4);var e=Math.floor(Math.log10(v)),m=v/Math.pow(10,e);if(+m.toFixed(2)>=10){m/=10;e++}return m.toFixed(2)+' \u00d7 10'+String(e).replace('-','\u207b').replace(/\d/g,function(d){return'\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'[d]})}
+function rel(t){var M=1-p0+p0*Math.exp(t),q=law(p0*Math.exp(t)/M),P0=0,m2=0,Q=0;for(var k=c;k<=n;k++){var w=Math.pow(M,n)*Math.exp(-t*k);P0+=w*q[k];m2+=w*w*q[k];Q+=q[k]}return{M:M,q:q,P:P0,Q:Q,err:Math.sqrt(Math.max(0,m2-P0*P0)/K)/P0,p:p0*Math.exp(t)/M}}
+function draw(){var o=law(p0),r=rel(s),R=D.rng(seed*6151+c*31+Math.round(s*10)*977),hits=0,sum=0,j,k,u,ex=0,best=-1,be=1/0,mean=n*r.p;
+ for(j=0;j<K;j++){u=R();for(k=0;k<n&&u>=r.q[k];k++)u-=r.q[k];if(k>=c){hits++;sum+=Math.pow(r.M,n)*Math.exp(-s*k)}}
+ for(k=c;k<=n;k++)ex+=o[k];for(j=-10;j<=50;j++){u=rel(j/10).err;if(u<be){be=u;best=j/10}}
+ var top=Math.max(.32,Math.max.apply(null,r.q)*1.1);P.o.y=[0,top];P.begin().axes([0,5,10,15,20],[0,.1,.2,.3].concat(top>.42?[.4]:[]),'failures in a month');
+ r.q.forEach(function(v,k){P.rect(k-.42,0,k+.42,v,k>=c?D.orange:'rgba(42,120,214,.5)')});o.forEach(function(v,k){P.rect(k-.42,0,k+.42,v,null,D.gray,2)});P.dot(c-.5,top*.965,D.ink,8,'t');P.line([c-.5,0],[c-.5,top*.92],D.ink,1.5,[4,4]);
+ out={s:s,c:c,p:r.p,mean:mean,Q:r.Q,exact:ex,viaTilt:r.P,est:sum/K,hits:hits,err:r.err,best:best};
+ D.say('s',(Math.abs(s)<1e-9?'With no tilt, each machine fails with chance 0.1':'Under the tilted law each machine fails with chance '+D.fmt(r.p,3))+', and a month has '+D.fmt(mean,1)+' failures on average. The event appeared in '+D.fmt(hits,0)+' of 10,000 simulated months.');
+ D.$('x').textContent=sci(ex);D.$('y').textContent=sci(sum/K);D.$('r').textContent=r.err>=10?'over '+D.fmt(Math.floor(r.err),0)+' times':D.pct(r.err,r.err<.1?1:0);
+ D.say('w',hits===0?'The event never appeared, so the estimate is 0 and says little about the true chance.':Math.abs(s-best)<.05?'No other tilt on this slider has a smaller typical error for this event.':'A '+(best>s?'larger':'smaller')+' tilt has a smaller typical error for this event.')}
+P.drag({points:function(){return[[c-.5,P.o.y[1]*.965]]},move:function(i,x){c=Math.max(4,Math.min(18,Math.round(x+.5)));E.set(c);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

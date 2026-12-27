@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which wrong answer teaches?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which wrong answer teaches?</h1>
+<p>Every item is a point on a circle. The model should place the anchor (triangle) nearer to its partner (square) than to the three wrong answers A, B and C. Drag any of the four around the circle. The bars show how the push of one training step on the scores is shared among the wrong answers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A circle with an anchor, its partner and three wrong answers that can be moved"></canvas></div>
+<div><div id="ui"></div><canvas id="bars" aria-label="Bars with the share of the push from each wrong answer"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Move all three wrong answers to the far side of the circle. What happens to the total push? Then bring A back until it is as close as the partner. How does the temperature change the shares?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['Partner','A','B','C'],col=[D.green,D.orange,D.blue,D.purple],a=[37,-53,-101,145],t=.2,out,S=[];
+var P=D.plot('cv',{x:[-1.4,1.4],y:[-1.4,1.4],ratio:.95,equal:true}),B=D.plot('bars',{x:[0,1],y:[0,3],ratio:.36,pad:[24,52,6,22]});
+function xy(d,r){d=d*Math.PI/180;return[(r||1)*Math.cos(d),(r||1)*Math.sin(d)]}
+D.slider('ui',{id:'t',label:'Temperature',min:.05,max:1,step:.05,value:t,on:function(v){t=v;draw()}});
+N.forEach(function(n,i){S.push(D.slider('ui',{id:'p'+i,label:n+' angle',min:-180,max:180,step:1,value:a[i],on:function(v){a[i]=v;draw()}}))});
+function draw(){var s=a.map(function(d){return Math.cos(d*Math.PI/180)}),m=Math.max.apply(0,s),e=s.map(function(v){return Math.exp((v-m)/t)}),T=e.reduce(function(x,y){return x+y}),p=e.map(function(v){return v/T}),push=p[1]+p[2]+p[3],sh=[1,2,3].map(function(i){return p[i]/push}),loss=(m-s[0])/t+Math.log(T);
+ P.begin();var c=[],i;for(i=0;i<=90;i++)c.push(xy(4*i));P.path(c,D.line,1.5);
+ for(i=1;i<4;i++)P.line([1,0],xy(a[i]),col[i],.6+7*p[i]);P.line([1,0],xy(a[0]),D.green,1.5,[6,5]);
+ P.dot(1,0,D.ink,9,'t');P.text('Anchor',1,0,D.ink,'right',13,-14,0,true);
+ for(i=3;i>=0;i--){var q=xy(a[i]),u=xy(a[i],1.2);P.dot(q[0],q[1],col[i],9,i?'o':'s',true);P.text(i?N[i]:'P',u[0],u[1],col[i],'center',14,0,0,true)}
+ B.begin();B.axes([0,.5,1],[],'',null,function(v){return D.pct(v)});sh.forEach(function(v,i){B.rect(0,2.8-i,v,2.2-i,col[i+1]);B.text(N[i+1],0,2.5-i,D.ink,'right',13,-7,0,true);B.text(D.pct(v,1),v,2.5-i,D.ink2,'left',12,5,0)});
+ var hi=Math.max.apply(0,sh),win=[1,2,3].filter(function(i){return sh[i-1]>hi-1e-9}),ahead=[1,2,3].filter(function(i){return s[i]>s[0]+1e-9}),tie=[1,2,3].filter(function(i){return Math.abs(s[i]-s[0])<=1e-9});out={p:p,sh:sh,push:push,loss:loss,s:s,t:t};
+ D.say('s',win.length==1?N[win[0]]+' is the wrong answer closest to the anchor, and it supplies '+D.pct(hi,1)+' of the push.':win.map(function(i){return N[i]}).join(' and ')+' are equally close to the anchor and supply equal shares of the push.');
+ D.say('w',ahead.length?'The partner is not in first place: '+ahead.length+' of the 3 wrong answers '+(ahead.length>1?'are':'is')+' closer to the anchor.':tie.length?'The partner is tied for first place.':push<.01?'The partner is in first place, and the total push is under 1 percent of its largest possible size. This step teaches very little.':'The partner is in first place.');
+ D.say('l','Total push on the scores: '+(push<.0005?'less than 0.001':D.fmt(push,3))+' out of 1. Loss: '+(loss<.0005?'less than 0.001':D.fmt(loss,3))+'.')}
+P.drag({points:function(){return a.map(function(d){return xy(d)})},move:function(i,x,y){a[i]=Math.round(Math.atan2(y,x)*180/Math.PI);S[i].set(a[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

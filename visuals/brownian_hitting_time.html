@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Certain to arrive, with an infinite mean wait</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.4em 1fr 5em}</style></head><body><main>
+<h1>Certain to arrive, with an infinite mean wait</h1>
+<p>A Brownian particle starts at 0, and a sensor waits at a distance. The upper picture shows the exact chance that the particle has arrived by each time. Drag the line to choose how long you wait. The lower picture takes 2000 random arrival times one after another and follows their mean (solid orange) and their median (dashed green).</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The chance of arrival against time on a logarithmic scale, with a movable line at the chosen time"></canvas><canvas id="c2" aria-label="The running mean and the running median of 2000 sampled arrival times"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Arrived by then</th><td id="a1"></td></tr><tr><th scope="row">Still waiting</th><td id="a2"></td></tr><tr><th scope="row">Exact median</th><td id="a3"></td></tr><tr><th scope="row">Median of 2000</th><td id="a4"></td></tr><tr><th scope="row">Mean of 2000</th><td id="a5"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Double the distance. By what factor does the exact median grow? Then press the button several times. Which of the two lower curves can you trust, and what makes the other one jump?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=1,k=1,seed=3,Z,out,N=2000,z75=.6744897502;function erf(x){var s=x,t=x,n;if(x>4)return 1;for(n=1;n<200;n++){t*=-x*x/n;s+=t/(2*n+1);if(Math.abs(t)<1e-17)break}return 2/Math.sqrt(Math.PI)*s}
+function wait(t){return erf(a/Math.sqrt(2*t))}
+function num(v){return v>=100?D.fmt(v,0):String(Number(v.toPrecision(3)))}
+function pc(v){return v<.0005?'less than 0.1%':v>.9995?'more than 99.9%':D.fmt(100*v,1)+'%'}
+var P=D.plot('cv',{x:[-1,6],y:[0,1.08],ratio:.5,pad:[40,14,10,38]}),R=D.plot('c2',{x:[0,N],y:[-1,7],ratio:.5,pad:[40,14,10,38]});
+D.slider('ui',{id:'a',label:'Distance',min:.5,max:4,step:.5,value:a,on:function(v){a=v;draw()}});
+var K=D.slider('ui',{id:'k',label:'Time',min:-1,max:6,step:.1,value:k,show:function(v){return num(Math.pow(10,v))},on:function(v){k=v;draw()}});
+D.buttons('ui',['New 2000 arrivals'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed);Z=[];while(Z.length<N){var z=r.n();if(z!==0)Z.push(z)}}
+function p10(v){return v<0?'0.1':v<=3?String(Math.pow(10,v)):'10^'+v}
+function draw(){var t=Math.pow(10,k),q=wait(t),T=Z.map(function(z){return a*a/z/z}),i,s=0,M=[],E=[],srt=[],top=0;
+ for(i=0;i<N;i++){s+=T[i];top=Math.max(top,T[i]);var l=0,h=srt.length;while(l<h){var c=(l+h)>>1;srt[c]<T[i]?l=c+1:h=c}srt.splice(l,0,T[i]);var n=i+1,md=n%2?srt[(n-1)/2]:(srt[n/2-1]+srt[n/2])/2;M.push([n,Math.log10(s/n)]);E.push([n,Math.log10(md)])}
+ var mean=s/N,med=(srt[N/2-1]+srt[N/2])/2,ex=a*a/z75/z75;
+ P.begin().axes([-1,0,1,2,3,4,5,6],[0,.5,1],'time',null,p10,function(v){return D.pct(v)});P.fn(function(x){return 1-wait(Math.pow(10,x))},D.blue,3);P.line([k,0],[k,1.08],D.ink,1.5,[5,4]);P.dot(k,1-q,D.orange,7,'o',true);
+ R.begin().axes([0,500,1000,1500,2000],[-1,1,3,5,7],'number of arrivals',null,null,p10);R.clip();R.path(M,D.orange,2.5);R.path(E,D.green,2.5,null,[7,4]);R.g.restore();
+ out={a:a,t:t,q:q,T:T,mean:mean,med:med,ex:ex,share:top/s};D.say('a1',pc(1-q));D.say('a2',pc(q));D.say('a3',num(ex));D.say('a4',num(med));D.say('a5',num(mean));
+ D.say('s',q<.0005?'The chance of still waiting is already tiny, but it is not zero at any time.':'Waiting 100 times as long, until time '+num(100*t)+', changes the chance of still waiting from '+pc(q)+' to '+pc(wait(100*t))+'.');
+ D.say('w','In this sample, the single longest wait supplies '+pc(top/s)+' of the total of all 2000 waits. The exact mean is infinite.')}
+P.drag({points:function(){return[[k,1-wait(Math.pow(10,k))]]},move:function(i,x){k=Math.round(x*10)/10;K.set(k);draw()},press:function(x){k=Math.max(-1,Math.min(6,Math.round(x*10)/10));K.set(k);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Load the lift</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Load the lift</h1>
+<p>The lift carries 10 units in one trip. Tap a trip on the picture or choose its button, then press a waiting crate to load it. Use as few trips as you can.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight possible trips drawn as columns of height ten, filled with crates"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="b"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>First load the crates your own way. Then let the rule "largest first, into the first trip with room" do it. For which sets of crates does the rule lose, and which crate had no place? For which sets is the weight bound too low?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var sets=[[5,4,3,3,3,2],[8,7,6,6,5,3,2],[6,6,6],[7,5,4,4,3,3,2,2]],k=0,it,at,cur=0,out,M=8;
+var P=D.plot('cv',{x:[0,8],y:[-1.2,10.6],ratio:.8,pad:[26,6,8,6]});
+D.buttons('ui',['Set 1','Set 2','Set 3','Set 4'],function(i){k=i;reset()},{pick:0,label:'Set of crates'});
+var TB=D.buttons('ui',['1','2','3','4','5','6','7','8'],function(i){cur=i;draw()},{pick:0,label:'Trip to load'});TB.el.forEach(function(e,i){e.setAttribute('aria-label','Trip '+(i+1))});
+var W=document.createElement('div');W.className='row';W.setAttribute('role','group');W.setAttribute('aria-label','Waiting crates');D.$('ui').appendChild(W);
+D.buttons('ui',['Largest first rule','Empty this trip','Start again'],function(i){if(i==0)rule();else if(i==1){at=at.map(function(t){return t==cur?-1:t});draw()}else reset()});
+function load(t){return it.reduce(function(s,w,i){return s+(at[i]==t?w:0)},0)}
+function reset(){it=sets[k].slice();at=it.map(function(){return-1});cur=0;TB.set(0);draw()}
+function rule(){at=it.map(function(){return-1});it.forEach(function(w,i){for(var t=0;t<M;t++)if(load(t)+w<=10){at[i]=t;break}});draw()}
+function used(a){return a.filter(function(t,i){return t>=0&&a.indexOf(t)==i}).length}
+function opt(w){var b=w.length;(function r(i,L){if(L.length>=b)return;if(i==w.length){b=L.length;return}for(var j=0;j<L.length;j++)if(L[j]+w[i]<=10){L[j]+=w[i];r(i+1,L);L[j]-=w[i]}L.push(w[i]);r(i+1,L);L.pop()})(0,[]);return b}
+var note='';
+function put(i){if(load(cur)+it[i]>10){note='Trip '+(cur+1)+' has only '+(10-load(cur))+' units of room, too little for a crate of '+it[i]+'.';draw();note='';return}at[i]=cur;draw()}
+function draw(){P.begin();[0,5,10].forEach(function(v){P.line([0,v],[8,v],D.grid,1);P.text(String(v),0,v,D.ink2,'right',12,-5,0)});
+ for(var t=0;t<M;t++){var y=0;P.rect(t+.1,0,t+.9,10,null,t==cur?D.ink:D.line,t==cur?2.5:1);it.forEach(function(w,i){if(at[i]!=t)return;P.rect(t+.1,y,t+.9,y+w,w>5?D.orange:D.blue,'#fff',2);P.text(String(w),t+.5,y+w/2,'#fff','center',14,0,0,true);y+=w});P.text(String(t+1),t+.5,-.6,t==cur?D.ink:D.ink2,'center',13,0,0,t==cur)}
+ W.textContent='';it.forEach(function(w,i){if(at[i]>=0)return;var b=document.createElement('button');b.type='button';b.textContent='Crate '+w;b.onclick=function(){put(i)};W.appendChild(b)});W.style.minHeight='40px';
+ var left=at.filter(function(t){return t<0}).length,n=used(at),sum=it.reduce(function(a,b){return a+b},0),lb=Math.ceil(sum/10),big=it.filter(function(w){return w>5}).length,o=opt(it);
+ out={set:k,at:at.slice(),n:n,left:left,lb:lb,big:big,opt:o,cur:cur};
+ D.say('s',note||(left?left+(left==1?' crate is':' crates are')+' waiting. You use '+n+(n==1?' trip':' trips')+' so far.':'All crates are loaded, in '+n+(n==1?' trip.':' trips.')));
+ D.say('b','The crates weigh '+sum+' together, so at least '+lb+' trips are needed. '+(big?big+(big==1?' crate is heavier than 5 (orange).':' crates are heavier than 5 (orange), and no two of those fit together.'):'No crate is heavier than 5.'));
+ D.say('w',left?'':n==o?'No plan uses fewer trips.':'A plan with fewer trips exists.')}
+P.drag({press:function(x){cur=Math.max(0,Math.min(7,Math.floor(x)));TB.set(cur);draw()}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

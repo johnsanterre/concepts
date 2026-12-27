@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three ways to cut a stream</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three ways to cut a stream</h1>
+<p>The triangles are five events, placed by the minute at which they happened. Each bar is a window, with its count written on it. Drag an event along the line. The windows that hold the chosen event are orange. A fixed or overlapping window includes its start and leaves out its end.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A time line in minutes with five movable events, and above it the windows with the number of events in each"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With fixed windows, put four events within five minutes of each other so that no window counts more than two. Then switch to sessions and move one event so that everything becomes a single session.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var E=[1,4,5,9,12],at=2,mode=0,L=5,O=10,S=5,G=3,out;
+var P=D.plot('cv',{x:[-.8,24.8],y:[0,100],ratio:.8,pad:[8,8,8,34]});
+D.buttons('ui',['Fixed','Overlapping','Sessions'],function(k){mode=k;draw()},{pick:0,label:'Shape of the window'});
+var sl=[D.slider('ui',{id:'L',label:'Length L',min:2,max:10,step:1,value:L,on:function(v){L=v;draw()}}),
+D.slider('ui',{id:'O',label:'Length L',min:2,max:10,step:1,value:O,on:function(v){O=v;if(S>O){S=O;sl[2].set(S)}draw()}}),
+D.slider('ui',{id:'S',label:'Step S',min:1,max:10,step:1,value:S,on:function(v){S=Math.min(v,O);sl[2].set(S);draw()}}),
+D.slider('ui',{id:'G',label:'Limit g',min:0,max:12,step:1,value:G,on:function(v){G=v;draw()}})];
+var A=D.slider('ui',{id:'t',label:'Its minute',min:0,max:16,step:1,value:E[at],on:function(v){E[at]=v;draw()}});
+D.buttons('ui',['Choose the next event'],function(){var o=order(),i=o.indexOf(at);at=o[(i+1)%5];A.set(E[at]);draw()});
+function order(){return[0,1,2,3,4].sort(function(a,b){return E[a]-E[b]||a-b})}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function windows(){var W=[],s,l=mode?O:L,st=mode?S:L,e=E.slice().sort(function(a,b){return a-b});
+ if(mode==2){e.forEach(function(t,i){if(i&&t-e[i-1]<=G){var w=W[W.length-1];w.b=t;w.n++}else W.push({a:t,b:t,n:1,lane:0})});return W}
+ // every window that can hold a time from 0 to 16
+ for(s=st*(Math.floor(-l/st)+1);s<=16;s+=st)W.push({a:s,b:s+l,n:E.filter(function(t){return s<=t&&t<s+l}).length});
+ var c=Math.ceil(l/st);W.forEach(function(w){w.lane=((Math.round(w.a/st)%c)+c)%c});return W}
+function draw(){var W=windows(),lanes=mode==1?Math.ceil(O/S):1,h=Math.min(mode==1?34:44,78/lanes),y,sum=0,mine=[],t=E[at],u=mode==1?[-10,26]:[-.8,24.8],o=order(),seen={},narrow;
+ P.o.x=u;sl.forEach(function(s,i){s.label.style.display=(mode==0&&i==0||mode==1&&(i==1||i==2)||mode==2&&i==3)?'':'none'});
+ P.begin();narrow=P.W<380;P.axes(mode==1?[-5,0,5,10,15,20,25]:[0,5,10,15,20],[],'minute');
+ P.line([t,12],[t,mode==1?16+h*lanes:26+h],D.orange,1.5,[3,4]);
+ W.forEach(function(w){var on=mode==2?w.a<=t&&t<=w.b:w.a<=t&&t<w.b,p=mode==2?.4:0,b;sum+=w.n;if(on)mine.push(w);y=(mode==1?16:26)+h*w.lane;b=y+h*.84;
+  P.rect(w.a-p,y,w.b+p,b,on?'#f3c9ae':'#dfe9f7','#fff',2);P.rect(w.a-p,y,w.b+p,b,null,on?D.orange:D.blue,1);P.text(w.n,(w.a+w.b)/2,(y+b)/2,w.n?D.ink:D.gray,'center',Math.min(14,Math.max(11,h*P.sy*.62)),0,1,on)});
+ // equal times are stacked; the chosen event is drawn last
+ o.forEach(function(i){seen[i]=o.filter(function(j){return E[j]==E[i]&&j<i}).length});
+ o.filter(function(i){return i!=at}).concat([at]).forEach(function(i){P.dot(E[i],6+seen[i]*2.2,i==at?D.orange:D.blue,i==at?9:7,'t','#fff')});
+ out={E:E.slice(),at:at,mode:mode,L:mode?O:L,S:S,G:G,W:W.map(function(w){return[w.a,w.b,w.n]}),sum:sum,mine:mine.length};
+ function nm(w){return'['+w.a+', '+w.b+')'}
+ if(mode==2){var e=o.map(function(i){return E[i]}),gp=e.slice(1).map(function(v,i){return v-e[i]}),big=W.length-1,w=mine[0];
+  D.say('s','The gaps between neighbors are '+list(gp)+'. '+(big?(big==1?'One is':big+' are')+' greater than g = '+G+', so there are '+W.length+' sessions.':'None is greater than g = '+G+', so there is one session.'));
+  D.say('c','The event at minute '+t+' is in the session '+(w.a==w.b?'at minute '+w.a:'from minute '+w.a+' to minute '+w.b)+', which holds '+w.n+(w.n==1?' event.':' events.'));
+  D.say('w','The last session cannot be settled until more than '+G+(G==1?' minute has':' minutes have')+' passed after minute '+e[4]+'. A late event could still change any of them.')}
+ else{var l=out.L,c=l/S,whole=l%S==0;
+  D.say('s','The event at minute '+t+' is in '+mine.length+(mine.length==1?' window: ':' windows: ')+(mine.length<5?list(mine.map(nm)):'the first is '+nm(mine[0])+' and the last is '+nm(mine[mine.length-1]))+'.');
+  D.say('c','The counts add up to '+sum+'. '+(mode==0||c==1?'That is the number of events, because each is counted once.':whole?'That is '+c+' times the number of events, because L/S = '+c+'.':'Here L is not a multiple of S, so an event is counted '+Math.floor(c)+' or '+Math.ceil(c)+' times, depending on its minute.'));
+  var best=0,from=0;for(var q=-l;q<=16;q++){var n=E.filter(function(v){return q<=v&&v<q+l}).length;if(n>best){best=n;from=q}}
+  var mx=Math.max.apply(0,W.map(function(w){return w.n}));
+  out.best=best;out.mx=mx;D.say('w',best>mx?'The largest count is '+mx+', but the stretch ['+from+', '+(from+l)+') of the same length holds '+best+'. The edges cut this burst.':'The largest count is '+mx+', and no other stretch of the same length holds more.')}}
+function mv(x){E[at]=Math.max(0,Math.min(16,Math.round(x)));A.set(E[at]);draw()}
+P.drag({points:function(){return E.map(function(v,i){return[v,6]})},move:function(i,x){at=i;mv(x)},done:function(i){at=i;A.set(E[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

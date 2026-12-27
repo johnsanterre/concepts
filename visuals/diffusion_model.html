@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>From noise back to data</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>From noise back to data</h1>
+<p>The data are three numbers, the green squares at the right edge. Moving left, more noise is mixed in, until almost nothing but noise is left. Shading shows where noisy points are likely. Drag the round point up or down, then remove noise step by step. The orange triangle is the predicted clean value. Here the exact average is used in place of a trained network.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Steps from noise on the left to clean data on the right, with shading for likely values, a movable noisy point, its path and the predicted clean value"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Data value</th><th scope="col">Plausibility now</th></tr><tr><th scope="row">2</th><td id="p2"></td></tr><tr><th scope="row">0.4</th><td id="p1"></td></tr><tr><th scope="row">-2</th><td id="p0"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>At step 0, move the point and watch how little the triangle moves. Then find two nearby starting points that finish at different data values. What would you get by jumping straight to the triangle at step 0?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=24,C=[-2,.4,2],k=0,x=.9,seed=1,trail=[],out,P=D.plot('cv',{x:[-1.2,24.8],y:[-3.2,3.2],ratio:.8,pad:[30,8,10,38]}),R=D.rng(7);
+function th(j){return .98*Math.PI/2*(1-j/K)}
+function clean(x,j){var c=Math.cos(th(j)),s=Math.sin(th(j)),i,m,L,W;if(j>=K)return{w:null,x0:x,e:0};L=C.map(function(d){return-(x-c*d)*(x-c*d)/(2*s*s)});m=Math.max.apply(0,L);W=L.map(function(l){return Math.exp(l-m)});m=W[0]+W[1]+W[2];W=W.map(function(w){return w/m});i=W[0]*C[0]+W[1]*C[1]+W[2]*C[2];return{w:W,x0:i,e:(x-c*i)/s}}
+var S=D.slider('ui',{id:'k',label:'Step',min:0,max:K,step:1,value:k,on:function(v){k=v;trail=[];draw()}}),X=D.slider('ui',{id:'x',label:'Noisy value',min:-3,max:3,step:.05,value:x,on:function(v){x=v;trail=[];draw()}});
+function step(){if(k>=K)return false;var r=clean(x,k);trail.push([k,x]);k++;x=Math.cos(th(k))*r.x0+Math.sin(th(k))*r.e;S.set(k);X.set(x);draw();return k<K}
+var run=D.play(step,120);
+D.buttons('ui',['One step cleaner','Run to the end','New noise'],function(b){run.stop();if(b==0)step();else if(b==1)run.start();else{k=0;x=Math.max(-3,Math.min(3,R.n()));trail=[];S.set(k);X.set(x);draw()}});
+['k','x'].forEach(function(i){D.$(i).addEventListener('input',function(){run.stop()})});
+function draw(){var r=clean(x,k),j,y,i,c,s,d,g;P.begin().axes([0,6,12,18,24],[-3,-2,-1,0,1,2,3],'step');P.clip();
+ for(j=0;j<K;j++){c=Math.cos(th(j));s=Math.sin(th(j));for(i=0;i<64;i++){y=-3.2+(i+.5)*.1;d=0;C.forEach(function(q){d+=Math.exp(-(y-c*q)*(y-c*q)/(2*s*s))/(3*s*2.5066)});g=Math.min(.5,.8*d);if(g>.01)P.rect(j,y-.05,j+1,y+.05,'rgba(42,120,214,'+g.toFixed(3)+')')}}
+ if(trail.length)P.path(trail.concat([[k,x]]),D.ink,2.5);if(k<K)P.line([k,x],[K,r.x0],D.orange,2,[6,5]);P.g.restore();C.forEach(function(q){P.dot(K,q,D.green,8,'s',true)});if(k<K)P.dot(K,r.x0,D.orange,8,'t',true);P.dot(k,x,'#fff',8,'o',true);
+ out={k:k,x:x,x0:r.x0,e:r.e,w:r.w,n:trail.length};['p0','p1','p2'].forEach(function(id,i){D.$(id).textContent=r.w?D.pct(r.w[i],1):'no noise left'});
+ var m=r.w?Math.max.apply(0,r.w):0,near=C.filter(function(q){return Math.abs(q-x)<.02});
+ D.say('s',k>=K?'No noise is left. The result is '+D.fmt(x,2)+(near.length?', which matches a data value.':', which is not one of the data values.'):m>.9?'One data value now holds '+D.pct(m,1)+' of the plausibility, and the prediction, '+D.fmt(r.x0,2)+', lies close to it.':'The prediction, '+D.fmt(r.x0,2)+', is an average over the data values. The most plausible of them holds only '+D.pct(m,1)+'.')}
+function put(v){run.stop();x=Math.max(-3,Math.min(3,Math.round(v*20)/20));trail=[];X.set(x);draw()}
+P.drag({points:function(){return[[k,x]]},move:function(i,a,b){put(b)},press:function(a,b){put(b)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

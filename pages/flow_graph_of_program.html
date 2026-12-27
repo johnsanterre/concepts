@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Control flow graph</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Control flow graph</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A control flow graph has one vertex for each basic block of a program and an arrow wherever control may pass from one block to the next.</strong></p><p>A list of numbered steps with jumps is hard to read, because the order on the page is not the order of running. A <strong>control flow graph</strong> draws the possible orders. Its vertices are <a href="basic_block.html">basic blocks</a>, runs of steps entered only at the first and left only after the last. Its arrows say where <a href="control_flow.html">control</a> may go next.</p>
+<p>The graph is found from the text in two passes.</p>
+<p><strong>Pass 1: find the leaders.</strong> A step begins a block if it is</p>
+<ul><li>the first step of the program,</li><li>the target of some jump, or</li><li>the step right after a jump, with or without a condition, or after a return.</li></ul>
+<p>A block runs from one leader up to, but not including, the next.</p>
+<p><strong>Pass 2: draw the arrows.</strong> Look at the last step of each block. A <code>goto</code> gives one arrow. An <code>if ... goto</code> gives two, one to the target and one to the next block. A return gives none. Any other step gives one arrow to the next block.</p>
+<p><strong>Why the leaders are right.</strong> Control can enter the middle of a run only by a jump to it, and can leave the middle only by a jump or a return from it. The second and third rules cut at these places. This assumes that every jump names its target in the text.</p>
+<p><strong>What the graph promises.</strong> Every run of the program follows a path in the graph from the entry block. The converse can fail. The arrows ignore the values in the tests, so some paths belong to no run. In <code>if x &gt; 0 ... ; if x &gt; 0 ...</code> with \(x\) unchanged between, the path that takes "yes" and then "no" is drawn and is impossible. The graph is therefore an <strong>over-approximation</strong>. A fact proved for all its paths holds for all runs. A bad path in it is only a warning.</p></div><div class="txt"><h4>Example</h4><p>This program counts the steps of a well-known number game, for a whole number \(n\ge1\).</p>
+<pre>1  c = 0
+2  if n == 1 goto 10
+3  r = n % 2
+4  if r == 0 goto 7
+5  n = 3*n + 1
+6  goto 8
+7  n = n // 2
+8  c = c + 1
+9  goto 2
+10 return c
+</pre>
+<p><strong>Leaders.</strong> The first step: 1. Targets: 10, 7, 8, 2. Steps after a jump: 3, 5, 7, 10. Together: 1, 2, 3, 5, 7, 8, 10.</p>
+<p><strong>Blocks.</strong> B1 = 1; B2 = 2; B3 = 3, 4; B4 = 5, 6; B5 = 7; B6 = 8, 9; B7 = 10.</p>
+<p><strong>Arrows.</strong> B1 to B2; B2 to B3 and B7; B3 to B4 and B5; B4 to B6; B5 to B6; B6 to B2. That is 8 arrows on 7 blocks.</p>
+<p>The arrow from B6 back to B2 closes the loop. The two ways through B4 and B5 are the choice.</p>
+<p><strong>A count.</strong> Suppose there is one block with no outgoing arrow, \(d\) blocks with two, and one arrow from every other block. With \(N\) blocks the number of arrows is \(E=(N-1)+d\). So \(E-N+2=d+1\). Here \(8-7+2=3\), which is the two tests plus one.</p>
+<p><strong>One run.</strong> From \(n=3\) the values are 3, 10, 5, 16, 8, 4, 2, 1, so there are 7 passes of 4 blocks each. The path visits \(1+7\cdot4+2=31\) blocks.</p><h4>Where it goes wrong</h4><p><strong>Forgetting the step after a conditional jump.</strong> The step after <code>if ... goto</code> starts a block even when nothing jumps to it. If steps 2 and 3 were one block, the exit after step 2 would be in its middle.</p>
+<p><strong>Reading the graph as a set of runs.</strong> Finding a path to an error does not show that the error can happen. Somebody must find input values that follow the path.</p>
+<p><strong>Hidden exits.</strong> If a step can fail and pass control to a handler, that is one more arrow. Leaving it out makes the promise above false.</p><h4>Try it</h4><p>Find the blocks and arrows. Which block can never run? How often does step 2 run at least?</p>
+<pre>1  i = 0
+2  i = i + 1
+3  if i &lt; n goto 2
+4  goto 6
+5  i = 0
+6  return i
+</pre><details><summary>Show the solution</summary><p>Leaders: 1 (first), 2 and 6 (targets), 4 and 5 (after a jump). The blocks are \(\{1\},\{2,3\},\{4\},\{5\},\{6\}\).</p>
+<p>Arrows: \(\{1\}\) to \(\{2,3\}\); \(\{2,3\}\) to itself and to \(\{4\}\); \(\{4\}\) to \(\{6\}\); \(\{5\}\) to \(\{6\}\).</p>
+<p>No arrow enters \(\{5\}\), and it is not the entry, so it never runs and can be removed. Every path from the entry passes through \(\{2,3\}\), so step 2 runs at least once, even for \(n=0\).</p></details><h4>Check</h4><div class="q"><p>In a control flow graph there is a path from the entry to a block X. What follows?</p><button type="button">Some input makes X run</button><p class="why" role="status" hidden>Not this one. The path may need test results that no single input produces.</p><button type="button" data-ok=1>X cannot be removed on the evidence of the graph alone</button><p class="why" role="status" hidden>Right. The graph does not rule out that X runs, although a closer look at the values might.</p><button type="button">X runs on every input</button><p class="why" role="status" hidden>Not this one. Other paths may avoid X.</p><button type="button">X lies on a loop</button><p class="why" role="status" hidden>Not this one. A path that reaches X need not come back to it.</p></div><h4>How it connects</h4><ul><li><a href="dataflow_analysis.html">Dataflow analysis</a>: It attaches a set of facts to each block and solves one equation per block along the arrows, and its answers hold for all runs because all runs are paths.</li><li><a href="graph_traversal.html">Graph traversal</a>: A search from the entry block finds the blocks that no path reaches, and those can be deleted.</li><li><a href="strongly_connected_components.html">Strongly connected components</a>: Any loop of the program that can be repeated lies inside one strongly connected component of the graph.</li><li><a href="finite_automaton.html">Finite automaton</a>: Take blocks as states and block names as letters, and the graph accepts a regular set of sequences that contains every complete run.</li><li><a href="halting.html">Halting problem</a>: Whether a block truly runs on some input is undecidable for general programs, which is why the graph settles for possible paths.</li><li><a href="markov_chain.html">Markov chain</a>: Giving each arrow a probability, with the arrows out of a block adding to 1 and an added arrow from each return block to itself, turns the graph into a simple random model of how often blocks run.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def cfg(prog):      # steps are (&#x27;op&#x27;,), (&#x27;goto&#x27;, t), (&#x27;if&#x27;, t), (&#x27;ret&#x27;,), numbered from 1
+    n = len(prog); L = {1}
+    for i, s in enumerate(prog, 1):
+        if s[0] in (&#x27;goto&#x27;, &#x27;if&#x27;):
+            L.add(s[1])
+        if s[0] in (&#x27;goto&#x27;, &#x27;if&#x27;, &#x27;ret&#x27;) and i &lt; n: L.add(i + 1)
+    L = sorted(L); B = [list(range(a, b)) for a, b in zip(L, L[1:] + [n + 1])]
+    E = set()
+    for b in B:
+        s = prog[b[-1] - 1]
+        if s[0] in (&#x27;goto&#x27;, &#x27;if&#x27;): E.add((b[0], s[1]))
+        if s[0] in (&#x27;op&#x27;, &#x27;if&#x27;): E.add((b[0], b[-1] + 1))
+    return B, E
+o = (&#x27;op&#x27;,)
+B, E = cfg([o, (&#x27;if&#x27;, 10), o, (&#x27;if&#x27;, 7), o, (&#x27;goto&#x27;, 8), o, o, (&#x27;goto&#x27;, 2), (&#x27;ret&#x27;,)])
+assert B == [[1], [2], [3, 4], [5, 6], [7], [8, 9], [10]]
+assert E == {(1,2),(2,3),(2,10),(3,5),(3,7),(5,8),(7,8),(8,2)} and len(E) - len(B) + 2 == 3
+n, vals, path = 3, [3], [1]
+while True:
+    path.append(2)
+    if n == 1: path.append(10); break
+    path.append(3)
+    if n % 2: n = 3*n + 1; path.append(5)
+    else: n //= 2; path.append(7)
+    path.append(8); vals.append(n)
+assert vals == [3, 10, 5, 16, 8, 4, 2, 1] and len(path) == 31 and all(e in E for e in zip(path, path[1:]))
+B, E = cfg([o, o, (&#x27;if&#x27;, 2), (&#x27;goto&#x27;, 6), o, (&#x27;ret&#x27;,)])
+assert B == [[1], [2, 3], [4], [5], [6]] and E == {(1,2),(2,2),(2,4),(4,6),(5,6)}
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="control_flow.html">Control flow</a>, <a href="intermediate_representation.html">Intermediate representation</a></p><p><b>Inside.</b> <a href="intermediate_representation.html">Intermediate representation</a></p><p><b>Also connected.</b> <a href="basic_block.html">Basic block</a>, <a href="dataflow_analysis.html">Dataflow analysis</a>, <a href="finite_automaton.html">Finite automaton</a>, <a href="graph_traversal.html">Graph traversal</a>, <a href="halting.html">Halting problem</a>, <a href="lowering.html">Lowering</a>, <a href="markov_chain.html">Markov chain</a>, <a href="strongly_connected_components.html">Strongly connected components</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same noise, taken in steps</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same noise, taken in steps</h1>
+<p>A quantity starts at 1 and grows by 10 percent of itself per unit of time on average, while noise shakes it in proportion to its size. The gray curve is the true path for one fixed noise. The orange points take equal steps with that same noise, and treat the growth and the shaking as constant during each step.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A jagged true path and the stepped approximation driven by the same noise, from time 0 to 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><td>Error of this path at time 1</td><td id="a"></td></tr><tr><td>Average path error, 1,000 noises</td><td id="b"></td></tr><tr><td>The same with 4 times the steps</td><td id="d"></td></tr><tr><td>Error of the mean, exact</td><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Double the steps several times and watch the average path error and the error of the mean. Which falls faster? Set the noise to its smallest value. Which of the two errors does not change at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var j=2,sg=.8,mu=.1,seed=6,N=1024,B,M=1000,all,out,P=D.plot('cv',{x:[0,1],y:[0,4],ratio:.76,pad:[34,12,10,38]}),memo={};
+D.slider('ui',{id:'j',label:'Steps',min:0,max:8,step:1,value:j,show:function(v){return String(Math.pow(2,v))},on:function(v){j=v;draw()}});
+D.slider('ui',{id:'sg',label:'Noise strength',min:.2,max:1.2,step:.1,value:sg,on:function(v){sg=v;draw()}});
+D.buttons('ui',['New noise'],function(){seed++;one();draw()});
+function one(){var r=D.rng(1000+seed),k;B=[0];for(k=0;k<N;k++)B.push(B[k]+r.n()/Math.sqrt(N))}
+function euler(b,m){var x=1,a=[1],q=(b.length-1)/m,k;for(k=0;k<m;k++){x*=1+mu/m+sg*(b[(k+1)*q]-b[k*q]);a.push(x)}return a}
+function ex(t,w){return Math.exp((mu-sg*sg/2)*t+sg*w)}
+function typical(m){var key=m+'/'+sg;if(memo[key]==null){var s=0;all.forEach(function(b){s+=Math.abs(euler(b,m)[m]-ex(1,b[1024]))/M});memo[key]=s}return memo[key]}
+function draw(){var m=Math.pow(2,j),e=euler(B,m),tr=B.map(function(w,k){return[k/N,ex(k/N,w)]}),pt=e.map(function(v,k){return[k/m,v]}),top=1;tr.concat(pt).forEach(function(p){top=Math.max(top,p[1])});P.o.y=[Math.min(0,Math.floor(Math.min.apply(0,e))),Math.ceil(top*1.05)];var tk=[],s=Math.max(1,Math.ceil((P.o.y[1]-P.o.y[0])/6)),v;for(v=P.o.y[0];v<=P.o.y[1];v+=s)tk.push(v);
+ P.begin().axes([0,.25,.5,.75,1],tk,'time');P.path(tr,D.gray,2);P.path(pt,D.orange,2.5);if(m<=64)pt.forEach(function(p){P.dot(p[0],p[1],D.orange,m>16?3:5)});
+ var a=typical(m),b=typical(4*m);out={m:m,sg:sg,end:e[m],truth:ex(1,B[N]),a:a,b:b,weak:Math.exp(mu)-Math.pow(1+mu/m,m)};D.$('a').textContent=D.fmt(Math.abs(out.end-out.truth),3);D.$('b').textContent=D.fmt(a,4);D.$('d').textContent=D.fmt(b,4);D.$('e').textContent=out.weak.toExponential(1);
+ D.say('s','With '+m+(m===1?' step':' steps')+', the average path error is '+D.fmt(a/b,1)+' times the one with '+4*m+' steps. The rule for many steps is about 2. The error of the mean falls by a factor of '+D.fmt(out.weak/(Math.exp(mu)-Math.pow(1+mu/(4*m),4*m)),1)+'.')}
+(function(){var r=D.rng(77),i,k,b;all=[];for(i=0;i<M;i++){b=[0];for(k=0;k<1024;k++)b.push(b[k]+r.n()/32);all.push(b)}})();
+window.T={state:function(){return out}};one();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

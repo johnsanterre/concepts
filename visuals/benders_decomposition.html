@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three ovens? Ask the prices</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three ovens? Ask the prices</h1>
+<p>A bakery rents whole ovens and buys the missing trays. The squares are the true daily cost for each number of ovens. The planner does not see them. It knows only the blue lines, each learned from one trial. The planner proposes the number where its known cost is lowest, and the trial there teaches it one more line.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="True cost for each number of ovens, and the lines that the planner knows from below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Planner's lower bound</th><td id="lb"></td></tr><tr><th scope="row">Best real cost so far</th><td id="ub"></td></tr><tr><th scope="row">Rounds</th><td id="r"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Predict the next proposal before each press. Why can a line learned at one number of ovens never lie above a square at another? Which rent makes the planner finish fastest?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var f=9,N=14,C,tried,last,out,Y=[0,1,2,3,4,5,6,7];
+var P=D.plot('cv',{x:[-.4,7.4],y:[-6,110],ratio:.85,pad:[36,12,12,38]});
+D.slider('ui',{id:'f',label:'Rent per oven',min:2,max:24,step:1,value:f,on:function(v){f=v;reset()}});
+D.slider('ui',{id:'N',label:'Trays needed',min:4,max:20,step:1,value:N,on:function(v){N=v;reset()}});
+D.buttons('ui',['Next round','Start again'],function(k){if(k)reset();else{step();draw()}});
+function duals(y){var d=N-4*y;return d<=0?[0,0]:d<=6?[2,0]:[5,3]}
+function Q(y){var d=Math.max(0,N-4*y);return 2*Math.min(d,6)+5*Math.max(0,d-6)}
+function th(y){return C.reduce(function(m,c){return Math.max(m,c[0]+c[1]*y)},0)}
+function master(){var b=0;Y.forEach(function(y){if(f*y+th(y)<f*b+th(b)-1e-9)b=y});return b}
+function lb(){var y=master();return f*y+th(y)}
+function ub(){return tried.length?Math.min.apply(null,tried.map(function(y){return f*y+Q(y)})):Infinity}
+function done(){return tried.length>0&&ub()-lb()<1e-7}
+function step(){if(done())return;var y=master(),u=duals(y);tried.push(y);last=y;C.push([N*u[0]-6*u[1],-4*u[0]])}
+function reset(){C=[];tried=[];last=null;draw()}
+function draw(){P.begin().axes(Y,[0,20,40,60,80,100],'ovens');P.text('cost per day',-.4,110,D.ink2,'left',12,6,8);P.clip();
+ C.concat([[0,0]]).forEach(function(c){P.line([-.4,c[0]-.4*(c[1]+f)],[7.4,c[0]+7.4*(c[1]+f)],'rgba(42,120,214,.35)',1.5)});
+ var e=[],i,x;for(i=0;i<=390;i++){x=-.4+i*.02;e.push([x,f*x+th(x)])}P.path(e,D.blue,3);P.g.restore();
+ Y.forEach(function(y){var v=f*y+Q(y);if(v<=110)P.dot(y,v,tried.indexOf(y)>=0?D.orange:'#fff',6,'s',tried.indexOf(y)>=0?false:D.gray)});
+ var y=master(),l=lb(),U=ub(),fin=done();if(!fin)P.dot(y,l,D.blue,7,'t',true);
+ out={f:f,N:N,lb:l,ub:U,y:y,done:fin,rounds:tried.length,cuts:C.slice(),last:last};
+ D.$('lb').textContent=D.fmt(l,0);D.$('ub').textContent=isFinite(U)?D.fmt(U,0):'none yet';D.$('r').textContent=tried.length;
+ var b=tried.filter(function(y){return Math.abs(f*y+Q(y)-U)<1e-7})[0],o=function(n){return n+(n==1?' oven':' ovens')};
+ D.say('s',last==null?'Nothing has been tried. The planner knows only that buying never costs less than nothing.':'The last trial was '+o(last)+', with a real cost of '+D.fmt(f*last+Q(last),0)+'.');
+ D.say('w',fin?'The two bounds agree. '+o(b).replace(/^./,function(c){return c.toUpperCase()})+' is an optimal choice, and it is proved.':'The planner proposes '+o(y)+' next.')}
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

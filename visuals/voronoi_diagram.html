@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which site is nearest?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which site is nearest?</h1>
+<p>Each lettered site owns the points that have no nearer site. The square is a visitor. The circle around the visitor reaches exactly as far as the nearest site. Drag the visitor or any site, or click an empty place to send the visitor there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Lettered sites in a square window, the cell of each site, and a visitor with a circle that reaches the nearest site"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Put the visitor where three cells meet. How many sites are on the circle, and are any inside? Then add site G, and move it around. Does any old cell ever gain land?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// coordinates are whole tenths, so ties are decided exactly
+var N='ABCDEFG',S=[[20,20],[60,20],[20,80],[80,80],[85,40],[40,60],[55,42]],on=false,V=[36,46],out;
+var F=['#dbe8f8','#f8e3d6','#dceee2','#ebdff2','#f3efd2','#e3e3df','#f6d9e0'];
+var P=D.plot('cv',{x:[0,100],y:[0,100],ratio:1,equal:true,pad:[6,6,6,6]});
+var X=D.slider('ui',{id:'vx',label:'Visitor across',min:0,max:100,step:1,value:V[0],show:function(v){return D.fmt(v/10,1)},on:function(v){V[0]=v;draw()}});
+var Y=D.slider('ui',{id:'vy',label:'Visitor up',min:0,max:100,step:1,value:V[1],show:function(v){return D.fmt(v/10,1)},on:function(v){V[1]=v;draw()}});
+D.buttons('ui',['Add or remove site G'],function(){on=!on;if(on&&taken(6,S[6][0],S[6][1]))S[6]=free();draw()});
+function taken(i,x,y){return S.some(function(q,j){return j!==i&&(j<6||on)&&q[0]===x&&q[1]===y})}
+function free(){for(var x=50;x<100;x++)if(!taken(6,x,50))return[x,50]}
+function d2(p,q){return(p[0]-q[0])*(p[0]-q[0])+(p[1]-q[1])*(p[1]-q[1])}
+// the cell of site i inside the window: cut the window by one half-plane for each other site
+function cell(i,n){var c=[[0,0],[100,0],[100,100],[0,100]],p=S[i],j;for(j=0;j<n;j++)if(j!==i){var q=S[j],a=2*(q[0]-p[0]),b=2*(q[1]-p[1]),k=q[0]*q[0]+q[1]*q[1]-p[0]*p[0]-p[1]*p[1],o=[];
+ c.forEach(function(u,m){var v=c[(m+1)%c.length],f=a*u[0]+b*u[1]-k,g=a*v[0]+b*v[1]-k;if(f<=0)o.push(u);if(f*g<0){var t=f/(f-g);o.push([u[0]+t*(v[0]-u[0]),u[1]+t*(v[1]-u[1])])}});c=o}return c}
+function area(c){return Math.abs(c.reduce(function(s,u,m){var v=c[(m+1)%c.length];return s+u[0]*v[1]-u[1]*v[0]},0))/200}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var n=on?7:6,C=[],i,m,near=[],lost=[];for(i=0;i<n;i++)C.push(cell(i,n));
+ m=Math.min.apply(null,S.slice(0,n).map(function(p){return d2(p,V)}));for(i=0;i<n;i++)if(d2(S[i],V)===m)near.push(N[i]);
+ P.begin();P.clip();C.forEach(function(c,i){P.path(c.concat([c[0]]),D.ink2,1.5,F[i])});
+ if(on)for(i=0;i<6;i++){var o=cell(i,6);if(area(o)-area(C[i])>1e-7)lost.push(N[i]);P.path(o.concat([o[0]]),D.gray,1,null,[3,5])}
+ var g=P.g;g.strokeStyle=D.orange;g.lineWidth=2.5;g.beginPath();g.arc(P.X(V[0]),P.Y(V[1]),Math.sqrt(m)*P.sx,0,7);g.stroke();g.restore();
+ for(i=0;i<n;i++){P.dot(S[i][0],S[i][1],D.ink,5);var r=S[i][0]>92?-1:1;P.text(N[i],S[i][0],S[i][1],D.ink,r>0?'left':'right',15,9*r,S[i][1]>94?10:-9,true)}
+ P.dot(V[0],V[1],D.orange,7,'s',true);
+ out={V:V.slice(),S:S.slice(0,n),on:on,near:near,r:Math.sqrt(m)/10,A:C.map(area),A6:[0,1,2,3,4,5].map(function(i){return area(cell(i,6))}),lost:lost};
+ var R=D.fmt(Math.sqrt(m)/10,2);
+ D.say('s',m===0?'The visitor stands on site '+near[0]+', so the circle has shrunk to a point.':near.length===1?'The visitor is in the cell of '+near[0]+'. The distance is about '+R+', and no site is inside the circle.':'The sites '+list(near)+' are equally near, at a distance of about '+R+'. The visitor is on the border of their cells, and no site is inside the circle.');
+ D.say('w',!on?'There are six sites. Add site G to see whose land it takes.':'Inside this window, site G took its land from '+list(lost)+'. No old cell gained any. The dashed lines are the old borders.')}
+function put(x,y){V=[Math.max(0,Math.min(100,Math.round(x))),Math.max(0,Math.min(100,Math.round(y)))];X.set(V[0]);Y.set(V[1]);draw()}
+P.drag({points:function(){return[V].concat(S.slice(0,on?7:6))},move:function(i,x,y){if(!i)return put(x,y);x=Math.round(x);y=Math.round(y);if(!taken(i-1,x,y)){S[i-1]=[x,y];draw()}},press:put});
+window.T={state:function(){return out},px:function(x,y){var r=P.c.getBoundingClientRect();return[r.left+P.X(x),r.top+P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

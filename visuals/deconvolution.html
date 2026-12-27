@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Undoing a blur</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Undoing a blur</h1>
+<p>The dashed line is a true signal on a ring of 64 places. A blur and then a little noise turn it into the gray record. The blue line is the attempt to undo the blur, which divides each frequency by what the blur left of it. The caution slider sets the constant that holds the division back.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The true signal, the blurred and noisy record, and the recovered signal"></canvas><canvas id="c2" aria-label="For each frequency, the share kept by the blur and the share returned after recovery"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Typical error</th><th scope="col">Value</th></tr><tr><th scope="row">Record</th><td id="e0"></td></tr><tr><th scope="row">Recovered</th><td id="e1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the noise to zero and lower the caution as far as it goes. Then add the smallest noise. Next, find the caution with the smallest error. Does it move up or down when the noise grows?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=64,x=[],i,k,bw=1.5,z=.05,q=-6,out,e=[],r=D.rng(8);for(i=0;i<N;i++){x.push(i==14||i==19?3:i>=34&&i<46?1.5:0);e.push(r.n())}
+var P=D.plot('cv',{x:[0,63],y:[-2,4],ratio:.62,pad:[30,10,10,36]}),R=D.plot('c2',{x:[0,32],y:[0,1.1],ratio:.42,pad:[30,10,10,36]});
+D.slider('ui',{id:'bw',label:'Blur width',min:.5,max:3,step:.1,value:bw,on:function(v){bw=v;draw()}});
+D.slider('ui',{id:'z',label:'Noise size',min:0,max:.3,step:.01,value:z,on:function(v){z=v;draw()}});
+D.slider('ui',{id:'q',label:'Caution',min:-8,max:0,step:.25,value:q,show:function(v){var t=Math.pow(10,v);return t<.01?t.toExponential(0):D.fmt(t,2)},on:function(v){q=v;draw()}});
+function dft(a){var o=[],k,n,c,s;for(k=0;k<N;k++){c=s=0;for(n=0;n<N;n++){c+=a[n]*Math.cos(2*Math.PI*k*n/N);s-=a[n]*Math.sin(2*Math.PI*k*n/N)}o.push([c,s])}return o}
+function inv(A){var o=[],k,n,v;for(n=0;n<N;n++){v=0;for(k=0;k<N;k++)v+=A[k][0]*Math.cos(2*Math.PI*k*n/N)-A[k][1]*Math.sin(2*Math.PI*k*n/N);o.push(v/N)}return o}
+var X=dft(x),Z=dft(e);function rms(a){return Math.sqrt(a.reduce(function(s,v,i){return s+(v-x[i])*(v-x[i])},0)/N)}
+// error by Parseval, so that every setting of the slider can be tried at once
+function miss(B,Y,l){var s=0,k,g;for(k=0;k<N;k++){g=B[k]/(B[k]*B[k]+l);s+=Math.pow(g*Y[k][0]-X[k][0],2)+Math.pow(g*Y[k][1]-X[k][1],2)}return Math.sqrt(s)/N}
+function draw(){var b=[],t=0,i;for(i=0;i<N;i++){var d=Math.min(i,N-i);b.push(Math.exp(-d*d/(2*bw*bw)));t+=b[i]}b=b.map(function(v){return v/t});var B=dft(b).map(function(v){return v[0]}),Y=X.map(function(v,k){return[B[k]*v[0]+z*Z[k][0],B[k]*v[1]+z*Z[k][1]]}),l=Math.pow(10,q),G=B.map(function(v){return v/(v*v+l)}),y=inv(Y),u=inv(Y.map(function(v,k){return[G[k]*v[0],G[k]*v[1]]})),a=rms(y),c=rms(u),best=-8,j,g=Math.max.apply(null,G.map(Math.abs)),off=u.some(function(v){return v<-2||v>4});for(j=-8;j<=0;j+=.25)if(miss(B,Y,Math.pow(10,j))<miss(B,Y,Math.pow(10,best))-1e-12)best=j;
+P.begin().axes([0,16,32,48,63],[-2,-1,0,1,2,3,4],'place');P.clip();P.path(y.map(function(v,i){return[i,v]}),D.gray,2.5);P.path(u.map(function(v,i){return[i,v]}),D.blue,2.5);P.path(x.map(function(v,i){return[i,v]}),D.ink,2,null,[6,4]);P.g.restore();
+R.begin().axes([0,8,16,24,32],[0,.5,1],'waves around the ring');R.path(B.slice(0,33).map(function(v,i){return[i,Math.max(0,v)]}),D.gray,2.5);R.path(B.slice(0,33).map(function(v,i){return[i,v*G[i]]}),D.blue,2.5);
+out={B:B,G:G,y:y,u:u,x:x,a:a,c:c,best:best,q:q,g:g,z:z};D.$('e0').textContent=D.fmt(a,3);D.$('e1').textContent=c>=1000?D.fmt(c,0):D.fmt(c,3);
+D.say('s',(c<a-.0005?'The recovered signal is closer to the truth than the record.':c>a+.0005?'The recovered signal is farther from the truth than the record.':'The recovered signal and the record are about equally far from the truth.')+' The strongest frequency factor multiplies noise by '+D.fmt(g,g<10?2:0)+'.'+(off?' Part of the blue line lies outside the picture.':''));
+D.say('w',(q==best?'No other setting of the caution slider has a smaller error for this record.':'A '+(best>q?'larger':'smaller')+' caution would give a smaller error for this record.')+' Only a demonstration can say this, because it knows the true signal. The lower picture shows how much of each frequency survives the blur, in gray, and how much is returned, in blue.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

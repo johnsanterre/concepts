@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A curve that obeys every signpost</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A curve that obeys every signpost</h1>
+<p>Each short line shows the slope that a solution must have if it passes there. The round marker is the start. The square walker follows the lines from it. Drag either one, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A field of short slope lines with one solution curve, its start and a walker on it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first field, find a start from which the walker goes in a straight line. In the second, find the starts from which the height never changes. In the third, where does every curve above height 0 have its peak, and why there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=0,a=0,b=.5,w=1.5,out;
+var P=D.plot('cv',{x:[-2,3],y:[-2,3],ratio:.95,pad:[30,10,24,36]});
+var F=[function(t,y){return y-t},function(t,y){return y*(2-y)},function(t,y){return -t*y}];
+// exact solution through (a,b); NaN where that solution no longer exists
+function Y(t){if(m==0)return t+1+(b-a-1)*Math.exp(t-a);if(m==2)return b*Math.exp((a*a-t*t)/2);if(b===0)return 0;var d=b+(2-b)*Math.exp(-2*(t-a));return d>1e-9?2*b/d:NaN}
+D.buttons('ui',['Slope = y - t','Slope = y(2 - y)','Slope = -t y'],function(k){m=k;draw()},{pick:0,label:'Rule for the slope'});
+var A=D.slider('ui',{id:'a',label:'Start time',min:-2,max:2,step:.1,value:a,on:function(v){a=v;if(w<a){w=a;W.set(w)}draw()}}),
+ B=D.slider('ui',{id:'b',label:'Start height',min:-1.5,max:2.5,step:.1,value:b,on:function(v){b=v;draw()}}),
+ W=D.slider('ui',{id:'walk',label:'Walk to time',min:-2,max:3,step:.05,value:w,on:function(v){w=Math.max(a,v);W.set(w);draw()}});
+function draw(){P.begin();P.axes([-2,-1,0,1,2,3],[-2,-1,0,1,2,3],'time t').text('height y',-2,3,D.ink2,'left',12,0,-12);var i,j,t,y,s,q,g=P.g;P.clip();
+ for(i=0;i<20;i++)for(j=0;j<20;j++){t=-1.875+i*.25;y=-1.875+j*.25;s=F[m](t,y);q=.09/Math.hypot(1,s);P.line([t-q,y-q*s],[t+q,y+q*s],D.gray,1.5)}
+ var go=[],rest=[];for(i=0;i<=400;i++){t=-2+i/80;y=Y(t);if(!isFinite(y)||Math.abs(y)>30)continue;if(t<a||t>w)rest.push([t,y]);if(t>=a-1e-9&&t<=w+1e-9)go.push([t,y])}
+ P.path(rest.filter(function(p){return p[0]<a}).concat([[a,b]]),D.blue,1.5,null,[5,5]);var yw=Y(w),fine=isFinite(yw);if(fine)P.path([[w,yw]].concat(rest.filter(function(p){return p[0]>w})),D.blue,1.5,null,[5,5]);
+ if(go.length>1)P.path(go,D.blue,4);var sl=fine?F[m](w,yw):NaN;
+ if(fine){q=.45/Math.hypot(1,sl);P.line([w-q,yw-q*sl],[w+q,yw+q*sl],D.orange,4)}
+ g.restore();P.dot(a,b,D.blue,9,'o','#fff');var seen=fine&&yw>=-2&&yw<=3;if(seen)P.dot(w,yw,D.orange,8,'s','#fff');out={yw:yw,sl:sl};
+ D.say('s',!fine?'This solution does not reach time '+D.fmt(w)+'. It falls without bound before then.':'At time '+D.fmt(w)+' the walker is at height '+D.fmt(yw)+(seen?'':', outside the picture')+'. The slope line there says '+D.fmt(sl)+', and that is the slope of the curve.');
+ D.say('w',m==0?(Math.abs(b-a-1)<1e-9?'This start lies on the line y = t + 1, which fits its own slope lines.':b-a-1>0?'This start lies above the line y = t + 1, so the curve bends up and away from it.':'This start lies below the line y = t + 1, so the curve bends down and away from it.'):
+  m==1?(Math.abs(b)<1e-9||Math.abs(b-2)<1e-9?'The slope is 0 all along this row, so the height never changes.':b<0?'Below height 0 the slope is negative, and the curve falls faster and faster.':b<2?'Between heights 0 and 2 the slope is positive, so the curve rises toward 2 and never reaches it.':'Above height 2 the slope is negative, so the curve falls toward 2 and never reaches it.'):
+  Math.abs(b)<1e-9?'At height 0 the slope is always 0, so the curve stays flat.':'The slope is 0 at time 0 and changes sign there, so the curve has its '+(b>0?'peak':'lowest point')+' at time 0.')}
+P.drag({points:function(){var y=Y(w);return isFinite(y)&&Math.abs(w-a)>.25?[[a,b],[w,y]]:[[a,b]]},move:function(i,x,y){if(i==0){a=Math.round(Math.max(-2,Math.min(2,x))*10)/10;b=Math.round(Math.max(-1.5,Math.min(2.5,y))*10)/10;A.set(a);B.set(b);if(w<a+.3){w=Math.min(3,a+.3);W.set(w)}}else{w=Math.max(a+.3,x);W.set(w)}draw()}});
+window.T={state:function(){return{m:m,a:a,b:b,w:w,out:out}}};
+D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

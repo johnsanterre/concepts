@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Choosing the cut that looks best</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Choosing the cut that looks best</h1>
+<p>Each case has a score from 0 to 7 and a label, 1 (blue square) or 0 (orange circle). The rule says 1 from the cut onward. The black staircase is the share of mistakes on this sample for every possible cut. The dashed line is the true risk, which a learner never sees. Drag the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A staircase of sample error and a dashed line of true risk for every cut, with the sample drawn below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Press the first button to go to the lowest step, then draw new samples and do it again. How often is the lowest step under the dashed line? What changes as the sample grows?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=12,t=5.4,seed=3,S,out,C=3.5,Q=.1;
+var P=D.plot('cv',{x:[0,7],y:[-.34,.78],ratio:.8,pad:[36,10,10,36]});
+var A=D.slider('ui',{id:'t',label:'Cut',min:0,max:7,step:.05,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'n',label:'Cases',min:4,max:200,step:4,value:n,show:function(v){return D.fmt(v,0)},on:function(v){n=v;gen();draw()}});
+D.buttons('ui',['Go to the lowest step','New sample'],function(k){if(k){seed++;gen()}else{t=out.pick;A.set(t)}draw()});
+function gen(){var r=D.rng(seed*7919),i,x;S=[];for(i=0;i<n;i++){x=7*r();S.push([x,(x>=C)!=(r()<Q)?1:0])}S.sort(function(a,b){return a[0]-b[0]})}
+function R(t){return Q+(1-2*Q)*Math.abs(t-C)/7}
+function H(t){var m=0;S.forEach(function(s){m+=(s[0]>=t?1:0)!=s[1]});return m/n}
+function draw(){var e=[0].concat(S.map(function(s){return s[0]}),[7]),st=[],i,mn=9;for(i=0;i<e.length-1;i++){var h=H((e[i]+e[i+1])/2);st.push([e[i],e[i+1],h]);if(h<mn-1e-12)mn=h}
+ var W=st.filter(function(s){return s[2]<mn+1e-12}),w=W.reduce(function(a,b){return b[1]-b[0]>a[1]-a[0]?b:a}),pick=(w[0]+w[1])/2;
+ P.begin().axes([0,1,2,3,4,5,6,7],[0,.2,.4,.6],'cut',null,null,D.pct);P.clip();
+ W.forEach(function(s){P.rect(s[0],-.02,s[1],.78,'#f3ead9')});
+ var pts=[];st.forEach(function(s){pts.push([s[0],s[2]],[s[1],s[2]])});P.path(pts,D.ink,2.2);P.path([[0,R(0)],[C,R(C)],[7,R(7)]],D.green,2.5,null,[7,5]);P.line([t,-.3],[t,.78],D.blue,1.5);
+ S.forEach(function(s){P.dot(s[0],s[1]?-.1:-.19,s[1]?D.blue:D.orange,n>60?3:5,s[1]?'s':'o')});P.g.restore();P.dot(t,H(t),D.ink,5);P.dot(t,R(t),D.green,5);P.dot(t,-.29,D.blue,10,'t');
+ out={n:n,t:t,emp:H(t),risk:R(t),min:mn,pick:pick,pickRisk:R(pick),S:S};
+ D.say('s','At this cut the sample error is '+D.pct(H(t),1)+' and the true risk is '+D.pct(R(t),1)+'.');
+ D.say('w','The lowest sample error is '+D.pct(mn,1)+(W.length>1?', shared by '+W.length+' separate steps (shaded).':', on the shaded step.'));
+ D.say('v','A cut in the middle of the '+(W.length>1?'widest shaded':'shaded')+' step has true risk '+D.pct(R(pick),1)+'. The best possible is 10%, at 3.5.')}
+P.drag({points:function(){return[[t,-.29]]},move:function(i,x){t=Math.round(x*20)/20;A.set(t);draw()},press:function(x){t=Math.max(0,Math.min(7,Math.round(x*20)/20));A.set(t);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

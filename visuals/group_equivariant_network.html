@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Turn the picture, move the answers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Turn the picture, move the answers</h1>
+<p>One small filter is copied in four orientations. Each copy is laid over the picture, and the products are added. That gives the four numbers of layer 1. Layer 2 mixes them. Click squares to draw a picture, and then turn it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A three by three picture, four turned filters and the numbers of two layers"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Orientation</th><th>0</th><th>1</th><th>2</th><th>3</th></tr><tr><th scope="row">Layer 1 before</th><td id="a0"></td><td id="a1"></td><td id="a2"></td><td id="a3"></td></tr><tr><th scope="row">Layer 1 now</th><td id="b0"></td><td id="b1"></td><td id="b2"></td><td id="b3"></td></tr><tr><th scope="row">Layer 2 before</th><td id="c0"></td><td id="c1"></td><td id="c2"></td><td id="c3"></td></tr><tr><th scope="row">Layer 2 now</th><td id="d0"></td><td id="d1"></td><td id="d2"></td><td id="d3"></td></tr></table><p style="margin-top:8px" id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn the picture four times and follow one number of layer 1. Then switch layer 2 to separate weights and turn again. Can you draw a picture for which all four numbers of layer 1 are equal?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var W=[2,1,0,0,0,-1,0,-1,0],x=[1,1,0,1,0,0,0,0,0],prev=null,turned=false,shared=true,out;
+var P=D.plot('cv',{x:[0,12],y:[0,12.4],ratio:1.033});
+// a counterclockwise quarter turn of a 3 by 3 list
+function R(m){return m.map(function(_,i){var r=Math.floor(i/3),c=i%3;return m[3*c+2-r]})}
+function turn(m,k){while(k--)m=R(m);return m}
+function L1(m){return[0,1,2,3].map(function(r){var w=turn(W,r);return m.reduce(function(s,v,i){return s+v*w[i]},0)})}
+function L2(y){return y.map(function(v,s){return shared?v+2*y[(s+1)%4]:(s+1)*v})}
+D.buttons('ui',['Turn the picture'],function(){prev=x;x=R(x);turned=true;draw()});
+D.buttons('ui',['Layer 2: shared weights','Layer 2: separate weights'],function(k){shared=k==0;draw()},{pick:0,label:'Layer 2'});
+D.buttons('ui',['Clear','Start picture'],function(k){x=k?[1,1,0,1,0,0,0,0,0]:x.map(function(){return 0});turned=false;draw()});
+function grid(m,X,Y,z,pic){m.forEach(function(v,i){var a=X+z*(i%3),b=Y-z*Math.floor(i/3);P.rect(a,b,a+z,b-z,pic?(v?D.ink:'#fff'):v>0?(v>1?D.blue:'#8fb8ea'):v<0?'#e2a37f':'#fff',D.line,1);if(!pic&&v)P.text(D.fmt(v),a+z/2,b-z/2,v>1?'#fff':D.ink,'center',12)})}
+function moved(a,b){return b.every(function(v,s){return v===a[(s+3)%4]})}
+function flat(a){return a.every(function(v){return v===a[0]})}
+function draw(){var y=L1(x),h=L2(y),y0=turned?L1(prev):null,h0=turned?L2(y0):null;
+ P.begin();P.text('Picture (click)',3.6,12,D.ink,'left',13,0,0,true);grid(x,3.6,11.5,1.6,true);
+ P.text('The filter in four orientations',6,5.9,D.ink,'center',13,0,0,true);
+ [0,1,2,3].forEach(function(r){var X=.45+3*r;grid(turn(W,r),X,5.3,.7,false);P.text('sum '+D.fmt(y[r]),X+1.05,2.65,D.ink,'center',14,0,0,true);P.text('orient. '+r,X+1.05,1.9,D.ink2,'center',12)});
+ P.text('Layer 2:  '+h.map(function(v){return D.fmt(v)}).join('   '),6,.8,D.ink,'center',14,0,0,true);
+ for(var i=0;i<4;i++){D.$('a'+i).textContent=y0?D.fmt(y0[i]):'';D.$('b'+i).textContent=D.fmt(y[i]);D.$('c'+i).textContent=h0?D.fmt(h0[i]):'';D.$('d'+i).textContent=D.fmt(h[i])}
+ var m2=h0&&moved(h0,h);out={x:x,y:y,h:h,y0:y0,h0:h0,m1:y0&&moved(y0,y),m2:m2};
+ D.say('s',!turned?'Turn the picture to compare the numbers before and after.':flat(y)?'All four numbers of layer 1 are equal, so a move by one place cannot be seen.':'Layer 1 kept the same four numbers. Each moved one place to the right, and the last went to the front.');
+ D.say('w',!turned?(shared?'Layer 2 now uses the same two weights at every orientation.':'Layer 2 now multiplies each orientation by its own weight: 1, 2, 3 and 4.'):shared?(flat(h)?'All four numbers of layer 2 are equal as well.':'Layer 2 also moved one place, because it uses the same weights at every orientation.'):m2?'For this picture layer 2 happens to agree with a move by one place, although its weights do not guarantee it.':'Layer 2 did not move one place. Its separate weights broke the pattern.')}
+P.drag({press:function(a,b){var c=Math.floor((a-3.6)/1.6),r=Math.floor((11.5-b)/1.6);if(c<0||c>2||r<0||r>2)return;x=x.slice();x[3*r+c]=1-x[3*r+c];turned=false;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

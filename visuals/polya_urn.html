@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Early luck in an urn</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Early luck in an urn</h1>
+<p>Each urn starts with the red and blue balls you choose. A ball is drawn at random and returned with one more of its color. Every thin line is the share of red in one of 30 urns, and the thick line is urn 1. The bars below count the shares in 300 urns.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Share of red balls against the number of draws for thirty urns, with one urn drawn thick"></canvas><canvas id="hv" aria-label="Bars counting the present red shares of three hundred urns in ten equal ranges, with orange marks for the long-run law"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with one ball of each color and press "New luck" a few times. Does urn 1 end near the same share each time? Then start with 8 and 8. What do the extra starting balls do to the spread, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=400,M=300,a=1,b=1,n=200,seed=3,U,R,out;
+var P=D.plot('cv',{x:[0,N],y:[0,1],ratio:.62,pad:[38,12,10,36]}),Q=D.plot('hv',{x:[0,1],y:[0,1],ratio:.42,pad:[38,12,14,36]});
+D.slider('ui',{id:'n',label:'Draws',min:0,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'a',label:'Red at start',min:1,max:8,step:1,value:a,on:function(v){a=v;run();draw()}});
+D.slider('ui',{id:'b',label:'Blue at start',min:1,max:8,step:1,value:b,on:function(v){b=v;run();draw()}});
+D.buttons('ui',['New luck'],function(){seed++;gen();run();draw()});
+function gen(){var r=D.rng(seed*7919),i,k;U=[];for(i=0;i<M;i++){U.push([]);for(k=0;k<N;k++)U[i].push(r())}}
+function run(){R=U.map(function(u){var r=a,h=[a/(a+b)];u.forEach(function(x,k){if(x<r/(a+b+k))r++;h.push(r/(a+b+k+1))});return h})}
+function ch(n,k){var c=1,i;for(i=1;i<=k;i++)c=c*(n-k+i)/i;return c}
+function cdf(x){var s=0,m=a+b-1,k;for(k=a;k<=m;k++)s+=ch(m,k)*Math.pow(x,k)*Math.pow(1-x,m-k);return s}
+function draw(){var i,c=[0,0,0,0,0,0,0,0,0,0],lim=[],top=0,hi=0,mv=0,h=Math.floor(n/2);
+ for(i=0;i<10;i++)lim.push(cdf((i+1)/10)-cdf(i/10));
+ R.forEach(function(r){var v=r[n];c[Math.min(9,Math.floor(v*10+1e-9))]++;if(v>.5+1e-12)hi++;mv+=Math.abs(v-r[h])/M});
+ c.forEach(function(v,i){top=Math.max(top,v/M,lim[i])});
+ P.begin().axes([0,100,200,300,400],[0,.25,.5,.75,1],'draws');for(i=29;i>=0;i--)P.path(R[i].slice(0,n+1).map(function(y,k){return[k,y]}),i?'rgba(42,120,214,.35)':D.ink,i?1.2:3);P.dot(n,R[0][n],D.ink,5);
+ Q.o.y=[0,top*1.12];Q.begin().axes([0,.2,.4,.6,.8,1],[0,Math.round(top*50)/100],'share of red',null,null,function(v){return D.pct(v)});
+ c.forEach(function(v,i){Q.rect(i/10+.006,0,(i+1)/10-.006,v/M,'rgba(42,120,214,.45)')});lim.forEach(function(v,i){Q.line([i/10+.006,v],[(i+1)/10-.006,v],D.orange,3)});
+ out={n:n,a:a,b:b,one:R[0][n],hi:hi,limit:1-cdf(.5),lim:lim,counts:c,mean:R.reduce(function(s,r){return s+r[n]/M},0),move:mv};
+ D.say('s',n?'After '+n+(n>1?' draws':' draw')+', urn 1 has a red share of '+D.fmt(out.one,3)+'. It started at '+D.fmt(a/(a+b),3)+'.':'Before any draw, every urn has a red share of '+D.fmt(a/(a+b),3)+'.');
+ D.say('m','Red holds more than half in '+hi+' of the 300 urns. In the long run the exact chance of this is '+D.pct(out.limit,1)+'. The orange marks show the long-run chance of each range.');
+ D.say('w',n>1?'Between draw '+h+' and draw '+n+', the share of an urn changed by '+D.fmt(mv,3)+' on average.':'Move the first slider to draw balls.')}
+window.T={state:function(){return out}};gen();run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

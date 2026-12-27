@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far apart should the levels be?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far apart should the levels be?</h1>
+<p>These invented hills lie between 312 and 489 meters, and their steepest slope is 0.8. A line is drawn at every multiple of the interval, and darker ground is higher. The map has scale 1 to 25,000 and is shown enlarged. Change the interval, and drag the round mark to read a height from the lines.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A contour map of two hills with a movable mark, the place where neighboring lines come closest, and a bar for the wanted gap"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="r"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the smallest interval that the rule allows for gaps of 0.5 mm, and see what 1 m less does. Then ask for gaps of 3 mm. Is there an interval that the rule does not allow although all neighboring lines are far enough apart? How is that possible?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var LO=312,HI=489,S=.8,MM=25,n=140,step=10,gap=.5,mx,my,out,i,j,it;
+// two smooth hills in units where the map is 1 wide and 0.8 high; heights are stretched to 312..489, and the ground size is set so that the steepest slope is 0.8
+var G=[[.36,.42,.15,.17,1],[.72,.5,.12,.13,.62]],HH=.8;
+function u(x,y){var v=0,a=0,b=0;G.forEach(function(q){var e=q[4]*Math.exp(-.5*(Math.pow((x-q[0])/q[2],2)+Math.pow((y-q[1])/q[3],2)));v+=e;a-=e*(x-q[0])/q[2]/q[2];b-=e*(y-q[1])/q[3]/q[3]});return[v,a,b]}
+var lo=9,hi=-9,sm=0,N=500,pl,ph;for(i=0;i<=N;i++)for(j=0;j<=N*HH;j++){var q=u(i/N,j/N);if(q[0]<lo){lo=q[0];pl=[i/N,j/N]}if(q[0]>hi){hi=q[0];ph=[i/N,j/N]}sm=Math.max(sm,Math.hypot(q[1],q[2]))}
+var K=(HI-LO)/(hi-lo),L=K*sm/S,WM=L/MM,HM=WM*HH; // ground width in meters, paper width and height in mm
+function h(x,y){var q=u(x/WM,y/WM);return[LO+K*(q[0]-lo),K*q[1]/WM,K*q[2]/WM]} // height, and its slope per mm of paper
+var P=D.plot('cv',{x:[0,WM],y:[0,HM],ratio:.92,pad:[8,8,8,60],equal:true});
+var B=D.slider('ui',{id:'step',label:'Interval, m',min:2,max:100,step:1,value:step,on:function(v){step=v;calc();draw()}});
+D.slider('ui',{id:'gap',label:'Gap, mm',min:.2,max:4,step:.1,value:gap,show:function(v){return D.fmt(v,1)},on:function(v){gap=v;draw()}});
+var MX=D.slider('ui',{id:'mx',label:'Mark across',min:0,max:100,step:1,value:22,show:function(v){return v+'%'},on:function(v){mx=v/100*WM;draw()}});
+var MY=D.slider('ui',{id:'my',label:'Mark up',min:0,max:100,step:1,value:36,show:function(v){return v+'%'},on:function(v){my=v/100*HM;draw()}});mx=.22*WM;my=.36*HM;
+D.buttons('ui',['2 m','10 m','50 m'],function(k){step=[2,10,50][k];B.set(step);calc();draw()});
+var nx=n,ny=Math.round(n*HH),F=[];for(j=0;j<=ny;j++){F.push([]);for(i=0;i<=nx;i++)F[j].push(h(i/nx*WM,j/ny*HM)[0])}
+function segs(z){var R=[];for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){var c=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],v=c.map(function(p){return F[p[1]][p[0]]-z}),t=[[0,1,2],[0,2,3]];if(Math.min.apply(0,v)>0||Math.max.apply(0,v)<0)continue;
+ t.forEach(function(t){var a=[];for(var e=0;e<3;e++){var p=t[e],q=t[(e+1)%3];if((v[p]>0)!==(v[q]>0)){var s=v[p]/(v[p]-v[q]),x=(c[p][0]+s*(c[q][0]-c[p][0]))/nx*WM,y=(c[p][1]+s*(c[q][1]-c[p][1]))/ny*HM,g=h(x,y),m=g[1]*g[1]+g[2]*g[2];
+ if(m>.5){var f=(z-g[0])/m,X=x+f*g[1],Y=y+f*g[2];if(X>=0&&X<=WM&&Y>=0&&Y<=HM&&Math.hypot(X-x,Y-y)<WM/nx){x=X;y=Y}}a.push([x,y])}}if(a.length==2)R.push(a)})}return R}
+// joins the short pieces of one level into long curves, for drawing
+function chain(R){var M={},used=[],O=[];function key(p){return Math.round(p[0]*1e4)+','+Math.round(p[1]*1e4)}R.forEach(function(s,i){s.forEach(function(p){var k=key(p);(M[k]=M[k]||[]).push(i)})});
+ function go(p){var a=[];for(;;){var k=key(p),i=(M[k]||[]).filter(function(i){return!used[i]})[0];if(i==null)return a;used[i]=1;p=key(R[i][0])==k?R[i][1]:R[i][0];a.push(p)}}
+ R.forEach(function(s,i){if(used[i])return;used[i]=1;O.push(go(s[0]).reverse().concat([s[0],s[1]],go(s[1])))});return O}
+function pd(p,s){var a=s[0],b=s[1],x=b[0]-a[0],y=b[1]-a[1],l=x*x+y*y,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/l)):0,c=[a[0]+t*x,a[1]+t*y];return[Math.hypot(p[0]-c[0],p[1]-c[1]),c]}
+var lev,C,cl;function calc(){lev=[];for(var k=Math.ceil(LO/step);k<=Math.floor(HI/step);k++)lev.push(k*step);C=lev.map(segs);cl=null;
+ for(k=0;k+1<C.length;k++){[[C[k],C[k+1]],[C[k+1],C[k]]].forEach(function(z){z[0].forEach(function(s){var p=s[0];z[1].forEach(function(t){var m=cl?cl[0]:1e9;if(Math.abs(t[0][0]-p[0])>m+.7||Math.abs(t[0][1]-p[1])>m+.7)return;var d=pd(p,t);if(d[0]<m)cl=[d[0],p,d[1]]})})})}}
+// shading, made once
+var sh=document.createElement('canvas');sh.width=nx+1;sh.height=ny+1;(function(){var g=sh.getContext('2d'),m=g.createImageData(nx+1,ny+1);for(var j=0;j<=ny;j++)for(var i=0;i<=nx;i++){var t=(F[ny-j][i]-LO)/(HI-LO),o=4*(j*(nx+1)+i);m.data[o]=250-60*t;m.data[o+1]=250-35*t;m.data[o+2]=245-75*t;m.data[o+3]=255}g.putImageData(m,0,0)})();
+function draw(){P.begin();P.g.drawImage(sh,P.X(0),P.Y(HM),WM*P.sx,HM*P.sy);var g=P.g;P.clip();g.strokeStyle='#6b4a2b';g.lineWidth=1.2;g.lineJoin='round';C.forEach(function(R){g.beginPath();chain(R).forEach(function(c){c.forEach(function(q,i){i?g.lineTo(P.X(q[0]),P.Y(q[1])):g.moveTo(P.X(q[0]),P.Y(q[1]))})});g.stroke()});if(LO%step==0)P.dot(pl[0]*WM,pl[1]*WM,'#6b4a2b',3);if(HI%step==0)P.dot(ph[0]*WM,ph[1]*WM,'#6b4a2b',3);g.restore();P.rect(0,0,WM,HM,null,D.line,1);
+ if(cl){P.line(cl[1],cl[2],D.orange,4);var a=(cl[1][0]+cl[2][0])/2,b=(cl[1][1]+cl[2][1])/2;g.beginPath();g.arc(P.X(a),P.Y(b),Math.max(11,cl[0]*P.sx/2+6),0,7);g.strokeStyle=D.orange;g.lineWidth=2.5;g.stroke()}
+ P.dot(mx,my,D.blue,7,'o','#fff');
+ var y=P.Y(0)+18,x=P.X(0)+4,w=gap*P.sx;g.strokeStyle=D.ink;g.lineWidth=2;g.beginPath();g.moveTo(x,y-6);g.lineTo(x,y+6);g.moveTo(x+w,y-6);g.lineTo(x+w,y+6);g.moveTo(x,y);g.lineTo(x+w,y);g.stroke();P.text('wanted gap: '+D.fmt(gap,1)+' mm on paper',0,0,D.ink2,'left',12,4*P.sx+14,18);
+ if(cl){g.beginPath();g.arc(P.X(0)+13,y+22,8,0,7);g.strokeStyle=D.orange;g.lineWidth=2.5;g.stroke();P.text('closest neighboring lines',0,0,D.ink2,'left',12,4*P.sx+14,40)}
+ var H=h(mx,my)[0],k=Math.floor(H/step),on=Math.abs(H/step-Math.round(H/step))<1e-9,mid=(k+.5)*step,need=S*gap*MM,safe=step>=need-1e-9,meets=!cl||cl[0]>=gap;out={step:step,gap:gap,levels:lev,N:Math.floor(HI/step)-Math.ceil(LO/step)+1,H:H,k:k,mid:mid,need:need,close:cl&&cl[0],pair:cl&&[cl[1],cl[2]],safe:safe,WM:WM,HM:HM,pieces:C.map(function(c){return c.length}),at:[mx,my]};
+ D.say('s','An interval of '+step+' m gives '+lev.length+(lev.length==1?' level: ':' levels: ')+(lev.length<4?lev.join(', '):lev[0]+', '+lev[1]+', and so on to '+lev[lev.length-1])+'.'+(LO%step==0?' The level 312 is only a point, the lowest place.':'')+(HI%step==0?' The level 489 is only a point, the highest place.':''));
+ D.say('r',on?'The mark lies on the line for '+D.fmt(H)+' m.':'The mark is between '+k*step+' and '+(k+1)*step+' m. Guessing the middle, '+D.fmt(mid,1)+' m, misses the true '+D.fmt(H,1)+' m by '+D.fmt(Math.abs(H-mid),1)+' m. With this interval the miss is always below '+D.fmt(step/2,1)+' m.');
+ D.say('w','For gaps of '+D.fmt(gap,1)+' mm the rule asks for an interval of at least 0.8 × '+D.fmt(gap*MM,1)+' = '+D.fmt(need,1)+' m. '+(safe?'This interval satisfies it, so no two neighboring levels can be closer.':'This interval is smaller, so the rule promises nothing.'));
+ D.say('c',!cl?'With one level there are no neighboring levels to crowd.':'On this map the closest neighboring lines are about '+D.fmt(cl[0],2)+' mm apart'+(safe?'.':meets?', which is still enough. The rule is sufficient and not necessary.':', which is too close.'))}
+function mv(x,y){mx=Math.max(0,Math.min(WM,x));my=Math.max(0,Math.min(HM,y));MX.set(Math.round(100*mx/WM));MY.set(Math.round(100*my/HM));draw()}
+P.drag({points:function(){return[[mx,my]]},move:function(i,x,y){mv(x,y)},press:function(x,y){if(y>=0)mv(x,y)}});
+window.T={state:function(){return out},h:h,ends:[[pl[0]*WM,pl[1]*WM],[ph[0]*WM,ph[1]*WM]]};calc();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

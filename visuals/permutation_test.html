@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Move the labels, not the scores</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:5.6em 1fr 4em}</style></head><body><main>
+<h1>Move the labels, not the scores</h1>
+<p>Seven people solved a puzzle. Three had music (orange squares) and four had silence (blue dots). If music does nothing, any three of the seven could have been the music group. The lower picture shows the difference between the two averages for all 35 ways to choose three. Drag a score left or right.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven scores on two lines, one for the music group and one for the silent group, which can be dragged"></canvas><canvas id="c2" aria-label="A bar chart of the 35 possible differences between averages, with those at least as extreme as the real one in orange"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the p-value as small as you can. Then keep pushing the music scores higher. Does it fall further, and why? What happens if all seven scores are equal?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[12,15,17,8,9,11,14],S=S0.slice(),two=0,who=1,out,P=D.plot('cv',{x:[-.8,20.8],y:[0,2.3],ratio:.32,pad:[62,12,8,36]}),R=D.plot('c2',{x:[-8,8],y:[0,6],ratio:.52,pad:[34,14,26,38]});D.$('c2').style.cursor='default';
+var C=[],i,j,k;for(i=0;i<7;i++)for(j=i+1;j<7;j++)for(k=j+1;k<7;k++)C.push([i,j,k]);
+D.buttons('ui',['One-sided','Two-sided'],function(k){two=k;draw()},{pick:0,label:'Which differences count as extreme'});
+var W=D.slider('ui',{id:'who',label:'Person',min:1,max:7,step:1,value:1,show:function(v){return v<4?'music '+v:'silent '+(v-3)},on:function(v){who=v;V.set(S[who-1]);draw()}});
+var V=D.slider('ui',{id:'val',label:'Score',min:0,max:20,step:1,value:S[0],on:function(v){S[who-1]=v;draw()}});
+D.buttons('ui',['Back to the first scores'],function(){S=S0.slice();V.set(S[who-1]);draw()});
+function spot(i){var y=i<3?1.55:.45,c=0,n=0,lo=i<3?0:3,hi=i<3?3:7;for(var j=lo;j<hi;j++)if(S[j]===S[i]){if(j<i)c++;n++}return[S[i],y+(c-(n-1)/2)*.24]}
+// 12 times the difference is a whole number: 4*(music total) - 3*(silent total)
+function twelve(c){var t=S.reduce(function(a,b){return a+b}),m=S[c[0]]+S[c[1]]+S[c[2]];return 4*m-3*(t-m)}
+function draw(){var d=C.map(twelve),r=d[0],E=function(x){return two?Math.abs(x)>=Math.abs(r):x>=r},n=d.filter(E).length,ct={},big=0;d.forEach(function(x){ct[x]=(ct[x]||0)+1;big=Math.max(big,Math.abs(x)/12)});
+ P.begin().axes([0,5,10,15,20],[],'score');P.line([-.8,1.55],[20.8,1.55],D.line,1).line([-.8,.45],[20.8,.45],D.line,1).text('music',-.8,1.55,D.ink2,'right',13,-8,0).text('silence',-.8,.45,D.ink2,'right',13,-8,0);
+ S.forEach(function(v,i){var q=spot(i);P.dot(q[0],q[1],i<3?D.orange:D.blue,8,i<3?'s':'o',i===who-1?D.ink:'#fff')});
+ var h=big<=7.5?8:big<=13.5?14:20.5,m=Math.max.apply(null,Object.keys(ct).map(function(x){return ct[x]})),st=m<=6?1:m<=12?2:m<=20?5:10,ys=[];R.o.x=[-h,h];R.o.y=[0,m*1.08];for(i=0;i<=m;i+=st)ys.push(i);
+ R.begin().axes(h===8?[-8,-4,0,4,8]:h===14?[-14,-7,0,7,14]:[-20,-10,0,10,20],ys,'music average minus silence average');
+ var w=Math.min(.2,h/45);Object.keys(ct).forEach(function(x){x=+x;R.rect(x/12-w,0,x/12+w,ct[x],E(x)?D.orange:D.gray)});R.line([r/12,0],[r/12,m*1.08],D.ink,1.5,[5,4]);R.text('real',r/12,m*1.08,D.ink,r/12>.8*h?'right':r/12<-.8*h?'left':'center',12,0,-10);
+ out={S:S.slice(),r:r/12,n:n,p:n/35,two:two};
+ D.say('s','The real difference is '+D.fmt(r/12,2)+'. Of the 35 possible choices, '+n+(n===1?' gives a difference':' give a difference')+(two?' at least this far from zero.':' at least this large.')+' The p-value is '+n+'/35, or about '+D.fmt(n/35,3)+'.');
+ var eq=Object.keys(ct).length===1;
+ D.say('w',eq?'All the choices give the same difference, so the labels cannot matter.':n===1?'Only the real choice is this extreme. With 35 choices, no p-value can be smaller.':n/35<=.05?'This is below 0.05.':'This is above 0.05. A split like this is not rare enough to rule out chance at that limit, and it does not show that music does nothing.')}
+function pick(i,x){who=i+1;W.set(who);S[i]=Math.max(0,Math.min(20,Math.round(x)));V.set(S[i]);draw()}
+P.drag({points:function(){return S.map(function(v,i){return spot(i)})},move:function(i,x){pick(i,x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

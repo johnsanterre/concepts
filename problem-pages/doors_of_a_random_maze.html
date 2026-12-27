@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T11:47:51-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The middle door of a random maze</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>The middle door of a random maze</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>Six rooms form two rows: A, B, C above D, E, F. The seven doors connect AB, BC, DE, EF, AD, BE, and CF. A maze opens doors so there is exactly one path without repeats between each pair of rooms. A computer chooses a maze at random. What is the probability that BE is open, and how does it depend on how the maze is chosen?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Choose uniformly from the finished mazes</summary><p>By the <a href="../pages/tree_characterization.html">characterization of trees</a>, a maze is connected and acyclic. It opens five doors and closes two.</p>
+<p>If BE is open, close one of the other three doors in the left square and one of the other three in the right square. This breaks both squares and the outer loop. The resulting five edges are acyclic on six vertices and therefore form a tree. There are \(3\cdot3=9\) such choices.</p>
+<p>If BE is closed, the other six doors form one outer loop. Close any one of those six. The total is \(9+6=15\) mazes, so the probability that BE is open is \(9/15=\frac{3}{5}\). As a check, the <a href="../pages/spanning_tree_count.html">matrix tree theorem</a> gives the same count. The <a href="../pages/graph_laplacian.html">graph Laplacian</a> has the room's degree on the diagonal and \(-1\) for an adjacent room. Deleting the row and column for F gives the determinant</p>
+<div class="math">\[\det\begin{pmatrix}
+2 &amp; -1 &amp; 0 &amp; -1 &amp; 0\\
+-1 &amp; 3 &amp; -1 &amp; 0 &amp; -1\\
+0 &amp; -1 &amp; 2 &amp; 0 &amp; 0\\
+-1 &amp; 0 &amp; 0 &amp; 2 &amp; -1\\
+0 &amp; -1 &amp; 0 &amp; -1 &amp; 3
+\end{pmatrix}=15.\]</div>
+<p>For each other door, it is open in six of the nine mazes with BE open and in five of the six with BE closed, so its inclusion probability is \(11/15\). Equivalently, in a uniform spanning tree an edge's inclusion probability equals its effective resistance when all edges have resistance 1. Between B and E the direct route has resistance 1 and the two outside routes each have resistance 3. In parallel they give \(1/(1+1/3+1/3)=3/5\).</p></details><details><summary>Solution 2: Shuffle the doors and open those that connect components</summary><p>Shuffle the seven doors uniformly. Consider each in turn and open it if its rooms are in different connected components. A rejected door cannot change the connected components, so BE stays closed exactly when the earlier doors contain a full left or right path from B to E.</p>
+<p>The left path is AB, AD, DE; the right path is BC, CF, EF. By <a href="../pages/exchangeability.html">exchangeability</a> of positions in a shuffle, BE comes after all three doors of a particular path with probability \(1/4\). Both events hold when BE is last among all seven, with probability \(1/7\). By <a href="../pages/inclusion_exclusion.html">inclusion and exclusion</a>,</p>
+<div class="math">\[P(\text{BE closed})=\tfrac14+\tfrac14-\tfrac17=\tfrac5{14},\qquad
+P(\text{BE open})=\tfrac9{14}.\]</div>
+<p>The 5,040 door orders do not produce uniform output. The enumeration in Code gives 360 orders for each maze with BE open and 300 for each maze with BE closed. The rule also gives the distribution of a <a href="../pages/minimum_spanning_tree.html">minimum spanning tree</a> under independent costs drawn from the same continuous distribution: sorting the costs gives a uniform shuffle, then the greedy edge rule is the minimum-spanning-tree algorithm.</p></details><details><summary>Solution 3: Start at A and choose an unvisited neighbor at each step</summary><p>Open a door to a uniformly chosen unvisited neighbor and walk through it. If no unvisited neighbor remains, backtrack until one is available. Stop when all rooms have been visited. This depth-first <a href="../pages/graph_traversal.html">traversal</a> gives a tree because each newly opened door leads to a room not previously visited.</p>
+<p>From A, the first step leads to B or D with equal probability. If the first step is to B, the next choices are C and E. Choosing E opens BE. Choosing C forces the outside route through F, E, and D, so BE stays closed.</p>
+<p>If the first step is to D, the next step is forced to E. From E the choices are B and F. Choosing B opens BE. Choosing F forces the rest of the outside route through C and B. By <a href="../pages/total_probability.html">total probability</a>,</p>
+<div class="math">\[P(\text{BE open})=\tfrac12\cdot\tfrac12+\tfrac12\cdot\tfrac12=\tfrac12.\]</div>
+<p>The resulting distribution supports four mazes, each with probability \(1/4\). Three are unbranched paths. In the fourth, the path A–B–E branches at E to D and to F–C.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> chooses the finished maze uniformly and gives probability \(3/5\).</li><li><strong>Solution 2</strong> chooses the door order uniformly and gives \(9/14\).</li><li><strong>Solution 3</strong> chooses each new neighbor uniformly during a walk from A and gives \(1/2\).</li></ul></details><h4>Try a variation</h4><p>The depth-first walk starts at B instead of A. What is the probability that BE is open?</p><details><summary>Show the answer to the variation</summary><p>From B the first step goes to A, C, or E, each with probability \(1/3\). The E choice opens BE. From A the walk is forced along D, E, F, and C, and from C the reflection of that route is forced. Neither outside route uses BE. Its probability is therefore \(1/3\).</p></details><details><summary>Show the code that checks the answers</summary><pre>import itertools, numpy as np
+from collections import Counter
+from fractions import Fraction as F
+D = &quot;AB BC DE EF AD BE CF&quot;.split(); V = &quot;ABCDEF&quot;
+def build(order):                                       # open a door if it joins two separate parts
+    part = {v: v for v in V}; out = []
+    for a, b in order:
+        if part[a] != part[b]:
+            out.append(a + b); old = part[a]
+            for v in V:
+                if part[v] == old: part[v] = part[b]
+    return frozenset(out)
+trees = {frozenset(t) for t in itertools.combinations(D, 5) if len(build(t)) == 5}
+share = {d: F(sum(d in t for t in trees), len(trees)) for d in D}                   # solution 1
+assert len(trees) == 15 and share[&quot;BE&quot;] == F(3, 5) and all(share[d] == F(11, 15) for d in D if d != &quot;BE&quot;)
+A = np.array([[(a + b in D) or (b + a in D) for b in V] for a in V], float); L = np.diag(A.sum(0)) - A
+assert round(np.linalg.det(L[1:, 1:])) == 15
+P = np.linalg.pinv(L); assert np.isclose(P[1,1] + P[4,4] - 2*P[1,4], 3/5)           # resistance between B and E
+C = Counter(build(p) for p in itertools.permutations(D))                            # solution 2
+assert all(C[t] == (360 if &quot;BE&quot; in t else 300) for t in trees) and F(sum(n for t, n in C.items() if &quot;BE&quot; in t), 5040) == F(9, 14)
+def dig(path, seen, doors, p, law):                     # solution 3: every choice, with its chance
+    if not path: law[frozenset(doors)] += p; return
+    new = [w for w in V if w not in seen and A[V.index(path[-1]), V.index(w)]]
+    if not new: dig(path[:-1], seen, doors, p, law)
+    for w in new: dig(path + w, seen + w, doors + [&quot;&quot;.join(sorted(path[-1] + w))], p/len(new), law)
+def law(s): c = Counter(); dig(s, s, [], F(1), c); return c
+a, b = law(&quot;A&quot;), law(&quot;B&quot;); mid = lambda c: sum(p for t, p in c.items() if &quot;BE&quot; in t)
+assert len(a) == 4 and set(a.values()) == {F(1, 4)} and set(a) &lt;= trees and mid(a) == F(1, 2) and mid(b) == F(1, 3)
+assert {frozenset(&quot;AB BC CF EF DE&quot;.split()), frozenset(&quot;AD DE EF CF BC&quot;.split()), frozenset(&quot;AD DE BE BC CF&quot;.split()), frozenset(&quot;AB BE DE EF CF&quot;.split())} == set(a)
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/spanning_tree_count.html">Counting spanning trees</a>, <a href="../pages/tree_characterization.html">Equivalent descriptions of a tree</a>, <a href="../pages/exchangeability.html">Exchangeability</a>, <a href="../pages/graph_laplacian.html">Graph Laplacian</a>, <a href="../pages/graph_traversal.html">Graph traversal</a>, <a href="../pages/inclusion_exclusion.html">Inclusion-exclusion</a>, <a href="../pages/total_probability.html">Law of total probability</a>, <a href="../pages/minimum_spanning_tree.html">Minimum spanning tree</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

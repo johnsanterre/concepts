@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three centers looking for groups</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three centers looking for groups</h1>
+<p>Each large shape with a dark edge is a center. The two buttons are the two steps of k-means. Drag a center to begin somewhere else. Small shapes show which center each point was last given to.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Points in three crowds and three movable centers"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Total squared distance now</th><td id="j"></td></tr><tr><th scope="row">Lowest found from 400 starts</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Alternate the two steps until nothing changes. Then find a start that stops at a higher total. Where do the centers have to begin, and why can neither step repair the result?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=D.rng(11),X=[],i,Q=[[2.2,2.2],[2.6,7.6],[8.2,5]],C,A,seed=1,best=1e9,out,col=[D.blue,D.orange,D.green],sh=['o','s','t'],note='';
+Q.forEach(function(q){for(i=0;i<14;i++)X.push([Math.max(.3,Math.min(9.7,q[0]+.62*r.n())),Math.max(.3,Math.min(9.7,q[1]+.62*r.n()))])});
+function d2(p,q){return(p[0]-q[0])*(p[0]-q[0])+(p[1]-q[1])*(p[1]-q[1])}
+function near(p,C,old){var b=old==null?0:old;C.forEach(function(c,k){if(d2(p,c)<d2(p,C[b])-1e-12)b=k});return b}
+function assign(C,A){return X.map(function(p,i){return near(p,C,A&&A[i])})}
+function means(C,A){return C.map(function(c,k){var n=0,a=0,b=0;X.forEach(function(p,i){if(A[i]===k){n++;a+=p[0];b+=p[1]}});return n?[a/n,b/n]:c.slice()})}
+function cost(C,A){var s=0;X.forEach(function(p,i){s+=d2(p,C[A[i]])});return s}
+function run(C,A){for(var n=0;n<200;n++){var c=means(C,A),a=assign(c,A),same=a.join()===A.join();C=c;A=a;if(same)break}return[C,A]}
+function pick(g){var u=X.map(function(_,i){return i});g.shuffle(u);return u.slice(0,3).map(function(i){return X[i].slice()})}
+var g=D.rng(77);for(i=0;i<400;i++){var c0=pick(g),f=run(c0,assign(c0));best=Math.min(best,cost(f[0],f[1]))}
+C=[[7.4,3.6],[9,6.4],[4,5.4]];A=assign(C);
+var P=D.plot('cv',{x:[0,10],y:[0,10],equal:true,ratio:1,pad:[8,8,8,8]});
+D.buttons('ui',['Give points to nearest center','Move centers to their means'],function(k){note='';var o=cost(C,A);if(k===0)A=assign(C,A);else C=means(C,A);var n=cost(C,A);note=n<o-1e-9?'That step lowered the total by '+D.fmt(o-n,2)+'.':'That step changed nothing.';draw()});
+D.buttons('ui',['Run to the end','New random start'],function(k){if(k===0){var f=run(C,assign(C,A));C=f[0];A=f[1]}else{C=pick(D.rng(++seed));A=assign(C)}note='';draw()});
+function draw(){P.begin();P.rect(0,0,10,10,null,D.line);X.forEach(function(p,i){P.dot(p[0],p[1],col[A[i]],5,sh[A[i]])});C.forEach(function(c,k){P.dot(c[0],c[1],col[k],11,sh[k],true)});
+ var B=assign(C,A),wait=0,M=means(C,A),off=0,n=[0,0,0];B.forEach(function(b,i){if(b!==A[i])wait++;n[A[i]]++});C.forEach(function(c,k){if(d2(c,M[k])>1e-16)off++});var J=cost(C,A),empty=n.filter(function(v){return!v}).length;
+ out={C:C,A:A,X:X,J:J,best:best,wait:wait,off:off,n:n};D.$('j').textContent=D.fmt(J,2);D.$('b').textContent=D.fmt(best,2);
+ var e=empty?' A center without points has no mean, so here it stays where it is.':'';
+ if(wait||off)D.say('s',(wait?wait+(wait===1?' point is':' points are')+' not with the nearest center. ':'Every point is with a nearest center. ')+(off?off+(off===1?' center is away from the mean of its points.':' centers are away from the means of their points.'):'Every center that has points is at the mean of its points.')+e);
+ else D.say('s','Neither step can change anything, so the method has stopped. '+(J>best+.005?'A better division exists, but these two steps cannot reach it from here.':'No start that was tried gives a lower total.')+e);
+ D.say('w',note)}
+P.drag({points:function(){return C},move:function(k,x,y){C[k]=[x,y];note='';draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

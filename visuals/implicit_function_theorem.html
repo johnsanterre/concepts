@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When does a curve hide a function?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When does a curve hide a function?</h1>
+<p>The curve is the set of points where y³ − 3y + x = 0. Drag the point along it, and change the size of the box around it. The bar under the box asks, for every x in the box, how many points of the curve lie inside the box above that x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="An S-shaped curve with a movable point, its tangent line, and a box around the point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Put the point on the top branch and find a box in which every x has exactly one y. Then move the point to a place where the curve turns back, and look for such a box again. What is special about the tangent there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var t=0.6,out,P=D.plot('cv',{x:[-4.2,4.2],y:[-3,2.7],ratio:.8,pad:[30,10,10,34]});
+function phi(y){return 3*y-y*y*y}
+var T=D.slider('ui',{id:'t',label:'Height y',min:-2.2,max:2.2,step:.05,value:t,show:function(v){return D.fmt(v,2)},on:function(v){t=Math.round(v*20)/20;draw()}});
+var W=D.slider('ui',{id:'bw',label:'Box width',min:.1,max:3,step:.1,value:1.6,on:draw}),H=D.slider('ui',{id:'bh',label:'Box height',min:.1,max:3,step:.1,value:2,on:draw});
+// the curve inside the band of heights is cut at y=-1 and y=1 into pieces on which x moves one way only
+function pieces(lo,hi){var c=[lo,-1,1,hi].filter(function(v){return v>=lo&&v<=hi}).sort(function(a,b){return a-b}),r=[];for(var i=1;i<c.length;i++)if(c[i]>c[i-1])r.push([phi(c[i-1]),phi(c[i])].sort(function(a,b){return a-b}));return r}
+function count(x0,x1,ps){var b=[x0,x1];ps.forEach(function(p){p.forEach(function(v){if(v>x0+1e-9&&v<x1-1e-9)b.push(v)})});b.sort(function(a,c){return a-c});var r=[];for(var i=1;i<b.length;i++)if(b[i]-b[i-1]>1e-9){var m=(b[i]+b[i-1])/2;r.push([b[i-1],b[i],ps.filter(function(p){return p[0]<m&&m<p[1]}).length])}return r}
+function draw(){var x=phi(t),w=W.get()/2,h=H.get()/2,fy=3*t*t-3,flat=Math.abs(fy)<1e-9,seg=count(x-w,x+w,pieces(t-h,t+h)),i,a=[],ins=[];
+ var g=P.begin().g;P.axes([-4,-2,0,2,4],[-2,-1,0,1,2],'x','y');P.clip();
+ P.rect(x-w,t-h,x+w,t+h,'#f3f1e8',D.gray,1.5);
+ for(i=-270;i<=270;i++)a.push([phi(i/100),i/100]);P.path(a,D.gray,2);
+ a=[];for(i=0;i<=400;i++){var y=t-h+2*h*i/400,q=phi(y);if(Math.abs(q-x)<=w)a.push([q,y]);else if(a.length){ins.push(a);a=[]}}if(a.length)ins.push(a);ins.forEach(function(a){P.path(a,D.blue,4)});
+ if(flat)P.line([x,-3],[x,2.7],D.purple,1.5,[6,5]);else P.line([x-9,t+9/fy],[x+9,t-9/fy],D.purple,1.5,[6,5]);
+ seg.forEach(function(s){P.line([s[0],t-h],[s[1],t-h],s[2]==1?D.green:s[2]?D.orange:D.ink,8,s[2]==1?[]:s[2]?[9,4]:[2,4])});
+ g.restore();P.dot(x,t,D.blue,9,'o',true);
+ var none=seg.some(function(s){return s[2]==0}),many=seg.some(function(s){return s[2]>1}),ok=!none&&!many;
+ out={t:t,x:x,fy:fy,flat:flat,seg:seg,ok:ok,none:none,many:many};
+ D.say('s',ok?'In this box every x has exactly one y, so the curve inside it is the graph of a function. The bar is solid green.':many&&none?'In this box some x have more than one y (orange dashes) and some have none (thin black marks). The curve inside it is not the graph of a function.':many?'In this box some x have more than one y (orange dashes), so y is not a function of x here.':'In this box some x have no y at all (thin black marks). The curve leaves through the top or the bottom of the box.');
+ D.say('w',flat?'The derivative in y is 0 here and the tangent line is vertical. No box around this point works, however small.':'The derivative in y is '+D.fmt(fy,2)+', which is not 0. Some box around this point works, and the function has slope '+D.fmt(-1/fy,2)+' at the point.');
+ D.say('c','Point: x = '+D.fmt(x,2)+', y = '+D.fmt(t,2)+'.')}
+P.drag({points:function(){return[[phi(t),t]]},move:function(i,x,y){var b=1e9,k;for(var j=-44;j<=44;j++){var v=j/20,d=Math.pow((phi(v)-x)*P.sx,2)+Math.pow((v-y)*P.sy,2);if(d<b){b=d;k=v}}t=k;T.set(t);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

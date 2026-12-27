@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Resample days or resample stretches</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Resample days or resample stretches</h1>
+<p>The upper line is a record of 240 days in which each day is linked to the one before, as strongly as you choose. The lower record is built by drawing stretches of it at random and joining them. The chart below shows the standard error of the mean that this resampling reports for each stretch length. Drag the triangle to change the length.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The original series above and one resampled series below, with the joined stretches in alternating colors"></canvas><canvas id="c2" aria-label="Reported standard error against stretch length, with the true value as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">True standard error</th><td id="z1"></td></tr><tr><th scope="row">Reported, this record</th><td id="z2"></td></tr><tr><th scope="row">Reported, average of 300 records</th><td id="z3"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with stretches of one day and compare the look of the two records. Lengthen the stretches until the average report stops rising. Then set the link to 0. What do long stretches cost when there is nothing to keep?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=240,L=[1,2,3,4,5,6,8,10,12,15,20,24,30,40,48,60],a=.7,k=0,seed=3,draws=1,xs,cur,avg,out;
+var P=D.plot('cv',{x:[-2,241],y:[-9,9],ratio:.62,pad:[8,8,8,8]}),Q=D.plot('c2',{x:[0,62],y:[0,.32],ratio:.5,pad:[40,12,12,40]});
+D.slider('ui',{id:'a',label:'Link between days',min:0,max:.8,step:.1,value:a,on:function(v){a=v;gen();draw()}});
+var S=D.slider('ui',{id:'k',label:'Stretch in days',min:0,max:15,step:1,value:k,show:function(i){return String(L[i])},on:function(i){k=i;draw()}});
+D.buttons('ui',['Draw again','New record'],function(i){if(i){seed++;gen()}else draws++;draw()},{});
+function ser(r){var x=r.n(),o=[];for(var i=0;i<n;i++){o.push(x);x=a*x+Math.sqrt(1-a*a)*r.n()}return o}
+function se2(x,l){var s=0,m=[],i,t=0,v=0;for(i=0;i<n;i++){s+=x[i];if(i>=l)s-=x[i-l];if(i>=l-1){m.push(s/l);t+=s/l}}t/=m.length;m.forEach(function(q){v+=(q-t)*(q-t)});return v/m.length/(n/l)}
+function truth(){var s=1;for(var h=1;h<n;h++)s+=2*(1-h/n)*Math.pow(a,h);return Math.sqrt(s/n)}
+function gen(){xs=ser(D.rng(seed));cur=L.map(function(l){return Math.sqrt(se2(xs,l))});var r=D.rng(99),t=L.map(function(){return 0});for(var m=0;m<300;m++){var y=ser(r);L.forEach(function(l,i){t[i]+=Math.sqrt(se2(y,l))/300})}avg=t}
+function draw(){var l=L[k],r=D.rng(1000*seed+draws),y=[],b,i,s,T=truth();P.begin();P.line([0,4.4],[240,4.4],D.grid,1).line([0,-4.6],[240,-4.6],D.grid,1);
+ P.path(xs.map(function(v,i){return[i,v+4.4]}),D.ink,1.6);for(b=0;b<n/l;b++){s=r.i(n-l+1);var q=[];for(i=0;i<l;i++){q.push([b*l+i,xs[s+i]-4.6]);y.push(xs[s+i])}if(l>1)P.path(q,b%2?D.orange:D.blue,2);else P.dot(q[0][0],q[0][1],b%2?D.orange:D.blue,2)}
+ P.text('record',0,8.4,D.ink2,'left',12);P.text('resampled',0,-.35,D.ink2,'left',12);
+ Q.begin().axes([1,10,20,30,40,50,60],[0,.1,.2,.3],'stretch length in days');Q.line([0,T],[62,T],D.ink,2,[7,5]);Q.path(L.map(function(l,i){return[l,cur[i]]}),D.orange,2);Q.path(L.map(function(l,i){return[l,avg[i]]}),D.blue,3);Q.dot(l,cur[k],D.orange,6,'s');Q.dot(l,avg[k],D.blue,6);Q.dot(l,.018,D.ink,9,'t');
+ var R=avg[k]/T;out={a:a,l:l,T:T,cur:cur[k],avg:avg[k],R:R,y:y,xs:xs};D.$('z1').textContent=T.toFixed(3);D.$('z2').textContent=cur[k].toFixed(3);D.$('z3').textContent=avg[k].toFixed(3);
+ D.say('s',R<.93?'On average this length reports only '+Math.round(100*R)+' percent of the true standard error. The blue line is that average, and orange is this record.':'On average this length reports '+Math.round(100*R)+' percent of the true standard error. The blue line is that average, and orange is this record.')}
+function mv(x){var b=0;L.forEach(function(l,i){if(Math.abs(l-x)<Math.abs(L[b]-x))b=i});k=b;S.set(k);draw()}
+Q.drag({points:function(){return[[L[k],.018]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

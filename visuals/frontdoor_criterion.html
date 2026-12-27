@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Going through the mechanism</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Going through the mechanism</h1>
+<p>Fast cutting X may overheat the blade M, and an overheated blade causes defects Y. The hardness U of the material affects both the choice of speed and the defects, and nobody recorded it. All numbers are invented. Strengthen the hidden cause, then break the assumptions.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph with hidden hardness U, speed X, overheating M and defects Y, above a scale with the true effect and two estimates"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move only the first slider. Which mark moves and which two stay together? Then find out which of the two broken assumptions can make the front-door estimate too large, and which makes it too small.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(a,b,col,w,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),l=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/l,v=(y1-y0)/l,r=20;x0+=u*r;y0+=v*r;x1-=u*(r+3);y1-=v*(r+3);g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-u*8,y1-v*8);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-u*11-v*6,y1-v*11+u*6);g.lineTo(x1-u*11+v*6,y1-v*11-u*6);g.fill()}
+function node(p,s,name,dy,fill,dash,sq){var g=P.g,x=P.X(p[0]),y=P.Y(p[1]);g.beginPath();if(sq)g.rect(x-17,y-17,34,34);else g.arc(x,y,18,0,7);g.fillStyle=fill||'#fff';g.fill();g.strokeStyle=D.ink;g.lineWidth=2;g.setLineDash(dash?[4,4]:[]);g.stroke();g.setLineDash([]);P.text(s,p[0],p[1],fill?'#fff':D.ink,'center',15,0,0,1).text(name,p[0],p[1],D.ink2,'center',12,0,dy)}
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:1.02}),out;
+function sl(id,l,m,v){return D.slider('ui',{id:id,label:l,min:0,max:m,step:.01,value:v,show:function(x){return D.fmt(x,2)},on:draw})}
+var K=sl('k','U affects speed',.45,.3),H=sl('h','U affects blade',.2,0),L=sl('d','Effect that avoids M',.1,0);
+function calc(){var k=K.get(),h=H.get(),d=L.get(),p=[],u,x,m,i=0,pm=function(x,u){return .25+.5*x+h*(2*u-1)},py=function(x,m,u){return .1+.4*m+.4*u+d*x};
+ var XM=[[0,0],[0,0]],Y1=[[0,0],[0,0]],T=[0,0];
+ for(u=0;u<2;u++)for(x=0;x<2;x++)for(m=0;m<2;m++){var a=.5*(x==u?.5+k:.5-k),b=m?pm(x,u):1-pm(x,u);XM[x][m]+=a*b;Y1[x][m]+=a*b*py(x,m,u);T[x]+=.5*b*py(x,m,u)}
+ var px=[XM[0][0]+XM[0][1],XM[1][0]+XM[1][1]],see=[0,1].map(function(x){return(Y1[x][0]+Y1[x][1])/px[x]}),inn=[0,1].map(function(m){return px[0]*Y1[0][m]/XM[0][m]+px[1]*Y1[1][m]/XM[1][m]}),fr=[0,1].map(function(x){return(XM[x][0]*inn[0]+XM[x][1]*inn[1])/px[x]});
+ return{k:k,h:h,d:d,truth:T[1]-T[0],plain:see[1]-see[0],front:fr[1]-fr[0]}}
+function draw(){out=calc();P.begin();var U=[5,8.9],X=[1.3,5.8],M=[5,5.8],Y=[8.7,5.8],g=P.g;
+ if(out.k>0)arrow(U,X,D.orange,1.5+6*out.k,[6,4]);arrow(U,Y,D.orange,3.5,[6,4]);if(out.h>0)arrow(U,M,D.orange,1.5+10*out.h,[6,4]);arrow(X,M,D.blue,3);arrow(M,Y,D.blue,3);
+ if(out.d>0){var x0=P.X(X[0]),x1=P.X(Y[0]),y=P.Y(5.8)+16;g.strokeStyle=g.fillStyle=D.purple;g.lineWidth=1.5+20*out.d;g.beginPath();g.moveTo(x0+20,y-6);g.quadraticCurveTo((x0+x1)/2,y+58,x1-20,y+8);g.stroke();g.beginPath();g.moveTo(x1-12,y+2);g.lineTo(x1-25,y+3);g.lineTo(x1-18,y+14);g.fill()}
+ node(U,'U','hardness, hidden',-27,0,1);node(X,'X','fast',30);node(M,'M','',0);P.text('hot blade',5,5.8,D.ink2,'center',12,0,29);node(Y,'Y','defect',38);
+ var W=function(v){return .8+8.4*v/.9},rows=[['true effect','truth',D.green,'o',2.95],['front door','front',D.blue,'t',2.05],['plain comparison','plain',D.orange,'s',1.15]];
+ [0,.2,.4,.6,.8].forEach(function(v){P.line([W(v),.7],[W(v),3.4],D.grid,1).text(D.fmt(v,1),W(v),.7,D.ink2,'center',12,0,12)});P.line([W(out.truth),1.65],[W(out.truth),3.4],D.green,1.5,[4,4]);
+ rows.forEach(function(r){var v=out[r[1]],q=W(v),right=r[1]!='plain'||v<.42;P.dot(q,r[4],r[2],8,r[3]);P.text(r[0]+' '+D.fmt(v,3),q,r[4],D.ink,right?'left':'right',13,right?15:-15,0)});
+ var gap=out.front-out.truth,ok=out.h<.005&&out.d<.005;
+ D.say('s','The true effect of fast mode on the defect rate is '+D.fmt(100*out.truth,1)+' points. The plain comparison says '+D.fmt(100*out.plain,1)+', and the front door says '+D.fmt(100*out.front,1)+'.');
+ D.say('w',ok?(out.k<.005?'Hardness does not affect the choice of speed, so there is no confounding and all three agree.':'The front-door assumptions hold, so its estimate equals the truth although U was never used.'):Math.abs(gap)<.0005?'An assumption is broken, but at this setting the error is too small to show.':'An assumption is broken, and the front-door estimate is '+(gap>0?'too large':'too small')+' by '+D.fmt(Math.abs(100*gap),1)+' points. The records of X, M and Y do not give a warning.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

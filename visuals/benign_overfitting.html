@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where does the noise go?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where does the noise go?</h1>
+<p>The dashed curve is the truth. The dots are 25 noisy measurements of it. The blue curve is built from one wide bump and one narrow bump at each dot, with heights chosen so that it goes exactly through every dot. Change the width of the narrow bumps.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed true curve, noisy dots, and a blue curve through every dot"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Largest miss at a dot</th><td id="r"></td></tr><tr><th scope="row">Average squared distance from the truth, blue curve</th><td id="e"></td></tr><tr><th scope="row">The same for the smooth ridge fit</th><td id="q"></td></tr><tr><th scope="row">Noise variance</th><td id="v"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the narrow bumps as thin as you can. The curve still hits every noisy dot, so what happened to the harm? Then make them wide. Finally, turn the noise off. Which part of the error is left?</p>
+<p>The smooth ridge fit uses only the wide bumps, with a penalty equal to the narrow bump's share. It does not pass through the dots.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=25,s=.02,h=.3,z=.5,seed=3,X=[],N,out,i,W=.15,P=D.plot('cv',{x:[0,1],y:[-2.6,2.6],ratio:.8,pad:[34,10,10,38]});
+for(i=0;i<n;i++)X.push((i+.5)/n);function f(x){return 1.2*Math.sin(2*Math.PI*x)}
+D.slider('ui',{id:'sw',label:'Narrow width',min:.002,max:.05,step:.002,value:s,show:function(v){return D.fmt(v,3)},on:function(v){s=v;draw()}});
+D.slider('ui',{id:'h',label:'Narrow share',min:.05,max:2,step:.05,value:h,on:function(v){h=v;draw()}});
+D.slider('ui',{id:'z',label:'Noise size',min:0,max:.8,step:.1,value:z,on:function(v){z=v;draw()}});
+D.buttons('ui',['New noise'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed);N=[];for(var i=0;i<n;i++)N.push(r.n())}
+function g(d,w){return Math.exp(-d*d/(2*w*w))}
+function solve(A,b){A=A.map(function(r,i){return r.concat([b[i]])});var m=b.length,i,j,k;for(i=0;i<m;i++){var p=i;for(j=i+1;j<m;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;var t=A[i];A[i]=A[p];A[p]=t;for(j=i+1;j<m;j++){var q=A[j][i]/A[i][i];for(k=i;k<=m;k++)A[j][k]-=q*A[i][k]}}var x=[];for(i=m-1;i>=0;i--){var u=A[i][m];for(k=i+1;k<m;k++)u-=A[i][k]*x[k];x[i]=u/A[i][i]}return x}
+function draw(){var y=X.map(function(x,i){return f(x)+z*N[i]}),a=solve(X.map(function(u){return X.map(function(v){return g(u-v,W)+h*g(u-v,s)})}),y),b=solve(X.map(function(u,i){return X.map(function(v,j){return g(u-v,W)+(i==j?h:0)})}),y);
+ function F(x){var t=0;for(var i=0;i<n;i++)t+=a[i]*(g(x-X[i],W)+h*g(x-X[i],s));return t}function R(x){var t=0;for(var i=0;i<n;i++)t+=b[i]*g(x-X[i],W);return t}
+ var M=4000,e=0,q=0,L=[],i;for(i=0;i<M;i++){var x=(i+.5)/M,u=F(x);e+=Math.pow(u-f(x),2)/M;q+=Math.pow(R(x)-f(x),2)/M;L.push([x,u])}var r=0;X.forEach(function(x,i){r=Math.max(r,Math.abs(F(x)-y[i]))});
+ P.begin().axes([0,.25,.5,.75,1],[-2,-1,0,1,2],'x');P.clip();P.path(L,D.blue,2);P.fn(f,D.ink,2.5,[7,5]);P.g.restore();X.forEach(function(x,i){P.dot(x,y[i],D.orange,4.5)});
+ out={a:a,X:X,y:y,h:h,s:s,z:z,r:r,e:e,q:q,W:W};D.$('r').textContent=r<1e-6?'< 0.000001':D.fmt(r,6);D.$('e').textContent=D.fmt(e,4);D.$('q').textContent=D.fmt(q,4);D.$('v').textContent=D.fmt(z*z,2);
+ D.say('s',z==0?'There is no noise to store. What is left of the error comes from the shape of the bumps, not from noise.':e<.25*z*z?'The curve hits every noisy dot, yet averaged over new points its squared error is less than a quarter of the noise variance.':e<z*z?'The curve hits every noisy dot. Averaged over new points, its squared error is between a quarter of the noise variance and the whole of it.':'The curve hits every noisy dot. Averaged over new points, its squared error is at least as large as the noise variance.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

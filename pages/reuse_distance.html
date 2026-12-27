@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reuse distance</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Reuse distance</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The reuse distance of a request is the number of different other blocks requested since the same block was last requested.</strong></p><p>You want to know how a program would behave with a cache of 100 lines, of 200, of 400. Must you run a separate simulation for each? For one important kind of <a href="cache_memory.html">cache</a>, a single pass over the requests answers for all sizes at once.</p>
+<p>For each request, look back to the last request for the same block and count the <em>different</em> other blocks in between. This is the <strong>reuse distance</strong> \(d\). A first request has none, and we write \(d = \infty\).</p>
+<p><strong>Why it decides hits.</strong> Take a cache of \(C\) lines in which a block may sit anywhere, and which evicts the block least recently used (LRU). Think of all blocks seen so far as a stack, with the most recent on top. A request moves its block to the top and pushes down only the blocks that were above it. So the blocks above \(x\) are exactly the different blocks requested since \(x\), and there are \(d\) of them. The cache always holds the top \(C\) blocks of the stack. Therefore</p>
+<div class="math">\[\text{the request hits} \iff d &lt; C.\]</div>
+<p>The stack does not depend on \(C\). A larger LRU cache holds everything that a smaller one holds, plus more, so more room never adds a miss.</p>
+<p><strong>One list, every size.</strong> The number of misses with \(C\) lines is the number of requests with \(d \ge C\). Plotted against \(C\), this gives the <strong>miss curve</strong>, and <a href="temporal_locality.html">Temporal locality</a> shows up as a curve that falls early.</p>
+<p>Papers also use the name <em>stack distance</em>. Some count the block itself, which makes every finite value larger by 1 and changes the rule to \(d \le C\).</p></div><iframe src="../visuals/reuse_distance.html" title="Picture to move: Reuse distance" style="height:626px" loading="lazy"></iframe><div class="txt"><h4>Example</h4><p>The requests are \(a, b, c, b, a, c, c, a\).</p>
+<table><tr><th>Request</th><th>Others since the last use</th><th>\(d\)</th></tr><tr><td>\(a\), \(b\), \(c\)</td><td>first uses</td><td>\(\infty\)</td></tr><tr><td>\(b\)</td><td>\(c\)</td><td>1</td></tr><tr><td>\(a\)</td><td>\(b, c\)</td><td>2</td></tr><tr><td>\(c\)</td><td>\(b, a\)</td><td>2</td></tr><tr><td>\(c\)</td><td>none</td><td>0</td></tr><tr><td>\(a\)</td><td>\(c\)</td><td>1</td></tr></table>
+<p>In the last row \(c\) was requested twice since the last \(a\), and it counts once.</p>
+<p>Counting the requests with \(d \ge C\) gives the misses: 7 with one line, 5 with two lines, and 3 with three lines or more. The last three are first uses, and no size removes them.</p><h4>Where it goes wrong</h4><p><strong>Counting requests in place of different blocks.</strong> In \(a, c, c, c, a\) there are three requests between the two uses of \(a\), but \(d = 1\). Two lines are enough.</p>
+<p><strong>Using it for another eviction rule.</strong> Suppose the cache evicts the block that <em>entered</em> first. For the requests \(1,2,3,4,1,2,5,1,2,3,4,5\) it misses 9 times with 3 lines and 10 times with 4. More room made it worse, so no single list of distances compared with \(C\) can describe this rule.</p>
+<p><strong>Ignoring sets.</strong> A cache with several sets can miss although \(d &lt; C\), because the blocks crowd into one set. The rule then applies inside each set, with distances counted among the blocks of that set and compared with the number of ways.</p><h4>Try it</h4><p>A program loops over blocks \(1\) to \(n\) in order, \(r\) times. Find all reuse distances and the number of misses for every cache size \(C\). What does the miss curve look like?</p><details><summary>Show the solution</summary><p>The first round has \(n\) first uses. After that, between two uses of a block the loop visits each of the other \(n - 1\) blocks once, so \(d = n - 1\) for all \(n(r-1)\) later requests.</p>
+<p>If \(C \ge n\), then \(d &lt; C\), and only the \(n\) first uses miss. If \(C \le n - 1\), all \(nr\) requests miss. The curve is flat, and then it drops at a single size. One line too few is as bad as having only one line. For \(n = 5\) and \(r = 10\) there are 50 misses with 4 lines and 5 with 5 lines.</p></details><h4>Check</h4><div class="q"><p>In a list of requests, 60% have \(d &lt; 64\) and 25% have \(d\) from 64 to 127. The rest have larger or infinite distances. A fully associative LRU cache grows from 64 to 128 lines. What happens to the hit rate?</p><button type="button">It doubles from 60%, because the room doubled</button><p class="why" role="status" hidden>Not this one. A hit rate cannot reach 120%, and the gain depends on how many distances lie in the new range.</p><button type="button" data-ok=1>It rises from 60% to 85%</button><p class="why" role="status" hidden>Right. The requests with distances from 64 to 127 become hits, and no hit is lost.</p><button type="button">It cannot be known without another simulation</button><p class="why" role="status" hidden>Not this one. For this kind of cache the distances already give the answer for every size.</p></div><h4>How it connects</h4><ul><li><a href="miss_types.html">Kinds of miss</a>: A repeated request that misses is a capacity miss when \(d \ge C\) and a conflict miss when \(d &lt; C\).</li><li><a href="empirical_distribution.html">Empirical distribution</a>: The hit rate of the LRU cache with \(C\) lines is the share of requests with \(d \le C - 1\), which is the empirical distribution function of the distances at \(C - 1\).</li><li><a href="working_set.html">Working set</a>: Both count different blocks in a stretch of requests, one with a stretch of fixed length and the other with a stretch that ends at the next reuse.</li><li><a href="fenwick_tree.html">Fenwick tree</a>: Marking the latest position of each block and counting marks in a range gives each distance in time proportional to the logarithm of the number of requests.</li><li><a href="paging_problem.html">Online paging</a>: LRU can be compared with an ideal rule that knows the future, and in the loop of the exercise with \(C = n - 1\) the ideal rule misses far less often when both \(n\) and the number of rounds \(r\) are large: after the first round it misses about once in \(n - 1\) requests, and LRU misses every time.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>INF = float(&#x27;inf&#x27;)
+def dist(tr):
+    st, out = [], []
+    for b in tr:
+        if b in st: out.append(st.index(b)); st.remove(b)
+        else: out.append(INF)
+        st.insert(0, b)
+    return out
+def sim(tr, C, lru=True):
+    q, m = [], 0
+    for b in tr:
+        if b in q:
+            if lru: q.remove(b); q.append(b)
+        else:
+            m += 1
+            if len(q) == C: q.pop(0)
+            q.append(b)
+    return m
+t = &#x27;abcbacca&#x27;
+assert dist(t) == [INF, INF, INF, 1, 2, 2, 0, 1]
+miss = lambda tr, C: sum(d &gt;= C for d in dist(tr))
+assert [miss(t, C) for C in (1, 2, 3, 4)] == [7, 5, 3, 3] == [sim(t, C) for C in (1, 2, 3, 4)]
+assert dist(&#x27;accca&#x27;)[-1] == 1
+F = [1,2,3,4,1,2,5,1,2,3,4,5]; assert sim(F, 3, False) == 9 and sim(F, 4, False) == 10
+L = list(range(5))*10
+assert [miss(L, C) for C in range(1, 7)] == [50]*4 + [5]*2 and set(dist(L)[5:]) == {4}
+def ideal(tr, C):                           # evict the block whose next use is farthest away
+    q, m = set(), 0
+    for i, b in enumerate(tr):
+        if b in q: continue
+        m += 1
+        if len(q) == C: q.remove(max(q, key=lambda x: tr.index(x, i) if x in tr[i:] else INF))
+        q.add(b)
+    return m
+T = list(range(20))*20
+assert miss(T, 19) == 400 and abs(ideal(T, 19) - (20 + 380/19)) &lt;= 1
+import random; random.seed(0)
+for _ in range(200):
+    r = [random.randrange(7) for _ in range(40)]
+    for C in range(1, 9): assert miss(r, C) == sim(r, C)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="cache_memory.html">Cache memory</a>, <a href="temporal_locality.html">Temporal locality</a></p><p><b>Inside.</b> <a href="miss_types.html">Kinds of miss</a></p><p><b>Also connected.</b> <a href="empirical_distribution.html">Empirical distribution</a>, <a href="fenwick_tree.html">Fenwick tree</a>, <a href="miss_types.html">Kinds of miss</a>, <a href="paging_problem.html">Online paging</a>, <a href="working_set.html">Working set</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

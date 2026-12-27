@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Split, bound, close</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Split, bound, close</h1>
+<p>A potter makes x vases, which earn 7 each, and y bowls, which earn 5 each. Two limits leave the shaded plans, and only whole numbers count. The diamond is the best plan of the chosen case when fractions are allowed. Split a case where a number is not whole, until no case is open.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The allowed plans, divided into cases, with whole plans as dots and the best fractional plan of the chosen case as a diamond"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="k"></p></div></div></div>
+<div style="overflow-x:auto"><table id="tb"></table></div>
+<p class="try"><b>Try this</b>Finish the search and note how many linear programs it took. Start again and choose differently: another case first, or the other number to split. How few can you manage, and how many does the worst order need?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=[[3,1,12],[2,2,15]],K,at,inc,out,P=D.plot('cv',{x:[-.4,5],y:[-.4,8.2],ratio:1.05,pad:[30,10,10,38]});
+var B=D.buttons('ui',['Split on x','Split on y','Next open case','Start again'],function(k){if(k<2)split(k);else if(k==2)next(at);else start();draw()});
+function clip(Q,c){var O=[];Q.forEach(function(p,k){var q=Q[(k+1)%Q.length],a=c[0]*p[0]+c[1]*p[1]-c[2],b=c[0]*q[0]+c[1]*q[1]-c[2];if(a<=1e-9)O.push(p);if((a<-1e-9&&b>1e-9)||(a>1e-9&&b<-1e-9)){var t=a/(a-b);O.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])])}});return O}
+function frac(v){return Math.abs(v-Math.round(v))>1e-7}
+function make(lo,hi,from){var c={n:K.length+1,lo:lo,hi:hi,from:from},m=null;c.Q=L.reduce(clip,[[lo[0],lo[1]],[hi[0],lo[1]],[hi[0],hi[1]],[lo[0],hi[1]]]);c.Q.forEach(function(p){var v=7*p[0]+5*p[1];if(!m||v>m.v+1e-9)m={v:v,p:p}});c.m=m;c.st='open';K.push(c);
+ if(!m)c.st='empty';else if(!frac(m.p[0])&&!frac(m.p[1])){c.st='whole';if(!inc||m.v>inc.v+1e-9)inc={v:Math.round(m.v),p:m.p.map(Math.round),n:c.n}}
+ K.forEach(function(q){if(q.st=='open'&&inc&&Math.floor(q.m.v+1e-9)<=inc.v)q.st='bound'})}
+function start(){K=[];inc=null;at=0;make([0,0],[5,8],0)}
+function next(a){for(var d=1;d<=K.length;d++){var q=(a+d)%K.length;if(K[q].st=='open'){at=q;return}}}
+function split(k){var c=K[at];if(c.st!='open'||!frac(c.m.p[k]))return;var f=Math.floor(c.m.p[k]),h=c.hi.slice(),l=c.lo.slice();h[k]=f;l[k]=f+1;c.st='split';make(c.lo.slice(),h,c.n);make(l,c.hi.slice(),c.n);next(at)}
+function name(c){var s=[],i;for(i=0;i<2;i++){var v='xy'[i],a=c.lo[i],b=c.hi[i],B=[5,8][i];if(a==b)s.push(v+' = '+a);else{if(a>0)s.push(v+' ≥ '+a);if(b<B)s.push(v+' ≤ '+b)}}return s.join(', ')||'everything'}
+var R={open:'open',split:'split',empty:'closed: no plan',whole:'closed: whole'};
+function draw(){var c=K[at],op=K.filter(function(q){return q.st=='open'}),x,y,ub=op.reduce(function(m,q){return Math.max(m,Math.floor(q.m.v+1e-9))},inc?inc.v:0);
+ P.begin().axes([0,1,2,3,4,5],[0,1,2,3,4,5,6,7,8],'vases x','bowls y');K.forEach(function(q){if(q.st=='split'||!q.Q.length)return;P.path(q.Q.concat([q.Q[0]]),q===c?D.ink:D.line,q===c?3:1.5,q.st=='open'?'rgba(42,120,214,.22)':'rgba(138,136,127,.16)')});
+ for(x=0;x<5;x++)for(y=0;y<9;y++)if(3*x+y<=12&&2*x+2*y<=15)P.dot(x,y,D.green,4);if(inc)P.dot(inc.p[0],inc.p[1],D.orange,8,'s');
+ if(c.m&&op.length){var g=P.g,X=P.X(c.m.p[0]),Y=P.Y(c.m.p[1]);g.beginPath();g.moveTo(X,Y-12);g.lineTo(X+12,Y);g.lineTo(X,Y+12);g.lineTo(X-12,Y);g.closePath();g.strokeStyle=D.ink;g.lineWidth=3;g.stroke()}
+ [0,1].forEach(function(k){B.el[k].disabled=c.st!='open'||!frac(c.m.p[k]);B.el[k].style.opacity=B.el[k].disabled?.45:1});B.el[2].disabled=op.length<2;B.el[2].style.opacity=op.length<2?.45:1;
+ out={cases:K.length,open:op.length,inc:inc,at:c.n,m:c.m,st:K.map(function(q){return q.st}),bound:ub,vals:K.map(function(q){return q.m?q.m.v:null})};
+ D.say('s',!op.length?'No case is open. The best plan is '+inc.p[0]+' vases and '+inc.p[1]+' bowls, and it earns '+inc.v+'.':'Case '+c.n+' ('+name(c)+') has its best plan at x = '+D.fmt(c.m.p[0],2)+', y = '+D.fmt(c.m.p[1],2)+', worth '+D.fmt(c.m.v,2)+'.');
+ D.say('w',!op.length?'Every whole plan lies in a closed case, and no closed case holds anything better.':inc?'The best whole plan so far earns '+inc.v+' (square). No plan can earn more than '+ub+'.':'No whole plan has been found yet. No plan can earn more than '+ub+'.');
+ D.say('k',K.length+(K.length==1?' linear program':' linear programs')+' solved so far.');
+ D.$('tb').innerHTML='<tr><th scope="col">Case</th><th scope="col" style="text-align:left">Plans with</th><th scope="col">Value</th><th scope="col" style="text-align:left">State</th></tr>'+K.map(function(q,i){return'<tr'+(i==at&&op.length?' style="font-weight:650"':'')+'><td>'+q.n+'</td><td style="text-align:left">'+name(q)+'</td><td>'+(q.m?D.fmt(q.m.v,2):'none')+'</td><td style="text-align:left">'+(q.st=='bound'?'closed: at most '+Math.floor(q.m.v+1e-9)+' in whole numbers':R[q.st])+'</td></tr>'}).join('')}
+function inside(q,x,y){return x>=q.lo[0]&&x<=q.hi[0]&&y>=q.lo[1]&&y<=q.hi[1]&&L.every(function(l){return l[0]*x+l[1]*y<=l[2]})}
+P.drag({press:function(x,y){K.forEach(function(q,i){if(q.st=='open'&&inside(q,x,y))at=i});draw()}});
+window.T={state:function(){return out}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

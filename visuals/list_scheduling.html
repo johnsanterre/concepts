@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One long job in the list</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One long job in the list</h1>
+<p>Jobs are taken from the list in order, and each one goes to the machine that is free first. The number in a block is the length of the job. Move the longest job, drawn in orange with a thick frame, to an earlier or later place in the list.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One row of blocks per machine, with time running to the right, the finishing time and the best possible finishing time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the mixed jobs, find the places of the longest job that give the earliest finish. Then choose one long job with many short ones. Which place for the long job does the most damage, and what does a third or fourth machine change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=3,kind=0,rest=[],big=9,pos=8,seed=2,out,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.62});
+function gen(){if(kind){rest=[];for(var i=0;i<m*(m-1);i++)rest.push(1);big=m}else{rest=[4,2,5,3,2,4,3];big=9}}
+function list(){var a=rest.slice();a.splice(pos-1,0,big);return a}
+function run(a){var L=[],B=[],i,j,k;for(i=0;i<m;i++)L.push(0);a.forEach(function(p,q){k=0;for(j=1;j<m;j++)if(L[j]<L[k])k=j;B.push({m:k,a:L[k],p:p,big:q===pos-1});L[k]+=p});return{L:L,B:B,end:Math.max.apply(0,L)}}
+// exact optimum: search over all assignments, stopping early when the simple lower bound is met
+function opt(a){a=a.slice().sort(function(x,y){return y-x});var t=a.reduce(function(x,y){return x+y},0),lb=Math.max(Math.ceil(t/m),a[0]),best=t,L=[],i;for(i=0;i<m;i++)L.push(0);
+ (function go(i,mx){if(best===lb||mx>=best)return;if(i===a.length){best=mx;return}var seen={};for(var j=0;j<m;j++){if(seen[L[j]])continue;seen[L[j]]=1;L[j]+=a[i];go(i+1,Math.max(mx,L[j]));L[j]-=a[i]}})(0,0);return best}
+D.slider('ui',{id:'m',label:'Machines',min:2,max:4,step:1,value:m,on:function(v){m=v;if(kind)gen();fix();draw()}});
+var S=D.slider('ui',{id:'pos',label:'Long job at',min:1,max:8,step:1,value:pos,on:function(v){pos=v;draw()}});
+D.buttons('ui',['Mixed jobs','One long, many short'],function(k){kind=k;gen();pos=rest.length+1;fix();draw()},{pick:0,label:'Set of jobs'});
+D.buttons('ui',['Shuffle the other jobs','Longest first'],function(k){if(k){rest.sort(function(a,b){return b-a});pos=1;S.set(1)}else{seed++;D.rng(seed).shuffle(rest)}draw()});
+function fix(){var n=rest.length+1;S.el.max=n;pos=Math.min(pos,n);if(kind&&pos<1)pos=1;S.set(pos)}
+function draw(){var a=list(),r=run(a),o=opt(a),q=r.end/o,b=2-1/m,T=Math.max(r.end,o);out={m:m,a:a,L:r.L,end:r.end,opt:o,q:q,b:b};
+ P.o.x=[0,T];P.o.y=[0,m];P.o.pad=[14,14,30,34];P.begin();var st=T>14?3:T>8?2:1,x;for(x=0;x<=T;x+=st){P.line([x,0],[x,m],D.grid,1);P.text(String(x),x,0,D.ink2,'center',12,0,11)}P.text('time',T,0,D.ink2,'right',12,0,25);
+ r.B.forEach(function(c){var y=m-1-c.m;P.rect(c.a,y+.16,c.a+c.p,y+.84,c.big?'#f6dccb':'#dbe8f8',c.big?D.orange:D.blue,c.big?3:1.2);P.text(String(c.p),c.a,y+.5,D.ink,'left',13,7,0,c.big)});
+ P.line([o,0],[o,m],D.green,2.5,[6,5]);P.line([r.end,0],[r.end,m],D.ink,2.5);
+ var same=o===r.end,wd=P.W;P.g.font='12px system-ui';if(same)P.text('finish = best possible',r.end,m,D.ink,'right',12,8,-14);else{var gap=(r.end-o)*P.sx;P.text('best '+o,o,m,D.green,'right',12,gap<70?-4:20,-14,1);P.text('finish '+r.end,r.end,m,D.ink,'right',12,10,-14,1)}
+ D.say('l','List: '+a.join(', ')+'.');
+ D.say('s',same?'The last machine stops at '+r.end+'. No plan for these jobs stops earlier.':'The last machine stops at '+r.end+'. The best plan for these jobs stops at '+o+', so this list takes '+D.fmt(q,3)+' times as long.');
+ D.say('w','The proved limit for '+m+' machines is '+D.fmt(b,3)+' times the best.'+(r.end*m===o*(2*m-1)?' This list reaches it.':' This list stays below it.'))}
+window.T={state:function(){return out}};gen();fix();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

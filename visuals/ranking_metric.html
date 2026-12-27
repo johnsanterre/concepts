@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What is a place in the list worth?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What is a place in the list worth?</h1>
+<p>Six search results are shown in order. The number in each mark says how useful the result is, from 0 to 3. Drag a result up or down. The bar shows what it adds to the score at its place, and the pale bar shows what it would add in first place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six results in order, each with its usefulness and a bar for what it adds to the score"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Useful in first 3</th><td id="p3"></td></tr><tr><th scope="row">Reciprocal rank</th><td id="rr"></td></tr><tr><th scope="row">DCG</th><td id="dc"></td></tr><tr><th scope="row">DCG / best DCG</th><td id="nd"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a move that changes the DCG and leaves the other two scores alone. Then compare the effect of one step at the top with one step at the bottom. Which scores notice the difference between a 1 and a 3?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var U=[0,3,1,0,2,0],ord=[0,1,2,3,4,5],sel=0,held=null,out,n=6;
+var P=D.plot('cv',{x:[0,10],y:[-6.6,-.3],ratio:.86,pad:[6,6,4,4]});
+var S=D.slider('ui',{id:'pl',label:'Place',min:1,max:6,step:1,value:1,on:function(v){sel=v-1;draw()}});
+D.buttons('ui',['Move up','Move down'],function(k){var j=sel+(k?1:-1);if(j>=0&&j<n){to(sel,j)}draw()});
+D.buttons('ui',['Best order','Worst order'],function(k){ord.sort(function(a,b){return k?U[a]-U[b]||a-b:U[b]-U[a]||a-b});draw()});
+function to(i,j){ord.splice(j,0,ord.splice(i,1)[0]);sel=j;S.set(j+1)}
+function w(i){return 1/(Math.log(i+2)/Math.LN2)}function dcg(o){return o.reduce(function(s,a,i){return s+U[a]*w(i)},0)}
+function draw(){var r=ord.map(function(a){return U[a]}),d=dcg(ord),b=dcg(ord.slice().sort(function(a,c){return U[c]-U[a]})),f=-1,p=0;r.forEach(function(u,i){if(u>0){if(f<0)f=i;if(i<3)p++}});
+ out={r:r,sel:sel,p3:p/3,rr:1/(f+1),dcg:d,ndcg:d/b};
+ P.begin();r.forEach(function(u,i){var y=-(i+1);if(i==sel)P.rect(0,y-.46,10,y+.46,'#f3f2ec');P.text(String(i+1),.45,y,D.ink2,'center',14);if(u)P.rect(2.6,y-.24,2.6+u*2.05,y+.24,'rgba(42,120,214,.16)');if(u)P.rect(2.6,y-.24,2.6+u*w(i)*2.05,y+.24,D.blue);P.dot(1.6,y,u?D.blue:'#fff',14,u?'o':'s',u?D.blue:D.gray);P.text(String(u),1.6,y,u?'#fff':D.ink2,'center',14,0,1,true);P.text(D.fmt(u*w(i),2),9.9,y,D.ink,'right',13)});
+ $('p3',p+' of 3');$('rr',D.fmt(out.rr,3));$('dc',D.fmt(d,3));$('nd',D.fmt(d/b,3));function $(a,t){D.$(a).textContent=t}
+ var top=d>b-1e-9;D.say('s',top?'No order of these six results has a larger DCG. Every result stands above the ones that are less useful.':'Another order has a larger DCG: '+D.fmt(b,3)+'. Some result stands below one that is less useful.');
+ if(sel==n-1)D.say('w','The marked result is last. Its usefulness is divided by '+D.fmt(1/w(sel),3)+'.');else{var c=(r[sel+1]-r[sel])*(w(sel)-w(sel+1));out.c=c;D.say('w',r[sel]==r[sel+1]?'Exchanging places '+(sel+1)+' and '+(sel+2)+' would change nothing, because the two results are equally useful.':'Exchanging places '+(sel+1)+' and '+(sel+2)+' would '+(c>0?'raise':'lower')+' the DCG by '+D.fmt(Math.abs(c),3)+'.')}}
+P.drag({points:function(){return ord.map(function(a,i){return[1.6,-(i+1)]})},move:function(i,x,y){if(held==null)held=ord[i];var j=Math.max(0,Math.min(n-1,Math.round(-y)-1)),a=ord.indexOf(held);if(j!=a)to(a,j);else{sel=a;S.set(a+1)}draw()},done:function(){held=null},press:function(x,y){sel=Math.max(0,Math.min(n-1,Math.round(-y)-1));S.set(sel+1);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

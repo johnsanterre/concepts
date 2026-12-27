@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Loops inside, pieces outside</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Loops inside, pieces outside</h1>
+<p>The drawing K is made of edges on a grid. Click between two neighboring dots to add an edge or take it away. The sheet is part of a sphere, so everything beyond its border belongs to one outer piece. Each piece of the sphere left over by K has its own letter. Colors repeat when there are more than eight pieces.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of dots with edges drawn between some of them, and the pieces of the rest of the sphere in different colors"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="r"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Add one edge at a time. When does an edge create a new piece, and what does it do otherwise? Then draw two separate loops, side by side or one inside the other. Does the number of pieces depend on which you chose?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=5,E=[],on={},out,i,j,seed=3,rng=D.rng(seed);for(j=0;j<N;j++)for(i=0;i<N;i++){if(i<N-1)E.push([i,j,0]);if(j<N-1)E.push([i,j,1])}
+var key=function(e){return e.join()},C=['#e3edf9','#fbe3d3','#dcefe2','#ecdff3','#f8f0c4','#d5eef0','#f6d9e4','#e4e2da'];
+var P=D.plot('cv',{x:[-1,N],y:[-1,N],ratio:1,equal:true,pad:[4,4,4,4]});
+function box(a,b,c){var r=[],k;for(k=0;k<c;k++)r.push([a+k,b,0],[a+k,b+c,0],[a,b+k,1],[a+c,b+k,1]);return r}
+var S=[box(0,1,2).concat(box(2,1,2)),box(1,1,2),box(0,0,1).concat(box(2,2,2)),box(0,0,4).concat(box(1,1,2)),[]];
+function load(k){on={};S[k].forEach(function(e){on[key(e)]=1});draw()}
+D.buttons('ui',['Two loops, shared side','One loop','Side by side','One inside the other','Clear'],load);
+D.buttons('ui',['Add a random edge'],function(){var f=E.filter(function(e){return!on[key(e)]});if(f.length)on[key(f[rng.i(f.length)])]=1;draw()});
+function uf(){var p={};function f(a){if(!(a in p))p[a]=a;while(p[a]!==a)a=p[a];return a}return{f:f,u:function(a,b){a=f(a);b=f(b);if(a!==b)p[a]=b},n:function(){return Object.keys(p).filter(function(a){return p[a]===a}).length}}}
+function cell(i,j){return i<0||j<0||i>N-2||j>N-2?'out':i+','+j}
+function draw(){var k=E.filter(function(e){return on[key(e)]}),G=uf(),V={},R=uf(),n=k.length;
+ k.forEach(function(e){var a=e[0]+','+e[1],b=(e[0]+1-e[2])+','+(e[1]+e[2]);V[a]=V[b]=1;G.u(a,b)});
+ R.f('out');for(j=0;j<N-1;j++)for(i=0;i<N-1;i++)R.f(cell(i,j));
+ // two neighboring cells belong to one piece when the edge between them is not drawn
+ E.forEach(function(e){if(!on[key(e)])R.u(cell(e[0],e[1]),e[2]?cell(e[0]-1,e[1]):cell(e[0],e[1]-1))});
+ var v=Object.keys(V).length,parts=n?G.n():0,loops=n-v+parts,pieces=R.n(),name={},cnt=0;function id(a){a=R.f(a);if(!(a in name))name[a]=cnt++;return name[a]}
+ P.begin();id('out');P.rect(-1,-1,N,N,C[0]);for(j=N-2;j>=0;j--)for(i=0;i<N-1;i++){var q=id(cell(i,j));P.rect(i,j,i+1,j+1,C[q%8]);}
+ for(j=0;j<N-1;j++)for(i=0;i<N-1;i++)P.text(String.fromCharCode(65+id(cell(i,j))),i+.5,j+.5,D.ink2,'center',13);P.text('A',-.5,N-.5,D.ink2,'center',13);
+ k.forEach(function(e){P.line([e[0],e[1]],[e[0]+1-e[2],e[1]+e[2]],D.ink,5)});for(j=0;j<N;j++)for(i=0;i<N;i++)P.dot(i,j,V[i+','+j]?D.ink:D.gray,V[i+','+j]?5:3);
+ out={E:n,V:v,parts:parts,loops:loops,pieces:pieces,on:Object.keys(on)};
+ D.say('l','K has '+n+(n===1?' edge, ':' edges, ')+v+' corners and '+parts+(parts===1?' connected part.':' connected parts.')+' Independent loops: '+n+' − '+v+' + '+parts+' = '+loops+'.');
+ D.say('r','Pieces of the rest, counted by letter: '+pieces+'.');
+ D.say('m',n?'Pieces minus 1 is '+(pieces-1)+', and so is the number of independent loops in K.':'Nothing is drawn. The theorem asks for a K that is not empty.')}
+P.drag({press:function(x,y){var b=.36,h=null;E.forEach(function(e){var d=Math.hypot(x-e[0]-.5*(1-e[2]),y-e[1]-.5*e[2]);if(d<b){b=d;h=e}});if(h){var q=key(h);if(on[q])delete on[q];else on[q]=1;draw()}}});
+window.T={state:function(){return out},at:function(x,y){var r=P.c.getBoundingClientRect();return[P.X(x),P.Y(y)]}};D.ready(function(){if(!out)load(0);else draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How close must the input be?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How close must the input be?</h1>
+<p>The outputs must stay strictly inside the gray band, within epsilon of f(a). You answer with delta, which allows all positive inputs closer to a than delta. The part of the curve above those inputs is drawn thick. Drag the point to change a.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve with a horizontal band of allowed outputs, a vertical strip of allowed inputs and a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep epsilon fixed, find the largest delta that works, and then move the point along the curve. Where does the same epsilon demand the smallest delta? What does the graph look like there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// each f is monotone for x > 0; ends(l,h) gives the inputs whose outputs lie strictly between l and h
+var K=[{t:'1/x',f:function(x){return 1/x},ends:function(l,h){return[1/h,l>0?1/l:Infinity]}},{t:'x\u00b2/2',f:function(x){return x*x/2},ends:function(l,h){return[l>0?Math.sqrt(2*l):-Infinity,Math.sqrt(2*h)]}},{t:'\u221ax',f:Math.sqrt,ends:function(l,h){return[l>0?l*l:-Infinity,h*h]}}],k=0,a=1,e=.5,d=.45,out,X=4,Y=4.3;
+var P=D.plot('cv',{x:[0,X],y:[0,Y],ratio:.86,pad:[30,12,12,38]});
+D.buttons('ui',K.map(function(c){return c.t}),function(i){k=i;draw()},{pick:0,label:'Function'});
+var A=D.slider('ui',{id:'a',label:'Point a',min:.4,max:2.6,step:.05,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'e',label:'Epsilon',min:.05,max:.8,step:.05,value:e,on:function(v){e=v;draw()}});
+var B=D.slider('ui',{id:'d',label:'Delta',min:.01,max:1,step:.01,value:d,on:function(v){d=v;draw()}});
+D.buttons('ui',['Use the largest delta'],function(){d=Math.min(1,best());B.set(d);draw()});
+function room(){var c=K[k],L=c.f(a),r=c.ends(L-e,L+e);return[a-r[0],r[1]-a]}
+function best(){var r=room();return Math.min(r[0],r[1])}
+function draw(){var c=K[k],L=c.f(a),r=room(),m=Math.min(r[0],r[1]),ok=d<=m+1e-12,l=Math.max(a-d,0),h=a+d,i,x,g=[],cur=null;
+ P.begin().axes([0,1,2,3,4],[0,1,2,3,4],'x');P.clip();P.rect(0,L-e,X,L+e,'rgba(138,136,127,.22)');P.rect(l,0,h,Y,'rgba(42,120,214,.12)');P.line([0,L-e],[X,L-e],D.gray,1.2,[5,4]);P.line([0,L+e],[X,L+e],D.gray,1.2,[5,4]);P.g.restore();P.fn(c.f,D.line,2.5);
+ P.clip();for(i=0;i<=400;i++){x=l+(h-l)*i/400;if(x<=0||(k==0&&x<.02))continue;var y=c.f(x),q=Math.abs(y-L)<=e+1e-9;if(!cur||cur.q!==q){if(cur)cur.p.push([x,y]);cur={q:q,p:[]};g.push(cur)}cur.p.push([x,y])}g.forEach(function(s){P.path(s.p,s.q?D.green:D.orange,s.q?5:4,null,s.q?null:[8,5])});P.g.restore();
+ P.dot(a,L,D.ink,8);
+ var bad=null;if(!ok){bad=d>r[0]+1e-12?(l+(a-r[0]))/2:(h+a+r[1])/2}out={k:k,a:a,e:e,d:d,L:L,r:r.map(function(v){return isFinite(v)?v:null}),best:m,ok:ok,bad:bad};
+ function z(v){return D.fmt(v,4)}
+ D.say('s',ok?'This delta works. Every allowed input gives an output inside the band.':'This delta is too large. For example, the input '+z(bad)+' is allowed, and its output '+z(c.f(bad))+' is outside the band from '+z(L-e)+' to '+z(L+e)+'.');
+ var n=r[0]>=a-1e-12;
+ D.say('w','The band leaves '+(n?'every positive input to the left of a':'room of '+z(r[0])+' to the left of a')+' and '+(isFinite(r[1])?'room of '+z(r[1])+' to the right':'every input to the right')+'. The largest delta that works is '+z(m)+(m>1?', which is beyond the end of the slider.':'.'))}
+function mv(x){a=Math.max(.4,Math.min(2.6,Math.round(x*20)/20));A.set(a);draw()}
+P.drag({points:function(){return[[a,K[k].f(a)]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

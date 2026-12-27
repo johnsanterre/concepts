@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Tilt the plane that cuts the cone</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Tilt the plane that cuts the cone</h1>
+<p>The upper picture shows a double cone from the side. The orange line is a plane seen edge on. Drag the orange dot, or use the sliders, to tilt and lift it. The lower picture looks straight at the plane and shows the curve that it cuts.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Side view of a double cone with a cutting plane"></canvas><canvas id="cw" aria-label="The curve cut from the cone, drawn in the cutting plane"></canvas></div>
+<div><div id="ui"></div><div id="ub"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="e"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise the slope slowly past 1. How many values of the slope give a parabola? Then set the height to 0. What is left of each of the three curves?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=.6,h=1,out;
+var P=D.plot('cv',{x:[-5,5],y:[-3.4,3.4],ratio:.68,equal:true}),Q=D.plot('cw',{x:[-7,7],y:[-4.6,4.6],ratio:.66,equal:true,pad:[24,8,8,28]});
+var sm=D.slider('ui',{id:'m',label:'Slope',min:0,max:2,step:.05,value:m,on:function(v){m=v;draw()}});
+var sh=D.slider('ui',{id:'h',label:'Height',min:0,max:2,step:.1,value:h,on:function(v){h=v;draw()}});
+D.buttons('ub',['Slope 0','Slope 1','Slope 1.5'],function(k){m=[0,1,1.5][k];sm.set(m);draw()});
+// the cone is z^2 = x^2 + y^2, the plane is z = m x + h; s is distance along the slope, so x = s / k with k = sqrt(1 + m^2)
+function type(){if(h===0)return m<1?'point':m===1?'line':'pair';return m<1?(m===0?'circle':'ellipse'):m===1?'parabola':'hyperbola'}
+function curve(){var k=Math.sqrt(1+m*m),R=[],seg=[],i,s,x,q,c=m===0?0:m*h/(1-m*m)*k; // roots of x^2 = (m x + h)^2
+ var xs=[-h/(1+m)];if(m!==1)xs.push(h/(1-m));xs.sort(function(a,b){return a-b});
+ function half(a,b){var u=[],i,t,x;for(i=0;i<=240;i++){t=i/240;x=a+(b-a)*(1-Math.cos(Math.PI*t))/2;q=(m*x+h)*(m*x+h)-x*x;u.push([x*k,Math.sqrt(Math.max(0,q))])}return u}
+ var L=60;if(h===0)return m<1?[]:m===1?[[[-L*k,0],[L*k,0]]]:[[[-L*k,-L*Math.sqrt(m*m-1)],[L*k,L*Math.sqrt(m*m-1)]],[[-L*k,L*Math.sqrt(m*m-1)],[L*k,-L*Math.sqrt(m*m-1)]]];
+ function both(a,b,open){var u=half(a,b),d=u.map(function(p){return[p[0],-p[1]]});return open==='l'?u.concat(d.reverse()):open==='r'?u.slice().reverse().concat(d):u.concat(d.reverse())}
+ if(m<1)return[both(xs[0],xs[1])];if(m===1)return[both(xs[0],xs[0]+L,'r')];return[both(xs[1],xs[1]+L,'r'),both(xs[0]-L,xs[0],'r2')]}
+function draw(){var T=type(),C=curve(),a,k=Math.sqrt(1+m*m);
+ P.begin();P.path([[0,0],[-3.4,3.4],[3.4,3.4]],null,0,'rgba(42,120,214,.13)');P.path([[0,0],[-3.4,-3.4],[3.4,-3.4]],null,0,'rgba(42,120,214,.13)');P.line([-3.4,-3.4],[3.4,3.4],D.blue,2);P.line([-3.4,3.4],[3.4,-3.4],D.blue,2);P.line([0,-3.4],[0,3.4],D.line,1,[4,4]);
+ P.clip();P.line([-6,-6*m+h],[6,6*m+h],D.orange,3);P.g.restore();
+ var xs=[-h/(1+m)];if(m!==1)xs.push(h/(1-m));xs.forEach(function(x){if(Math.abs(x)<=3.4&&Math.abs(m*x+h)<=3.4)P.dot(x,m*x+h,D.ink,5,'s')});
+ var hx=1.2;P.dot(hx,m*hx+h,D.orange,9,'o',true);
+ Q.begin().axes([-6,-3,0,3,6],[-4,-2,0,2,4]);Q.clip();C.forEach(function(c){Q.path(c,D.blue,3)});if(T==='point')Q.dot(0,0,D.blue,6);Q.g.restore();
+ var disc=-4*(1-m*m),ecc=m*Math.SQRT2/k,far=C.length&&m<1?Math.max(xs[1]*k,-xs[0]*k)>7:false;
+ out={m:m,h:h,type:T,disc:disc,ecc:ecc,xs:xs,curve:C};
+ D.say('s',{point:'The plane goes through the tip and touches the cone nowhere else. The cut is one point.',line:'The plane goes through the tip and lies along the side of the cone. The cut is one straight line.',pair:'The plane goes through the tip and cuts both halves. The cut is two lines that cross.',circle:'The plane is level. The cut is a circle.',ellipse:'The plane is less steep than the side of the cone. The cut closes up: an ellipse.',parabola:'The plane is exactly as steep as the side of the cone. The cut never closes: a parabola.',hyperbola:'The plane is steeper than the side of the cone and meets both halves. The cut has two branches: a hyperbola.'}[T]);
+ D.say('w','Seen from above, the cut has b\u00b2 \u2212 4ac = '+D.fmt(disc,3).replace('-','\u2212')+', which is '+(m<1?'negative.':m===1?'zero.':'positive.'));
+ D.say('e',h===0?'With height 0 the curve is degenerate, so it has no eccentricity.':'Its eccentricity is '+(m===0||m===1?'exactly ':'about ')+D.fmt(ecc,3)+'.'+(far?' Part of the curve lies outside the picture.':''))}
+P.drag({points:function(){return[[1.2,m*1.2+h]]},move:function(i,x,y){m=Math.max(0,Math.min(2,Math.round((y-h)/1.2*20)/20));sm.set(m);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

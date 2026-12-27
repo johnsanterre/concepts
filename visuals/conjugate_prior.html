@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Updating by adding</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Updating by adding</h1>
+<p>A player's true free-throw rate is unknown. The dashed curve is the belief before any shots. The solid curve is the belief now. It starts with 7 hits and 3 misses. Record more, or clear them, and watch what happens to the two numbers a and b.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Belief about the free-throw rate before the shots, dashed, and after the shots, solid"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the effect of 7 hits and 3 misses, once with a weak prior and once with a strong one that has the same mean. Which belief moves more? Does it matter in which order you record the shots?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=6,b=4,h=7,m=3,out,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.75,pad:[20,24,12,40]});
+var A=D.slider('ui',{id:'a',label:'Prior a',min:1,max:60,step:1,value:a,on:function(v){a=v;draw()}}),B=D.slider('ui',{id:'b',label:'Prior b',min:1,max:60,step:1,value:b,on:function(v){b=v;draw()}});
+D.buttons('ui',['Hit','Miss','10 shots, 7 hits','Clear the shots'],function(k){if(k==3)h=m=0;else if(h+m<400){h+=[1,0,7][k];m+=[0,1,3][k]}draw()});
+// weigh the curve on a fine grid, then rescale its area to 1
+function curve(f){var n=1000,l=[],i,M=-1/0,s=0,x;for(i=0;i<n;i++){x=(i+.5)/n;l[i]=f(Math.log(x),Math.log(1-x));M=Math.max(M,l[i])}l=l.map(function(v){return Math.exp(v-M)});l.forEach(function(v){s+=v/n});return l.map(function(v,i){return[(i+.5)/n,v/s]})}
+function mean(c){return c.reduce(function(s,q){return s+q[0]*q[1]/c.length},0)}
+function draw(){var pr=curve(function(u,v){return(a-1)*u+(b-1)*v}),po=curve(function(u,v){return(a-1)*u+(b-1)*v+h*u+m*v}),top=0;pr.concat(po).forEach(function(q){top=Math.max(top,q[1])});P.o.y[1]=top*1.15;
+ P.begin();P.path([[po[0][0],0]].concat(po,[[po[999][0],0]]),null,0,'#dfeaf8');P.axes([0,.25,.5,.75,1],[],'free-throw rate','',function(v){return D.pct(v)});P.path(po,D.blue,3).path(pr,D.gray,2.5,null,[7,5]);
+ if(h+m)P.line([h/(h+m),0],[h/(h+m),top*.07],D.orange,5);
+ out={a:a+h,b:b+m,mean:mean(po),prior:mean(pr)};
+ D.say('s','Now a = '+a+' + '+h+' = '+(a+h)+' and b = '+b+' + '+m+' = '+(b+m)+'. The mean is '+D.fmt((a+h)/(a+b+h+m),3)+'.');
+ D.say('w',h+m?'The prior mean is '+D.fmt(a/(a+b),3)+' and the observed rate, the orange mark, is '+D.fmt(h/(h+m),3)+'. The prior counts as '+(a+b)+' shots against '+(h+m)+' real '+(h+m==1?'one':'ones')+'.':'No shots are recorded yet, so the two curves are the same. The prior counts as '+(a+b)+' shots.')}
+window.T={state:function(){return{a:a,b:b,h:h,m:m,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

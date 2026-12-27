@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Minimum degree ordering</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Minimum degree ordering</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Minimum degree ordering removes, at each step, an unknown with the fewest remaining neighbors, as a quick way to keep new nonzero entries few.</strong></p><p>Removing an unknown from a sparse system joins all its remaining neighbors. If it has \(d\) of them, at most \(\frac{d(d-1)}{2}\) new edges appear. The simplest plan is to keep \(d\) as small as possible at every step.</p>
+<p>This is <strong>minimum degree</strong>:</p>
+<ol><li>Count the neighbors of every remaining vertex of the <a href="graph_structure.html">graph</a>.</li><li>Remove one with the smallest count.</li><li>Join its neighbors, update the counts, and repeat.</li></ol>
+<p>It is a <a href="greedy_choice.html">greedy rule</a>, which ignores the cost of later steps. The counts are those of the <em>current</em> graph, including the added edges.</p>
+<p><strong>Where it is perfect.</strong> A graph without cycles always contains a vertex with at most one neighbor. Removing it adds no edge and creates no cycle. So for such a graph the rule gives no <a href="fill_in.html">fill-in</a>.</p>
+<p><strong>Where it is only good.</strong> For general graphs the rule can miss the best <a href="elimination_ordering.html">order</a>. Finding the least fill-in is NP-hard, and the rule costs little and often does well in practice. Two details matter:</p>
+<ul><li><em>Ties.</em> Often many vertices share the smallest count. The choice among them can change the final fill-in a great deal.</li><li><em>Speed.</em> Updating every count exactly is slow. The approximate minimum degree method, AMD, uses an upper bound for the count.</li></ul></div><div class="txt"><h4>Example</h4><p>Nine unknowns form a \(3\times3\) grid, and each is linked to its neighbors to the side, above and below. Corners have 2 neighbors, edge midpoints have 3, and the center has 4.</p>
+<p><strong>Corners.</strong> Remove the four corners. Each removal joins two midpoints, so 4 edges are added.</p>
+<p><strong>The graph now.</strong> The four midpoints form a ring, and each is also joined to the center. Midpoints have 3 neighbors, and the center has 4.</p>
+<p><strong>A midpoint.</strong> Remove one. Its neighbors are two midpoints on opposite sides and the center. Only the two midpoints are not joined, so 1 edge is added. The four vertices that remain are all joined to one another, and nothing more is added.</p>
+<p>The total is <strong>5</strong>. Checking all \(362{,}880\) orders by computer shows that no order gives fewer. Removing the points row by row adds 8.</p><h4>Where it goes wrong</h4><p><strong>Believing it is optimal.</strong> Take two groups of four vertices, each with all its pairs joined. Join a ninth vertex \(v\) to one vertex \(a\) of the first group and one vertex \(b\) of the second. Every group vertex has at least 3 neighbors, and \(v\) has 2. The rule removes \(v\) first and adds the edge \(a\)–\(b\). The better order removes the three other vertices of each group first, then \(a\), \(v\), \(b\), and it adds nothing.</p>
+<p><strong>Using the original counts.</strong> Sorting the vertices once by their first counts is a different and usually worse rule.</p>
+<p><strong>Applying it where pivots are not safe.</strong> The order is chosen from the pattern alone. Matrices that are not positive definite may need other pivots for accuracy.</p><h4>Try it</h4><p>A vertex \(c\) is joined to \(x\), \(y\) and \(z\). In addition, \(x\) is joined to \(x'\), \(y\) to \(y'\), and \(z\) to \(z'\). Follow the rule. When can \(c\) be removed for the first time, and how much fill-in is there?</p><details><summary>Show the solution</summary><p>The counts are 3 for \(c\), 2 for \(x,y,z\) and 1 for \(x',y',z'\). The graph has no cycles, so some vertex with a count of at most 1 is always available, and the fill-in is <strong>zero</strong>.</p>
+<p>The rule can remove \(c\) only when its count is at most 1. Two of its three neighbors must be gone. To remove \(x\) without another choice being smaller, \(x'\) must go first. So at least four vertices, such as \(x',x,y',y\), are removed before \(c\).</p></details><h4>Check</h4><div class="q"><p>The rule is about to remove a vertex with 5 remaining neighbors. How many edges will this step add?</p><button type="button">Exactly 10</button><p class="why" role="status" hidden>Not this one. That is the number of pairs. Pairs already joined add nothing.</p><button type="button" data-ok=1>Between 0 and 10</button><p class="why" role="status" hidden>Right. It is 10 minus the number of pairs already joined.</p><button type="button">Exactly 5</button><p class="why" role="status" hidden>Not this one. The number of neighbors is not the number of missing pairs.</p><button type="button">None, because the count is the smallest</button><p class="why" role="status" hidden>Not this one. A small count limits the damage and does not prevent it.</p></div><h4>How it connects</h4><ul><li><a href="nested_dissection.html">Nested dissection</a>: It plans from the top down with a separating set, while minimum degree works from the bottom up.</li><li><a href="treewidth.html">Treewidth</a>: The largest count met by the rule is an upper bound for the treewidth of the graph.</li><li><a href="tree_graph.html">Trees as graphs</a>: On a tree, the rule keeps removing leaves, which gives a factor with no fill-in.</li><li><a href="variable_elimination.html">Variable elimination</a>: The same rule chooses which variable to sum out next, because the size of the new table depends on the number of neighbors.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import permutations, combinations
+def nb(E):
+    N={}
+    for a,b in E: N.setdefault(a,set()).add(b); N.setdefault(b,set()).add(a)
+    return N
+def run(E,o=None,pick=min):
+    N=nb(E); f=0; out=[]
+    for i in range(len(N)):
+        v=o[i] if o else pick(N,key=lambda u:len(N[u])); out.append((v,len(N[v]))); S=N.pop(v)
+        for a in S: N[a].discard(v)
+        for a,b in combinations(S,2):
+            if b not in N[a]: N[a].add(b); N[b].add(a); f+=1
+    return f,out
+G=[(i,i+1) for i in range(9) if i%3&lt;2]+[(i,i+3) for i in range(6)]
+assert run(G)[0]==5 and run(G,range(9))[0]==8 and [d for v,d in run(G)[1]][:5]==[2,2,2,2,3]
+def least(E):      # exact minimum over all orders, by sets of removed vertices
+    V=sorted(nb(E)); best={frozenset():0}
+    for k in range(len(V)):
+        new={}
+        for S,c in best.items():
+            for v in V:
+                if v not in S:
+                    N=nb(E)
+                    for s in S:
+                        T=N.pop(s)
+                        for a in T: N[a].discard(s); N[a]|=T-{a}
+                    m=sum(b not in N[a] for a,b in combinations(N[v],2)); K=S|{v}; new[K]=min(new.get(K,99),c+m)
+        best=new
+    return min(best.values())
+assert least(G)==5
+A=list(combinations(&#x27;abcd&#x27;,2)); B=list(combinations(&#x27;pqrs&#x27;,2)); H=A+B+[(&#x27;v&#x27;,&#x27;a&#x27;),(&#x27;v&#x27;,&#x27;p&#x27;)]
+assert run(H)[0]==1 and run(H)[1][0]==(&#x27;v&#x27;,2) and run(H,&#x27;bcdqrs&#x27;+&#x27;avp&#x27;)[0]==0
+T=[(&#x27;c&#x27;,x) for x in &#x27;xyz&#x27;]+[(x,x+&quot;&#x27;&quot;) for x in &#x27;xyz&#x27;]; assert run(T)[0]==0
+def when(N,k=0):   # earliest step at which c can go, over all tie breaks
+    m=min(map(len,N.values())); r=99
+    for v in N:
+        if len(N[v])==m:
+            if v==&#x27;c&#x27;: return k
+    for v in N:
+        if len(N[v])==m: r=min(r,when({u:N[u]-{v} for u in N if u!=v},k+1))
+    return r
+assert when(nb(T))==4
+</pre></details></div><section class="net"><h4>Problems that use this idea</h4><p><a href="../problem-pages/closing_the_lake_huts.html">Closing the huts around the lake</a></p></section><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="elimination_ordering.html">Elimination ordering</a>, <a href="fill_in.html">Fill-in</a></p><p><b>Inside.</b> <a href="sparse_factorization.html">Sparse factorization</a></p><p><b>Also connected.</b> <a href="graph_structure.html">Graph structure</a>, <a href="greedy_choice.html">Greedy choice</a>, <a href="nested_dissection.html">Nested dissection</a>, <a href="tree_graph.html">Trees as graphs</a>, <a href="treewidth.html">Treewidth</a>, <a href="variable_elimination.html">Variable elimination</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

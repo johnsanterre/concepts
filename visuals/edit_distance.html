@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The cheapest way to change one word into another</title><link rel="stylesheet" href="demo.css"><style>button:disabled{opacity:.4;cursor:default}</style></head><body><main>
+<h1>The cheapest way to change one word into another</h1>
+<p>Each cell holds the smallest number of edits that turns the beginning of the first word, down to that row, into the beginning of the second word, across to that column. Click a cell to see where its number comes from. Moving down deletes a letter, moving right inserts one, and moving diagonally keeps a letter or, where changing is allowed, changes one.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of edit distances between all beginnings of two words, with one cheapest path shaded and the chosen cell outlined"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Type two words that differ in every position but have a small distance. Then find a cell where two or three routes tie. What does a tie say about the edits?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a='PLAN',b='LANE',i0=4,j0=4,sub=true,T,out,P=D.plot('cv',{x:[0,10],y:[0,10],ratio:1});D.$('cv').style.cursor='pointer';
+function field(id,label,v,on){var l=document.createElement('label'),s=document.createElement('span'),e=document.createElement('input');s.textContent=label;e.type='text';e.id=id;e.value=v;e.maxLength=7;e.autocomplete='off';e.spellcheck=false;e.style.cssText='font:inherit;min-height:40px;width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:7px;grid-column:2/4';e.addEventListener('input',function(){on(e.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,7))});l.appendChild(s);l.appendChild(e);D.$('ui').appendChild(l)}
+field('wa','First word',a,function(v){a=v;end()});field('wb','Second word',b,function(v){b=v;end()});
+var R=D.slider('ui',{id:'row',label:'Row',min:0,max:4,step:1,value:4,on:function(v){i0=v;draw()}}),C=D.slider('ui',{id:'col',label:'Column',min:0,max:4,step:1,value:4,on:function(v){j0=v;draw()}});
+D.buttons('ui',['Changing a letter costs 1','No changing'],function(k){sub=!k;draw()},{pick:0,label:'Allowed edits'});
+function end(){i0=a.length;j0=b.length;R.el.max=i0;C.el.max=j0;R.set(i0);C.set(j0);draw()}
+function fill(){T=[];for(var i=0;i<=a.length;i++){T.push([]);for(var j=0;j<=b.length;j++)T[i].push(!i?j:!j?i:Math.min(T[i-1][j]+1,T[i][j-1]+1,diag(i,j)))}}
+function diag(i,j){return a[i-1]===b[j-1]?T[i-1][j-1]:sub?T[i-1][j-1]+1:1/0}
+function back(i,j){var p=[[i,j]],e=[];while(i||j){if(i&&j&&T[i][j]===diag(i,j)){e.unshift(a[i-1]===b[j-1]?'keep '+a[i-1]:'change '+a[i-1]+' to '+b[j-1]);i--;j--}else if(i&&T[i][j]===T[i-1][j]+1){e.unshift('delete '+a[i-1]);i--}else{e.unshift('insert '+b[j-1]);j--}p.unshift([i,j])}return{p:p,e:e}}
+function q(s){return s?'"'+s+'"':'the empty word'}
+function draw(){fill();var m=a.length+2,n=b.length+2,k=Math.max(m,n),u=10/k,i,j,B=back(i0,j0),g=P.begin().g,fs=Math.min(22,P.W/k*.42);
+ function X(j){return(j+1.5)*u}function Y(i){return 10-(i+1.5)*u}
+ B.p.forEach(function(c){P.rect(X(c[1])-u/2,Y(c[0])-u/2,X(c[1])+u/2,Y(c[0])+u/2,'#dbe8f8')});
+ for(j=0;j<b.length;j++)P.text(b[j],X(j+1),10-u/2,D.orange,'center',fs,0,0,1);for(i=0;i<a.length;i++)P.text(a[i],u/2,Y(i+1),D.blue,'center',fs,0,0,1);
+ for(i=0;i<=a.length;i++)for(j=0;j<=b.length;j++){P.rect(X(j)-u/2,Y(i)-u/2,X(j)+u/2,Y(i)+u/2,null,D.grid,1);P.text(String(T[i][j]),X(j),Y(i),D.ink,'center',fs)}
+ P.rect(X(j0)-u/2+.04,Y(i0)-u/2+.04,X(j0)+u/2-.04,Y(i0)+u/2-.04,null,D.ink,3);
+ var r=[];if(i0)r.push('from above '+(T[i0-1][j0]+1));if(j0)r.push('from the left '+(T[i0][j0-1]+1));if(i0&&j0&&isFinite(diag(i0,j0)))r.push('along the diagonal '+diag(i0,j0));
+ out={a:a,b:b,i:i0,j:j0,sub:sub,T:T,e:B.e,d:T[i0][j0]};
+ D.say('s','Turning '+q(a.slice(0,i0))+' into '+q(b.slice(0,j0))+' costs '+T[i0][j0]+'.'+(r.length>1?' The totals are '+r.join(', ')+', and the smallest is kept.':r.length?' Only one route leads here.':''));
+ D.say('w',B.e.length?'One cheapest list of steps: '+B.e.join(', ')+'.':'There is nothing to do.')}
+D.$('cv').addEventListener('click',function(e){var r=D.$('cv').getBoundingClientRect(),k=Math.max(a.length,b.length)+2,z=r.width/k,j=Math.floor((e.clientX-r.left)/z)-1,i=Math.floor((e.clientY-r.top)/z)-1;if(i>=0&&j>=0&&i<=a.length&&j<=b.length){i0=i;j0=j;R.set(i);C.set(j);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

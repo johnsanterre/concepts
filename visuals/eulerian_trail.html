@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Draw every line once</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Draw every line once</h1>
+<p>Put the pen on a corner by tapping it, then tap the next corner to draw the line between them. Each gray line may be drawn once, and the pen may not be lifted. The lettered buttons do the same as tapping.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A line figure with lettered corners. Lines already drawn are blue, the others are gray."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Finish the house. Which corners can you start from, and where does the pen stop? Then try the other two figures, and explain the difference by counting the lines at each corner.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[{n:'House',e:['AB','AC','BD','CD','AD','BC','CE','DE']},{n:'Square',e:['AB','AC','BD','CD','AD','BC']},{n:'House with cellar',e:['AB','AC','BD','CD','AD','BC','CE','DE','AF','BF']}];
+var pos={A:[2.4,2.7],B:[7.6,2.7],C:[2.4,6.6],D:[7.6,6.6],E:[5,8.9],F:[5,.8]},fig=0,trail=[],out,V;
+var P=D.plot('cv',{x:[0,10],y:[0,9.7],ratio:.92});
+D.buttons('ui',F.map(function(f){return f.n}),function(k){fig=k;trail=[];draw()},{pick:0,label:'Figure'});
+var L=D.buttons('ui',['A','B','C','D','E','F'],function(k){tap('ABCDEF'[k]);draw()},{label:'Corner'});
+D.buttons('ui',['Undo','Start again'],function(k){if(k==0)trail.pop();else trail=[];draw()});
+function key(a,b){return a<b?a+b:b+a}
+function left(){var u=trail.slice(1).map(function(v,i){return key(trail[i],v)});return F[fig].e.filter(function(e){return u.indexOf(e)<0})}
+function tap(v){if(V.indexOf(v)<0)return;if(!trail.length){trail.push(v);return}var a=trail[trail.length-1];if(a!==v&&left().indexOf(key(a,v))>=0)trail.push(v)}
+function odd(R){return V.filter(function(v){return R.filter(function(e){return e.indexOf(v)>=0}).length%2})}
+function can(v,R){if(!R.length)return true;var o=odd(R),S=[v],i;if(o.length>2||(o.length==2&&o.indexOf(v)<0))return false;for(i=0;i<S.length;i++)R.forEach(function(e){var k=e.indexOf(S[i]);if(k>=0&&S.indexOf(e[1-k])<0)S.push(e[1-k])});return R.every(function(e){return S.indexOf(e[0])>=0})}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){V='ABCDEF'.split('').filter(function(v){return F[fig].e.join('').indexOf(v)>=0});var R=left(),at=trail[trail.length-1],o=odd(F[fig].e),mv=at?R.filter(function(e){return e.indexOf(at)>=0}):[],ok=at?can(at,R):null;
+P.begin();F[fig].e.forEach(function(e){var u=R.indexOf(e)<0;P.line(pos[e[0]],pos[e[1]],u?D.blue:D.line,u?5:3)});
+V.forEach(function(v){P.dot(pos[v][0],pos[v][1],v===at?'#fbe3d6':'#fff',15,o.indexOf(v)>=0?'s':'o',v===at?D.orange:D.ink);P.text(v,pos[v][0],pos[v][1],D.ink,'center',15,0,1,1)});
+L.el.forEach(function(b,i){var v='ABCDEF'[i];b.disabled=V.indexOf(v)<0||(!!at&&R.indexOf(key(at,v))<0);b.style.opacity=b.disabled?.4:1});
+D.say('s',(trail.length?'Path so far: '+trail.join(' ')+'. ':'The pen is not on the paper yet. ')+(R.length?R.length+(R.length==1?' line is':' lines are')+' left to draw.':'Every line is drawn.'));
+D.say('w',!R.length?(trail[0]===at?'The pen is back where it started.':'The pen started at '+trail[0]+' and stopped at '+at+'.'):!at?'Square markers show corners with an odd number of lines: '+(o.length?list(o)+'.':'there are none here.'):!mv.length?'The pen is stuck at '+at+'. Undo some steps or start again.':ok?'From here the rest can still be drawn.':'From here the rest can no longer be drawn, whatever you do next.');
+out={fig:fig,trail:trail.slice(),left:R,ok:ok,odd:o,edges:F[fig].e,V:V,px:V.map(function(v){return[P.X(pos[v][0]),P.Y(pos[v][1])]})}}
+P.drag({points:function(){return V.map(function(v){return pos[v]})},move:function(){},done:function(i){tap(V[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

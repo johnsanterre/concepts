@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pairs of choices as arrows</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Pairs of choices as arrows</h1>
+<p>Each requirement has the form "this or that" for the statements a, b, c and their negations. It becomes two arrows: if one side fails, the other must hold. Tap two circles to add the requirement that joins them with "or", or to take it away again.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six circles for a, b, c and their negations, joined by arrows of implication"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p><span class="k">Requirements: </span><span id="r"></span></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>The start allows two solutions. Add one requirement that leaves a single solution, and then one more that leaves none. What do the orange arrows form at that moment?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=[1,2,3,-1,-2,-3],nm=function(l){return(l<0?'not ':'')+'abc'[Math.abs(l)-1]},pos={},C=[],pick=null,out,S0=[[1,2],[-1,3],[-2,-3],[1,-3]];
+[1,-2,3,-1,2,-3].forEach(function(l,i){var t=Math.PI/2-i*Math.PI/3;pos[l]=[Math.cos(t),Math.sin(t)]});
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.3,1.3],ratio:.95,equal:true});
+var A=D.slider('ui',{id:'u',label:'First',min:0,max:5,step:1,value:0,show:function(v){return nm(L[v])},on:function(){}}),B=D.slider('ui',{id:'v',label:'Second',min:0,max:5,step:1,value:1,show:function(v){return nm(L[v])},on:function(){}});
+D.buttons('ui',['Add or remove this pair'],function(){tog(L[A.get()],L[B.get()])});
+D.buttons('ui',['Starting set','Remove all'],function(i){C=i?[]:S0.map(function(c){return c.slice()});pick=null;msg='';draw()});
+var msg='';
+function tog(u,v){pick=null;if(u===-v){msg='"'+nm(u)+' or '+nm(v)+'" is always true, so it asks for nothing.';draw();return}msg='';var i=C.findIndex(function(c){return c[0]===u&&c[1]===v||c[0]===v&&c[1]===u});if(i>=0)C.splice(i,1);else C.push([u,v]);draw()}
+function edges(){var E={};C.forEach(function(c){E[-c[0]+'>'+c[1]]=[-c[0],c[1]];E[-c[1]+'>'+c[0]]=[-c[1],c[0]]});return Object.keys(E).map(function(k){return E[k]})}
+function path(E,s,t){var pre={},q=[s];pre[s]=0;while(q.length){var x=q.shift();if(x===t){var o=[];while(x!==s){o.unshift([pre[x],x]);x=pre[x]}return o}E.forEach(function(e){if(e[0]===x&&!(e[1] in pre)){pre[e[1]]=x;q.push(e[1])}})}return null}
+function sols(){var o=[];for(var m=0;m<8;m++){var x=[m>>2&1,m>>1&1,m&1];if(C.every(function(c){return c.some(function(l){return x[Math.abs(l)-1]===(l>0?1:0)})}))o.push(x)}return o}
+function arrow(e,c,w){var g=P.g,a=pos[e[0]],b=pos[e[1]],x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),d=Math.hypot(x1-x0,y1-y0),n=[-(y1-y0)/d,(x1-x0)/d],mx=(x0+x1)/2+n[0]*d*.11,my=(y0+y1)/2+n[1]*d*.11,r=26;
+ var t0=Math.atan2(my-y0,mx-x0),t1=Math.atan2(y1-my,x1-mx);x0+=r*Math.cos(t0);y0+=r*Math.sin(t0);x1-=r*Math.cos(t1);y1-=r*Math.sin(t1);g.strokeStyle=g.fillStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(mx,my,x1-7*Math.cos(t1),y1-7*Math.sin(t1));g.stroke();g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-12*Math.cos(t1-.42),y1-12*Math.sin(t1-.42));g.lineTo(x1-12*Math.cos(t1+.42),y1-12*Math.sin(t1+.42));g.closePath();g.fill()}
+function say(x){return x.map(function(v,i){return'abc'[i]+(v?' true':' false')}).join(', ')}
+function draw(){var E=edges(),bad=null,force=[],hot={};
+ [1,2,3].forEach(function(v){var p=path(E,v,-v),q=path(E,-v,v);if(p&&q){if(!bad)bad={v:v,e:p.concat(q)}}else if(p)force.push([-v,p]);else if(q)force.push([v,q])});
+ (bad?bad.e:force.length?force.reduce(function(o,f){return o.concat(f[1])},[]):[]).forEach(function(e){hot[e.join()]=1});var X=sols();
+ P.begin();E.forEach(function(e){if(!hot[e.join()])arrow(e,D.gray,2)});E.forEach(function(e){if(hot[e.join()])arrow(e,bad?D.orange:D.blue,3.5)});
+ var g=P.g;L.forEach(function(l){var q=pos[l],f=!bad&&force.some(function(z){return z[0]===l});g.beginPath();g.arc(P.X(q[0]),P.Y(q[1]),24,0,7);g.fillStyle=f?'#dbe8f8':'#fff';g.fill();g.strokeStyle=pick===l||f?D.blue:D.ink;g.lineWidth=pick===l?5:2;g.stroke();P.text(nm(l),q[0],q[1],D.ink,'center',l<0?13:17,0,0,1)});
+ D.say('r',C.length?C.map(function(c){return nm(c[0])===nm(c[1])?nm(c[0]):nm(c[0])+' or '+nm(c[1])}).join('; '):'none');
+ D.say('s',X.length===0?'No solution.':X.length===8?'All 8 combinations are allowed.':X.length<=2?(X.length===1?'One solution: ':'Two solutions: ')+X.map(say).join('; or ')+'.':X.length+' of the 8 combinations are allowed.');
+ D.say('w',msg?msg:pick!==null?'First side: '+nm(pick)+'. Tap the other side.':bad?'The orange arrows lead from '+nm(bad.v)+' to '+nm(-bad.v)+' and back, so '+nm(bad.v)+' can be neither true nor false.':force.length?'The blue arrows lead from a statement to its opposite, so the statement must be false. This forces '+force.map(function(f){return nm(Math.abs(f[0]))+' to be '+(f[0]>0?'true':'false')}).join(' and ')+'.':'No statement leads to its own opposite, so each letter can still be true in some solution and false in another.');
+ out={C:C,bad:bad?bad.v:0,force:force.map(function(f){return f[0]}),X:X,pick:pick};window.T={state:function(){return out},pos:function(l){return[P.X(pos[l][0]),P.Y(pos[l][1])]}}}
+P.drag({press:function(x,y){var k=null,b=30;L.forEach(function(l){var d=Math.hypot(P.X(x)-P.X(pos[l][0]),P.Y(y)-P.Y(pos[l][1]));if(d<b){b=d;k=l}});if(k===null){pick=null;msg='';draw()}else if(pick===null){msg='';pick=k;draw()}else tog(pick,k)}});
+C=S0.map(function(c){return c.slice()});D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

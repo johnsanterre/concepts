@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which holes last?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which holes last?</h1>
+<p>Twelve points lie near a ring. As the scale grows, points are joined and triangles are filled in. Each bar below runs from the scale where a piece or a loop appears to the scale where it ends. Move the scale line through the bars.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve points joined at the current scale, with filled triangles"></canvas></div>
+<div><div id="ui"></div><canvas id="c2" aria-label="Bars for pieces and loops along the scale axis, with a line at the current scale"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a scale where the picture shows a loop, and find its bar. Then raise the scatter. When does the long loop bar stop standing out from the others, and does any single scale tell you that?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var eps=.9,noise=.12,seed=5,X,B,N=12,MX=3;
+var P=D.plot('cv',{x:[-2,2],y:[-2,2],ratio:1,equal:true}),Q=D.plot('c2',{x:[0,MX],y:[0,1],ratio:.75,pad:[10,14,20,34]});
+var S=D.slider('ui',{id:'eps',label:'Scale',min:0,max:MX,step:.01,value:eps,on:function(v){eps=v;draw()}});
+D.slider('ui',{id:'noise',label:'Scatter',min:0,max:.6,step:.02,value:noise,on:function(v){noise=v;make();draw()}});
+D.buttons('ui',['New points'],function(){seed++;make();draw()});
+function d(a,b){return Math.hypot(X[a][0]-X[b][0],X[a][1]-X[b][1])}
+function make(){var R=D.rng(seed),i,a,b,c;X=[];for(i=0;i<N;i++){a=2*Math.PI*i/N;b=R.n();c=R.n();X.push([Math.max(-1.9,Math.min(1.9,1.2*Math.cos(a)+noise*b)),Math.max(-1.9,Math.min(1.9,1.2*Math.sin(a)+noise*c))])}
+ var L=[];for(a=0;a<N;a++){L.push({v:[a],t:0});for(b=a+1;b<N;b++){L.push({v:[a,b],t:d(a,b)});for(c=b+1;c<N;c++)L.push({v:[a,b,c],t:Math.max(d(a,b),d(a,c),d(b,c))})}}
+ L.sort(function(p,q){return p.t-q.t||p.v.length-q.v.length});var ix={};L.forEach(function(s,i){ix[s.v.join()]=i});var low={},used={};B=[[],[]];
+ L.forEach(function(s,j){var c={},n=s.v.length;if(n>1)s.v.forEach(function(_,m){c[ix[s.v.filter(function(_,q){return q!=m}).join()]]=1});function top(){var k=Object.keys(c);return k.length?Math.max.apply(null,k.map(Number)):-1}var m=top();
+  while(m>=0&&low[m]){low[m].forEach(function(x){if(c[x])delete c[x];else c[x]=1});m=top()}if(m>=0){low[m]=Object.keys(c).map(Number);used[m]=used[j]=1;if(n<4&&s.t>L[m].t)B[n-2].push([L[m].t,s.t])}});
+ L.forEach(function(s,j){if(!used[j]&&s.v.length==1)B[0].push([0,1/0])});B.forEach(function(q){q.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]})})}
+function on(b){return b[0]<=eps+1e-9&&eps+1e-9<b[1]}
+function draw(){var a,b,c,g=P.begin().g,e=eps+1e-9;for(a=0;a<N;a++)for(b=a+1;b<N;b++)if(d(a,b)<=e)for(c=b+1;c<N;c++)if(d(a,c)<=e&&d(b,c)<=e)P.path([X[a],X[b],X[c]],null,0,'rgba(42,120,214,.13)');
+ for(a=0;a<N;a++)for(b=a+1;b<N;b++)if(d(a,b)<=e)P.line(X[a],X[b],D.blue,1.5);X.forEach(function(p){P.dot(p[0],p[1],D.ink,6,'o','#fff')});
+ Q.begin();Q.axes([0,1,2,3],[],'scale');var n=B[0].length+B[1].length,h=1/(n+3),y=1-h*.8;Q.text('pieces',0,1,D.ink2,'left',12,2,-8);
+ function bars(q,col){q.forEach(function(b){y-=h;Q.line([b[0],y],[Math.min(b[1],MX),y],on(b)?col:'#d5d3ca',on(b)?4:3)})}y=1;bars(B[0],D.ink);y-=h*1.5;Q.text('loops',0,y,D.orange,'left',12,2,0);y-=h*.3;bars(B[1],D.orange);
+ Q.line([eps,0],[eps,1],D.green,2,[5,4]);
+ var n0=B[0].filter(on).length,n1=B[1].filter(on).length,W=B[1].slice().sort(function(p,q){return q[1]-q[0]-p[1]+p[0]});
+ D.say('s','The scale line at '+D.fmt(eps)+' crosses '+n0+(n0==1?' piece bar':' piece bars')+' and '+n1+(n1==1?' loop bar':' loop bars')+', so the picture has '+(n0==1?'one piece':n0+' pieces')+' and '+(n1==0?'no open loop':n1==1?'one open loop':n1+' open loops')+'.');
+ D.say('l',!W.length?'No loop ever appears for these points.':'The longest loop bar runs from '+D.fmt(W[0][0])+' to '+D.fmt(W[0][1])+'. '+(W.length>1?'The next longest has length '+D.fmt(W[1][1]-W[1][0])+'.':'No other loop ever appears.'))}
+make();window.T={state:function(){return{X:X,eps:eps,B:[B[0].map(function(b){return[b[0],isFinite(b[1])?b[1]:1e9]}),B[1]]}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

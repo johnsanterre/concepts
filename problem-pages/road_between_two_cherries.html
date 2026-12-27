@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T12:54:31-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The road between two kinds of cherry trees</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>The road between two kinds of cherry trees</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>Ten cherry trees stand at these points on a map, in meters.</p>
+<ul><li>Sweet trees at \((14,2),\ (2,11),\ (12,9),\ (8,13),\ (15,6)\)</li><li>Sour trees at \((3,4),\ (5,1),\ (0,5),\ (1,1),\ (4,0)\)</li></ul>
+<p>In this model, a straight road separates the two kinds. Find the widest road that fits between them. Then find a separating line by visiting one tree at a time. Finally, suppose the trees are independent draws from a source whose two kinds can be separated by a line. What can we say about the rule's chance of misclassifying the next tree?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Find the widest gap</summary><p>Imagine a rubber band around each group of trees. The region inside each band is its <a href="../pages/convex_hull.html">convex hull</a>. Each side of a line is convex, so if a line separates the trees, it also separates their hulls.</p>
+<p>The segment from \((3,4)\) to \((6,8)\) joins the sour hull to the sweet hull. Its endpoint \((6,8)\) is one third of the way from \((2,11)\) to \((14,2)\) on the sweet hull. The segment points in the direction \((3,4)\), perpendicular to that edge. Its length is 5 meters.</p>
+<p>A separating strip must fit between the ends of this segment. The width of a strip is the perpendicular distance between its edges, so the width is at most the length of any segment crossing it. That gives an upper bound of 5 meters. To reach it, take the strip perpendicular to \((3,4)\) between \(3x+4y=25\) and \(3x+4y=50\). The sour trees give scores \(25,19,20,7,12\) and the sweet trees give \(50,50,72,76,69\). The strip is empty and its width is \((50-25)/\sqrt{3^2+4^2}=5\).</p>
+<p>The center line is \(3x+4y=37.5\). The <a href="../pages/support_vector_machine.html">Support vector machine</a> score scales the two edge values to \(-1\) and \(+1\).</p>
+<div class="math">\[s(x,y)=\frac{6x+8y}{25}-3.\]</div>
+<p>A positive score predicts sweet. The closest trees have <a href="../pages/classification_margin.html">Margin</a> 2.5 meters, so moving any tree by less than 2.5 meters preserves its classification under this line.</p>
+<p>Only three trees are needed to prove optimality. The sour endpoint is \((3,4)\) and the sweet endpoint is the mixture \(\frac23(2,11)+\frac13(14,2)\). The two sweet trees supply the mixture in a two-to-one ratio. Any equally wide strip would have to cross the same segment at a right angle and use its full length, which fixes the line. The same problem can be set up as a <a href="../pages/quadratic_program.html">Quadratic program</a> that minimizes the squared norm of the score's coefficient vector under the constraints \(s\ge1\) for sweet and \(s\le-1\) for sour. The shorter that coefficient vector, the wider the strip between its two score levels.</p></details><details><summary>Solution 2: Update the line after each mistake</summary><p>Measure positions from a post at \((6,5)\) and represent a tree by \(z=(x-6,y-5,5)\). The third coordinate lets the line have an intercept. Start with \(w=(0,0,0)\) and predict sweet when \(w\cdot z&gt;0\). In the <a href="../pages/perceptron_algorithm.html">Perceptron algorithm</a>, treat a zero score as a mistake for either kind while training. For a sweet tree with \(w\cdot z\le0\), add \(z\) to \(w\). For a sour tree with \(w\cdot z\ge0\), subtract \(z\). Each update moves that tree's score in the right direction by \(z\cdot z\).</p>
+<p>Walking past the sweet trees in the listed order, then the sour trees, gives these updates.</p>
+<table><tr><th>Mistake</th><th>Vector added to \(w\)</th><th>New \(w\)</th></tr><tr><td>Sweet \((14,2)\)</td><td>\((8,-3,5)\)</td><td>\((8,-3,5)\)</td></tr><tr><td>Sweet \((2,11)\)</td><td>\((-4,6,5)\)</td><td>\((4,3,10)\)</td></tr><tr><td>Sour \((3,4)\)</td><td>\((3,1,-5)\)</td><td>\((7,4,5)\)</td></tr><tr><td>Sour \((5,1)\)</td><td>\((1,4,-5)\)</td><td>\((8,8,0)\)</td></tr></table>
+<p>A second pass makes no updates. The resulting line is \(x+y=11\), with \((2,11)\) only \(2/\sqrt2\approx1.41\) meters away.</p>
+<p>The <a href="../pages/perceptron_mistake_bound.html">Perceptron mistake bound</a> follows from how the updates add up. Let \(y\) be the label \(+1\) or \(-1\) and write each update as \(w\gets w+yz\). If a unit vector \(u\) separates the trees with \(u\cdot(yz)\ge\gamma\), then after \(k\) updates \(u\cdot w\ge k\gamma\). On a mistake \(w\cdot(yz)\le0\), so</p>
+<div class="math">\[\lVert w+yz\rVert^2\le\lVert w\rVert^2+\lVert z\rVert^2.\]</div>
+<p>If \(R\) bounds \(\lVert z\rVert\), then \(k\gamma\le\lVert w\rVert\le R\sqrt{k}\) and \(k\le R^2/\gamma^2\). The progress toward a separating direction grows with the number of updates, while the length of the running total \(w\) can grow only with its square root.</p>
+<p>Here \(R^2=107\), from the tree at \((15,6)\). The line from Solution 1 has coefficient vector \((0.6,0.8,0.02)\) in these coordinates. The post is 0.1 meters on the sweet side of that line, and \(0.02\cdot5=0.1\). Before normalizing, every signed score is at least 2.5. Thus \(\gamma^2=6.25/1.0004\) and the bound is at most 17 updates in any order. For these ten trees the code also checks all possible sequences of updates and finds a maximum of five.</p>
+<p>The bound uses only \(R\) and \(\gamma\). It still applies if more trees arrive, provided their feature lengths and margins meet the same bounds. A related result, <a href="../pages/max_margin_bias.html">Implicit bias toward the maximum margin</a>, describes how gradient descent on the logistic loss can approach a maximum-margin direction on separable data. The margin in that result uses the feature coordinates supplied to the algorithm.</p></details><details><summary>Solution 3: Bound the error on a new tree</summary><p>Start with a sample of \(n+1\) trees. The shortest segment between the two hulls can be chosen with one endpoint at a vertex and the other on an edge or at a vertex. If the closest hull edges are parallel, slide the segment along those edges until it reaches an endpoint of one of them. That gives at most three trees sufficient to reconstruct the widest road. There can be additional <a href="../pages/support_vectors.html">Support vectors</a> on the road's edges.</p>
+<p>Remove any tree outside that group and fit the road again. The segment still gives the same upper bound on the width and the original road still attains it, so the fitted line is unchanged. The removed tree was on its correct side. Therefore at most three of the \(n+1\) <a href="../pages/leave_one_out.html">Leave-one-out</a> trials can make an error. If the full sample has only one label, predict that label and all trials are correct.</p>
+<p>Independent draws from the same source are <a href="../pages/exchangeability.html">exchangeable</a>. Each sample position can play the role of the last draw, so the expected error when training on the first \(n\) trees equals the expected fraction of leave-one-out errors on \(n+1\) trees. This gives</p>
+<div class="math">\[\Pr(\text{error on the next draw})\le\frac{3}{n+1}.\]</div>
+<p>For \(n=10\), the bound is about 27 percent. With \(n=59\), it is 5 percent. The probability averages over both the training sample and the next draw. This particular map has two leave-one-out errors, at \((2,11)\) and \((14,2)\). Removing the sour tree at \((3,4)\) makes the road 6 meters wide, and the new line still classifies that tree correctly.</p>
+<p>With \(d\) measurements, the corresponding bound is \((d+1)/(n+1)\). To see where the count comes from, project the two closest faces onto the \((d-1)\)-dimensional space parallel to the road. Their closest points have the same projection. Their two sets of nonnegative mixture weights satisfy \(d-1\) projected coordinate equalities and two equations giving each set a total weight of 1. An extreme feasible mixture uses at most \(d+1\) nonzero weights.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> finds the widest strip and uses a 5-meter segment to certify its width.</li><li><strong>Solution 2</strong> fits a line one tree at a time and bounds the total number of updates using a feature-length bound and a positive margin.</li><li><strong>Solution 3</strong> uses the small group that fixes the widest road to bound the average prediction error for new draws from the same source.</li></ul></details><h4>Try a variation</h4><p>Leave the sweet tree at \((14,2)\) out of the map. How wide is the best road for the nine remaining trees? What does the new line predict for the omitted tree?</p><details><summary>Show the answer to the variation</summary><p>The edge from \((2,11)\) to \((15,6)\) faces \((3,4)\) and has normal vector \((5,13)\). The score \(5x+13y\) is 153 along the edge and 67 at \((3,4)\). The remaining sweet scores are at least 153 and the sour scores are at most 67. The perpendicular from \((3,4)\) reaches the edge about one quarter of the way from \((2,11)\) to \((15,6)\), so the segment gives a matching width bound. The road is \(\frac{86}{\sqrt{194}}\approx6.17\) meters wide, with center line \(5x+13y=110\). The omitted tree scores 96, so the new line predicts sour.</p></details><h4>Change the problem a little</h4><p>One changed fact can make another branch of mathematics the natural one.</p><ul><li>The sour trees now stand all around the sweet ones, so no straight line separates the two kinds. <a href="cherries_inside_a_ring.html">Sweet cherries inside a ring of sour ones</a> opens kernels and neural networks.</li></ul><details><summary>Show the code that checks the answers</summary><pre>import numpy as np, itertools, sys
+from functools import lru_cache
+S = [(14,2),(2,11),(12,9),(8,13),(15,6)]; N = [(3,4),(5,1),(0,5),(1,1),(4,0)]
+def road(S, N):
+    &quot;&quot;&quot;Shortest string between the two hulls: corner to corner or corner to edge. Returns w, b, width.&quot;&quot;&quot;
+    S, N = [np.array(p, float) for p in S], [np.array(p, float) for p in N]
+    c = [(a, b) for a in S for b in N]
+    for P, Q, first in ((S, N, True), (N, S, False)):
+        for a, b in itertools.combinations(P, 2):
+            for q in Q:
+                t = (q-a)@(b-a)/((b-a)@(b-a))
+                if 0 &lt; t &lt; 1: f = a+t*(b-a); c.append((f, q) if first else (q, f))
+    for p, q in sorted(c, key=lambda pq: np.linalg.norm(pq[0]-pq[1])):
+        d = p-q; w = 2*d/(d@d); b = -w@(p+q)/2
+        if all(w@s+b &gt;= 1-1e-7 for s in S) and all(w@s+b &lt;= -1+1e-7 for s in N): return w, b, np.linalg.norm(d)
+w, b, width = road(S, N)
+assert np.allclose(w, [6/25, 8/25]) and np.isclose(b, -3) and np.isclose(width, 5)                         # solution 1
+assert np.allclose(2/3*np.array([2, 11]) + 1/3*np.array([14, 2]), [6, 8])
+best = 0                                                                                                   # direct search over directions
+for a in np.linspace(0, 2*np.pi, 200001):
+    u = np.array([np.cos(a), np.sin(a)]); best = max(best, (np.array(S)@u).min() - (np.array(N)@u).max())
+assert 5 - 1e-3 &lt; best &lt;= 5 + 1e-9
+Z = [(x-6, y-5, 5) for x, y in S] + [(6-x, 5-y, -5) for x, y in N]                                         # solution 2, signed arrows
+v = (0, 0, 0); hist = []
+while True:
+    old = v
+    for z in Z:
+        if np.dot(v, z) &lt;= 0: v = tuple(int(i+j) for i, j in zip(v, z)); hist.append(v)
+    if v == old: break
+assert hist == [(8,-3,5), (4,3,10), (7,4,5), (8,8,0)]
+R2 = max(np.dot(z, z) for z in Z); u = np.array([.6, .8, .1/5]); g = min(np.array(Z)@u)/np.linalg.norm(u)
+assert R2 == 107 and np.isclose(g*g, 6.25/1.0004) and int(R2/g**2) == 17
+@lru_cache(None)
+def longest(w): return max([1+longest(tuple(a+b for a, b in zip(w, z))) for z in Z if np.dot(w, z) &lt;= 0], default=0)
+assert longest((0, 0, 0)) == 5 and round(2/np.sqrt(2), 2) == 1.41
+errs = []                                                                                                  # solution 3
+for i in range(5):
+    for P in (S, N):
+        A = [p for j, p in enumerate(S) if P is not S or j != i]; B = [p for j, p in enumerate(N) if P is not N or j != i]
+        w1, b1, wd = road(A, B); s = (w1@np.array(P[i])+b1)*(1 if P is S else -1)
+        if s &lt;= 0: errs.append(P[i])
+        if P[i] == (3, 4): assert np.isclose(wd, 6)
+assert sorted(errs) == [(2, 11), (14, 2)]
+rng = np.random.default_rng(1); n = 19; wrong = 0; reps = 1500
+for r in range(reps):                                                                                      # chance of error on the next tree
+    P = rng.random((n+1, 2)); y = P@np.array([1, .5]) &gt; .75; A, B = P[:n][y[:n]], P[:n][~y[:n]]
+    if len(A) == 0 or len(B) == 0: guess = len(A) &gt; 0
+    else: w1, b1, _ = road(A, B); guess = w1@P[n]+b1 &gt; 0
+    wrong += guess != y[n]
+assert 0 &lt; wrong/reps &lt;= 3/(n+1)
+for r in range(60):                                                                                        # never more than three left-out errors
+    P = rng.random((12, 2)); y = P@np.array([1, .5]) &gt; .75; c = 0
+    for i in range(12):
+        k = np.arange(12) != i; A, B = P[k &amp; y], P[k &amp; ~y]
+        g1 = len(A) &gt; 0 if min(len(A), len(B)) == 0 else road(A, B)[0]@P[i]+road(A, B)[1] &gt; 0
+        c += g1 != y[i]
+    assert c &lt;= 3
+assert 3/60 &lt;= .05 &lt; 3/59
+w1, b1, wd = road(S[1:], N)                                                                                # variation
+assert np.isclose(wd, 86/194**.5) and round(wd, 2) == 6.17 and w1@np.array([14, 2])+b1 &lt; 0
+assert np.isclose(w1[1]/w1[0], 13/5) and np.isclose(-b1/w1[0]*5, 110) and round((3+86/194*5-2)/13, 2) == .25
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/convex_hull.html">Convex hull</a>, <a href="../pages/exchangeability.html">Exchangeability</a>, <a href="../pages/max_margin_bias.html">Implicit bias toward the maximum margin</a>, <a href="../pages/leave_one_out.html">Leave-one-out</a>, <a href="../pages/classification_margin.html">Margin</a>, <a href="../pages/perceptron_algorithm.html">Perceptron algorithm</a>, <a href="../pages/perceptron_mistake_bound.html">Perceptron mistake bound</a>, <a href="../pages/quadratic_program.html">Quadratic program</a>, <a href="../pages/support_vector_machine.html">Support vector machine</a>, <a href="../pages/support_vectors.html">Support vectors</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Let-polymorphism</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Let-polymorphism</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Let-polymorphism gives a named definition a type that holds for all choices of its free type variables, so that each use of the name may choose differently.</strong></p><p>You write one function <code>twice</code> that applies another function two times. You then use it on a number and on a truth value:</p>
+<p><code>let twice = fun p -&gt; fun x -&gt; p (p x) in (twice (fun n -&gt; n + 3) 4, twice not true)</code></p>
+<p>The program is harmless, and its value is the pair \((10,\text{true})\). Yet the first use needs \((\text{Int}\to\text{Int})\to\text{Int}\to\text{Int}\) and the second needs the same with <code>Bool</code>. If <code>twice</code> had one fixed type, one of the uses would be rejected.</p>
+<p>The definition can be examined before any use. Its <a href="principal_type.html">Principal type</a> is \((\alpha\to\alpha)\to\alpha\to\alpha\), and \(\alpha\) is not tied to anything outside. So the checker records a <strong>type scheme</strong></p>
+<div class="math">\[\text{twice}:\ \forall\alpha.\ (\alpha\to\alpha)\to\alpha\to\alpha.\]</div>
+<p>Two steps make up the method for <code>let x = e1 in e2</code>.</p>
+<ul><li><strong>Generalize.</strong> Infer the type \(\tau\) of <code>e1</code>. Put \(\forall\) in front of those variables of \(\tau\) that do <em>not</em> occur in the types of the surrounding names.</li><li><strong>Instantiate.</strong> At every use of \(x\) in <code>e2</code>, replace the variables under \(\forall\) by fresh ones. Each use then has its own unknowns, and <a href="unification.html">Unification</a> can settle them separately.</li></ul>
+<p><strong>Why it is safe.</strong> In a language without changeable memory, <code>let x = e1 in e2</code> gives the same result as <code>e2</code> with <code>e1</code> written out at each place of \(x\), whenever both finish. In that longer program each copy of <code>e1</code> would be typed by itself, with its own unknowns. Fresh instances give the same freedom, and <code>e1</code> is examined only once.</p>
+<p><strong>Why some variables stay fixed.</strong> A variable that occurs in the type of a surrounding input stands for one type, chosen by whoever supplies that input. All copies of <code>e1</code> share that input, so they must agree on it.</p></div><div class="txt"><h4>Example</h4><p>Follow the checker on the program above.</p>
+<ol><li><em>Definition.</em> It gives the scheme \(\forall\alpha.\ (\alpha\to\alpha)\to\alpha\to\alpha\). There are no surrounding names with unknown types, so \(\alpha\) is generalized.</li><li><em>First use.</em> A fresh copy is \((\alpha_1\to\alpha_1)\to\alpha_1\to\alpha_1\). The argument <code>fun n -&gt; n + 3</code> has type \(\text{Int}\to\text{Int}\), so \(\alpha_1=\text{Int}\), and the result is <code>Int</code>.</li><li><em>Second use.</em> A fresh copy is \((\alpha_2\to\alpha_2)\to\alpha_2\to\alpha_2\). The argument <code>not</code> has type \(\text{Bool}\to\text{Bool}\), so \(\alpha_2=\text{Bool}\), and the result is <code>Bool</code>.</li></ol>
+<p>The whole has type \(\text{Int}\times\text{Bool}\). With one shared \(\alpha\), step 3 would have asked for \(\text{Int}=\text{Bool}\).</p><h4>Where it goes wrong</h4><p><strong>Expecting the same for inputs.</strong> In <code>fun t -&gt; (t (fun n -&gt; n + 3) 4, t not true)</code> the name \(t\) is an input. The body is checked without knowing which function will arrive, so \(t\) has one type, and the program is rejected.</p>
+<p><strong>Changeable memory.</strong> Suppose that <code>r</code> names a cell that holds an empty list, with the scheme "for all \(\alpha\), a cell of lists of \(\alpha\)". One use could store a list of numbers, and another could read a list of truth values from the same cell. The argument about copies fails here, because copying the definition would create two cells and the program has one. A common remedy is the <strong>value restriction</strong>: generalize only when <code>e1</code> is already a value, such as a function, and not a computation that still has to run. This is cautious: it also refuses to generalize harmless computations, such as a function call that creates no cell.</p>
+<p><strong>Expecting types to stay small.</strong> Let <code>p0</code> be <code>fun x -&gt; x</code>, and let each later name be the pair of the previous one with itself, <code>p1 = (p0, p0)</code>, <code>p2 = (p1, p1)</code>. Each use takes fresh variables, so the type of <code>pn</code> has \(2^n\) different ones. Written out, the type grows exponentially with the program. Programs that people write rarely come near this.</p><h4>Try it</h4><p>Is <code>fun x -&gt; let k = fun y -&gt; x in (k 1, k true)</code> accepted? If so, give its type.</p><details><summary>Show the solution</summary><p>Let \(x:\alpha\) and \(y:\beta\). The definition of <code>k</code> has type \(\beta\to\alpha\). The variable \(\alpha\) occurs in the type of the surrounding input \(x\), so it stays fixed. The variable \(\beta\) occurs nowhere outside, so it is generalized: \(k:\forall\beta.\ \beta\to\alpha\).</p>
+<p>The first use takes \(\beta_1=\text{Int}\) and the second takes \(\beta_2=\text{Bool}\). Both return \(\alpha\). The program is accepted, with type \(\alpha\to\alpha\times\alpha\), where \(\times\) is read before the arrow.</p></details><h4>Check</h4><div class="q"><p>Why is <code>fun f -&gt; let g = f in (g 1, g true)</code> rejected, although it uses a <code>let</code>?</p><button type="button">A <code>let</code> may not rename an input</button><p class="why" role="status" hidden>Not this one. It may. The definition <code>let g = f</code> is accepted by itself.</p><button type="button" data-ok=1>The type of <code>g</code> is the unknown type of the input <code>f</code>, which may not be generalized</button><p class="why" role="status" hidden>Right. So both uses share it, and they demand \(\text{Int}=\text{Bool}\) for its argument.</p><button type="button"><code>g</code> is used twice</button><p class="why" role="status" hidden>Not this one. Using a name many times is allowed. Only the clash of types matters.</p><button type="button">The program would crash for every <code>f</code></button><p class="why" role="status" hidden>Not this one. With the identity function it would give \((1,\text{true})\). The rejection is cautious.</p></div><h4>How it connects</h4><ul><li><a href="principal_type.html">Principal type</a>: Generalizing the principal type loses nothing, since every type of the definition is an instance of the scheme.</li><li><a href="parametric_polymorphism.html">Parametric polymorphism</a>: This is the restricted form where \(\forall\) stands only at the front of the types of named definitions, and in return no types need to be written by the programmer.</li><li><a href="conservative_rejection.html">Conservative rejection</a>: The version with an input in place of the <code>let</code> is rejected although it would run well with a suitable argument.</li><li><a href="lambda_calculus.html">Lambda calculus</a>: <code>let x = e1 in e2</code> computes the same as <code>(fun x -&gt; e2) e1</code>, so the two forms differ for the type checker and not in their results.</li><li><a href="quantifier.html">Quantifiers</a>: The input of a function has a type that is fixed for the whole body, while a scheme says "for all \(\alpha\)" and may be used with a new choice each time.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import count
+n = count(); fresh = lambda: &quot;t%d&quot; % next(n)
+V = lambda t: isinstance(t, str) and t[0].islower()
+def full(t, s):
+    while V(t) and t in s: t = s[t]
+    return (t[0], full(t[1], s), full(t[2], s)) if isinstance(t, tuple) else t
+def fv(t): return {t} if V(t) else fv(t[1]) | fv(t[2]) if isinstance(t, tuple) else set()
+def uni(a, b, s):
+    a, b = full(a, s), full(b, s)
+    if a == b: return
+    if V(b): a, b = b, a
+    if V(a):
+        if a in fv(b): raise TypeError(&quot;occurs&quot;)
+        s[a] = b; return
+    if not (isinstance(a, tuple) and isinstance(b, tuple) and a[0] == b[0]): raise TypeError(&quot;clash&quot;)
+    uni(a[1], b[1], s); uni(a[2], b[2], s)
+def go(e, env, s):                      # env: name -&gt; (generalized variables, type)
+    if e in (1, True): return &quot;Bool&quot; if e is True else &quot;Int&quot;
+    if isinstance(e, str):
+        q, t = env[e]; m = {v: fresh() for v in q}
+        ren = lambda t: m.get(t, t) if isinstance(t, str) else (t[0], ren(t[1]), ren(t[2]))
+        return ren(full(t, s))
+    if e[0] == &quot;fun&quot;: a = fresh(); return (&quot;-&gt;&quot;, a, go(e[2], {**env, e[1]: ((), a)}, s))
+    if e[0] == &quot;pair&quot;: return (&quot;*&quot;, go(e[1], env, s), go(e[2], env, s))
+    if e[0] == &quot;let&quot;:
+        t = full(go(e[2], env, s), s)
+        outer = set().union(*[fv(full(t2, s)) - set(q) for q, t2 in env.values()])
+        return go(e[3], {**env, e[1]: (tuple(fv(t) - outer), t)}, s)
+    f, x, r = go(e[1], env, s), go(e[2], env, s), fresh()
+    uni(f, (&quot;-&gt;&quot;, x, r), s); return r
+def infer(e):
+    env = {&quot;not&quot;: ((), (&quot;-&gt;&quot;, &quot;Bool&quot;, &quot;Bool&quot;)), &quot;add3&quot;: ((), (&quot;-&gt;&quot;, &quot;Int&quot;, &quot;Int&quot;))}
+    s = {}; return full(go(e, env, s), s)
+def rejected(e):
+    try: infer(e); return False
+    except TypeError: return True
+ap = lambda f, x: (&quot;app&quot;, f, x)
+two = (&quot;fun&quot;, &quot;p&quot;, (&quot;fun&quot;, &quot;x&quot;, ap(&quot;p&quot;, ap(&quot;p&quot;, &quot;x&quot;))))
+use = lambda t: (&quot;pair&quot;, ap(ap(t, &quot;add3&quot;), 1), ap(ap(t, &quot;not&quot;), True))
+assert infer((&quot;let&quot;, &quot;twice&quot;, two, use(&quot;twice&quot;))) == (&quot;*&quot;, &quot;Int&quot;, &quot;Bool&quot;)
+assert rejected((&quot;fun&quot;, &quot;t&quot;, use(&quot;t&quot;)))
+both = lambda k: (&quot;pair&quot;, ap(k, 1), ap(k, True))
+t = infer((&quot;fun&quot;, &quot;x&quot;, (&quot;let&quot;, &quot;k&quot;, (&quot;fun&quot;, &quot;y&quot;, &quot;x&quot;), both(&quot;k&quot;))))
+assert t[0] == &quot;-&gt;&quot; and V(t[1]) and t[2] == (&quot;*&quot;, t[1], t[1])
+assert rejected((&quot;fun&quot;, &quot;f&quot;, (&quot;let&quot;, &quot;g&quot;, &quot;f&quot;, both(&quot;g&quot;)))) and not rejected((&quot;fun&quot;, &quot;f&quot;, (&quot;let&quot;, &quot;g&quot;, &quot;f&quot;, &quot;g&quot;)))
+def tower(k):
+    e = &quot;p%d&quot; % k
+    for i in range(k, 0, -1): e = (&quot;let&quot;, &quot;p%d&quot; % i, (&quot;pair&quot;, &quot;p%d&quot; % (i-1), &quot;p%d&quot; % (i-1)), e)
+    return (&quot;let&quot;, &quot;p0&quot;, (&quot;fun&quot;, &quot;x&quot;, &quot;x&quot;), e)
+assert all(len(fv(infer(tower(k)))) == 2**k for k in range(7))
+tw = lambda p: lambda x: p(p(x))
+assert (tw(lambda n: n+3)(4), tw(lambda b: not b)(True)) == (10, True)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="principal_type.html">Principal type</a>, <a href="type_inference.html">Type inference</a></p><p><b>Inside.</b> <a href="type_inference.html">Type inference</a></p><p><b>Also connected.</b> <a href="conservative_rejection.html">Conservative rejection</a>, <a href="lambda_calculus.html">Lambda calculus</a>, <a href="parametric_polymorphism.html">Parametric polymorphism</a>, <a href="quantifier.html">Quantifiers</a>, <a href="unification.html">Unification</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

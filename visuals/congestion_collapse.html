@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Busy links, little delivered</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Busy links, little delivered</h1>
+<p>Four links form a ring, and four streams each cross two links in a row. Every stream offers &lambda; packets per second and never slows down. A link that receives too much drops packets at random. The curve shows what each stream gets through both links. Drag the dot along it. The bar below shows what one link spends its time on.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Curve of delivered rate against offered rate, rising to a peak and then falling, with a movable dot"></canvas><canvas id="bar" aria-label="Bar showing how one link's capacity is divided between useful and wasted packets"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col" style="text-align:left">One link, packets per second</th><th></th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the offer at which the most arrives. What does the bar look like there, and what does it look like at the far right? Then stay at a high offer and double the capacity. Does the delivered rate double too?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=12,lam=16,out;
+var P=D.plot('cv',{x:[0,60],y:[0,13],ratio:.68,pad:[34,14,10,38]}),B=D.plot('bar',{x:[0,24],y:[0,1],ratio:.2,pad:[34,14,12,24]});
+var S=D.slider('ui',{id:'lam',label:'Offered \u03bb',min:0,max:60,step:1,value:lam,on:function(v){lam=v;draw()}});
+D.slider('ui',{id:'R',label:'Capacity R',min:6,max:24,step:2,value:R,on:function(v){R=v;draw()}});
+function surv(l){return 2*l<=R?1:(-1+Math.sqrt(1+4*R/l))/2}
+function hatch(x0,x1){var g=B.g,a=B.X(x0),b=B.X(x1),t=B.Y(1),u=B.Y(0),x;B.rect(x0,0,x1,1,'#fff');g.save();g.beginPath();g.rect(a,t,b-a,u-t);g.clip();g.strokeStyle=D.orange;g.lineWidth=2;for(x=a-(u-t);x<b;x+=8){g.beginPath();g.moveTo(x,u);g.lineTo(x+u-t,t);g.stroke()}g.restore();B.rect(x0,0,x1,1,null,D.orange,1.5)}
+function draw(){var s=surv(lam),first=lam*s,sec=first*s,waste=first-sec,used=first+sec,best=R/2,pts=[],i;
+ out={lam:lam,R:R,s:s,first:first,delivered:sec,waste:waste,used:used};
+ P.begin().axes([0,10,20,30,40,50,60],[0,2,4,6,8,10,12],'offered \u03bb per stream');P.text('delivered per stream',60,13,D.ink2,'right',12,-4,8);
+ for(i=0;i<=600;i++){var l=i/10;pts.push([l,l*Math.pow(surv(l),2)])}P.path(pts,D.blue,3);
+ P.line([lam,0],[lam,sec],D.line,1.5).line([0,sec],[lam,sec],D.line,1.5,[4,4]);P.dot(lam,sec,D.ink,9);
+ B.begin();[0,4,8,12,16,20,24].forEach(function(v){B.text(String(v),v,0,D.ink2,'center',12,0,12)});
+ if(sec>0){B.rect(0,0,sec,1,D.blue);B.rect(sec,0,2*sec,1,'#a9c8ee',D.blue,1.5);if(waste>1e-9)hatch(2*sec,used)}
+ B.rect(0,0,R,1,null,D.ink,2);
+ function sw(c){return'<span aria-hidden="true" style="display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-2px;'+c+'"></span>'}
+ function row(c,n,v){return'<tr><th scope="row" style="text-align:left;font-weight:400">'+sw(c)+n+'</th><td>'+D.fmt(v,1)+'</td></tr>'}
+ D.$('tb').innerHTML=row('background:#2a78d6','On their second link',sec)+row('background:#a9c8ee;border:1px solid #2a78d6','On their first link, will survive the next',sec)+row('border:1px solid #c2571a;background:repeating-linear-gradient(135deg,#c2571a 0 2px,#fff 2px 5px)','On their first link, dropped at the next',waste)+row('border:2px solid #0b0b0b','Link in use, of '+R,used);
+ D.say('s',lam==0?'Nothing is offered, so nothing arrives and the links are idle.':lam<best?'No packet is dropped. Everything offered arrives, and each link still has room.':lam==best?'The links are exactly full and no packet is dropped. This is the most that can arrive: '+D.fmt(best,1)+' per stream.':'The links are full, but '+D.pct(waste/used)+' of their time goes to packets that die at the next link. If all streams offered only '+D.fmt(best,1)+', then '+D.fmt(best,1)+' would arrive instead of '+D.fmt(sec,1)+'.');
+ D.say('w',lam==0?'':'A packet survives each link with probability '+D.fmt(s,2)+', so it survives both with probability '+D.fmt(s*s,2)+'.')}
+function mv(x){lam=Math.max(0,Math.min(60,Math.round(x)));S.set(lam);draw()}
+P.drag({points:function(){return[[lam,out.delivered]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

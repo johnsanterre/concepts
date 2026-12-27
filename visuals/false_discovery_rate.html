@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much of the list is false?</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:7em 1fr 3em}</style></head><body><main>
+<h1>How much of the list is false?</h1>
+<p>Fifty questions are tested, and the p-values are sorted from smallest to largest. Orange triangles are real effects, and blue dots are cases with no effect. A real study would not know which is which. The marks in the shaded part are the claims. P-values above 0.3 are not shown.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sorted p-values with a cutoff line, and the claimed findings shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep q at 10% and draw several new studies. Does the false share of one list stay below 10%? Does the average over 1,000 studies? Then compare the three rules. Which one finds the most real effects, and at what price?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=50,K=1000,q=.1,m1=15,d=3,rule=0,at=0,out,Z=[],r=D.rng(12),i,j,P=D.plot('cv',{x:[0,51],y:[0,.3],ratio:.78,pad:[44,12,14,38]});D.$('cv').style.cursor='default';
+for(i=0;i<K;i++){Z.push([]);for(j=0;j<M;j++)Z[i].push(r.n())}
+// upper tail of the normal curve, by a rational approximation with relative error near 1e-7
+function sf(z){var x=Math.abs(z)/Math.SQRT2,t=1/(1+.5*x),e=t*Math.exp(-x*x-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return z>=0?e/2:1-e/2}
+function study(i){return Z[i].map(function(z,j){var real=j>=M-m1;return{p:sf(z+(real?d:0)),real:real}}).sort(function(a,b){return a.p-b.p})}
+function lim(k){return rule===0?q*k/M:rule===1?q/M:q}
+function claims(L){var k=0;L.forEach(function(o,i){if(o.p<=lim(i+1))k=i+1});return k}
+function bad(L,k){var v=0;for(var i=0;i<k;i++)if(!L[i].real)v++;return v}
+D.buttons('ui',['Sloping line','Bonferroni','No correction'],function(k){rule=k;draw()},{pick:0,label:'Rule'});
+D.slider('ui',{id:'q',label:'Limit q',min:.05,max:.25,step:.05,value:q,show:function(v){return D.pct(v)},on:function(v){q=v;draw()}});
+D.slider('ui',{id:'m1',label:'Real effects',min:0,max:50,step:5,value:m1,on:function(v){m1=v;draw()}});
+D.slider('ui',{id:'d',label:'Their strength',min:1,max:5,step:.5,value:d,on:function(v){d=v;draw()}});
+D.buttons('ui',['New study'],function(){at=(at+1)%K;draw()});
+function draw(){var L=study(at),k=claims(L),v=bad(L,k),f=0,t=0,i;for(i=0;i<K;i++){var A=study(i),n=claims(A),b=bad(A,n);f+=(n?b/n:0)/K;t+=(n-b)/K}
+ P.begin().axes([10,20,30,40,50],[0,.1,.2,.3],'place in the sorted list');if(k)P.rect(0,0,k+.5,.3,'rgba(47,125,79,.12)');
+ P.clip();P.line([0,rule===0?0:lim(1)],[50,lim(50)],D.ink,2);L.forEach(function(o,i){if(o.p<=.3)P.dot(i+1,o.p,o.real?D.orange:D.blue,o.real?5:4,o.real?'t':'o')});P.g.restore();P.text('p-value',0,.3,D.ink2,'left',12,8,10);
+ out={p:L.map(function(o){return o.p}),real:L.map(function(o){return o.real}),k:k,v:v,fdr:f,hits:t,q:q,m1:m1,rule:rule};
+ D.say('s',k?'This study makes '+k+(k===1?' claim':' claims')+', and '+v+(v===1?' is':' are')+' false. That is '+D.pct(v/k)+' of its list.':'This study makes no claims, so its false share counts as 0.');
+ D.say('w','Over 1,000 simulated studies, the average false share is '+D.pct(f,1)+(m1?', and on average '+D.fmt(t,1)+' of the '+m1+' real effects are found.':'. No effect is real here, so any claim is false.'))}
+// open on the first study whose list is more than a tenth false
+for(i=0;i<K;i++){var L0=study(i),k0=claims(L0);if(k0&&bad(L0,k0)/k0>.1){at=i;break}}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

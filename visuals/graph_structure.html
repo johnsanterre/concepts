@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One graph, three ways to write it</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One graph, three ways to write it</h1>
+<p>Tap two circles to add or remove the edge between them, or tap a cell of the table. Drag a circle to move it. The sliders and the button do the same as tapping.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six numbered vertices with the edges between them"></canvas><canvas id="mx" aria-label="The adjacency matrix of the same graph, with 1 where two vertices are linked"></canvas></div>
+<div><div id="ui"></div><div id="ls" style="font-variant-numeric:tabular-nums;margin:0 0 10px"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the circles until the drawing looks quite different. What changes in the table and in the lists? Then try to give every vertex a different degree.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=6,E={},p=[],start,sel=null,out,i,moved=0;for(i=0;i<N;i++)p.push([5+3.3*Math.cos(Math.PI*(.5-i/3)),4+3*Math.sin(Math.PI*(.5-i/3))]);
+function key(a,b){return Math.min(a,b)+'-'+Math.max(a,b)}['0-1','0-2','1-2','2-3','3-4'].forEach(function(k){E[k]=1});
+function has(a,b){return a!==b&&!!E[key(a,b)]}function flip(a,b){if(a===b)return;var k=key(a,b);if(E[k])delete E[k];else E[k]=1}
+var P=D.plot('cv',{x:[0,10],y:[0,8],ratio:.8}),M=D.plot('mx',{x:[-.9,6.1],y:[-.1,6.9],ratio:.72,equal:true,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'va',label:'One end',min:0,max:5,step:1,value:0,on:draw}),B=D.slider('ui',{id:'vb',label:'Other end',min:0,max:5,step:1,value:4,on:draw});
+D.buttons('ui',['Add or remove edge','Start again'],function(k){if(k==0)flip(A.get(),B.get());else{E={};['0-1','0-2','1-2','2-3','3-4'].forEach(function(k){E[k]=1});sel=null}draw()});
+function draw(){var L=[],m=Object.keys(E).length,a,b,u=A.get(),v=B.get(),same=u===v;for(a=0;a<N;a++){L.push([]);for(b=0;b<N;b++)if(has(a,b))L[a].push(b)}
+var c=p.map(function(_,i){return i});function f(i){return c[i]===i?i:f(c[i])}for(a=0;a<N;a++)L[a].forEach(function(b){c[f(a)]=f(b)});var pieces=c.filter(function(x,i){return x===i}).length;
+P.begin();for(a=0;a<N;a++)L[a].forEach(function(b){if(a<b)P.line(p[a],p[b],D.ink,2.5)});
+if(!same)P.line(p[u],p[v],D.orange,has(u,v)?5:2,has(u,v)?[]:[5,5]);
+p.forEach(function(q,i){var on=i===sel||(!same&&(i===u||i===v));P.dot(q[0],q[1],on?'#fbe3d6':'#fff',15,'o',i===sel?D.blue:D.ink);P.text(String(i),q[0],q[1],D.ink,'center',15,0,1,1)});
+M.begin();for(a=0;a<N;a++){M.text(String(a),a+.5,6.35,D.ink2,'center',13);M.text(String(a),-.4,5.5-a,D.ink2,'center',13);for(b=0;b<N;b++){var h=has(a,b),q=!same&&((a===u&&b===v)||(a===v&&b===u));M.rect(b,5-a,b+1,6-a,h?'#dcebfa':a===b?'#efeee9':'#fff',D.line,1);if(q)M.rect(b+.06,5.06-a,b+.94,5.94-a,null,D.orange,3);M.text(h?'1':'0',b+.5,5.5-a,h?D.ink:D.gray,'center',14,0,1,h)}}
+var deg=L.map(function(x){return x.length}),sum=deg.reduce(function(x,y){return x+y},0);
+D.$('ls').innerHTML=L.map(function(x,i){return'<div><b>'+i+':</b> '+(x.length?x.join(', '):'no neighbors')+'</div>'}).join('');
+D.say('s','There '+(m===1?'is 1 edge':'are '+m+' edges')+'. The degrees are '+deg.join(', ')+', and they add up to '+sum+', which is 2 times '+m+'.');
+D.say('w','The lists hold '+sum+(sum===1?' entry':' entries')+' and the table holds 36. '+(pieces===1?'Every vertex can be reached from every other.':'The graph is in '+pieces+' separate pieces.'));
+out={m:m,deg:deg,sum:sum,pieces:pieces,edges:Object.keys(E).sort(),p:p.map(function(q){return[P.X(q[0]),P.Y(q[1])]}),cell:[M.X(.5),M.Y(5.5),M.sx]}}
+function tap(i){if(sel===null)sel=i;else{if(sel!==i){A.set(sel);B.set(i);flip(sel,i)}sel=null}}
+var last=null;P.drag({points:function(){return p},move:function(i,x,y){if(last===null)last=p[i].slice();if(Math.hypot(P.X(x)-P.X(last[0]),P.Y(y)-P.Y(last[1]))>8)moved=1;if(moved){p[i]=[Math.max(.6,Math.min(9.4,x)),Math.max(.6,Math.min(7.4,y))];draw()}},done:function(i){if(!moved)tap(i);moved=0;last=null;draw()}});
+M.c.style.cursor='pointer';M.drag({press:function(x,y){var b=Math.floor(x),a=5-Math.floor(y);if(a<0||b<0||a>5||b>5||a===b)return;A.set(a);B.set(b);flip(a,b);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three coefficients as the penalty falls</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three coefficients as the penalty falls</h1>
+<p>Each line follows one coefficient of a linear model through every penalty strength. No penalty is on the left, and a strong one is on the right. Drag the black triangle to choose a strength and read the model there. Then make inputs 1 and 2 more alike.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three coefficient curves drawn against the penalty strength, with a movable marker"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Coefficient</th></tr><tr><th scope="row" style="color:#2a78d6">1, solid blue</th><td id="b0"></td></tr><tr><th scope="row" style="color:#c2571a">2, dashed orange</th><td id="b1"></td></tr><tr><th scope="row" style="color:#2f7d4f">3, dotted green</th><td id="b2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the lasso, start at the right and drag left. In what order do the inputs come in? Now set the correlation to 0.9. Input 2 pulls in the same direction as the outcome when it is alone. What sign does it get with no penalty, and why? Does ridge ever hold a coefficient at zero?</p>
+<p>The columns have length 1. Their inner products with the outcome stay at 4, 3 and -1.5 while the correlation changes. Input 3 is unrelated to the other two. The penalty is the strength times the sum of absolute values (lasso), or half the strength times the sum of squares (ridge), added to half the squared error.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=[4,3,-1.5],l=2.5,r=0,kind=0,out,col=[D.blue,D.orange,D.green],dash=[[],[9,5],[2,4]];
+var P=D.plot('cv',{x:[0,5],y:[-4,8],ratio:.8,pad:[34,12,12,40]});
+D.buttons('ui',['Lasso','Ridge'],function(k){kind=k;draw()},{pick:0,label:'Penalty'});
+var A=D.slider('ui',{id:'l',label:'Strength',min:0,max:5,step:.05,value:l,on:function(v){l=v;draw()}});
+D.slider('ui',{id:'r',label:'Correlation of 1 and 2',min:-.5,max:.9,step:.05,value:r,on:function(v){r=v;draw()}});
+function S(z,t){return Math.abs(z)<=t+1e-12?0:z>0?z-t:z+t}
+function fit(t){var a=0,b=0,i,q;if(kind){q=(1+t)*(1+t)-r*r;return[(c[0]*(1+t)-r*c[1])/q,(c[1]*(1+t)-r*c[0])/q,c[2]/(1+t)]}
+ for(i=0;i<400;i++){q=a;a=S(c[0]-r*b,t);b=S(c[1]-r*a,t);if(i&&Math.abs(q-a)<1e-13)break}return[a,b,S(c[2],t)]}
+function draw(){var L=[],i,b=fit(l);for(i=0;i<=500;i++)L.push([i/100,fit(i/100)]);
+ P.begin().axes([0,1,2,3,4,5],[-4,-2,0,2,4,6,8],'penalty strength');P.line([0,0],[5,0],D.line,1.5);P.line([l,-4],[l,8],D.gray,1.5);[0,1,2].forEach(function(j){P.path(L.map(function(e){return[e[0],e[1][j]]}),col[j],3,null,dash[j])});[0,1,2].forEach(function(j){P.dot(l,b[j],col[j],6,['o','s','t'][j],true)});P.dot(l,-3.7,D.ink,9,'t');
+ out={l:l,r:r,kind:kind,b:b};[0,1,2].forEach(function(j){D.$('b'+j).textContent=D.fmt(b[j],2)});
+ var on=[0,1,2].filter(function(j){return Math.abs(b[j])>1e-9}).map(function(j){return j+1});
+ D.say('s',on.length==3?'All three inputs are in the model here.':on.length==0?'No input is in the model here. The penalty outweighs every pull.':on.length==1?'Only input '+on[0]+' is in the model here.':'Inputs '+on.join(' and ')+' are in the model here.');
+ D.say('w',b[1]<-1e-9?'Input 2 has a negative coefficient, although its own inner product with the outcome is positive.':l<1e-9?'With no penalty, this is the least-squares fit.':kind?'Ridge shrinks along smooth curves. It has no corner that could hold a coefficient at zero.':'Between two bends, every lasso coefficient follows a straight line.')}
+function mv(x){l=Math.max(0,Math.min(5,Math.round(x*20)/20));A.set(l);draw()}
+P.drag({points:function(){return[[l,-3.7]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

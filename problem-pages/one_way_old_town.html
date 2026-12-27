@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T13:01:51-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>One-way streets in the old town</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>One-way streets in the old town</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>A model of a town has eight crossings, A through H, and twelve streets:</p>
+<div class="math">\[AB,\ AC,\ AD,\ AH,\ BC,\ CD,\ DH,\ HB,\ DE,\ EF,\ FG,\ EG.\]</div>
+<p>Initially every street works in both directions. Make as many as possible one-way while preserving a route from every crossing to every other crossing.</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Identify the street that must stay two-way</summary><p>Think of a village with a single road to the mainland. That road must allow both leaving and returning. The same idea applies wherever a <a href="../pages/graph_cut.html">cut</a> separates two groups of crossings. Routing in both directions requires at least one permitted crossing from the first group to the second and one back. A street that is the only one crossing a cut must stay two-way. Such a street is a <a href="../pages/bridge_edge.html">bridge</a>. A street on a cycle has a way around it. Conversely, any route between the ends that avoids the street completes a cycle with it.</p>
+<p>DE is the only link between \(\{A,B,C,D,H\}\) and \(\{E,F,G\}\). The other streets belong to the cycles ABCA, ACDA, ADHA, AHBA, and EFGE, so none is a bridge. At most 11 of the 12 streets can be one-way.</p>
+<p>The cut condition is also sufficient. If X cannot reach Y, take the set of crossings reachable from X. That set has no permitted street leading out, so its cut fails the condition. One local consequence is that F and G, with two streets each, need one of each direction. Thus the triangle EFG must be oriented as a cycle in any valid all-one-way orientation of its three streets.</p></details><details><summary>Solution 2: Orient the streets with depth-first search</summary><p>Run a <a href="../pages/graph_traversal.html">depth-first search</a> from A, choosing the first unseen crossing alphabetically. Orient each discovery street away from the root and every other street back toward its ancestor. An undirected search has no edges between separate finished branches: scanning either endpoint before finishing would have discovered the other. Leave every bridge two-way.</p>
+<p>The discovery order is A, B, C, D, E, F, G, then H after backtracking to D. Here the resulting <a href="../pages/directed_edge.html">arrows</a> on the left are \(A\to B\to C\to D\to H\) and \(C\to A\), \(D\to A\), \(H\to A\), \(H\to B\). On the right direct \(E\to F\to G\to E\). Keep DE two-way.</p>
+<p>The search tree gives a route from A to every crossing. A discovery street that is a bridge can be traversed back. For any other discovery street, its descendant subtree has a different edge to a proper ancestor. A driver starting at that subtree's root can follow discovery streets forward to the edge, then take it back above the original crossing. Repeating this gives a route to A. Thus the crossings form a single <a href="../pages/strongly_connected_components.html">strongly connected component</a>, and 11 streets can be one-way. The same argument shows that a connected graph admits a strongly connected all-one-way orientation exactly when it has no bridges. The search only needs to scan the streets to construct an orientation. It can introduce detours. In this example, getting from A to its neighbor H takes four streets, via B, C, and D.</p></details><details><summary>Solution 3: Balance numbers of incoming and outgoing streets</summary><p>Aim for each crossing's incoming and outgoing street counts to differ by at most one. DE contributes one of each, so leave it out while orienting the two parts. On the left, B, C, D, and H have odd degree. The number of such vertices is even by <a href="../pages/odd_vertex_parity.html">degree parity</a>. Add a temporary extra street BC and another DH. Now every crossing has even degree.</p>
+<p>The left part has an <a href="../pages/eulerian_trail.html">Eulerian circuit</a>, a closed route that uses each street once. Orient along the route</p>
+<div class="math">\[A\to B\to C\Rightarrow B\to H\to A\to C\to D\Rightarrow H\to D\to A,\]</div>
+<p>where \(\Rightarrow\) denotes a temporary street. Erase the temporary streets. A still has two incoming and two outgoing streets. The remaining left crossings each lost one incoming or outgoing street, so their counts differ by one. Use \(E\to F\to G\to E\) on the right and keep DE two-way.</p>
+<p>The orientations on the left still allow every trip. Each nontrivial cut there has at least three real streets. A single crossing has degree at least three, while two crossings have at least six incident street ends and at most one street between them. Since an Eulerian route crosses each cut equally often in both directions, balancing three or more real arrows all pointing one way would require at least three temporary arrows pointing back. There are only two temporary streets.</p>
+<p>Adding and then removing temporary streets can balance degrees in any graph, but the cut check is needed separately to prove strong connectivity. Here there are 156 strongly connected orientations with DE two-way, of which 76 have the stated degree balance. The Eulerian orientation shown here also shortens the trip from A to H to two streets, via B.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> proves that DE must remain two-way.</li><li><strong>Solution 2</strong> orients all other streets while preserving routes in both directions between crossings.</li><li><strong>Solution 3</strong> achieves the same routing with balanced incoming and outgoing street counts.</li></ul></details><h4>Try a variation</h4><p>Add a street between G and A. Can all thirteen streets be one-way?</p><details><summary>Show the answer to the variation</summary><p>Yes. The added street places DE on the cycle ADEGA, removing the only bridge. Keep the arrows from Solution 2, set \(D\to E\), and direct the new street \(G\to A\) so drivers can leave the right side.</p></details><details><summary>Show the code that checks the answers</summary><pre>import itertools
+E = &quot;AB AC AD AH BC CD DH HB DE EF FG EG&quot;.split(); V = &quot;ABCDEFGH&quot;
+def strong(A):
+    def reach(s):
+        S, q = {s}, [s]
+        while q:
+            u = q.pop()
+            for a, b in A:
+                if a == u and b not in S: S.add(b); q.append(b)
+        return S
+    return all(len(reach(s)) == 8 for s in V)
+def connected(E): return strong(E + [e[::-1] for e in E])
+assert [e for e in E if not connected([f for f in E if f != e])] == [&quot;DE&quot;]           # solution 1
+R = [e for e in E if e != &quot;DE&quot;]
+gap = lambda A: {v: abs(sum(a == v for a, b in A) - sum(b == v for a, b in A)) for v in V}
+plans = [[e if x else e[::-1] for x, e in zip(o, R)] for o in itertools.product((0, 1), repeat=11)]
+good = [A for A in plans if strong(A + [&quot;DE&quot;, &quot;ED&quot;])]
+assert not any(strong(A + [d]) for A in plans for d in (&quot;DE&quot;, &quot;ED&quot;))
+assert len(good) == 156 and sum(max(gap(A).values()) &lt;= 1 for A in good) == 76
+def walk(E):                                                                         # solution 2
+    seen, out = [], []
+    def go(v):
+        seen.append(v)
+        for w in V:
+            e = next((e for e in E if set(e) == {v, w}), None)
+            if e and not any(set(e) == set(a) for a in out):
+                out.append(v + w)
+                if w not in seen: go(w)
+    go(&quot;A&quot;); return seen, out
+seen, A2 = walk(E)
+assert seen == list(&quot;ABCDEFGH&quot;) and strong(A2 + [&quot;ED&quot;]) and not strong(A2) and gap([a for a in A2 if a != &quot;DE&quot;])[&quot;A&quot;] == 2
+assert set(A2) == set(&quot;AB BC CD DE EF FG DH CA DA GE HA HB&quot;.split())
+A3 = &quot;AB BC BH HA AC CD HD DA EF FG GE&quot;.split()                                       # solution 3
+assert {frozenset(a) for a in A3} == {frozenset(e) for e in R} and strong(A3 + [&quot;DE&quot;, &quot;ED&quot;])
+assert gap(A3) == dict(A=0, B=1, C=1, D=1, H=1, E=0, F=0, G=0)
+assert min(sum((a in S) != (b in S) for a, b in R[:8]) for r in range(1, 5) for S in itertools.combinations(&quot;ABCDH&quot;, r)) == 3
+s, A4 = walk(E + [&quot;GA&quot;]); assert &quot;GA&quot; in A4 and &quot;DE&quot; in A4 and len(A4) == 13 and strong(A4)   # variation
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/bridge_edge.html">Bridge</a>, <a href="../pages/graph_cut.html">Cut</a>, <a href="../pages/directed_edge.html">Directed edge</a>, <a href="../pages/eulerian_trail.html">Eulerian trails</a>, <a href="../pages/graph_traversal.html">Graph traversal</a>, <a href="../pages/odd_vertex_parity.html">Odd vertices come in pairs</a>, <a href="../pages/strongly_connected_components.html">Strongly connected components</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

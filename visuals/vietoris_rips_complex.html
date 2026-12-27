@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Join every pair of points that is close enough</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Join every pair of points that is close enough</h1>
+<p>Two points are joined when their distance is at most the scale, which is when the discs drawn around them, with half the scale as radius, touch or overlap. Every triangle with three joined sides is filled in. Grow the scale, or drag a point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Data points with discs, joining lines and filled triangles at the chosen scale"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>On the ring, find the smallest scale at which a loop appears and the scale at which it is filled. Can you drag one point so that the loop never forms? On the hexagon, set the scale to 1.8 and explain how flat points can enclose a hollow.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var sets=[[],[[0,0],[3,0],[3,4],[0,4]].map(function(p){return[(p[0]-1.5)*.6,(p[1]-2)*.6]}),[]],i,k=0,X,eps=1.05,out;
+var wob=[.05,-.12,.1,.02,-.1,.12,-.04,.08,-.06];for(i=0;i<9;i++){var a=2*Math.PI*i/9+wob[(i*4)%9],r=1.25+wob[i];sets[0].push([r*Math.cos(a),r*Math.sin(a)])}
+for(i=0;i<6;i++)sets[2].push([Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3)]);
+function load(j){k=j;X=sets[j].map(function(p){return p.slice()})}load(0);
+var P=D.plot('cv',{x:[-2,2],y:[-2,2],ratio:1,equal:true});
+D.buttons('ui',['Ring','Rectangle','Hexagon'],function(j){load(j);draw()},{pick:0,label:'Starting points'});
+var S=D.slider('ui',{id:'eps',label:'Scale',min:0,max:3.2,step:.01,value:eps,on:function(v){eps=v;draw()}});
+function rank(cols){var low={},n=0;cols.forEach(function(c){c=c.slice().sort(function(a,b){return a-b});while(c.length&&low[c[c.length-1]]){var b=low[c[c.length-1]];c=c.filter(function(x){return b.indexOf(x)<0}).concat(b.filter(function(x){return c.indexOf(x)<0})).sort(function(a,b){return a-b})}if(c.length){low[c[c.length-1]]=c;n++}});return n}
+function calc(){var n=X.length,E=[],id={},T=[],Q=[],a,b,c,d;function J(a,b){return id[a+','+b]!=null}
+ for(a=0;a<n;a++)for(b=a+1;b<n;b++)if(Math.hypot(X[a][0]-X[b][0],X[a][1]-X[b][1])<=eps+1e-9){id[a+','+b]=E.length;E.push([a,b])}
+ for(a=0;a<n;a++)for(b=a+1;b<n;b++)if(J(a,b))for(c=b+1;c<n;c++)if(J(a,c)&&J(b,c))T.push([a,b,c]);var tid={};T.forEach(function(t,i){tid[t.join()]=i});
+ T.forEach(function(t){for(d=t[2]+1;d<n;d++)if(J(t[0],d)&&J(t[1],d)&&J(t[2],d))Q.push(t.concat(d))});
+ var r1=rank(E),r2=rank(T.map(function(t){return[id[t[0]+','+t[1]],id[t[0]+','+t[2]],id[t[1]+','+t[2]]]})),r3=rank(Q.map(function(q){return[[0,1,2],[0,1,3],[0,2,3],[1,2,3]].map(function(f){return tid[f.map(function(i){return q[i]}).join()]})}));
+ return{n:n,E:E,T:T,b0:n-r1,b1:E.length-r1-r2,b2:T.length-r2-r3}}
+function pl(n,w){return n+' '+w+(n==1?'':'s')}
+function draw(){out=calc();var g=P.begin().g;P.clip();X.forEach(function(p){g.beginPath();g.arc(P.X(p[0]),P.Y(p[1]),eps/2*P.sx,0,7);g.fillStyle='rgba(138,136,127,.13)';g.fill()});
+ out.T.forEach(function(t){P.path(t.map(function(i){return X[i]}),null,0,'rgba(42,120,214,.16)')});out.E.forEach(function(e){P.line(X[e[0]],X[e[1]],D.blue,2)});g.restore();X.forEach(function(p){P.dot(p[0],p[1],D.ink,7,'o','#fff')});
+ D.say('s','At scale '+D.fmt(eps)+' there are '+pl(out.E.length,'joined pair')+' and '+pl(out.T.length,'filled triangle')+'. The shape has '+(out.b0==1?'one piece':out.b0+' separate pieces')+' and '+(out.b1?pl(out.b1,'open loop'):'no open loop')+'.');
+ D.say('h',out.b2?'The triangles also close up around '+pl(out.b2,'hollow')+', like the skin of a ball. The picture is flat, but the complex is not.':out.b1?'A loop stays open as long as filled triangles do not cover it.':out.b0>1?'The scale is still too small to connect everything.':'Everything is connected. Either no loop has closed yet, or filled triangles cover every loop.')}
+P.drag({points:function(){return X},move:function(i,x,y){X[i]=[x,y];draw()}});
+window.T={state:function(){return{X:X,eps:eps,b:[out.b0,out.b1,out.b2],E:out.E.length,T:out.T.length}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

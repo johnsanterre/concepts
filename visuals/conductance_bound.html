@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How hard is it to leave?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How hard is it to leave?</h1>
+<p>A visitor wanders through two halls of five rooms. At each step the visitor stays with chance one half, and otherwise walks through a randomly chosen door. Click rooms to put them into the set S (orange squares). The page computes how easily the visitor leaves S.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two halls of five rooms joined by doors, with the rooms of the chosen set S drawn as orange squares"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Build the set that is hardest to leave without holding more than half of the long-run chance. Then add doors between the halls. How do the lower bound and the true mixing time change, and does the hardest set change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=10,doors=1,S=[1,1,0,0,0,0,0,0,0,0],A,pi,tm,best,room=0,X=[],k,out;
+for(k=0;k<10;k++){var b=2*Math.PI*(k%5)/5;X.push(k<5?[-1.75+1.2*Math.cos(b),1.5*Math.sin(b)]:[1.75-1.2*Math.cos(b),1.5*Math.sin(b)])}
+var ORD=[0,1,4,2,3];
+function edges(){var e=[],i,j;for(i=0;i<5;i++)for(j=0;j<i;j++){e.push([i,j]);e.push([i+5,j+5])}for(i=0;i<doors;i++)e.push([ORD[i],ORD[i]+5,1]);return e}
+function phi(s){var m=0,q=0,i,j;for(i=0;i<n;i++)if(s[i]){m+=pi[i];for(j=0;j<n;j++)if(!s[j])q+=pi[i]*A[i][j]}return{m:m,q:q,phi:m>0?q/m:null}}
+function build(){var g=Array(n).fill(0),i,j,m,s,r;A=g.map(function(){return Array(n).fill(0)});edges().forEach(function(e){A[e[0]][e[1]]=A[e[1]][e[0]]=1;g[e[0]]++;g[e[1]]++});var tot=g.reduce(function(a,b){return a+b});pi=g.map(function(x){return x/tot});for(i=0;i<n;i++)for(j=0;j<n;j++)A[i][j]=A[i][j]/g[i]/2+(i==j?.5:0);
+ best=null;for(m=1;m<1023;m++){s=[];for(i=0;i<n;i++)s.push(m>>i&1);r=phi(s);if(r.m<=.5+1e-9&&(!best||r.phi<best.phi-1e-12))best={phi:r.phi,s:s}}
+ var M=A.map(function(_,i){return A.map(function(_,j){return i==j?1:0})});for(tm=0;tm<2000;tm++){if(Math.max.apply(null,M.map(function(r){return r.reduce(function(a,x,j){return a+Math.abs(x-pi[j])/2},0)}))<=.25)break;M=M.map(function(r){return r.map(function(_,j){var s=0;for(var k=0;k<n;k++)s+=r[k]*A[k][j];return s})})}}
+var P=D.plot('cv',{x:[-3.3,3.3],y:[-2.1,2.1],ratio:.7,equal:true});
+D.slider('ui',{id:'doors',label:'Doors between',min:1,max:5,step:1,value:1,on:function(v){doors=v;build();draw()}});
+var rs=D.slider('ui',{id:'room',label:'Room',min:1,max:10,step:1,value:1,on:function(v){room=v-1;draw()}});
+D.buttons('ui',['Add or remove this room'],function(){S[room]=1-S[room];draw()});
+D.buttons('ui',['Left hall','Find the hardest set'],function(k){S=k?best.s.slice():[1,1,1,1,1,0,0,0,0,0];draw()});
+function draw(){var g=P.begin().g,R=Math.min(20,P.sx*.36),r=phi(S),cnt=S.reduce(function(a,b){return a+b},0),ok=cnt>0&&r.m<=.5+1e-9;
+ edges().forEach(function(e){var cut=S[e[0]]!=S[e[1]];P.line(X[e[0]],X[e[1]],cut?D.orange:D.line,cut?3:1.5,cut?[7,5]:[])});
+ X.forEach(function(q,i){if(i==room)P.dot(q[0],q[1],D.ink,R+5,S[i]?'s':'o');P.dot(q[0],q[1],S[i]?D.orange:'#fff',R,S[i]?'s':'o',D.ink2);P.text(String(i+1),q[0],q[1],S[i]?'#fff':D.ink,'center',13,0,0,true)});
+ out={doors:doors,S:S.slice(),m:r.m,q:r.q,phi:r.phi,best:best.phi,tm:tm,pi:pi};
+ D.say('a',cnt==0?'S is empty. Click a room to begin.':cnt==n?'S holds every room, so there is nowhere else to go.':'S holds '+D.fmt(100*r.m,1)+'% of the long-run chance. From a long-run start inside S, the chance to leave in one step is '+D.fmt(r.phi,4)+'.');
+ D.say('b',cnt==0||cnt==n?'':!ok?'S holds more than half, so it gives no bound here. Choose a smaller set.':'So mixing to distance 1/4 takes at least 1/(4 x '+D.fmt(r.phi,4)+') = '+D.fmt(1/(4*r.phi),1)+' steps. '+(r.phi<=best.phi+1e-9?'No allowed set is harder to leave than this one.':'Some allowed set is harder to leave.'));
+ D.say('c','The true mixing time of this building is '+tm+' steps. Dashed orange doors lead out of S.')}
+P.drag({press:function(x,y){X.forEach(function(q,i){if(Math.hypot(q[0]-x,q[1]-y)<.45){S[i]=1-S[i];room=i;rs.set(i+1);draw()}})}});
+window.T={state:function(){return out}};build();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

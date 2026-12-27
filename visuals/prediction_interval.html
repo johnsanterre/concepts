@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The average lamp and the next lamp</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The average lamp and the next lamp</h1>
+<p>Lamps of this invented type burn for 40 hours on average, with a normal spread of 3 hours. You know neither number. From n tested lamps you compute one 95% interval for the average and one 95% interval for the next lamp. Move n and watch the two bars.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Tested lamps, an interval for the mean, a prediction interval, and sixty future lamps marked inside or outside"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise n from 4 to 60. Which bar keeps shrinking, and which one stops? Then stay at a small n and draw new samples. Does each prediction interval hold 95% of future lamps, or only the average one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=9,seed=18,mu=40,sd=3,out,F=[],i,r0=D.rng(77);for(i=0;i<60;i++)F.push(mu+sd*r0.n());
+var P=D.plot('cv',{x:[20,60],y:[0,10],ratio:.86,pad:[8,8,8,38]});
+D.slider('ui',{id:'n',label:'Tested n',min:4,max:60,step:1,value:n,on:function(v){n=v;avg();draw()}});
+D.buttons('ui',['New sample'],function(){seed++;draw()});
+function simp(f,a,b){var N=400,h=(b-a)/N,s=f(a)+f(b),i;for(i=1;i<N;i++)s+=(i%2?4:2)*f(a+i*h);return s*h/3}
+function tq(k){var g=function(u){return Math.pow(Math.cos(u),k-1)},H=simp(g,0,Math.PI/2),a=0,b=Math.PI/2,m;for(var j=0;j<45;j++){m=(a+b)/2;if(simp(g,0,m)/H<.95)a=m;else b=m}return Math.sqrt(k)*Math.tan(a)}
+function Phi(z){var a=Math.abs(z);if(a>8)return z>0?1:0;var v=simp(function(x){return Math.exp(-x*x/2)},0,a)/Math.sqrt(2*Math.PI);return z>0?.5+v:.5-v}
+function make(s){var r=D.rng(s*7919+11),X=[],j,m=0,q=0;for(j=0;j<n;j++){X.push(mu+sd*r.n());m+=X[j]/n}X.forEach(function(x){q+=(x-m)*(x-m)/(n-1)});return{X:X,m:m,s:Math.sqrt(q)}}
+var tv,mean;function avg(){tv=tq(n-1);var a=0,j,g,h;for(j=1;j<=400;j++){g=make(1000+j);h=tv*g.s*Math.sqrt(1+1/n);a+=(Phi((g.m+h-mu)/sd)-Phi((g.m-h-mu)/sd))/400}mean=a}
+function bar(a,b,y,col){P.clip();P.line([a,y],[b,y],col,8);[a,b].forEach(function(x){P.line([x,y-.28],[x,y+.28],col,2.5)});P.g.restore()}
+function draw(){var g=make(seed),h1=tv*g.s/Math.sqrt(n),h2=tv*g.s*Math.sqrt(1+1/n),a=g.m-h2,b=g.m+h2,inn=0;
+ P.begin().axes([20,30,40,50,60],[],'hours');P.line([mu,0],[mu,9.5],D.line,1.5,[5,4]);
+ P.text('tested lamps',20,9.6,D.ink2,'left',13,4);g.X.forEach(function(x,j){P.dot(x,9-.33*(j%4),D.ink2,4)});
+ P.text('95% for the average',20,7.4,D.blue,'left',13,4,0,true);bar(g.m-h1,g.m+h1,6.7,D.blue);
+ P.text('95% for the next lamp',20,5.7,D.green,'left',13,4,0,true);bar(a,b,5,D.green);
+ P.text('60 future lamps',20,3.9,D.ink2,'left',13,4);F.forEach(function(x,j){var k=x>=a&&x<=b;if(k)inn++;P.dot(x,3.1-.45*(j%6),k?D.green:D.orange,4,k?'o':'x')});
+ var c=Phi((b-mu)/sd)-Phi((a-mu)/sd),hit=Math.abs(g.m-mu)<=h1;out={n:n,m:g.m,s:g.s,t:tv,h1:h1,h2:h2,inn:inn,c:c,mean:mean,hit:hit,X:g.X};
+ D.say('s','The average is estimated as '+D.fmt(g.m,1)+' plus or minus '+D.fmt(h1,1)+' hours. That interval '+(hit?'contains':'misses')+' the true average, 40.');
+ D.say('w','The next lamp is predicted as '+D.fmt(g.m,1)+' plus or minus '+D.fmt(h2,1)+' hours, a range '+D.fmt(h2/h1,1)+' times as wide.');
+ D.say('v',inn+' of the 60 future lamps shown fall inside it. In the long run this particular interval would hold '+D.fmt(100*c,1)+'% of lamps.');
+ D.say('u','Averaged over 400 simulated samples of this size, the share is '+D.fmt(100*mean,1)+'%.')}
+window.T={state:function(){return out}};avg();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two lines or one</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two lines or one</h1>
+<p>The same passengers, with the same needs, come to two desks for 90 minutes. In the upper pair of rows, each passenger picks a desk at random and stays there. In the lower pair, all wait in one shared line. Blue is a desk at work. Orange marks a desk that is idle while somebody waits.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four rows showing when each desk is busy, with separate lines above and one shared line below"></canvas><canvas id="q" aria-label="The number of passengers waiting over 90 minutes for both arrangements"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Two lines</th><th scope="col">One line</th></tr><tr><th scope="row">Mean wait here, min</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Long-run mean wait</th><td id="b1"></td><td id="b2"></td></tr><tr><th scope="row">Idle while one waits</th><td id="c1"></td><td id="c2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for the orange stretches. Why is there never one in the lower rows? Then compare the two long-run waits at a low load and at a high load. Where is the saving larger as a share, and where is it larger in minutes?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=3,H=90,rho=.8,seed=5,Z,out;
+var P=D.plot('cv',{x:[0,H],y:[0,5.6],ratio:.6,pad:[50,12,8,38]}),Q=D.plot('q',{x:[0,H],y:[0,8],ratio:.36,pad:[50,12,12,38]});
+D.slider('ui',{id:'rho',label:'Load',min:20,max:95,step:5,value:80,show:function(v){return D.fmt(v,0)+'%'},on:function(v){rho=v/100;draw()}});
+D.buttons('ui',['New passengers'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed*104729);Z=[];for(var i=0;i<400;i++)Z.push([-Math.log(1-r()),-Math.log(1-r())*S,r()<.5?0:1])}
+function serve(J,one){var free=[0,0];return J.map(function(j){var d=one?(free[0]<=free[1]?0:1):j.d;if(one&&free[0]<=j.a&&free[1]<=j.a)d=j.d;var b=Math.max(j.a,free[d]);free[d]=b+j.s;return{a:j.a,b:b,e:b+j.s,d:d}})}
+function sweep(R){var c=[0,H],o={w:[],idle:[],lost:0};R.forEach(function(x){c.push(x.a,x.b,x.e)});c=c.filter(function(x){return x<=H}).sort(function(a,b){return a-b});for(var i=1;i<c.length;i++){var u=c[i-1],v=c[i],m=(u+v)/2;if(v-u<1e-12)continue;var w=0,on=[0,0];R.forEach(function(x){if(x.a<m&&m<x.b)w++;if(x.b<m&&m<x.e)on[x.d]=1});o.w.push([u,w],[v,w]);if(w)[0,1].forEach(function(d){if(!on[d]){o.idle.push([u,v,d]);o.lost+=v-u}})}return o}
+function mean(R){return R.length?R.reduce(function(a,x){return a+x.b-x.a},0)/R.length:0}
+function draw(){var J=[],t=0,i;for(i=0;i<Z.length;i++){t+=Z[i][0]*S/(2*rho);if(t>=H)break;J.push({a:t,s:Z[i][1],d:Z[i][2]})}
+ var A=serve(J,0),B=serve(J,1),a=sweep(A),b=sweep(B),g=P.g;
+ P.begin();[0,30,60,90].forEach(function(v){P.line([v,0],[v,5.6],D.grid,1);P.text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});P.text('minutes',H,0,D.ink2,'right',12,0,25);
+ function rows(R,o,y,name){P.text(name,0,y+2.15,D.ink,'left',12,2,0,true);[0,1].forEach(function(d){var z=y+1-d;P.rect(0,z+.12,H,z+.78,'#f1f0eb');P.text('Desk '+(d+1),0,z+.45,D.ink2,'right',12,-5,0)});R.forEach(function(x){if(x.b<H){var z=y+1-x.d;P.rect(x.b,z+.12,Math.min(H,x.e),z+.78,'#7fb0ea','#fff',1)}});o.idle.forEach(function(k){var z=y+1-k[2];P.rect(k[0],z+.12,k[1],z+.78,D.orange)})}
+ rows(A,a,3,'Two separate lines');rows(B,b,.1,'One shared line');
+ var mx=0;a.w.concat(b.w).forEach(function(p){mx=Math.max(mx,p[1])});Q.o.y[1]=Math.max(5,Math.ceil(mx*1.35));var st=mx>18?10:mx>9?5:2,ys=[];for(i=0;i<=Math.max(4,mx);i+=st)ys.push(i);Q.begin().axes([0,30,60,90],ys,'minutes','');Q.path(a.w,D.orange,2,null,[5,3]);Q.path(b.w,D.blue,2.2);Q.text('waiting: two lines dashed, one line solid',0,Q.o.y[1],D.ink2,'left',12,8,8);
+ var f1=S*rho/(1-rho),f2=S*rho*rho/(1-rho*rho),less=0,more=0;A.forEach(function(x,i){var d=(x.b-x.a)-(B[i].b-B[i].a);if(d>1e-9)less++;else if(d<-1e-9)more++});
+ out={rho:rho,n:J.length,J:J,m1:mean(A),m2:mean(B),f1:f1,f2:f2,l1:a.lost,l2:b.lost,less:less,more:more};
+ D.$('a1').textContent=D.fmt(out.m1,1);D.$('a2').textContent=D.fmt(out.m2,1);D.$('b1').textContent=D.fmt(f1,1);D.$('b2').textContent=D.fmt(f2,1);D.$('c1').textContent=D.fmt(a.lost,1);D.$('c2').textContent=D.fmt(b.lost,1);
+ D.say('s',(a.lost===0?'With two lines, it did not happen here that a desk was idle while somebody waited at the other desk.':'With two lines, a desk was idle for '+(a.lost<.05?'less than 0.1':D.fmt(a.lost,1))+' minutes in all while somebody waited at the other desk.')+' With one line that cannot happen.');
+ D.say('w','In the shared line, '+less+' of the '+J.length+' passengers waited less than before, and '+more+' waited more. In the long run the shared line cuts the mean wait by '+D.fmt(100*(1-f2/f1),0)+'%. The formulas assume random arrivals and exponential service times with a mean of 3 minutes.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

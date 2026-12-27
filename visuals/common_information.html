@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One word from two signals</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One word from two signals</h1>
+<p>One of the filled pairs is drawn, all with the same chance. Ann is told only its row, and Ben only its column. Without speaking, both must name the same word every time. Click a square to allow or forbid that pair. Below, a line joins a row and a column that can occur together. Pairs with the same letter must get the same word.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of four rows and four columns with allowed pairs filled and marked by the letter of their piece"></canvas><canvas id="gr" aria-label="Rows and columns as dots, with lines between those that can occur together"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Words they can agree on</th><td id="n"></td></tr><tr><th scope="row">Common information K, bits</th><td id="k"></td></tr><tr><th scope="row">Mutual information I, bits</th><td id="i"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from two blocks and allow one more pair. Compare what happens to K with what happens to I. Then find a table with K = 0 in which Ann's row still tells much about Ben's column.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A,row=2,col=3,out,C=[D.blue,D.orange,D.green,D.purple],L='ABCD',S={blocks:['1100','1100','0011','0011'],bridge:['1100','1110','0011','0011'],diag:['1000','0100','0010','0001'],chain:['1100','0110','0011','0001']};
+function load(k){A=S[k].map(function(r){return r.split('').map(Number)})}
+var P=D.plot('cv',{x:[-.7,4.1],y:[-.1,4.6],ratio:.8,equal:true}),G=D.plot('gr',{x:[-.7,4.1],y:[-.35,1.35],ratio:.36});
+D.buttons('ui',['Two blocks','One extra pair','Exact copy','Chain'],function(k){load(['blocks','bridge','diag','chain'][k]);draw()});
+D.slider('ui',{id:'r',label:'Row',min:1,max:4,step:1,value:2,on:function(v){row=v;draw()}});
+D.slider('ui',{id:'c',label:'Column',min:1,max:4,step:1,value:3,on:function(v){col=v;draw()}});
+D.buttons('ui',['Switch this pair'],function(){sw(row-1,col-1)});
+var note='';function sw(i,j){var n=0;A.forEach(function(r){r.forEach(function(v){n+=v})});if(A[i][j]&&n==1){note='At least one pair must stay possible.';draw();return}A[i][j]=1-A[i][j];draw()}
+function H(v){var h=0;v.forEach(function(x){if(x>0)h-=x*Math.log2(x)});return h}
+function calc(){var l=[0,1,2,3,4,5,6,7],n=0,i,j,r=[0,0,0,0],c=[0,0,0,0];for(i=0;i<4;i++)for(j=0;j<4;j++)if(A[i][j]){n++;r[i]++;c[j]++;var a=l[i],b=l[4+j];l=l.map(function(t){return t==b?a:t})}
+ var id=[],m=[];for(i=0;i<4;i++)if(r[i]){var q=id.indexOf(l[i]);if(q<0){q=id.length;id.push(l[i]);m.push(0)}m[q]+=r[i]/n}
+ var d=function(x){return x/n};return{n:n,r:r,c:c,l:l,id:id,K:H(m),I:H(r.map(d))+H(c.map(d))-Math.log2(n)}}
+function draw(){var z=calc(),i,j,q;out={K:Math.abs(z.K),I:Math.abs(z.I)<1e-12?0:z.I,pieces:z.id.length,pairs:z.n,A:A};P.begin();
+ for(i=0;i<4;i++){P.text('row '+(i+1),-.1,3.5-i,D.ink2,'right',12);P.text('col '+(i+1),i+.5,4.25,D.ink2,'center',12);for(j=0;j<4;j++){q=z.id.indexOf(z.l[i]);P.rect(j+.04,3.96-i,j+.96,3.04-i,A[i][j]?C[q]:'#fff',D.line,1);if(A[i][j])P.text(L[q],j+.5,3.5-i,'#fff','center',17,0,0,true)}}
+ P.rect(col-1,5-row,col,4-row,null,D.ink,2.5);
+ G.begin();for(i=0;i<4;i++)for(j=0;j<4;j++)if(A[i][j])G.line([i+.2,1],[j+.2,0],C[z.id.indexOf(z.l[i])],2.5);for(i=0;i<4;i++){q=z.id.indexOf(z.l[i]);G.dot(i+.2,1,z.r[i]?C[q]:D.line,7);G.text('row '+(i+1),i+.2,1,D.ink2,'center',12,0,-17);q=z.id.indexOf(z.l[4+i]);G.dot(i+.2,0,z.c[i]?C[q]:D.line,7,'s');G.text('col '+(i+1),i+.2,0,D.ink2,'center',12,0,18)}
+ D.$('n').textContent=out.pieces;D.$('k').textContent=D.fmt(out.K,3);D.$('i').textContent=D.fmt(out.I,3);
+ D.say('s',(note?note+' ':'')+(out.pieces==1?'All possible pairs hang together in one piece. Any word that never fails is the same for every pair, so it tells nothing.':'The possible pairs fall into '+out.pieces+' separate pieces. The best word is the name of the piece.'));note='';
+ D.say('w',out.I<1e-9?'The row tells nothing about the column.':out.I-out.K<1e-9?'All of the shared information can be put into the common word.':'The signals share '+D.fmt(out.I-out.K,3)+' bits more than any word that is always common can hold.')}
+P.drag({press:function(x,y){var j=Math.floor(x),i=Math.floor(4-y);if(i>=0&&i<4&&j>=0&&j<4)sw(i,j)}});P.c.style.cursor=G.c.style.cursor='default';
+window.T={state:function(){return out}};load('blocks');D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

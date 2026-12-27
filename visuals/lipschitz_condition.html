@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three readings and a speed limit</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.4em 1fr 3.6em}</style></head><body><main>
+<h1>Three readings and a speed limit</h1>
+<p>An oven was read three times, and its temperature never changes faster than L degrees per minute. Every possible temperature curve lies in the shaded region. Drag the readings, or change L.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three readings with the region that curves of limited slope can reach"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Lower L until no curve fits. What does the region look like just before that? Then double L and compare how high the oven could have gone.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=3,R=[[1,20],[5,26],[9,22]],o={x:[0,10],y:[0,50],ratio:.8,pad:[34,12,12,38]},P=D.plot('cv',o);
+D.slider('ui',{id:'L',label:'Limit L',min:0,max:8,step:.1,value:L,on:function(v){L=v;draw()}});
+var ss=R.map(function(r,i){return D.slider('ui',{id:'r'+i,label:'Reading '+(i+1),min:5,max:45,step:1,value:r[1],show:function(v){return D.fmt(v,0)+'°'},on:function(v){r[1]=v;draw()}})});
+function up(t){return Math.min.apply(0,R.map(function(r){return r[1]+L*Math.abs(t-r[0])}))}
+function lo(t){return Math.max.apply(0,R.map(function(r){return r[1]-L*Math.abs(t-r[0])}))}
+function draw(){var i,need=0,w=0,a=[],b=[],hi=[-1e9,0],lw=[1e9,0];for(i=0;i<2;i++){var s=Math.abs(R[i+1][1]-R[i][1])/(R[i+1][0]-R[i][0]);if(s>need){need=s;w=i}}var ok=L>=need-1e-9;
+ P.begin().axes([0,2,4,6,8,10],[0,10,20,30,40,50],'minutes','degrees');P.clip();
+ if(ok){for(i=0;i<=400;i++){var t=i/40;a.push([t,up(t)]);b.unshift([t,lo(t)])}P.path(a.concat(b),null,0,'rgba(42,120,214,.16)');P.path(a,D.orange,2);P.path(b,D.blue,2);
+  for(i=0;i<2;i++){var p=R[i],q=R[i+1],m=(p[0]+q[0])/2,z=L>0?(q[1]-p[1])/(2*L):0,h=(p[1]+q[1])/2+L*(q[0]-p[0])/2,g=(p[1]+q[1])/2-L*(q[0]-p[0])/2;if(h>hi[0])hi=[h,m+z];if(g<lw[0])lw=[g,m-z]}
+  P.dot(hi[1],hi[0],D.orange,6,'t').dot(lw[1],lw[0],D.blue,6,'s')}
+ else P.line(R[w],R[w+1],D.orange,3,[7,5]);
+ P.g.restore();R.forEach(function(r){P.dot(r[0],r[1],D.ink,8,'o','#fff')});
+ D.say('a',ok?'Between the first and the last reading the oven was never above '+D.fmt(hi[0],1)+' degrees and never below '+D.fmt(lw[0],1)+' degrees.':'No curve fits. From reading '+(w+1)+' to reading '+(w+2)+' the temperature must change at '+D.fmt(need,2)+' degrees per minute on average.');
+ D.say('b',ok?L>0?'It could have reached the top value only at minute '+D.fmt(hi[1],2)+' and the bottom value only at minute '+D.fmt(lw[1],2)+(tie()?', or at an equal extreme in the other gap.':'.'):'With L = 0 the temperature is constant.':'That is faster than the limit of '+D.fmt(L,1)+'.');
+ D.say('c','The smallest L that fits these readings is '+D.fmt(need,2)+', the steepest slope between neighboring readings.');
+ function tie(){var h=[0,1].map(function(i){return[(R[i][1]+R[i+1][1])/2,L*(R[i+1][0]-R[i][0])/2]});return Math.abs(h[0][0]+h[0][1]-h[1][0]-h[1][1])<1e-9||Math.abs(h[0][0]-h[0][1]-h[1][0]+h[1][1])<1e-9}
+ window.T={state:function(){return{L:L,R:R,need:need,ok:ok,hi:hi,lw:lw}}}}
+P.drag({points:function(){return R},move:function(i,t,y){var lo=i?R[i-1][0]+1:0,hi=i<2?R[i+1][0]-1:10;R[i]=[Math.max(lo,Math.min(hi,Math.round(t*4)/4)),Math.max(5,Math.min(45,Math.round(y)))];ss[i].set(R[i][1]);draw()}});
+D.ready(draw)})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

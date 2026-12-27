@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A right angle, computed with few digits</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A right angle, computed with few digits</h1>
+<p>The gray arrow a leans toward the blue unit arrow q&#8321;. Gram-Schmidt subtracts the part of a along q&#8321; and stretches the remainder to length 1, which gives the orange arrow q&#8322;. The computer here rounds the two arrows and every result of the subtraction to a few significant digits. The dashed line is exactly perpendicular to q&#8321;.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A blue unit arrow, a gray arrow close to it, the computed orange arrow and a dashed perpendicular line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Computed remainder</th><td id="v"></td></tr><tr><th scope="row">Its length</th><td id="n"></td></tr><tr><th scope="row">Angle from q&#8321; to q&#8322;</th><td id="a"></td></tr><tr><th scope="row">Miss from 90&deg;</th><td id="m"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With one pass, make the angle small and watch the orange arrow leave the dashed line. How small may the angle be with 3 digits, and with 5, before the miss is larger than 5&deg;? Then switch to two passes. When does a second pass not help?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var th=2,d=3,two=0,out,R=Math.PI/180,base=33;
+var P=D.plot('cv',{x:[-1.15,1.15],y:[-.2,1.2],ratio:.66,equal:true,pad:[8,8,8,8]});
+var A=D.slider('ui',{id:'th',label:'Angle of a',min:.1,max:60,step:.1,value:th,show:function(v){return D.fmt(v,1)+'\u00b0'},on:function(v){th=v;draw()}});
+D.slider('ui',{id:'d',label:'Digits kept',min:2,max:8,step:1,value:d,on:function(v){d=v;draw()}});
+D.buttons('ui',['One pass','Two passes'],function(k){two=k;draw()},{pick:0,label:'Passes'});
+function r(x){return x===0?0:+x.toPrecision(d)}
+function step(q,v){var c=r(r(q[0]*v[0])+r(q[1]*v[1]));return[r(v[0]-r(c*q[0])),r(v[1]-r(c*q[1]))]}
+function deg(m){return m<.01?'under 0.01\u00b0':D.fmt(m,2)+'\u00b0'}
+function arrow(p,col,w){var g=P.g,x=P.X(p[0]),y=P.Y(p[1]),a=Math.atan2(y-P.Y(0),x-P.X(0));P.line([0,0],p,col,w);g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x-13*Math.cos(a-.4),y-13*Math.sin(a-.4));g.lineTo(x-13*Math.cos(a+.4),y-13*Math.sin(a+.4));g.closePath();g.fill()}
+function draw(){var q=[r(Math.cos(base*R)),r(Math.sin(base*R))],a=[r(Math.cos((base+th)*R)),r(Math.sin((base+th)*R))],v=step(q,a),first=v,n,o=null,ang=null,miss=null,off=function(z){return Math.abs(90-Math.acos(Math.max(-1,Math.min(1,(q[0]*z[0]+q[1]*z[1])/Math.hypot(q[0],q[1])/Math.hypot(z[0],z[1]))))/R)};if(two&&(v[0]||v[1]))v=step(q,v);n=Math.hypot(v[0],v[1]);
+ if(n>0){o=[v[0]/n,v[1]/n];ang=Math.acos(Math.max(-1,Math.min(1,(q[0]*o[0]+q[1]*o[1])/Math.hypot(q[0],q[1]))))/R;miss=Math.abs(90-ang)}
+ P.begin();var h=Math.hypot(q[0],q[1]),u=[-q[1]/h,q[0]/h];P.clip();P.line([-1.3*u[0],-1.3*u[1]],[1.3*u[0],1.3*u[1]],D.gray,2,[6,6]);P.g.restore();P.line([-1.15,0],[1.15,0],D.grid,1);
+ arrow(a,D.gray,3);arrow(q,D.blue,3.5);if(o)arrow(o,D.orange,4);P.dot(0,0,D.ink,4);
+ out={th:th,d:d,two:two,q:q,a:a,v:v,first:first,n:n,ang:ang,miss:miss};
+ D.$('v').textContent='('+v.map(function(z){return z===0?'0':String(z)}).join(', ')+')';D.$('n').textContent=n===0?'0':n.toPrecision(3);D.$('a').textContent=o?D.fmt(ang,2)+'\u00b0':'none';D.$('m').textContent=o?(miss<.01?'under 0.01\u00b0':D.fmt(miss,2)+'\u00b0'):'none';
+ if(!o){D.say('s','The computed remainder is exactly zero. With these digits, a cannot be told apart from a multiple of q\u2081, or the rest was rounded away.');D.say('w','There is nothing to stretch to length 1. A second pass cannot help. More digits or a larger angle can.');return}
+ D.say('s',miss<.1?'The orange arrow is within 0.1\u00b0 of a right angle with q\u2081.':miss<5?'The orange arrow misses the right angle by '+D.fmt(miss,1)+'\u00b0.':'The orange arrow misses the right angle by '+D.fmt(miss,1)+'\u00b0. The computed vectors have clearly lost perpendicularity.');
+ var f=1/Math.sin(th*R);D.say('w','Without rounding, the remainder would have about '+D.fmt(100/f,f>100?2:1)+'% of the length of a. Stretching it to length 1 multiplies the rounding errors in it by about '+D.fmt(f,f<10?1:0)+'.'+(two?' After the first pass the miss was '+deg(off(first))+', and after the second it is '+deg(miss)+'.':''))}
+P.drag({points:function(){return[[Math.cos((base+th)*R),Math.sin((base+th)*R)]]},move:function(i,x,y){th=Math.max(.1,Math.min(60,Math.round((Math.atan2(y,x)/R-base)*10)/10));A.set(th);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Reading one value with a weighted average</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Reading one value with a weighted average</h1>
+<p>The upper picture is a polynomial p of degree at most n on the interval from 0 to 1. We want its value at the marked place t. The lower picture is a weight w, which depends on t and n and not on p. Multiply p by w and integrate, and the result is p(t), for every such p. Drag the marked point.</p>
+<div class="wrap"><div><canvas id="cp" aria-label="A polynomial with a movable marked place"></canvas><canvas id="cv" aria-label="The weight function that reads the value at the marked place"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Value p(t)</th><td id="v"></td></tr><tr><th scope="row">Integral of p times w</th><td id="i"></td></tr><tr><th scope="row">|p(t)| divided by the length of p</th><td id="q"></td></tr><tr><th scope="row">Length of w</th><td id="l"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Ask for new polynomials and compare the first two rows, then the last two. Where on the interval is the length of w largest? Put t at the end and raise n one step at a time. What would happen for functions of every degree at once?</p>
+<p style="font-size:14px;color:#52514e">The length of a function is the square root of the integral of its square. The scale of the lower picture changes with w.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=2,t=.2,seed=3,worst=false,c,out,A=D.plot('cp',{x:[0,1],y:[-1.3,1.3],ratio:.5,pad:[42,12,26,24]}),B=D.plot('cv',{x:[0,1],y:[-5,10],ratio:.54,pad:[42,12,26,34]});
+D.slider('ui',{id:'n',label:'Largest degree n',min:0,max:6,step:1,value:n,on:function(v){n=v;draw()}});
+var S=D.slider('ui',{id:'t',label:'Place t',min:0,max:1,step:.01,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['New polynomial','Most sensitive polynomial'],function(i){worst=i===1;if(!worst){seed++;gen()}draw()});
+function gen(){var r=D.rng(seed),i;c=[];for(i=0;i<7;i++)c.push(r.n()/(1+i/2))}
+function leg(x){var z=2*x-1,L=[1,z],k;for(k=1;k<6;k++)L.push(((2*k+1)*z*L[k]-k*L[k-1])/(k+1));return L.map(function(v,k){return v*Math.sqrt(2*k+1)})}
+function comb(a,x){var L=leg(x),s=0,k;for(k=0;k<=n;k++)s+=a[k]*L[k];return s}
+function integ(f){var M=400,s=0,i;for(i=0;i<=M;i++)s+=f(i/M)*(i===0||i===M?1:i%2?4:2);return s/(3*M)}
+function draw(){var e=leg(t),m=0,i,a=worst?e:c;for(i=0;i<=200;i++)m=Math.max(m,Math.abs(comb(a,i/200)));a=a.map(function(v){return v/(m||1)});
+ function p(x){return comb(a,x)}function w(x){return comb(e,x)}var hi=1,lo=0;for(i=0;i<=200;i++){hi=Math.max(hi,w(i/200));lo=Math.min(lo,w(i/200))}
+ var st=[.5,1,2,5,10,20].filter(function(q){return(hi-lo)/q<=5})[0]||20,T=[],y;B.o.y=[lo-.08*(hi-lo),hi+.08*(hi-lo)];for(y=Math.ceil(B.o.y[0]/st)*st;y<=B.o.y[1];y+=st)T.push(y);
+ A.begin().axes([0,.5,1],[-1,0,1]);A.line([t,-1.3],[t,1.3],D.line,1.5);A.fn(p,D.blue,3);A.dot(t,p(t),D.orange,8);A.text('polynomial p',0,1.3,D.blue,'left',14,0,-13,true);
+ B.begin().axes([0,.5,1],T,'x');B.line([0,0],[1,0],D.line,1.5).line([t,B.o.y[0]],[t,B.o.y[1]],D.line,1.5);B.fn(w,D.purple,3);B.text('weight w',0,B.o.y[1],D.purple,'left',14,0,-13,true);
+ var I=integ(function(x){return p(x)*w(x)}),lp=Math.sqrt(integ(function(x){return p(x)*p(x)})),lw=Math.sqrt(integ(function(x){return w(x)*w(x)})),r=Math.abs(p(t))/lp;
+ out={n:n,t:t,v:p(t),I:I,r:r,lw:lw,w0:w(0),w1:w(1),wt:w(t),worst:worst};[['v',p(t)],['i',I],['q',r],['l',lw]].forEach(function(z){D.$(z[0]).textContent=D.fmt(z[1],3)});
+ D.say('s',n===0?'With n = 0 every polynomial is a constant, and w = 1 takes the plain average.':worst?'This p is a multiple of w. No polynomial of degree at most '+n+' has a larger value at t for its length, so the last two rows agree.':'The third row is never above the last one. The length of w is the largest value at t that a polynomial of length 1 can have.');
+ D.say('u',t===0||t===1?'At an end of the interval the length of w is n + 1 = '+(n+1)+'. It grows without limit as n grows, so no single w can serve all degrees.':'For this t and n, w is the only polynomial of degree at most n that does this job.')}
+A.drag({points:function(){return[[t,out.v]]},move:function(i,x){t=Math.round(x*100)/100;S.set(t);draw()},press:function(x){t=Math.max(0,Math.min(1,Math.round(x*100)/100));S.set(t);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

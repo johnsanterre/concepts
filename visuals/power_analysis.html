@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sixteen guesses, one key</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Sixteen guesses, one key</h1>
+<p>A simulated chip combines each known 4-bit input with a secret 4-bit key, looks the result up in a public table, and draws current equal to the number of ones in the value plus random noise. For each of the 16 possible keys, the bar is the correlation between the predicted number of ones and the current that was measured.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars of the correlation for each of sixteen key guesses, with the true key marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the noise to 6 and find how many recordings the attacker needs before the true key wins reliably. Then double the noise. By what factor does the number grow?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[0,10,13,12,11,4,15,7,5,1,3,9,14,6,8,2],W=S.map(function(v){return(v&1)+(v>>1&1)+(v>>2&1)+(v>>3)}),key=6,z=3,lg=6,seed=2,M=16384,X,R,out;
+function gen(){var r=D.rng(seed);X=[];R=[];for(var i=0;i<M;i++){X.push(r.i(16));R.push(r.n())}}
+var P=D.plot('cv',{x:[-.7,15.7],y:[-1.05,1.05],ratio:.75,pad:[38,8,10,38]});
+D.slider('ui',{id:'n',label:'Recordings',min:3,max:14,step:1,value:lg,show:function(v){return D.fmt(Math.pow(2,v),0)},on:function(v){lg=v;draw()}});
+D.slider('ui',{id:'z',label:'Noise size',min:0,max:12,step:1,value:z,on:function(v){z=v;draw()}});
+D.slider('ui',{id:'k',label:'Secret key',min:0,max:15,step:1,value:key,on:function(v){key=v;draw()}});
+D.buttons('ui',['New recordings'],function(){seed++;gen();draw()});
+function cor(a,b){var n=a.length,i,ma=0,mb=0,x=0,y=0,q=0;for(i=0;i<n;i++){ma+=a[i]/n;mb+=b[i]/n}for(i=0;i<n;i++){x+=(a[i]-ma)*(a[i]-ma);y+=(b[i]-mb)*(b[i]-mb);q+=(a[i]-ma)*(b[i]-mb)}return x*y>0?q/Math.sqrt(x*y):0}
+function draw(){var n=Math.pow(2,lg),x=X.slice(0,n),cur=x.map(function(v,i){return W[v^key]+z*R[i]}),c=[],g,best=0;for(g=0;g<16;g++)c.push(cor(x.map(function(v){return W[v^g]}),cur));for(g=1;g<16;g++)if(c[g]>c[best])best=g;var tie=best!=key&&c[key]>=c[best]-1e-9;if(tie)best=key;for(g=0;g<16;g++)if(g!=best&&c[g]>=c[best]-1e-9)tie=true;
+ var rho=1/Math.sqrt(1+z*z);out={n:n,z:z,key:key,c:c,best:best,rho:rho,W:W,cur:cur.slice(0,64),x:x.slice(0,64)};
+ P.begin().axes([],[-1,-.5,0,.5,1],'key guess','');P.rect(-.7,-2/Math.sqrt(n),15.7,2/Math.sqrt(n),'#f1efe8');P.line([-.7,rho],[15.7,rho],D.green,2,[6,4]);
+ c.forEach(function(v,g){P.rect(g-.36,0,g+.36,v,g==best?D.orange:'#a9c3e4',g==key?D.ink:null,2.5);P.text(g,g,-1.05,D.ink2,'center',12,0,10,g==key)});P.line([-.7,0],[15.7,0],D.ink2,1);
+ D.say('s',tie?'Several guesses share the highest bar, so these recordings do not decide between them. The true key is '+key+'.':'The highest bar belongs to guess '+best+'. '+(best==key?'That is the true key.':'The true key is '+key+', so the attacker would be wrong here.'));
+ D.say('w','For very many recordings the true key would have correlation '+(z?D.fmt(rho,3):'1')+', the dashed line. The gray band is twice 1/\u221aN, which is '+D.fmt(2/Math.sqrt(n),3)+' here. '+(rho>=4/Math.sqrt(n)-1e-12?'The dashed line is at least twice as high as the band.':rho>2/Math.sqrt(n)?'The dashed line is above the band, but by less than a factor of two, so chance can still mislead.':'The dashed line is not above the band, so a correct answer here owes much to luck.'))}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

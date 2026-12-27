@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which runs will you pay for?</title><link rel="stylesheet" href="demo.css"><style>#runs button{padding:8px 9px;min-width:56px}#tb td:last-child{text-align:left}</style></head><body><main>
+<h1>Which runs will you pay for?</h1>
+<p>Each corner of the cube is one run: A goes from left to right, B from front to back, C from bottom to top. Click corners, or use the buttons, to choose the runs. The number at a corner is its noise-free result under the hidden rule y = 50 + 4A + 2B + C + 3BC.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cube whose eight corners are the possible runs, with chosen corners filled"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="tb"><tr><th></th><th scope="col">True</th><th scope="col">From runs</th><th scope="col" style="text-align:left">Same column as</th></tr><tr><th scope="row">A</th><td>4</td><td id="n0"></td><td id="l0"></td></tr><tr><th scope="row">B</th><td>2</td><td id="n1"></td><td id="l1"></td></tr><tr><th scope="row">C</th><td>1</td><td id="n2"></td><td id="l2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the number for A under the two rules C = AB and C = −AB. What does their average give, and what does half their difference give? Then find four runs in which B cannot be studied at all.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[],i,on,out,EF=[['constant',[]],['A',[0]],['B',[1]],['C',[2]],['AB',[0,1]],['AC',[0,2]],['BC',[1,2]],['ABC',[0,1,2]]],mi='\u2212';for(i=0;i<8;i++)R.push([i&1?1:-1,i&2?1:-1,i&4?1:-1]);
+function half(s){return R.map(function(r){return s===0||r[2]===s*r[0]*r[1]})}on=half(1);
+function y(r){return 50+4*r[0]+2*r[1]+r[2]+3*r[1]*r[2]}function pos(r){return[r[0]+.42*r[1],r[2]*.95+.36*r[1]]}
+var P=D.plot('cv',{x:[-2,2],y:[-1.75,1.75],ratio:.88,pad:[4,4,4,4]});
+D.buttons('ui',['C = AB','C = '+mi+'AB','All eight','None'],function(k){on=k===3?R.map(function(){return false}):half([1,-1,0][k]);draw()});
+var bx=document.createElement('div');bx.id='runs';D.$('ui').appendChild(bx);
+var K=D.buttons('runs',R.map(function(r){return r.map(function(v){return v>0?'+':mi}).join('')}),function(k){on[k]=!on[k];draw()},{label:'Runs, as signs of A, B and C'});
+function col(e,S){return S.map(function(r){return e[1].reduce(function(p,j){return p*r[j]},1)})}
+function draw(){var S=R.filter(function(r,k){return on[k]}),n=S.length,Y=S.map(y);K.el.forEach(function(b,k){b.setAttribute('aria-pressed',String(on[k]))});
+ P.begin();R.forEach(function(r,k){[1,2,4].forEach(function(d){if(!(k&d))P.line(pos(r),pos(R[k|d]),D.line,1.5)})});
+ R.forEach(function(r,k){var p=pos(r);P.dot(p[0],p[1],'#fff',11,'o',on[k]?D.blue:D.gray);if(on[k])P.dot(p[0],p[1],D.blue,8);if(on[k])P.text(String(y(r)),p[0],p[1],D.ink,r[0]>0?'left':'right',14,r[0]>0?16:-16,r[1]>0||(r[0]<0&&r[2]>0)?-14:14,true)});
+ P.text('A',0,-1.31,D.ink2,'center',14,-10,14,true);P.text('B',1.0,-.95,D.ink2,'left',14,12,12,true);P.text('C',-1.42,-.36,D.ink2,'right',14,-9,0,true);
+ var res=[0,1,2].map(function(j){var c=S.map(function(r){return r[j]}),hi=0,nh=0,lo=0;c.forEach(function(v,i){if(v>0){hi+=Y[i];nh++}else lo+=Y[i]});var varies=nh>0&&nh<n,same=[],part=[];
+  EF.forEach(function(e){if(e[0]==='ABC'[j])return;var q=col(e,S),d=q.reduce(function(s,v,i){return s+v*c[i]},0);if(n&&Math.abs(d)===n)same.push((d<0?mi:'')+e[0]);else if(d!==0)part.push(e[0])});
+  return{varies:varies,est:varies?(hi/nh-lo/(n-nh))/2:null,same:same,part:part}});
+ out={n:n,res:res};res.forEach(function(q,j){D.$('n'+j).textContent=q.varies?D.fmt(q.est,2):'none';D.$('l'+j).textContent=n?q.same.length?q.same.join(', '):'no other':'no runs'});
+ var a=res[0];D.say('s',n===0?'No runs are chosen, so there is nothing to estimate.':!a.varies?'A never changes in these runs, so they say nothing about it.':a.same.length?'In these runs the column of A is the same as '+a.same.join(' and ')+' (a minus sign means the exact opposite). No calculation on these runs can tell them apart.':a.part.length?'No other column equals A, but A is not perpendicular to '+a.part.join(', ')+'. The simple comparison of high with low can still be off.':'The column of A is perpendicular to every other column, so its number is the true coefficient.');
+ D.say('w','From runs means half of the difference between the average at high and the average at low. '+(n===1?'One run is':n+' runs are')+' chosen.')}
+P.c.addEventListener('pointerdown',function(e){var b=P.c.getBoundingClientRect(),m=26,k=-1;R.forEach(function(r,i){var p=pos(r),d=Math.hypot(P.X(p[0])-e.clientX+b.left,P.Y(p[1])-e.clientY+b.top);if(d<m){m=d;k=i}});if(k>=0){on[k]=!on[k];draw()}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

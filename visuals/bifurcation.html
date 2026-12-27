@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The jump that does not undo itself</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The jump that does not undo itself</h1>
+<p>A state x moves by the rule x′ = r + x − x³. Each r has its own resting states: the solid curve marks the stable ones and the dashed curve the unstable ones. The dot is the state you are in. Move the setting r slowly to the right, then bring it back.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bifurcation diagram: resting states against the setting r, with the current state as a dot"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>Push r to the right until the state jumps. Then find the largest r at which it falls back. How far apart are the two settings, and what does the diagram show at each of them?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var P=D.plot('cv',{x:[-.8,.8],y:[-1.6,1.6],ratio:.85,pad:[38,10,12,36]}),RC=2/(3*Math.sqrt(3)),K=1/Math.sqrt(3),r=0,x=-1,trail=[[0,-1]],jumps=[];
+function f(x,r){return r+x-x*x*x}
+function roots(r){var a=[],i,l,h,m,u=[-2,-K,K,2];for(i=0;i<3;i++){l=u[i];h=u[i+1];if(f(l,r)===0){if(!a.length||Math.abs(a[a.length-1]-l)>1e-9)a.push(l);continue}if(f(l,r)*f(h,r)>=0)continue;for(var k=0;k<60;k++){m=(l+h)/2;if(f(l,r)*f(m,r)<=0)h=m;else l=m}a.push((l+h)/2)}return a}
+// let the state settle at this r by following the rule itself
+function settle(x,r){for(var i=0;i<40000;i++){var d=f(x,r);x+=.02*d;if(Math.abs(d)<1e-12)break}return x}
+function step(nr){var n=settle(x,nr);if(Math.abs(n-x)>.8)jumps.push([nr,x,n]);r=nr;x=n;trail.push([r,x]);if(trail.length>400)trail.shift()}
+function go(v){var n=Math.max(1,Math.round(Math.abs(v-r)/.01)),a=r;for(var i=1;i<=n;i++)step(Math.round((a+(v-a)*i/n)*1e6)/1e6);draw()}
+var S=D.slider('ui',{id:'r',label:'Setting r',min:-.8,max:.8,step:.01,value:0,show:function(v){return D.fmt(v,2)},on:go});
+D.buttons('ui',['Nudge the state up','Nudge the state down'],function(k){nudge(k?-1:1)});
+D.buttons('ui',['Start again'],function(){r=0;x=-1;trail=[[0,-1]];jumps=[];S.set(0);draw()});
+function nudge(s){x=settle(x+s*.6,r);trail.push([r,x]);draw()}
+function draw(){var g=P.begin().g,i,t,A=[],B=[],C=[];P.axes([-.6,-.3,0,.3,.6],[-1.5,-1,-.5,0,.5,1,1.5],'setting r','state x');
+ for(i=0;i<=100;i++){t=-1.6+(1.6-K)*i/100;A.push([t*t*t-t,t]);t=-K+2*K*i/100;B.push([t*t*t-t,t]);t=K+(1.6-K)*i/100;C.push([t*t*t-t,t])}
+ P.clip();P.line([r,-1.6],[r,1.6],D.line,1.5);P.path(A,D.blue,3).path(C,D.blue,3).path(B,D.orange,2.5,null,[7,5]);
+ jumps.slice(-2).forEach(function(j){P.line([j[0],j[1]],[j[0],j[2]],D.green,2,[2,4])});g.restore();
+ P.dot(-RC,K,'#fff',5,'o',D.ink).dot(RC,-K,'#fff',5,'o',D.ink).dot(r,x,D.ink,9,'o','#fff');
+ var q=roots(r),n=q.length;
+ D.say('s','At r = '+D.fmt(r,2)+' there '+(n==1?'is one resting state, and it is stable.':'are '+n+' resting states: two stable ones with an unstable one between them.')+' The state is x = '+D.fmt(x,2)+'.');
+ D.say('w',n==3?'Which stable state you are in depends on how you got here, not on r alone.':r>0?'The lower pair has met and vanished, so only the upper branch is left.':'The upper pair has met and vanished, so only the lower branch is left.');
+ var j=jumps[jumps.length-1];D.say('h',j?'Last jump: '+(j[2]>j[1]?'up':'down')+' at r = '+D.fmt(j[0],2)+', from '+D.fmt(j[1],2)+' to '+D.fmt(j[2],2)+'.':'No jump so far.');
+ window.T={state:function(){return{r:r,x:x,roots:q,jumps:jumps}}}}
+P.drag({points:function(){return[[r,x]]},move:function(i,v){v=Math.round(v*100)/100;if(v!==r){S.set(v);go(v)}}});
+D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

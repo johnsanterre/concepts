@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fast or calm: the step size of the LMS rule</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Fast or calm: the step size of the LMS rule</h1>
+<p>Thirty filters each learn one weight whose true value is 2, the dashed line. They all start at 0. At every step the input is +1 or -1, the target is 2 times the input plus fresh noise, and the weight moves by step size times error times input. Each thin line is one filter. The thick line is the average that the theory predicts.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Thirty weight paths over 100 steps, with the true weight dashed and the predicted average as a thick line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Theory</th><th scope="col">These 30</th></tr><tr><th scope="row">Mean squared weight error, steps 51 to 100</th><td id="v1"></td><td id="v2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a step size that is close to the truth within 10 steps, and look at what happens afterwards. Then set the noise to 0. Which step size is best now, and why is it a poor choice when there is noise?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mu=.1,z=1,seed=3,M=30,N=100,R,out;
+var P=D.plot('cv',{x:[-2,102],y:[-3,7],ratio:.78,pad:[34,10,10,38]});
+D.slider('ui',{id:'mu',label:'Step size',min:.05,max:2.2,step:.05,value:mu,on:function(v){mu=Math.round(v*100)/100;draw()}});
+D.slider('ui',{id:'z',label:'Noise size',min:0,max:2,step:.1,value:z,on:function(v){z=v;draw()}});
+D.buttons('ui',['New noise'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),m,n;R=[];for(m=0;m<M;m++){R.push([]);for(n=0;n<N;n++)R[m].push([r.n()>0?1:-1,r.n()])}}
+function num(v){return v>=1e5?'over 100,000':D.fmt(v,3)}
+function draw(){var a=1-mu,H=R.map(function(q){var w=0,h=[0];q.forEach(function(e){var er=2*e[0]+z*e[1]-w*e[0];w+=mu*er*e[0];h.push(w)});return h}),av=[],V=4,th=0,sim=0,n,k=null;
+ for(n=0;n<=N;n++){av.push(2-2*Math.pow(a,n));if(n>50){th+=V/50;H.forEach(function(h){sim+=Math.pow(h[n]-2,2)/50/M})}if(k===null&&Math.pow(Math.abs(a),n)<=.01)k=n;V=a*a*V+mu*mu*z*z}
+ P.begin().axes([0,25,50,75,100],[-2,0,2,4,6],'step','weight');P.clip();H.forEach(function(h){P.path(h.map(function(y,n){return[n,y]}),'rgba(42,120,214,.28)',1.2)});P.path(av.map(function(y,n){return[n,y]}),D.blue,4);P.line([-2,2],[102,2],D.ink,2.5,[7,5]);P.g.restore();
+ out={mu:mu,z:z,th:th,sim:sim,k:k,last:av[N],limit:mu<2?mu*z*z/(2-mu):null};
+ D.$('v1').textContent=num(th);D.$('v2').textContent=num(sim);
+ D.say('s',mu>2?'The step is too large. The average weight error changes sign and grows at every step.':mu==2?'This is the limit. The average weight error changes sign at every step and never shrinks.':mu==1?'The average weight is right after a single step.':'The average weight error is multiplied by '+D.fmt(a,2)+' at each step. '+(k===null?'After 100 steps it is still above 1 percent of its start.':'It falls to 1 percent of its start or less by step '+k+'.'));
+ D.say('w',mu==2&&z==0?'Without noise, every filter jumps between 0 and 4 for ever.':mu>=2?'No long-run spread exists at this step size.':z==0?'Without noise, nothing disturbs the weights once they are right.':'In the long run each filter keeps moving around 2, with a typical distance of about '+D.fmt(Math.sqrt(out.limit),2)+'.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

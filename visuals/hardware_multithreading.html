@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One core, several threads</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One core, several threads</h1>
+<p>Each thread computes for R cycles and then waits L = 80 cycles for memory. The threads take turns on one core, and a switch costs C cycles. In the upper picture, blue is computing, pale gray is waiting for memory, and an orange line is a thread that is ready but must wait for the core. In the top row, orange is a switch and white is an idle core. Drag the large dot in the lower picture to change the number of threads.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A chart of time for the core and for each thread, showing when each computes, waits for memory, or waits for the core"></canvas><canvas id="cu" aria-label="The share of time the core does useful work for one to ten threads, with the current number marked and the limit as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the smallest number of threads that reaches the dashed line. Then add more threads and watch what each one gains or loses. Which sliders move the dashed line, and which only moves you along the curve?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=2,R=20,L=80,C=5,T=240,out;
+var P=D.plot('cv',{x:[0,T],y:[0,11.6],ratio:.72,pad:[68,16,6,36]}),Q=D.plot('cu',{x:[.5,10.5],y:[0,1],ratio:.5,pad:[44,12,24,36]});
+// runs the threads in turn; the first rounds are left out so that the picture shows the steady pattern
+function sim(){var t=0,back=[],ev=[],i,r,z0=0;for(i=0;i<N;i++)back.push(0);for(r=0;r<80;r++)for(i=0;i<N;i++){var b=back[i];t=Math.max(t,b);if(r==20&&!i)z0=t;ev.push({i:i,r:r,ready:b,a:t});t+=R;back[i]=t+L;t+=C}return{ev:ev,z:z0,period:(ev[60*N].a-ev[20*N].a)/40}}
+function U(n){return Math.min(n*R/(R+L),R/(R+C))}
+function draw(){var s=sim(),h=10/N,i,ready=0,sw=0,a=R+L,b=N*(R+C),round=Math.max(a,b);
+ P.begin();[0,40,80,120,160,200,240].forEach(function(v){P.line([v,0],[v,11.6],D.grid,1);P.text(String(v),v,0,D.ink2,'center',12,0,10)});P.text('cycles',T,0,D.ink2,'right',12,0,25);
+ P.text('Core',0,10.95,D.ink,'right',13,-7,0,true);for(i=0;i<N;i++)P.text(N>7?String(i+1):'Thread '+(i+1),0,10-h*(i+.5),D.ink2,'right',N>7?12:13,-7,0);
+ P.clip();P.rect(0,10.5,T,11.4,'#fff',D.line,1);
+ s.ev.forEach(function(e){var x=e.a-s.z,y=10-h*(e.i+.5),d=Math.min(.32*h,.9),rd=e.ready-s.z;if(e.r==0||x>T+R+L+round||x+R+L+round<0)return;P.rect(rd-L,y-d,rd,y+d,'#e4e2d8');if(e.a>e.ready)P.line([rd,y],[x,y],D.orange,2.5)});
+ s.ev.forEach(function(e){var x=e.a-s.z,y=10-h*(e.i+.5),d=Math.min(.32*h,.9);if(x>T||x+R+C<0)return;P.rect(x,y-d,x+R,y+d,D.blue);P.rect(x,10.5,x+R,11.4,D.blue);if(C)P.rect(x+R,10.5,x+R+C,11.4,D.orange)});P.g.restore();P.rect(0,10.5,T,11.4,null,D.line,1);
+ Q.begin().axes([1,2,3,4,5,6,7,8,9,10],[0,.25,.5,.75,1],'threads N','',null,function(v){return D.pct(v)});Q.text('Share of time the core does useful work',.5,1,D.ink2,'left',12,0,-12);
+ var pts=[];for(i=1;i<=10;i++)pts.push([i,U(i)]);Q.line([.5,R/(R+C)],[10.5,R/(R+C)],D.ink2,1.5,[6,4]);Q.path([1,2,3,4,5,6,7,8,9,10].map(function(n){return[n,U(n)]}),D.blue,2);pts.forEach(function(p){Q.dot(p[0],p[1],D.blue,4)});Q.dot(N,U(N),D.blue,9,'o',true);
+ var seen=N*R/s.period;out={N:N,R:R,C:C,L:L,U:U(N),seen:seen,period:s.period,round:round,limit:R/(R+C)};
+ D.say('s','The core does useful work '+D.pct(U(N),1)+' of the time. The limit for these values of R and C is '+D.pct(R/(R+C),1)+'.');
+ D.say('w',b<a?'In each round the core stands idle for '+(a-b)+' cycles beyond its switches, because no thread is ready. One more thread would help.':(b==a?'Each thread is ready exactly when its turn comes, so the core never stands idle. ':'Each thread is ready '+(b-a)+' cycles before its turn comes, so the core never stands idle. ')+(C?'The time that is not useful goes to switches, and more threads cannot change that.':'It is completely full, and more threads cannot add anything.'));
+ D.say('c','One round takes '+round+' cycles. '+(round>a?'Each thread alone would need '+a+', so each now runs '+D.fmt(round/a,2)+' times slower than it would alone.':'A thread alone would also need '+a+', so no thread is slowed down by the others.'))}
+var A=D.slider('ui',{id:'n',label:'Threads N',min:1,max:10,step:1,value:N,on:function(v){N=v;draw()}});
+D.slider('ui',{id:'r',label:'Run R',min:10,max:40,step:5,value:R,on:function(v){R=v;draw()}});
+D.slider('ui',{id:'c0',label:'Switch C',min:0,max:20,step:1,value:C,on:function(v){C=v;draw()}});
+function to(x){N=Math.max(1,Math.min(10,Math.round(x)));A.set(N);draw()}
+Q.drag({points:function(){return[[N,U(N)]]},move:function(i,x){to(x)},press:to});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A path from two instruments</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A path from two instruments</h1>
+<p>The lower graph gives the curvature (solid) and the torsion (dashed) at each point along a path of length 20. The curve above is drawn from these two functions alone. The round mark is the start and the square is the end. Thinner parts are farther away.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve in space drawn from its curvature and torsion"></canvas><canvas id="cp" aria-label="Graphs of the curvature and the torsion along the curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Straight distance from start to end</th><td id="d"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Press the button several times and watch the distance in the table. What changes, and what does not? Then find settings that give a circle, a flat curve that is not a circle, and two curves that are mirror images.</p>
+<p>The path is computed in small steps, so its numbers are very close approximations.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=1,t=.3,w=.5,view=120,seed=0,L=20,n=1000,C,F0=[1,0,0,0,1,0,0,0,1],out,R=Math.PI/180;
+var P=D.plot('cv',{x:[-1.1,1.1],y:[-1.1,1.1],ratio:.8,equal:true}),Q=D.plot('cp',{x:[0,20],y:[-2.2,4.2],ratio:.36,pad:[30,10,8,34]});
+D.slider('ui',{id:'k',label:'Curvature',min:.3,max:2,step:.1,value:k,on:function(v){k=v;go()}});
+D.slider('ui',{id:'wv',label:'Waves in it',min:0,max:.9,step:.1,value:w,on:function(v){w=v;go()}});
+D.slider('ui',{id:'t',label:'Torsion',min:-1,max:1,step:.1,value:t,on:function(v){t=Math.round(10*v)/10;go()}});
+D.slider('ui',{id:'v',label:'View from',min:0,max:360,step:5,value:view,show:function(v){return v+'\u00b0'},on:function(v){view=v;draw()}});
+D.buttons('ui',['Start in another direction'],function(){seed++;var r=D.rng(seed),a=[r.n(),r.n(),r.n()],b=[r.n(),r.n(),r.n()],q=Math.hypot(a[0],a[1],a[2]),d,i;a=a.map(function(x){return x/q});d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2];b=b.map(function(x,i){return x-d*a[i]});q=Math.hypot(b[0],b[1],b[2]);b=b.map(function(x){return x/q});F0=a.concat(b,[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]);go()});
+function kap(s){return k*(1+w*Math.sin(s))}
+function f(s,y){var c=kap(s),r=[],i;for(i=0;i<3;i++){r[i]=y[3+i];r[3+i]=c*y[6+i];r[6+i]=-c*y[3+i]+t*y[9+i];r[9+i]=-t*y[6+i]}return r}
+function add(y,a,h){return y.map(function(x,i){return x+h*a[i]})}
+function go(){var y=[0,0,0].concat(F0),h=L/n,i,a,b,c,d;C=[y.slice(0,3)];for(i=0;i<n;i++){var s=i*h;a=f(s,y);b=f(s+h/2,add(y,a,h/2));c=f(s+h/2,add(y,b,h/2));d=f(s+h,add(y,c,h));y=y.map(function(x,j){return x+h/6*(a[j]+2*b[j]+2*c[j]+d[j])});C.push(y.slice(0,3))}draw()}
+function draw(){var m=[0,1,2].map(function(j){var a=1/0,b=-1/0;C.forEach(function(p){a=Math.min(a,p[j]);b=Math.max(b,p[j])});return(a+b)/2}),r=0;C.forEach(function(p){r=Math.max(r,Math.hypot(p[0]-m[0],p[1]-m[1],p[2]-m[2]))});
+ var ca=Math.cos(view*R),sa=Math.sin(view*R),ce=Math.cos(.45),se=Math.sin(.45),S=C.map(function(p){var x=(p[0]-m[0])/r,y=(p[1]-m[1])/r,z=(p[2]-m[2])/r,X=ca*x+sa*y,Y=-sa*x+ca*y;return[X,ce*z+se*Y,se*z-ce*Y]});
+ P.begin();var o=[],i;for(i=0;i<n;i+=4)o.push(i);o.sort(function(a,b){return S[a][2]-S[b][2]});o.forEach(function(i){var a=S[i],b=S[i+4],q=3+1.6*a[2];P.g.lineCap='butt';P.line(a,b,'#fff',q+4);P.g.lineCap='round';P.line(a,b,D.blue,q)});
+ P.dot(S[0][0],S[0][1],D.orange,7,'o','#fff');P.dot(S[n][0],S[n][1],D.orange,7,'s','#fff');
+ Q.begin().axes([0,5,10,15,20],[-2,0,2,4],'length along the curve');Q.fn(kap,D.blue,3);Q.fn(function(){return t},D.orange,3,[7,5]);
+ var e=C[n],d=Math.hypot(e[0]-C[0][0],e[1]-C[0][1],e[2]-C[0][2]);out={k:k,t:t,w:w,seed:seed,end:e,d:d,r:r};D.$('d').textContent=D.fmt(d,3);
+ var q=k*k+t*t;D.say('s',t==0?(w==0?'The torsion is zero and the curvature is constant. The path is a circle of radius '+D.fmt(1/k,2)+', traced '+D.fmt(L*k/2/Math.PI,2)+' times.':'The torsion is zero everywhere, so the path stays in one plane.'):w==0?'Both numbers are constant. The path is a helix of radius '+D.fmt(k/q,2)+' that rises '+D.fmt(2*Math.PI*Math.abs(t)/q,2)+' per turn.':'The torsion is not zero, so the path leaves every plane.');
+ D.say('w',t>0?'It twists like a right-handed screw.':t<0?'It twists like a left-handed screw.':'A flat curve is its own mirror image after a turn in space.')}
+window.T={state:function(){return out}};D.ready(go);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

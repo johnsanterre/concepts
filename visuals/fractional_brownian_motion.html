@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One number for memory and roughness</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One number for memory and roughness</h1>
+<p>The curve is fractional Brownian motion on 256 time steps. The slider H changes how each step depends on the earlier ones. The same random numbers are used for every H, so one path is being reshaped. The strip below the axis marks each step that goes the same way as the step before it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A random path whose roughness changes with H, and a strip that marks repeated directions"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">This path</th></tr><tr><th scope="row">Correlation of neighbor steps</th><td id="c1"></td><td id="c2"></td></tr><tr><th scope="row">Steps that repeat direction</th><td id="p1"></td><td id="p2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move H from the lowest value to the highest. What happens to the strip, and what happens to the path? At which H would knowing the last step not help you guess the next one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=256,H=.5,seed=6,z,C={},out,o={x:[0,1],y:[-2,2],ratio:.85,pad:[34,10,12,38]},P=D.plot('cv',o);
+function make(){var r=D.rng(seed),i;z=[];for(i=0;i<N;i++)z.push(r.n())}
+function rho(n){return .5*(Math.pow(n+1,2*H)-2*Math.pow(n,2*H)+Math.pow(Math.abs(n-1),2*H))}
+// exact triangular square root of the covariance of the steps
+function root(){var key=H.toFixed(2);if(C[key])return C[key];var r=[],L=[],i,j,k,s;for(i=0;i<N;i++)r.push(rho(i));for(i=0;i<N;i++){L.push(new Float64Array(N));for(j=0;j<=i;j++){s=r[i-j];for(k=0;k<j;k++)s-=L[i][k]*L[j][k];L[i][j]=i==j?Math.sqrt(s):s/L[j][j]}}return C[key]=L}
+D.slider('ui',{id:'H',label:'H',min:.05,max:.95,step:.05,value:H,on:function(v){H=v;draw()}});
+D.buttons('ui',['New path'],function(){seed++;make();draw()});
+function draw(){var L=root(),X=[],W=[0],i,j,s,h=Math.pow(N,-H),m=0,a=0,b=0,same=0;for(i=0;i<N;i++){s=0;for(j=0;j<=i;j++)s+=L[i][j]*z[j];X.push(s);W.push(W[i]+s*h);m=Math.max(m,Math.abs(W[i+1]))}
+ for(i=0;i<N;i++){b+=X[i]*X[i]/N;if(i){a+=X[i]*X[i-1]/(N-1);if(X[i]*X[i-1]>0)same++}}
+ var top=Math.max(1,Math.ceil(m*2.05)/2),low=-top*1.25;o.y=[low,top];P.begin().axes([0,.25,.5,.75,1],[-top,-top/2,0,top/2,top],'time');P.path(W.map(function(v,i){return[i/N,v]}),D.blue,1.8);
+ for(i=1;i<N;i++)if(X[i]*X[i-1]>0)P.rect(i/N,-top*1.2,(i+1)/N,-top*1.08,D.orange);P.rect(0,-top*1.2,1,-top*1.08,null,D.line,1);
+ var r=rho(1),p=.5+Math.asin(r)/Math.PI;out={H:H,r:r,p:p,c:a/b,same:same/(N-1),X:X,W:W};D.$('c1').textContent=r.toFixed(2);D.$('c2').textContent=(a/b).toFixed(2);D.$('p1').textContent=D.pct(p);D.$('p2').textContent=D.pct(out.same);
+ var half=Math.abs(H-.5)<1e-9;D.say('s',half?'Steps are independent. This is ordinary Brownian motion, and the last step says nothing about the next.':H>.5?'Neighboring steps are positively correlated. A rise is more often followed by a rise.':'Neighboring steps are negatively correlated. A rise is more often followed by a fall.');
+ D.say('w','Over 4 times as long, the typical change is '+D.fmt(Math.pow(4,H),2)+' times as large.'+(half?'':' For independent steps it would be 2 times.'))}
+make();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

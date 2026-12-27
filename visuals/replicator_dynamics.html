@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Rock, paper, scissors in a crowd</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Rock, paper, scissors in a crowd</h1>
+<p>Each corner is a crowd that plays only one thing, and a point inside is a mixture. A strategy that earns more than the crowd's average grows. A loss costs 1 and a tie pays 0. Drag the hollow circle to choose the starting mixture, change what a win pays, and move the time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A triangle of mixtures of rock, paper and scissors with the path of the crowd"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Share</th><th scope="col">Earns</th><th scope="col">Change</th></tr><tr><th scope="row">Rock</th><td id="s0"></td><td id="f0"></td><td id="g0"></td></tr><tr><th scope="row">Paper</th><td id="s1"></td><td id="f1"></td><td id="g1"></td></tr><tr><th scope="row">Scissors</th><td id="s2"></td><td id="f2"></td><td id="g2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the win to exactly 1 and follow one round. Then make it a little larger or smaller. What happens when one of the three is missing at the start?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=1,T=6,x0=[.6,.3,.1],h=.02,path,now,N=['Rock','Paper','Scissors'],S3=Math.sqrt(3)/2;
+function pay(x){return[w*x[2]-x[1],w*x[0]-x[2],w*x[1]-x[0]]}
+function rhs(x){var f=pay(x),a=x[0]*f[0]+x[1]*f[1]+x[2]*f[2];return x.map(function(v,i){return v*(f[i]-a)})}
+function add(x,k,c){return x.map(function(v,i){return v+c*k[i]})}
+function step(x){var a=rhs(x),b=rhs(add(x,a,h/2)),c=rhs(add(x,b,h/2)),d=rhs(add(x,c,h)),y=x.map(function(v,i){return Math.max(0,v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))}),s=y[0]+y[1]+y[2];return y.map(function(v){return v/s})}
+function xy(x){return[x[1]+x[2]/2,x[2]*S3]}
+var P=D.plot('cv',{x:[-.1,1.1],y:[-.1,.98],ratio:.92,equal:true});
+D.slider('ui',{id:'win',label:'A win pays',min:.5,max:2,step:.1,value:w,on:function(v){w=v;draw()}});
+D.slider('ui',{id:'t',label:'Time',min:0,max:60,step:.5,value:T,on:function(v){T=v;draw()}});
+var R=D.slider('ui',{id:'r',label:'Start rock',min:0,max:1,step:.01,value:x0[0],on:function(v){var q=1-v,o=x0[1]+x0[2];x0=o>1e-9?[v,x0[1]*q/o,x0[2]*q/o]:[v,q/2,q/2];sync()}});
+var A=D.slider('ui',{id:'p',label:'Start paper',min:0,max:1,step:.01,value:x0[1],on:function(v){var q=1-v,o=x0[0]+x0[2];x0=o>1e-9?[x0[0]*q/o,v,x0[2]*q/o]:[q/2,v,q/2];sync()}});
+function sync(){R.set(x0[0]);A.set(x0[1]);draw()}
+D.buttons('ui',['Equal shares','No scissors','Mixed start'],function(k){x0=[[1/3,1/3,1/3],[.7,.3,0],[.6,.3,.1]][k];sync()});
+function draw(){var i,n=Math.round(T/h),x=x0.slice();path=[x];for(i=0;i<n;i++){x=step(x);path.push(x)}now=x;var f=pay(x),g=rhs(x),z=x0.filter(function(v){return v<=0}).length,mid=x0.every(function(v){return Math.abs(v-1/3)<1e-9});
+ P.begin();P.path([[0,0],[1,0],[.5,S3],[0,0]],D.ink2,1.5);P.text('Rock',0,0,D.ink,'left',14,-14,16,1);P.text('Paper',1,0,D.ink,'right',14,14,16,1);P.text('Scissors',.5,S3,D.ink,'center',14,0,-14,1);P.dot(.5,S3/3,D.gray,5,'x');
+ P.path(path.filter(function(v,i){return i%5==0||i==n}).map(xy),D.blue,2);var a=xy(x0);P.dot(a[0],a[1],'#fff',8,'o',true);a=xy(x);P.dot(a[0],a[1],D.orange,7,'s');
+ for(i=0;i<3;i++){D.$('s'+i).textContent=D.pct(x[i],1);D.$('f'+i).textContent=D.fmt(f[i],2);D.$('g'+i).textContent=Math.abs(g[i])<.001?'about 0':g[i]>0?'grows':'shrinks'}
+ D.say('s',z==2?'Only one strategy is present, so nothing can change.':z==1?'One strategy is missing and never appears. Of the two that are present, the one that beats the other takes over.':mid?'All three shares are equal, so all three earn the same and nothing changes.':w>1?'A win pays more than a loss costs. The path winds inward to equal shares.':w<1?'A win pays less than a loss costs. The path winds outward and comes ever closer to the edges.':'A win pays exactly what a loss costs. The path is a closed loop, and the crowd never settles.');
+ D.say('w',z||mid?'':'The product of the three shares was '+D.fmt(x0[0]*x0[1]*x0[2],4)+' at the start and is '+(x[0]*x[1]*x[2]<5e-5?'below 0.0001':D.fmt(x[0]*x[1]*x[2],4))+' now. Its largest possible value is 1/27, at equal shares.')}
+function place(px,py){var s=py/S3,p=px-s/2,r=1-s-p,v=[r,p,s].map(function(q){return q<.02?0:q}),t=v[0]+v[1]+v[2];x0=v.map(function(q){return q/t});sync()}
+P.drag({points:function(){return[xy(x0)]},move:function(i,a,b){place(a,b)}});
+window.T={state:function(){return{w:w,t:T,x0:x0,x:now,path:path.length}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

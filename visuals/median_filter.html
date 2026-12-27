@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One bad reading, two filters</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One bad reading, two filters</h1>
+<p>The dots are a record of 21 readings. The orange line averages each reading with its neighbors. The blue line takes the middle value of the same neighbors. Drag any dot up or down. The triangle marks one place, whose window is written out beside the picture.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A record of 21 readings with its moving average and its moving median"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><tr><th scope="col">Typical miss</th><th scope="col">Value</th></tr><tr><th scope="row">Record</th><td id="m0"></td></tr><tr><th scope="row">Average</th><td id="m1"></td></tr><tr><th scope="row">Median</th><td id="m2"></td></tr></table><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the spike as high as it goes and watch both lines. Then choose the burst and find the shortest window whose median ignores it. Which filter does better when every reading has a small error and none is wild?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=21,L=3,at=10,x,c,out,seed=5;function sq(a,b){return a.map(function(v,i){return(v-b[i])*(v-b[i])}).reduce(function(p,q){return p+q},0)}
+var P=D.plot('cv',{x:[.2,21.8],y:[-1,11],ratio:.78,pad:[30,10,10,38]});
+D.buttons('ui',['Spike','Step','Burst','Small errors'],function(k){load(k);draw()},{pick:0,label:'Record'});
+D.slider('ui',{id:'L',label:'Window',min:3,max:9,step:2,value:L,on:function(v){L=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Place',min:1,max:21,step:1,value:at+1,on:function(v){at=v-1;draw()}});
+var V=D.slider('ui',{id:'v',label:'Its value',min:0,max:10,step:.1,value:9,on:function(v){x[at]=v;draw()}});
+function load(k){var i,r=D.rng(seed);c=[];for(i=0;i<N;i++)c.push(k==1&&i>=10?7:3);x=c.slice();if(k==0){x[10]=9;at=10}if(k==1){x[5]=9;at=10}if(k==2){x[9]=x[10]=x[11]=8.5;at=10}if(k==3)x=c.map(function(v){return Math.round(10*Math.max(0,Math.min(10,v+.8*r.n())))/10});A.set(at+1)}
+function win(i){var a=[],k=(L-1)/2,j;for(j=i-k;j<=i+k;j++)a.push(x[Math.max(0,Math.min(N-1,j))]);return a}
+function med(a){return a.slice().sort(function(p,q){return p-q})[(L-1)/2]}function mean(a){return a.reduce(function(p,q){return p+q},0)/L}
+function draw(){V.set(x[at]);var M=x.map(function(v,i){return med(win(i))}),E=x.map(function(v,i){return mean(win(i))}),k=(L-1)/2,W=win(at);
+P.begin();P.rect(Math.max(.2,at+1-k-.5),-1,Math.min(21.8,at+1+k+.5),11,'#f1f5fb');P.axes([1,5,10,15,20],[0,2,4,6,8,10],'place');P.path(c.map(function(v,i){return[i+1,v]}),D.gray,1.5,null,[4,4]);P.path(E.map(function(v,i){return[i+1,v]}),D.orange,3);P.path(M.map(function(v,i){return[i+1,v]}),D.blue,3);x.forEach(function(v,i){P.dot(i+1,v,D.ink,i==at?6:4.5)});P.dot(at+1,-.55,D.ink,7,'t');
+var r=[Math.sqrt(sq(x,c)/N),Math.sqrt(sq(E,c)/N),Math.sqrt(sq(M,c)/N)];out={x:x.slice(),c:c.slice(),L:L,at:at,M:M,E:E,r:r};r.forEach(function(v,i){D.$('m'+i).textContent=D.fmt(v,3)});
+D.say('s','The window at place '+(at+1)+', in order of size, holds '+W.slice().sort(function(p,q){return p-q}).map(function(v){return D.fmt(v,1)}).join(', ')+'. The middle value is '+D.fmt(M[at],1)+', and the average is '+D.fmt(E[at],2)+'.');
+D.say('w','The dashed line is the clean signal, and the miss is the root mean squared distance from it. '+(r[2]<1e-9&&r[1]<1e-9?'Both filters return the clean signal.':Math.abs(r[1]-r[2])<.0005?'The two filters miss by nearly the same amount.':r[2]<r[1]?'The median is closer here.':'The average is closer here.')+' At the ends, the last value is repeated.')}
+P.drag({points:function(){return x.map(function(v,i){return[i+1,v]})},move:function(i,a,b){at=i;A.set(i+1);x[i]=Math.round(10*Math.max(0,Math.min(10,b)))/10;draw()},press:function(a){at=Math.max(0,Math.min(N-1,Math.round(a)-1));A.set(at+1);draw()}});
+window.T={state:function(){return out}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

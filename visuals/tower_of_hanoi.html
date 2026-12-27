@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Moving the tower</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Moving the tower</h1>
+<p>Bring all disks to peg C. Move one top disk at a time, and never put a disk on a smaller one. Click a peg to pick up its top disk, then click the peg where it should go. The buttons A, B and C do the same.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three pegs with a stack of disks of different sizes"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Solve it with 3 disks and no wasted move. Write down which disk moves each time. Then add one disk. How does the new list contain the old one? Which peg should the smallest disk visit first?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,pos,held=null,made,dist={},note='',N='ABC',P=D.plot('cv',{x:[0,9],y:[-.9,6],ratio:.72}),C=[D.blue,D.orange,D.green,D.purple,D.gray,'#0b6e75'];
+D.slider('ui',{id:'n',label:'Disks',min:1,max:6,step:1,value:n,on:function(v){n=v;reset();draw()}});
+D.buttons('ui',['A','B','C'],function(k){tap(k);draw()},{label:'Pegs'});
+D.buttons('ui',['Make one best move','Start again'],function(k){k?reset():best();draw()});
+// distances from every position to "all on C", by breadth-first search over the legal moves
+function key(p){return p.join('')}
+function top(p,q){for(var i=0;i<p.length;i++)if(p[i]==q)return i;return -1}
+function moves(p){var r=[],a,b;for(a=0;a<3;a++)for(b=0;b<3;b++){if(a==b)continue;var i=top(p,a),j=top(p,b);if(i>=0&&(j<0||i<j)){var q=p.slice();q[i]=b;r.push(q)}}return r}
+function search(){if(dist[n])return dist[n];var s=[],d={},Q,h=0;for(var i=0;i<n;i++)s.push(2);d[key(s)]=0;Q=[s];while(h<Q.length){var u=Q[h++];moves(u).forEach(function(v){if(d[key(v)]==null){d[key(v)]=d[key(u)]+1;Q.push(v)}})}return dist[n]=d}
+function reset(){pos=[];for(var i=0;i<n;i++)pos.push(0);made=0;held=null;note=''}
+function tap(k){note='';if(held==null){if(top(pos,k)<0){note='Peg '+N[k]+' is empty.';return}held=k;return}
+ if(k==held){held=null;return}var i=top(pos,held),j=top(pos,k);if(j>=0&&j<i)note='Disk '+(i+1)+' may not lie on disk '+(j+1)+', which is smaller.';else{pos[i]=k;made++}held=null}
+function best(){held=null;note='';var d=search(),c=d[key(pos)];if(!c)return;pos=moves(pos).filter(function(q){return d[key(q)]==c-1})[0];made++}
+function draw(){P.begin();var i,k,h=[0,0,0];P.rect(.1,-.18,8.9,0,D.line);for(k=0;k<3;k++){P.line([1.5+3*k,0],[1.5+3*k,4.7],D.line,5);P.text(N[k],1.5+3*k,-.55,D.ink,'center',15,0,0,held==k)}
+ var hi=held==null?-1:top(pos,held);for(i=n-1;i>=0;i--){k=pos[i];var x=1.5+3*k,y=i==hi?4.95:h[k]*.72,w=.42+.95*(i+1)/6;if(i!=hi)h[k]++;P.rect(x-w,y+.05,x+w,y+.67,C[i]);P.text(i+1,x,y+.36,'#fff','center',13,0,0,true)}
+ var d=search()[key(pos)],sh=Math.pow(2,n)-1,ex=made+d-sh;
+ D.say('s','Moves made: '+made+'. Fewest moves still needed from here: '+d+'.');
+ D.say('t',d==0?(ex?'All disks are on C, with '+ex+' more move'+(ex==1?'':'s')+' than the shortest solution.':'All disks are on C, in '+sh+' move'+(sh==1?'':'s')+'. No solution is shorter.'):ex?'Together that is '+ex+' more than the shortest solution from the start, which has '+sh+'.':'No move has been wasted: '+made+' + '+d+' = '+sh+', the length of the shortest solution.');
+ D.say('w',note||(held==null?'':'Disk '+(hi+1)+' is lifted from peg '+N[held]+'. Choose a peg.'))}
+P.drag({points:function(){return[]},press:function(x){tap(Math.max(0,Math.min(2,Math.floor(x/3))));draw()}});
+window.T={state:function(){return{n:n,pos:pos.slice(),made:made,held:held,d:search()[key(pos)],states:Object.keys(search()).length}}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

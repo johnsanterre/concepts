@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Static checking</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Static checking</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Static checking examines the text of a program, without running it, to find errors that could occur in some run.</strong></p><p>A program with ten independent yes-or-no branches in a row has \(2^{10}=1024\) paths through it. Testing each path takes 1024 runs. Reading the text takes one pass over ten branches. <strong>Static checking</strong> means finding errors by examining the text before any run.</p>
+<p><a href="type_system.html">Checking types</a> is the best known case. Others look for a name that was never declared, a function that may end without returning a result, or a variable that may be read before it has a value.</p>
+<p><strong>How one pass can cover all paths.</strong> The checker does not follow the paths one at a time. At each point it keeps a <strong>summary</strong> that is true for every path reaching that point. Take the last check, called <strong>definite assignment</strong>. The summary is the set \(D\) of variables that certainly have a value.</p>
+<ul><li>After an assignment to \(x\), add \(x\) to \(D\).</li><li>After an <code>if</code>, treat both branches starting from \(D\) and keep the <strong>intersection</strong> of the two results.</li><li>After a <code>while</code> loop without early exits, keep the \(D\) from before the loop, since the body may run zero times.</li><li>At each use of a variable, report it if it is not in \(D\).</li></ul>
+<p><strong>Why silence can be trusted.</strong> Claim: at each point, every variable in \(D\) has a value whichever path was taken. At the start, \(D\) holds just the inputs. An assignment keeps the claim true. After an <code>if</code>, the run came through one branch, and a variable in the intersection was assigned in either case. After a loop, everything assigned before is still assigned. This is <a href="structural_induction.html">Structural induction</a> on the program. So if nothing is reported, no run reads a variable without a value, as long as nothing can remove a value.</p>
+<p>The price is that a report means only <strong>possible error</strong>. The summary forgets which conditions go together, so some reports concern paths that no run takes.</p></div><div class="txt"><h4>Example</h4><pre>def f(a, b):
+    if a:
+        x = 1
+    if b:
+        y = 2
+    else:
+        y = 3
+    return x + y
+</pre>
+<p>Start with \(D=\{a,b\}\).</p>
+<ul><li>First <code>if</code>: one branch gives \(\{a,b,x\}\) and the other leaves \(\{a,b\}\). The intersection is \(\{a,b\}\).</li><li>Second <code>if</code>: the branches give \(\{a,b,y\}\) both times, and so does the intersection.</li><li>The last line uses \(x\) and \(y\). The variable \(x\) is not in \(D\), so it is reported. The variable \(y\) is.</li></ul>
+<p>Of the four paths, the two with <code>a</code> false fail. Tests that use only <code>a = True</code> would all pass.</p><h4>Where it goes wrong</h4><p><strong>Reading "no errors found" as "correct".</strong> The guarantee covers only the property checked. Returning <code>x - y</code> where <code>x + y</code> was meant passes every check named here.</p>
+<p><strong>Expecting it to know values.</strong> Whether <code>items[k]</code> is inside the list depends on numbers that are known only in a run. Simple type rules leave this to a check during the run.</p><h4>Try it</h4><p>Apply the definite assignment rules, starting with \(D=\{n\}\). Which uses are reported? Is each report a real danger?</p>
+<pre>def g(n):
+    i = 0
+    while i &lt; n:
+        last = i
+        i = i + 1
+    if n &gt; 0:
+        r = last
+    else:
+        r = -1
+    return r
+</pre><details><summary>Show the solution</summary><p>After <code>i = 0</code>, \(D=\{n,i\}\). The body uses <code>i</code>, which is fine. After the loop, \(D\) is again \(\{n,i\}\), so <code>last</code> is not in it.</p>
+<p>In the first branch, <code>last</code> is used and <strong>reported</strong>. Both branches assign <code>r</code>, so the final use of <code>r</code> is fine.</p>
+<p>The report is not a real danger. The branch runs only when \(n&gt;0\), and then the loop ran at least once and set <code>last</code>. The summary does not connect the two conditions. Writing <code>last = -1</code> before the loop satisfies the checker.</p></details><h4>Check</h4><div class="q"><p>Why does the rule for <code>if</code> take the intersection of the two results?</p><button type="button">Because both branches run</button><p class="why" role="status" hidden>Not this one. Only one of them runs each time.</p><button type="button" data-ok=1>Because the check does not know which branch was taken, and only what both guarantee is certain</button><p class="why" role="status" hidden>Right. A variable set in one branch might have no value.</p><button type="button">Because the union would take longer to compute</button><p class="why" role="status" hidden>Not this one. The union would accept programs that fail.</p><button type="button">Because variables set in a branch vanish after it</button><p class="why" role="status" hidden>Not this one. In Python they remain when that branch ran.</p></div><h4>How it connects</h4><ul><li><a href="dataflow_analysis.html">Dataflow analysis</a>: Definite assignment is one dataflow analysis, and the general method also handles jumps and repeats until loop summaries settle.</li><li><a href="abstract_interpretation.html">Abstract interpretation</a>: It generalizes the summary, by running the program on descriptions that stand for every possible state.</li><li><a href="testing.html">Testing</a>: A test is exact about one run, while a sound static check says something weaker about all runs.</li><li><a href="conservative_rejection.html">Conservative rejection</a>: The false report in the exercise is an instance, and for rich languages some such reports cannot be avoided.</li><li><a href="rice_theorem.html">Rice's theorem</a>: No procedure decides a nontrivial property of what programs compute, so static checks settle for approximations of such properties.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import ast
+def check(src):
+    fn = ast.parse(src).body[0]; rep = []
+    def use(e, D):
+        rep.extend(n.id for n in ast.walk(e) if isinstance(n, ast.Name) and n.id not in D)
+    def block(b, D):
+        for s in b:
+            if isinstance(s, ast.Assign): use(s.value, D); D = D | {s.targets[0].id}
+            elif isinstance(s, ast.If): use(s.test, D); D = block(s.body, D) &amp; block(s.orelse, D)
+            elif isinstance(s, ast.While): use(s.test, D); block(s.body, D)
+            elif isinstance(s, ast.Return): use(s.value, D)
+        return D
+    block(fn.body, {a.arg for a in fn.args.args}); return rep
+f = &quot;&quot;&quot;def f(a, b):
+    if a:
+        x = 1
+    if b:
+        y = 2
+    else:
+        y = 3
+    return x + y
+&quot;&quot;&quot;
+g = &quot;&quot;&quot;def g(n):
+    i = 0
+    while i &lt; n:
+        last = i
+        i = i + 1
+    if n &gt; 0:
+        r = last
+    else:
+        r = -1
+    return r
+&quot;&quot;&quot;
+gs = g
+assert check(f) == [&quot;x&quot;] and check(g) == [&quot;last&quot;] and 2**10 == 1024
+exec(f); exec(g)
+F = globals()[&quot;f&quot;]
+def bad(a, b):
+    try: F(a, b); return False
+    except UnboundLocalError: return True
+assert [bad(a, b) for a in (True, False) for b in (True, False)] == [False, False, True, True]
+assert [globals()[&quot;g&quot;](n) for n in range(-2, 4)] == [-1, -1, -1, 0, 1, 2]
+g2 = gs.replace(&quot;    i = 0\n&quot;, &quot;    last = -1\n    i = 0\n&quot;, 1); assert check(g2) == []
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="control_flow.html">Control flow</a></p><p><b>Inside.</b> <a href="type_system.html">Type system</a></p><p><b>Also connected.</b> <a href="abstract_interpretation.html">Abstract interpretation</a>, <a href="conservative_rejection.html">Conservative rejection</a>, <a href="dataflow_analysis.html">Dataflow analysis</a>, <a href="rice_theorem.html">Rice's theorem</a>, <a href="structural_induction.html">Structural induction</a>, <a href="testing.html">Testing</a>, <a href="type_system.html">Type system</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

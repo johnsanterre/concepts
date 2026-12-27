@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fewer rounds or fewer bytes</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.2em 1fr 4.4em}th{font-weight:600}</style></head><body><main>
+<h1>Fewer rounds or fewer bytes</h1>
+<p>Every machine must end with the sum of all the lists. Recursive doubling sends the whole list in a few rounds. The ring sends small pieces in many rounds. The curves show the time each one takes. Drag the triangle to change the size of the list.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Time of recursive doubling and of the ring against list size, both on scales where each grid step multiplies, with a movable list size"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col" style="color:#2a78d6">Doubling<br>(solid, circle)</th><th scope="col" style="color:#c2571a">Ring<br>(dashed, square)</th></tr><tr><th scope="row">Rounds</th><td id="r1"></td><td id="r2"></td></tr><tr><th scope="row">Lists sent per machine</th><td id="l1"></td><td id="l2"></td></tr><tr><th scope="row">Delays, ms</th><td id="d1"></td><td id="d2"></td></tr><tr><th scope="row">Bytes, ms</th><td id="b1"></td><td id="b2"></td></tr><tr><th scope="row">Total, ms</th><td id="t1"></td><td id="t2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set four machines and find the size where the two methods tie. Then make the delay ten times longer. Where does the tie go? What is different about two machines?</p>
+<p>The network is simplified: a message of s bytes takes the delay plus s divided by 10 GB per second, any pairs can talk at once, and adding is free. The number of machines is a power of 2.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var B=1e7,AL=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1],e=3,a=3,g=4,out,L=function(v){return Math.log(v)/Math.LN10};
+function size(b){var u=b>=1e9?[1e9,' GB']:b>=1e6?[1e6,' MB']:[1e3,' KB'],v=b/u[0];return D.fmt(v,v<9.95?1:0)+u[1]}
+function ms(v){return v>=100?D.fmt(v,0):v>=10?D.fmt(v,1):v>=1?D.fmt(v,2):v===0?'0':String(+v.toPrecision(3))}
+var P=D.plot('cv',{x:[3,10],y:[-3,5],ratio:.92,pad:[62,24,28,40]});
+D.slider('ui',{id:'n',label:'Machines',min:1,max:10,step:1,value:e,show:function(v){return D.fmt(Math.pow(2,v),0)},on:function(v){e=v;draw()}});
+var S=D.slider('ui',{id:'g',label:'List size',min:3,max:10,step:.05,value:g,show:function(v){return size(Math.pow(10,v))},on:function(v){g=v;draw()}});
+D.slider('ui',{id:'a',label:'Message delay',min:0,max:9,step:1,value:a,show:function(v){return AL[v]+' ms'},on:function(v){a=v;draw()}});
+function put(x){g=Math.round(Math.max(3,Math.min(10,x))*20)/20;S.set(g);draw()}
+function draw(){var N=Math.pow(2,e),al=AL[a],G=Math.pow(10,g),rd=e,rr=2*(N-1),lr=2*(N-1)/N;
+ function dbl(G){return rd*al+rd*G/B}function ring(G){return rr*al+lr*G/B}
+ var tie=N>2?B*al*(rr-rd)/(rd-lr):null,x=dbl(G),y=ring(G);
+ P.begin().axes([3,4,5,6,7,8,9,10],[-3,-2,-1,0,1,2,3,4],null,null,function(v){return P.W<400&&v%2==1?'':size(Math.pow(10,v))},function(v){return v<0?String(+Math.pow(10,v).toFixed(3)):D.fmt(Math.pow(10,v),0)});
+ P.text('time in ms',3,5,D.ink2,'left',12,-50,-14);P.text('size of one list',10,-3,D.ink2,'right',12,0,28);
+ if(tie){P.line([L(tie),-3],[L(tie),4.35],D.gray,1.5,[2,4]);P.text('tie at '+size(tie),L(tie),4.35,D.ink,L(tie)>8?'right':'center',13,0,-10,true)}
+ P.line([g,-3],[g,Math.max(L(x),L(y))],D.line,1.5);
+ P.fn(function(v){return L(ring(Math.pow(10,v)))},D.orange,3,[8,5]);P.fn(function(v){return L(dbl(Math.pow(10,v)))},D.blue,3);
+ P.dot(g,L(y),D.orange,7,'s','#fff');P.dot(g,L(x),D.blue,6.5,'o','#fff');P.dot(g,-2.8,D.ink,9,'t');
+ out={N:N,al:al,G:G,dbl:x,ring:y,tie:tie};
+ function t(i,v){D.$(i).textContent=v}t('r1',rd);t('r2',D.fmt(rr,0));t('l1',D.fmt(rd,0));t('l2',D.fmt(lr,3));t('d1',ms(rd*al));t('d2',ms(rr*al));t('b1',ms(rd*G/B));t('b2',ms(lr*G/B));t('t1',ms(x));t('t2',ms(y));
+ var f=Math.max(x,y)/Math.min(x,y),near=f<1.02,win=x<y?'Recursive doubling':'The ring';
+ D.say('s',near?'For '+size(G)+' the two methods take nearly the same time, within 2%.':win+' is faster for '+size(G)+'. The other method takes '+D.fmt(f,f<10?2:0)+' times as long.');
+ D.say('w',N==2?'With two machines both methods send the same bytes, and doubling needs one round fewer. The ring never wins.':near?'The rounds that doubling saves are worth about as much as the bytes that the ring saves.':x<y?'The rounds that doubling saves are worth more than the extra bytes it sends.':'The bytes that the ring saves are worth more than its extra rounds.')}
+P.drag({points:function(){return[[g,-2.8]]},move:function(i,x){put(x)},press:function(x){put(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Each layer hands a gradient back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Each layer hands a gradient back</h1>
+<p>Layer 1 multiplies its input by a. Layer 2 adds b. The target output is 5. Values travel right along the top, and gradients of the loss travel left along the bottom. Each layer sees only what its neighbors hand to it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two boxes in a row for the layers, with forward values on arrows above and gradients on arrows below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press the update button several times and watch the gradients. Then set x to 0. Which weight stops learning, and which number in the picture explains it? Does joining the layers into one block change any gradient?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,x0,y0,x1,y1,col,w,dash){P.line([x0,y0],[x1,y1],col,w,dash);var a=Math.atan2(P.Y(y1)-P.Y(y0),P.X(x1)-P.X(x0)),X=P.X(x1),Y=P.Y(y1),g=P.g,r=5+1.5*w;g.fillStyle=col;g.beginPath();g.moveTo(X,Y);g.lineTo(X-r*Math.cos(a-.45),Y-r*Math.sin(a-.45));g.lineTo(X-r*Math.cos(a+.45),Y-r*Math.sin(a+.45));g.fill()}
+var a=2,b=1,x=3,e=.05,one=false,out;
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.8,pad:[2,2,2,2]});
+function S(id,l,lo,hi,st,v,on){return D.slider('ui',{id:id,label:l,min:lo,max:hi,step:st,value:v,on:function(q){on(q);draw()}})}
+var A=S('a','Weight a',-4,4,.01,2,function(v){a=v}),B=S('b','Weight b',-4,4,.01,1,function(v){b=v});S('x','Input x',0,3,.1,3,function(v){x=v});S('e','Rate',0,.1,.01,.05,function(v){e=v});
+function fit(s,v){if(v>+s.el.max)s.el.max=Math.ceil(v);if(v<+s.el.min)s.el.min=Math.floor(v);s.set(v)}
+D.buttons('ui',['Update both weights','Start again'],function(k){if(k){a=2;b=1}else{var q=pass(a,b);a-=e*q.da;b-=e*q.db}fit(A,a);fit(B,b);draw()});
+D.buttons('ui',['Two layers','One block'],function(k){one=!!k;draw()},{pick:0,label:'Grouping'});
+function pass(a,b){
+ if(one){var z=a*x+b,dz=z-5;return{z:z,dz:dz,da:dz*x,db:dz,dx:dz*a,loss:dz*dz/2}}
+ var y=a*x,z2=y+b,d=z2-5,db=d,dy=d,da=x*dy,dx=a*dy;return{y:y,z:z2,dz:d,db:db,dy:dy,da:da,dx:dx,loss:d*d/2}}
+function F(v){return D.fmt(v,2)}
+function draw(){P.begin();var q=pass(a,b),n=pass(a-e*q.da,b-e*q.db),sm=P.W<420?12:14;
+ P.text('forward: values',.2,9.4,D.blue,'left',sm,0,0,1);P.text('backward: gradients',.2,.6,D.orange,'left',sm,0,0,1);
+ var fw=one?[[0.2,3,'x = '+F(x)],[7,9.8,'z = '+F(q.z)]]:[[.2,2,'x = '+F(x)],[4,6,'y = '+F(q.y)],[8,9.8,'z = '+F(q.z)]],bk=one?[[3,.2,F(q.dx)],[9.8,7,F(q.dz)]]:[[2,.2,F(q.dx)],[6,4,F(q.dy)],[9.8,8,F(q.dz)]];
+ fw.forEach(function(t){arrow(P,t[0],5.9,t[1],5.9,D.blue,2.5);P.text(t[2],(t[0]+t[1])/2,5.9,D.blue,'center',sm,0,-14)});
+ bk.forEach(function(t){arrow(P,t[0],4.1,t[1],4.1,D.orange,2.5,[6,4]);P.text(t[2],(t[0]+t[1])/2,4.1,D.orange,'center',sm,0,15)});
+ function box(l,r,s1,s2){P.rect(l,3.2,r,6.8,'#f6f5f0',D.ink,1.5);P.text(s1,(l+r)/2,5,D.ink,'center',sm,0,-10,1);P.text(s2,(l+r)/2,5,D.ink,'center',sm,0,10)}
+ function wt(c,nm,v,g){P.text(nm+' = '+F(v),c,8.3,D.blue,'center',sm);arrow(P,c,7.9,c,6.9,D.blue,2);arrow(P,c,3.1,c,2.1,D.orange,2,[5,3]);P.text(nm+': '+F(g),c,1.7,D.orange,'center',sm)}
+ if(one){box(3,7,'one block','times a, plus b');wt(4,'a',a,q.da);wt(6,'b',b,q.db)}else{box(2,4,'layer 1','times a');box(6,8,'layer 2','plus b');wt(3,'a',a,q.da);wt(7,'b',b,q.db)}
+ out={q:q,next:n.loss};
+ D.say('s',(one?'The block receives '+F(q.dz)+' and returns '+F(q.da)+' for a, '+F(q.db)+' for b and '+F(q.dx)+' for its input.':'Layer 2 receives '+F(q.dz)+' and passes '+F(q.dy)+' on. Layer 1 multiplies that by its stored input '+F(x)+' to get '+F(q.da)+' for a.'));
+ D.say('w','The loss is half the squared miss, '+D.fmt(q.loss,3)+'. '+(q.loss<5e-7?'The output has reached the target, so the gradients are 0 to the digits shown.':e<1e-9?'With rate 0 an update changes nothing.':'After one update it will be '+D.fmt(n.loss,3)+'.'))}
+window.T={state:function(){return{a:a,b:b,x:x,e:e,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A solver that chooses its own steps</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A solver that chooses its own steps</h1>
+<p>The equation is y' = -3y plus a short push around t = 2. In each step the solver compares Euler's and Heun's answers. If they differ by more than the tolerance, it tries again with a shorter step. The upper picture shows the exact solution in gray and the accepted points. The lower picture shows the length of each accepted step (circles) and each rejected one (crosses).</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Exact solution and accepted points"></canvas><canvas id="hs" aria-label="Length of each step against time, on a scale where each line is ten times the one below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Steps accepted</th><td id="a"></td></tr><tr><th scope="row">Steps rejected</th><td id="j"></td></tr><tr><th scope="row">Largest error</th><td id="e"></td></tr><tr><th scope="row">Largest error, equal steps</th><td id="f"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Where are the steps shortest, and where are they rejected? Divide the tolerance by 100 and compare the number of steps. Then allow a longest step of 1 with a narrow push. Does the solver always notice the push?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=-2,w=.2,H=.3,T=4,out;
+var P=D.plot('cv',{x:[0,4],y:[0,4],ratio:.5,pad:[44,12,10,38]}),Q=D.plot('hs',{x:[0,4],y:[-4,0.3],ratio:.42,pad:[44,12,10,38]});
+D.slider('ui',{id:'tol',label:'Tolerance',min:-4,max:-1,step:.25,value:L,show:function(v){return D.fmt(Math.pow(10,v),v<-3?5:4)},on:function(v){L=v;draw()}});
+D.slider('ui',{id:'pw',label:'Push width',min:.05,max:.6,step:.05,value:w,on:function(v){w=v;draw()}});
+D.slider('ui',{id:'h',label:'Longest step',min:.1,max:1,step:.1,value:H,on:function(v){H=v;draw()}});
+function f(t,y){return -3*y+20*Math.exp(-Math.pow((t-2)/w,2))}
+// the exact solution, by the classical fourth-order method with very short steps
+function go(t,y,u){var n=Math.max(1,Math.ceil((u-t)/.002)),h=(u-t)/n,i,a,b,c,d;for(i=0;i<n;i++){a=f(t,y);b=f(t+h/2,y+h/2*a);c=f(t+h/2,y+h/2*b);d=f(t+h,y+h*c);y+=h/6*(a+2*b+2*c+d);t+=h}return y}
+function num(v){return v===0?'0':v<.001?v.toExponential(1):D.fmt(v,4)}
+function draw(){var tol=Math.pow(10,L),t=0,y=1,x=1,h=Math.min(.1,H),A=[[0,1]],S=[],J=[],m=0,i,k1,k2,E,g=0,C=[[0,1]];
+ while(t<T-1e-10&&S.length+J.length<20000){h=Math.min(h,T-t,H);k1=f(t,y);k2=f(t+h,y+h*k1);E=Math.abs(h/2*(k2-k1));if(E<=tol){x=go(t,x,t+h);t+=h;y+=h/2*(k1+k2);A.push([t,y]);S.push([t-h/2,h]);m=Math.max(m,Math.abs(y-x))}else J.push([t+h/2,h]);h*=Math.min(5,Math.max(.2,E>0?.9*Math.sqrt(tol/E):5))}
+ var n=S.length+J.length,q=T/n;y=1;x=1;for(i=0;i<n;i++){k1=f(i*q,y);k2=f(i*q+q,y+q*k1);y+=q/2*(k1+k2);x=go(i*q,x,i*q+q);g=Math.max(g,Math.abs(y-x))}
+ x=1;var top=1;for(i=1;i<=200;i++){x=go((i-1)/50,x,i/50);C.push([i/50,x]);top=Math.max(top,x)}A.forEach(function(p){top=Math.max(top,p[1])});top=Math.ceil(top*1.05);
+ P.o.y=[0,top];P.begin().axes([0,1,2,3,4],[0,top/2,top],'t','y');P.clip();P.path(C,D.gray,5);A.forEach(function(p){P.dot(p[0],p[1],D.blue,A.length>150?2:3.5)});P.g.restore();
+ Q.begin().axes([0,1,2,3,4],[-4,-3,-2,-1,0],'t','step length',null,function(v){return D.fmt(Math.pow(10,v),4)});Q.clip();S.forEach(function(p){Q.dot(p[0],Math.log10(p[1]),D.blue,S.length>150?2:3.5)});J.forEach(function(p){Q.dot(p[0],Math.log10(p[1]),D.orange,4,'x')});Q.g.restore();
+ var hs=S.map(function(p){return p[1]}),a=Math.min.apply(null,hs.slice(0,-1)),b=Math.max.apply(null,hs.slice(0,-1));out={tol:tol,acc:S.length,rej:J.length,m:m,g:g,min:a,max:b,end:A[A.length-1]};
+ D.$('a').textContent=S.length;D.$('j').textContent=J.length;D.$('e').textContent=num(m);D.$('f').textContent=num(g);
+ D.say('s','Leaving out the last step, which is cut to end at 4, the longest step is '+D.fmt(b/a,1)+' times the shortest. The largest error is '+(m/tol>=1?D.fmt(m/tol,1)+' times the tolerance.':'below the tolerance.'));
+ D.say('w',m<g/1.1?'With as many equal steps as were tried here, the largest error would be larger.':m>g*1.1?'With as many equal steps as were tried here, the largest error would be smaller.':'As many equal steps as were tried here would do about as well.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

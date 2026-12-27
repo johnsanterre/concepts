@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The calls behind one answer</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The calls behind one answer</h1>
+<p>The function F(n) asks for F(n - 1) and F(n - 2), adds them, and answers at once for 0 and 1. Move the second slider to make the calls one at a time. Orange calls are waiting for an answer, and green calls have finished.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The tree of calls made by the function"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Without stored answers, raise n by one and compare the number of calls. Then store the answers and do it again. What is the largest number of calls that ever wait at the same time?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var out,mem=0,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.85,pad:[17,17,18,18]});
+var S=D.slider('ui',{id:'n',label:'n',min:1,max:6,step:1,value:5,on:function(){K.el.max=build().ev.length-1;K.set(K.el.max);draw()}}),K=D.slider('ui',{id:'k',label:'Moment',min:0,max:28,step:1,value:9,on:draw});
+D.buttons('ui',['No stored answers','Stored answers'],function(k){mem=k;K.el.max=build().ev.length-1;K.set(K.el.max);draw()},{pick:0,label:'Memory'});
+// ev lists the moments: a call starts, or a call that waited returns
+function build(){var N=[],ev=[],store={},leaf=0;function call(n,d,p){var v={n:n,d:d,p:p,i:N.length,kids:[]};N.push(v);ev.push(['in',v.i]);if(n<2){v.val=n;v.kind='base'}else if(mem&&store[n]!=null){v.val=store[n];v.kind='known'}else{v.kind='step';v.kids.push(call(n-1,d+1,v.i));v.kids.push(call(n-2,d+1,v.i));v.val=v.kids[0].val+v.kids[1].val;store[n]=v.val;ev.push(['out',v.i])}
+v.x=v.kids.length?(v.kids[0].x+v.kids[1].x)/2:leaf++;return v}var r=call(S.get(),0,null);return{N:N,ev:ev,val:r.val,leaves:leaf,depth:Math.max.apply(null,N.map(function(v){return v.d}))}}
+function draw(){var t=build(),k=Math.min(K.get(),t.ev.length-1),st={},i,made=0,g=P.begin(),L=Math.max(1,t.leaves-1),H=Math.max(1,t.depth),r=P.W<420?11:15;
+for(i=0;i<=k;i++){var e=t.ev[i],v=t.N[e[1]];if(e[0]==='in'){made++;st[v.i]=v.kind==='step'?'wait':'done'}else st[v.i]='done'}
+function xy(v){return[v.x/L,1-v.d/H]}var wait=t.N.filter(function(v){return st[v.i]==='wait'}).length;
+t.N.forEach(function(v){if(v.p!=null&&st[v.i])g.line(xy(t.N[v.p]),xy(v),D.line,2)});
+t.N.forEach(function(v){if(!st[v.i])return;var q=xy(v),c=st[v.i]==='wait'?D.orange:v.kind==='known'?D.purple:D.green;g.dot(q[0],q[1],c,r,v.kind==='known'?'s':'o');g.text(String(v.n),q[0],q[1],'#fff','center',P.W<420?12:14,0,1,1)});
+var end=k===t.ev.length-1,e=t.ev[k],v=t.N[e[1]],peak=0,cur=0;t.ev.forEach(function(e){if(t.N[e[1]].kind==='step'){cur+=e[0]==='in'?1:-1;peak=Math.max(peak,cur)}});
+D.say('s',end?'F('+S.get()+') = '+t.val+'. It took '+t.N.length+(t.N.length===1?' call':' calls')+(mem?' with stored answers.':' without stored answers.'):e[0]==='out'?'F('+v.n+') has both answers and returns '+v.val+'.':v.kind==='base'?'F('+v.n+') is a base case and answers '+v.val+' at once.':v.kind==='known'?'F('+v.n+') was solved before, so the stored answer '+v.val+' is used.':'F('+v.n+') must first ask for F('+(v.n-1)+'), so it waits.');
+D.say('w',(end?'At most '+peak+(peak===1?' call':' calls')+' waited at the same time.':made+(made===1?' call has':' calls have')+' been made, and '+wait+(wait===1?' is':' are')+' waiting.')+(mem&&t.N.some(function(v){return v.kind==='known'})?' A purple square is a call answered from memory.':''));
+out={n:S.get(),mem:mem,calls:t.N.length,val:t.val,made:made,wait:wait,peak:peak,max:t.ev.length-1,k:k}}
+window.T={state:function(){return out}};D.ready(function(){K.el.max=build().ev.length-1;draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

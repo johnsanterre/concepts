@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far a shape reaches</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far a shape reaches</h1>
+<p>The arrow from the origin gives a direction. The orange line stands at a right angle to it and is pushed as far as it can go while still touching the shape. The support function is the distance from the origin to that line, counted as negative when the line lies behind the origin. The lower curve records it for every direction. Drag the end of the arrow, or drag the corners.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A polygon with a direction arrow and the touching line at a right angle to it"></canvas><canvas id="cw" aria-label="The support function as a curve over all directions from 0 to 360 degrees"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag a corner into the inside of the shape. What happens to the lower curve? Then find a direction in which two corners touch the line at once, and look at the curve there.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[[4,-1],[1,3],[-2,2],[-3,-2]],p=S0.map(function(a){return a.slice()}),th=35,out,nm='ABCD',H,R=5.2,P=D.plot('cv',{x:[-7,7],y:[-6,6],ratio:.84,equal:true,pad:[4,4,4,4]}),Q=D.plot('cw',{x:[0,360],y:[-6,8],ratio:.42,pad:[34,12,10,38]});
+var A=D.slider('ui',{id:'th',label:'Direction',min:0,max:360,step:1,value:th,show:function(v){return v+'\u00b0'},on:function(v){th=v;draw()}});
+var C=D.slider('ui',{id:'cx',label:'Corner A, left or right',min:-5,max:5,step:.1,value:4,on:function(v){p[0][0]=v;draw()}}),E=D.slider('ui',{id:'cy',label:'Corner A, down or up',min:-5,max:5,step:.1,value:-1,on:function(v){p[0][1]=v;draw()}});
+D.buttons('ui',['Move the shape right by 1','Start again'],function(i){if(i){p=S0.map(function(a){return a.slice()});th=35;A.set(th)}else if(Math.max.apply(0,p.map(function(a){return a[0]}))<=4)p.forEach(function(a){a[0]=Math.round(10*(a[0]+1))/10});C.set(p[0][0]);E.set(p[0][1]);draw()});
+function hull(q){q=q.slice().sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});function half(q){var h=[];q.forEach(function(c){while(h.length>1&&(h[h.length-1][0]-h[h.length-2][0])*(c[1]-h[h.length-2][1])-(h[h.length-1][1]-h[h.length-2][1])*(c[0]-h[h.length-2][0])<=1e-12)h.pop();h.push(c)});h.pop();return h}return half(q).concat(half(q.slice().reverse()))}
+function h(t){var c=Math.cos(t*Math.PI/180),s=Math.sin(t*Math.PI/180);return Math.max.apply(0,p.map(function(a){return a[0]*c+a[1]*s}))}
+function draw(){H=hull(p);var c=Math.cos(th*Math.PI/180),s=Math.sin(th*Math.PI/180),v=h(th),b=h(th+180),i,pts=[],per=0,x;
+ P.begin();P.line([-7,0],[7,0],D.grid,1).line([0,-6],[0,6],D.grid,1);P.path(H.concat([H[0]]),D.blue,2.5,'rgba(42,120,214,.13)');P.clip();P.line([v*c-20*s,v*s+20*c],[v*c+20*s,v*s-20*c],D.orange,3);P.line([-b*c-20*s,-b*s+20*c],[-b*c+20*s,-b*s-20*c],D.gray,1.5,[5,5]);P.line([0,0],[v*c,v*s],D.orange,2,[3,4]);P.line([0,0],[R*c,R*s],D.ink,1.8);P.g.restore();
+ P.dot(0,0,D.ink,3.5);P.dot(R*c,R*s,D.ink,8,'t');var on=[];p.forEach(function(a,i){var z=Math.abs(a[0]*c+a[1]*s-v)<1e-9;if(z)on.push(nm[i]);P.dot(a[0],a[1],D.blue,7,'s',z?D.orange:0);var n=Math.hypot(a[0],a[1])||1;P.text(nm[i],a[0],a[1],D.ink,'center',14,16*a[0]/n,-16*a[1]/n,1)});
+ Q.begin().axes([0,90,180,270,360],[-5,0,5],'direction in degrees');for(i=0;i<=360;i++)pts.push([i,h(i)]);Q.clip();Q.line([0,0],[360,0],D.line,1.5);Q.line([th,-6],[th,8],D.line,1.5);Q.path(pts,D.blue,3);Q.g.restore();Q.dot(th,v,D.orange,7);
+ for(i=0;i<H.length;i++){x=H[(i+1)%H.length];per+=Math.hypot(H[i][0]-x[0],H[i][1]-x[1])}
+ var inn=p.map(function(a,i){return i}).filter(function(i){return H.indexOf(p[i])<0}),N=3600,I=0;for(i=0;i<N;i++)I+=h(i/10)*2*Math.PI/N;
+ out={th:th,h:v,b:b,p:p,per:per,I:I,inn:inn,on:on,n:H.length};
+ D.say('s','In this direction the support function is '+D.fmt(v,2)+'. The line touches '+(on.length>1?'the points ':'corner ')+on.join(' and ')+'.');
+ D.say('w','The parallel line on the other side is dashed. The gap between the two lines, the width, is '+D.fmt(v+b,2)+'.');
+ D.say('v',inn.length?'The outline is the convex hull. Marked points that are not corners of it: '+inn.map(function(i){return nm[i]}).join(' and ')+'. They have no effect on the curve.':'All four points are corners of the outline, so each of them is touched in some directions.')}
+P.drag({points:function(){return p.concat([[R*Math.cos(th*Math.PI/180),R*Math.sin(th*Math.PI/180)]])},move:function(i,x,y){if(i==4){th=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360);A.set(th)}else{p[i]=[Math.round(10*Math.max(-5,Math.min(5,x)))/10,Math.round(10*Math.max(-5,Math.min(5,y)))/10];if(!i){C.set(p[0][0]);E.set(p[0][1])}}draw()}});
+Q.drag({press:function(x){th=Math.round(Math.max(0,Math.min(360,x)));A.set(th);draw()}});
+window.T={state:function(){return JSON.parse(JSON.stringify(out))}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

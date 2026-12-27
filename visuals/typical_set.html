@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where the probability is and where the sequences are</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where the probability is and where the sequences are</h1>
+<p>A coin is tossed n times. The bars show the chance of each share of heads. The dashed curve counts how many of all the sequences have that share. Each is scaled to its own highest point. The dark bars are the typical sequences. Drag the round handle to widen the set.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the chance of each share of heads, with typical ones dark, and a dashed curve for the count of sequences"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Entropy per toss</th><td id="h"></td></tr><tr><th scope="row">Chance of the typical set</th><td id="p1"></td></tr><tr><th scope="row">Typical sequences</th><td id="c1"></td></tr><tr><th scope="row">All sequences</th><td id="c2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep epsilon at 0.1 and let n grow. What happens to the chance of the typical set, and what happens to its share of all sequences? Then set the chance of heads to 0.5 and explain what you see.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=100,p=.2,e=.1,out,L=Math.log2,F=[0],i;for(i=1;i<=1000;i++)F.push(F[i-1]+L(i));
+function lc(k){return F[n]-F[k]-F[n-k]}function lp(k){return k*L(p)+(n-k)*L(1-p)}
+var P=D.plot('cv',{x:[0,1],y:[0,1.16],ratio:.72,pad:[14,14,10,38]});
+D.slider('ui',{id:'n',label:'Tosses n',min:10,max:1000,step:10,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'p',label:'Heads',min:.05,max:.95,step:.05,value:p,on:function(v){p=Math.round(v*20)/20;draw()}});
+var E=D.slider('ui',{id:'e',label:'Epsilon',min:.01,max:1,step:.01,value:e,on:function(v){e=v;draw()}});
+function slope(){return p===.5?0:Math.abs(L((1-p)/p))}
+function edge(){var s=slope();return s?Math.min(1,p+e/s):null}
+function two(x){return x<13.2?D.fmt(Math.pow(2,x)):'about 2^'+D.fmt(x,x<100?1:0)}
+function draw(){var H=-p*L(p)-(1-p)*L(1-p),k,pr=0,N=0,T=[],mx=-1/0,mc=lc(Math.round(n/2)),a=[],w=.42/n,best=p<.5?0:n;
+ for(k=0;k<=n;k++)mx=Math.max(mx,lc(k)+lp(k));
+ for(k=0;k<=n;k++)if(Math.abs(-lp(k)/n-H)<=e+1e-9){T.push(k);pr+=Math.pow(2,lc(k)+lp(k));N+=Math.pow(2,lc(k)-n)}
+ pr=Math.min(1,pr);P.begin().axes([0,.25,.5,.75,1],[],'share of heads');
+ for(k=0;k<=n;k++){var h=Math.pow(2,lc(k)+lp(k)-mx),t=T.indexOf(k)>=0;if(h>1e-3)P.rect(Math.max(0,k/n-w),0,Math.min(1,k/n+w),h,t?D.blue:'#c9c7bf');a.push([k/n,Math.pow(2,lc(k)-mc)])}
+ P.path(a,D.orange,2.5,null,[7,5]);var g=edge();if(g!=null){var lo=Math.max(0,2*p-(p+e/slope()));P.line([lo,1.08],[g,1.08],D.blue,2);P.dot(g,1.08,D.blue,9)}
+ var all=T.length===n+1,ls=T.length?L(N)+n:null,top=T.indexOf(best)>=0;out={n:n,p:p,e:e,H:H,T:[T[0],T[T.length-1],T.length],pr:pr,ls:ls,top:top};
+ D.$('h').textContent=D.fmt(H,3)+' bits';D.$('p1').textContent=!T.length?'0%':all?'100%':pr>.9995?'above 99.9%':D.pct(pr,1);D.$('c1').textContent=!T.length?'none':two(ls);D.$('c2').textContent=n<14?D.fmt(Math.pow(2,n)):'2^'+n;
+ D.say('s',all?'Every sequence is typical here.':!T.length?'No number of heads fits this narrow set. Take a larger n or epsilon.':'The typical sequences have '+(T[0]===T[T.length-1]?'exactly '+T[0]:T[0]+' to '+T[T.length-1])+' heads. They are '+(N>.9995?'more than 99.9%':N>=.001?D.pct(N,1):'about 1 in 2^'+D.fmt(n-ls,n-ls<100?1:0))+' of all sequences.');
+ D.say('w',p===.5?'All sequences of a fair coin are equally probable.':'The single most probable sequence is all '+(p<.5?'tails':'heads')+'. It is '+(top?'inside':'outside')+' the typical set.')}
+P.drag({points:function(){var g=edge();return g==null?[]:[[g,1.08]]},move:function(i,x){var s=slope();e=Math.max(.01,Math.min(1,Math.round((x-p)*s*100)/100));E.set(e);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

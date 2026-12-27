@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where two poles meet and turn</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where two poles meet and turn</h1>
+<p>The loop has G(s) = (s + a) / (s(s + 2)) and gain K. The orange squares are its two closed-loop poles in the plane of s, and the blue lines are all their places as K changes. The lower curve shows which gain puts a pole at each real s, on a scale of powers of ten. Drag the round handle at the right up or down to change K.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The complex plane with the root locus, two poles at zero gain, one zero and the two closed-loop poles at the present gain"></canvas><canvas id="kv" aria-label="The gain K as a function of real s on a scale of powers of ten, with a peak at the breakaway point and a valley at the break-in point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">s</th><th scope="col">Gain K</th></tr><tr><th scope="row">Breakaway (peak)</th><td id="s1"></td><td id="k1"></td></tr><tr><th scope="row">Break-in (valley)</th><td id="s2"></td><td id="k2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise K slowly and watch where the level line meets the curve below. What happens above when it no longer meets the curve? Then move the zero far to the left. Toward which place does the breakaway point go, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// closed loop: s^2 + (2+K)s + aK = 0. The gain slider works on the exponent of 10.
+var a=3,K=.3,out,LO=-1.3,HI=1.3;
+var P=D.plot('cv',{x:[-10,2],y:[-4.3,5.4],ratio:.86,equal:true,pad:[34,16,10,36]}),Q=D.plot('kv',{x:[-10,2],y:[LO,HI],ratio:.5,pad:[34,16,12,36]});
+var SK=D.slider('ui',{id:'k',label:'Gain K',min:LO,max:HI,step:.01,value:Math.log(.3)/Math.LN10,show:function(){return fm(K)},on:function(v){K=Math.pow(10,v);draw()}});
+D.slider('ui',{id:'a',label:'a in s + a',min:2.5,max:5,step:.5,value:a,on:function(v){a=v;draw()}});
+D.buttons('ui',['To breakaway','To break-in','Reset'],function(i){K=i===0?spots().K1:i===1?spots().K2:.3;draw()});
+function fm(v){return D.fmt(v,v<1?3:v<10?2:1)}
+function sg(v,d){return D.fmt(v,d==null?3:d).replace('-','\u2212')}
+function spots(){var q=Math.sqrt(a*a-2*a);return{q:q,s1:-a+q,s2:-a-q,K1:2*a-2-2*q,K2:2*a-2+2*q}}
+function gain(s){return -(s*s+2*s)/(s+a)}
+function curve(x0,x1){var p=[],i,x,g;for(i=1;i<300;i++){x=x0+(x1-x0)*i/300;g=gain(x);if(g>0&&isFinite(g))p.push([x,Math.max(LO-2,Math.min(HI+2,Math.log(g)/Math.LN10))])}Q.path(p,D.blue,3)}
+function draw(){var S=spots(),b=2+K,d=b*b-4*a*K,meet=Math.abs(K-S.K1)<1e-9?1:Math.abs(K-S.K2)<1e-9?2:0,kind=meet?'meet':d>0?'real':'complex',r=Math.sqrt(Math.abs(d))/2,z=meet?[[-b/2,0],[-b/2,0]]:d>0?[[-b/2-r,0],[-b/2+r,0]]:[[-b/2,r],[-b/2,-r]],i,t,L=Math.log(K)/Math.LN10;
+ SK.set(L);
+ P.begin().axes([-10,-8,-6,-4,-2,0,2],[-4,-2,0,2,4],'real part','imaginary part');P.line([-10,0],[2,0],D.line,1.5);P.clip();
+ P.line([-2,0],[0,0],D.blue,4);P.line([-10,0],[-a,0],D.blue,4);var c=[];for(i=0;i<=120;i++){t=2*Math.PI*i/120;c.push([-a+S.q*Math.cos(t),S.q*Math.sin(t)])}P.path(c,D.blue,2.5);P.g.restore();
+ P.dot(0,0,D.ink,6,'x').dot(-2,0,D.ink,6,'x');P.dot(-a,0,'#fff',6,'o',true);
+ P.line([S.s1,-.28],[S.s1,.28],D.purple,3).line([S.s2,-.28],[S.s2,.28],D.purple,3);
+ var off=false;z.forEach(function(p){if(p[0]<-10){off=true;P.text('\u2190',-10,0,D.orange,'left',18,3,-13,true)}else P.dot(p[0],p[1],D.orange,7,'s',true)});
+ Q.begin().axes([-10,-8,-6,-4,-2,0,2],[-1,0,1],'real s',null,null,function(v){return D.fmt(Math.pow(10,v),1)});Q.text('height: gain K',-10,LO,D.ink2,'left',12,0,25);Q.clip();
+ [S.s1,S.s2].forEach(function(x){Q.line([x,LO],[x,HI],D.purple,1.5,[4,4])});curve(-10,-a);curve(-2,0);Q.g.restore();
+ Q.line([-10,L],[2,L],D.orange,2);if(kind!=='complex')z.forEach(function(p){if(p[0]>=-10)Q.dot(p[0],L,D.orange,6,'s',true)});Q.dot(2,L,D.orange,8,'o',true);
+ out={a:a,K:K,z:z,kind:kind,meet:meet,S:S,off:off};
+ D.$('s1').textContent=sg(S.s1);D.$('k1').textContent=sg(S.K1);D.$('s2').textContent=sg(S.s2);D.$('k2').textContent=sg(S.K2);
+ D.say('s',meet===1?'The two poles meet at s = '+sg(S.s1)+'. K(s) has its peak there, so a little more gain makes them leave the axis at right angles.':
+  meet===2?'The two poles meet at s = '+sg(S.s2)+'. K(s) has its valley there, so with more gain they separate along the axis.':
+  kind==='real'?'At K = '+fm(K)+' both poles are real, at '+sg(z[0][0])+' and '+sg(z[1][0])+'. '+(K<S.K1?'As K rises they move toward each other.':'As K rises they move apart, one toward the zero at '+sg(-a)+' and the other to the left without end.'):
+  'At K = '+fm(K)+' no real s has this gain. The poles are the complex pair '+sg(-b/2)+' \u00b1 '+sg(r)+'i.');
+ D.say('m',kind==='complex'?'Between the two gains the pair moves on a circle of radius '+sg(S.q)+' around the zero.':meet?'At this gain the closed loop has a repeated root.':'The closed loop does not oscillate at this gain.')}
+Q.drag({points:function(){return[[2,Math.log(K)/Math.LN10]]},move:function(i,x,y){K=Math.pow(10,y);draw()},press:function(x,y){K=Math.pow(10,Math.max(LO,Math.min(HI,y)));draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

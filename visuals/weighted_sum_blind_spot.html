@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The train that no weight can find</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The train that no weight can find</h1>
+<p>Each mark is a train with a price and a travel time, and low is good for both. The dashed line joins all points with the same weighted sum as the winner. Tilt it with the weight. Drag any train to a new place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five trains plotted by price and hours, with the line of equal weighted sum through the winner"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="f"></p><p id="b"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Slide the weight from one end to the other. Which trains never win? Then move train C just far enough that some weight finds it. Can a train be found by no weight and still be a sensible choice?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDE',V=[[1,8.5],[2,6],[5,5.5],[6,2.5],[9,1]],w=.5,out;
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.95,pad:[34,12,12,40]});
+D.slider('ui',{id:'w',label:'Weight on price',min:0,max:1,step:.01,value:w,on:function(v){w=v;draw()}});
+var A=D.slider('ui',{id:'cx',label:'Price of C',min:.5,max:9.5,step:.5,value:5,on:function(v){V[2][0]=v;draw()}}),B=D.slider('ui',{id:'cy',label:'Hours of C',min:.5,max:9.5,step:.5,value:5.5,on:function(v){V[2][1]=v;draw()}});
+function S(p,w){return w*p[0]+(1-w)*p[1]}
+function win(w){var s=V.map(function(p){return S(p,w)}),m=Math.min.apply(null,s);return s.map(function(v){return v<=m+1e-9})}
+function dom(p,q){return p[0]<=q[0]&&p[1]<=q[1]&&(p[0]<q[0]||p[1]<q[1])}
+// the winner can change only at a weight where two sums are equal, so these weights and the points between them are enough
+function all(){var t=[0,1],r=V.map(function(){return false}),i,j;for(i=0;i<5;i++)for(j=0;j<i;j++){var a=V[i][0]-V[j][0],b=V[i][1]-V[j][1],u=a-b?-b/(a-b):-1;if(u>0&&u<1)t.push(u)}t.sort(function(a,b){return a-b});t.slice(1).forEach(function(v,i){t.push((v+t[i])/2)});t.forEach(function(u){win(u).forEach(function(v,i){if(v)r[i]=true})});return r}
+function names(f){var a=[];V.forEach(function(p,i){if(f(i))a.push(N[i])});return a}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var W=win(w),F=all(),E=V.map(function(q){return!V.some(function(p){return dom(p,q)})}),m=Math.min.apply(null,V.map(function(p){return S(p,w)}));
+ var ok=names(function(i){return E[i]&&F[i]}),blind=names(function(i){return E[i]&&!F[i]}),bad=names(function(i){return!E[i]}),now=names(function(i){return W[i]});
+ P.begin().axes([0,2,4,6,8,10],[0,2,4,6,8,10],'price in tens','hours');P.clip();if(w<1)P.line([0,m/(1-w)],[10,(m-10*w)/(1-w)],D.ink,1.5,[6,5]);else P.line([m,0],[m,10],D.ink,1.5,[6,5]);P.g.restore();
+ V.forEach(function(p,i){if(!E[i])P.dot(p[0],p[1],D.gray,6,'x');else P.dot(p[0],p[1],F[i]?D.blue:D.orange,8,F[i]?'o':'s',W[i]);P.text(N[i],p[0],p[1],D.ink,'center',14,p[0]>9?-17:17,p[1]>9?14:-13,true)});
+ out={w:w,V:V.map(function(p){return p.slice()}),now:now,ok:ok,blind:blind,bad:bad};
+ D.say('s',now.length>1?'At this weight '+list(now)+' are tied for the lowest sum.':'At this weight train '+now[0]+' wins.');
+ D.say('f','Round: '+(ok.length?list(ok)+(ok.length>1?' are':' is')+' beaten by no train in both price and time, and '+(ok.length>1?'each has':'it has')+' the lowest sum for some weight.':'none.'));
+ D.say('b','Square: '+(blind.length?list(blind)+(blind.length>1?' are':' is')+' also efficient, but '+(blind.length>1?'they have':'it has')+' the lowest sum for no weight at all.':'none. Here every efficient train has the lowest sum for some weight.'));
+ D.say('d','Cross: '+(bad.length?list(bad)+(bad.length>1?' are':' is')+' dominated. Another train is at least as good in both and better in one.':'none.'))}
+P.drag({points:function(){return V},move:function(i,x,y){V[i]=[Math.max(.5,Math.min(9.5,Math.round(2*x)/2)),Math.max(.5,Math.min(9.5,Math.round(2*y)/2))];if(i==2){A.set(V[2][0]);B.set(V[2][1])}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

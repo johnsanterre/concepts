@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far can a small error send an eigenvalue?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far can a small error send an eigenvalue?</h1>
+<p>The matrix has rows (&minus;1, c) and (0, &minus;2), so its eigenvalues are &minus;1 and &minus;2 for every c. The blue region holds all numbers that become eigenvalues after some change of size less than &epsilon;, where size means the largest stretch (the 2-norm). Drag the orange point z anywhere in the plane.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The complex plane with two eigenvalues, the region reachable by small changes, and a movable point z"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Set c to 0 and look at the shape of the region. Then raise c without touching &epsilon;. The eigenvalues do not move, so what does? Find the smallest &epsilon; that lets some change produce an eigenvalue with real part 0 when c is 8.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=5,e=.3,z=[-.5,1],show=0,seed=1,out,P=D.plot('cv',{x:[-5,2.5],y:[-3.2,3.2],ratio:.86,equal:true,pad:[8,8,8,38]});
+D.slider('ui',{id:'c',label:'Entry c',min:0,max:10,step:.5,value:c,on:function(v){c=v;draw()}});
+D.slider('ui',{id:'e',label:'Size \u03b5',min:.02,max:.6,step:.01,value:e,on:function(v){e=v;draw()}});
+var X=D.slider('ui',{id:'x',label:'z, real',min:-5,max:2.5,step:.05,value:z[0],on:function(v){z[0]=v;draw()}}),Y=D.slider('ui',{id:'y',label:'z, imaginary',min:-3.2,max:3.2,step:.05,value:z[1],on:function(v){z[1]=v;draw()}});
+D.buttons('ui',['Region only','400 random changes'],function(k){show=k;draw()},{pick:0,label:'What to show'});
+function smin(x,y){var a=Math.hypot(x+1,y),b=Math.hypot(x+2,y),s=a*a+b*b+c*c,d=a*b;return 2*d/(Math.sqrt(s+2*d)+Math.sqrt(Math.max(0,s-2*d)))}
+function near(x,y){return Math.min(Math.hypot(x+1,y),Math.hypot(x+2,y))}
+// distance to instability: the smallest singular value along the imaginary axis
+function dist(){var b=9,i;for(i=0;i<=2000;i++)b=Math.min(b,smin(0,i*.003));return b}
+function cloud(){var r=D.rng(7),L=[],i,j,k;for(i=0;i<400;i++){var g=[];for(j=0;j<8;j++)g.push(r.n());// a complex 2 by 2 matrix, scaled to 2-norm just below epsilon
+ var s=0;g.forEach(function(v){s+=v*v});var dr=g[0]*g[6]-g[1]*g[7]-g[2]*g[4]+g[3]*g[5],di=g[0]*g[7]+g[1]*g[6]-g[2]*g[5]-g[3]*g[4],d=Math.hypot(dr,di),n=(Math.sqrt(s+2*d)+Math.sqrt(Math.max(0,s-2*d)))/2;g=g.map(function(v){return v*e*.999/n});
+ var a=[-1+g[0],g[1]],b=[c+g[2],g[3]],q=[g[4],g[5]],h=[-2+g[6],g[7]],m=[(a[0]-h[0])/2,(a[1]-h[1])/2],w=[m[0]*m[0]-m[1]*m[1]+b[0]*q[0]-b[1]*q[1],2*m[0]*m[1]+b[0]*q[1]+b[1]*q[0]],R=Math.hypot(w[0],w[1]),u=Math.sqrt((R+w[0])/2),v=(w[1]<0?-1:1)*Math.sqrt(Math.max(0,(R-w[0])/2));
+ [1,-1].forEach(function(k){L.push([(a[0]+h[0])/2+k*u,(a[1]+h[1])/2+k*v])})}return L}
+function draw(){var h=.05,x,y,s=smin(z[0],z[1]),n=near(z[0],z[1]),q=dist(),L=show?cloud():[];
+ P.begin();P.rect(0,-3.2,2.5,3.2,'#f6f1ea');var g=P.g,x0=P.X(-5),x1=P.X(2.5),y0=P.Y(3.2),y1=P.Y(-3.2);g.fillStyle='#cfe0f5';for(x=x0;x<x1;x+=2)for(y=y0;y<y1;y+=2){var v=P.inv(x+1,y+1);if(smin(v[0],v[1])<e)g.fillRect(x,y,2,2)}
+ P.axes([-4,-3,-2,-1,0,1,2],[],'real part');P.line([-5,0],[2.5,0],D.line,1);P.line([0,-3.2],[0,3.2],D.gray,1.5,[6,4]);
+ [-1,-2].forEach(function(l){var a=[],k;for(k=0;k<=60;k++)a.push([l+e*Math.cos(k*Math.PI/30),e*Math.sin(k*Math.PI/30)]);P.path(a,D.blue,1.5,null,[4,3])});
+ P.clip();L.forEach(function(p){P.dot(p[0],p[1],D.purple,1.8)});g.restore();P.dot(-1,0,D.ink,6,'x').dot(-2,0,D.ink,6,'x');P.dot(z[0],z[1],D.orange,8,'o',true);
+ D.say('s',s<1e-9?'z is an eigenvalue already, so no change is needed.':'The smallest change that makes z an eigenvalue has size '+D.fmt(s,3)+'. '+(s<e?'That is less than \u03b5, so z is in the region.':'That is not less than \u03b5, so z is outside the region.'));
+ D.say('d',c===0?'With c = 0 the matrix is diagonal, and that size equals the distance from z to the nearest eigenvalue.':s<1e-9?'':'The distance from z to the nearest eigenvalue is '+D.fmt(n,3)+'. A diagonal matrix with the same eigenvalues would need a change of that size.');
+ D.say('u',q<e?'The region crosses the dashed line, so some change of size less than \u03b5 gives an eigenvalue with positive real part.':'The region stays left of the dashed line, so no change of size less than \u03b5 gives an eigenvalue with real part 0 or more.');
+ out={c:c,e:e,z:z.slice(),s:s,n:n,q:q,L:L,ls:L.map(function(p){return smin(p[0],p[1])})}}
+function mv(x,y){z=[Math.round(x*20)/20,Math.round(y*20)/20];X.set(z[0]);Y.set(z[1]);draw()}
+P.drag({points:function(){return[z]},move:function(i,x,y){mv(x,y)},press:function(x,y){mv(Math.max(-5,Math.min(2.5,x)),Math.max(-3.2,Math.min(3.2,y)))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

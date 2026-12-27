@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A walk that keeps an account</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A walk that keeps an account</h1>
+<p>Walk on the grid with the buttons, or tap the grid to walk there in a straight line. The account is the signed area between your path and the straight line back to the start. Area circled counterclockwise counts as plus, and area circled clockwise counts as minus.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A path on a grid, with the area between the path and the straight line back to its start"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Place</th><td id="v"></td></tr><tr><th scope="row">Account S</th><td id="S"></td></tr><tr><th scope="row">Corner entry of the matrix, S + xy/2</th><td id="c"></td></tr><tr><th scope="row">Length walked</th><td id="L"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Come back to the start with the account 4. Then find a walk that encloses some area, returns to the start, and has the account 0. What does the reverse order do to each of them?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var start=[[1,0],[1,0],[1,0],[0,1],[0,1]],legs=start.slice(),M=5,out,note='';
+var P=D.plot('cv',{x:[-5.4,5.4],y:[-5.4,5.4],ratio:1,equal:true,pad:[24,8,8,34]});
+function pts(l){var p=[[0,0]];l.forEach(function(d){var q=p[p.length-1];p.push([q[0]+d[0],q[1]+d[1]])});return p}
+function total(l){var x=0,y=0,S=0,n=0;l.forEach(function(d){S+=(x*d[1]-y*d[0])/2;x+=d[0];y+=d[1];n+=Math.hypot(d[0],d[1])});return{x:x,y:y,S:S,L:n}}
+function fits(l){return pts(l).every(function(p){return Math.abs(p[0])<=M&&Math.abs(p[1])<=M})}
+function add(dx,dy){note='';if(!dx&&!dy)return;var l=legs.concat([[dx,dy]]);if(legs.length>=60)note='The walk is full. Take a step back or begin again.';else if(!fits(l))note='The grid ends here.';else legs=l;draw()}
+D.buttons('ui',['West','East','North','South'],function(k){add([-1,1,0,0][k],[0,0,1,-1][k])});
+D.buttons('ui',['Same legs, reverse order'],function(){note='';var l=legs.slice().reverse();if(fits(l))legs=l;else note='In the reverse order this walk would leave the grid.';draw()});
+D.buttons('ui',['Step back','Begin again'],function(k){note='';legs=k?[]:legs.slice(0,-1);draw()});
+function draw(){var p=pts(legs),t=total(legs),e=p[p.length-1],a=[-4,-2,0,2,4],i;
+ P.begin().axes(a,a);for(i=-5;i<=5;i++){P.line([i,-5],[i,5],D.grid,1);P.line([-5,i],[5,i],D.grid,1)}
+ if(p.length>2)P.path(p.concat([[0,0]]),null,0,t.S<0?'rgba(194,87,26,.2)':'rgba(42,120,214,.2)');
+ if(e[0]||e[1])P.line(e,[0,0],D.gray,2,[6,5]);
+ if(p.length>1)P.path(p,D.ink,3);
+ for(i=1;i<p.length;i++){var A=p[i-1],B=p[i],n=Math.hypot(B[0]-A[0],B[1]-A[1]),u=[(B[0]-A[0])/n,(B[1]-A[1])/n],m=[A[0]+.6*(B[0]-A[0]),A[1]+.6*(B[1]-A[1])];P.path([[m[0]-.2*u[0]-.13*u[1],m[1]-.2*u[1]+.13*u[0]],m,[m[0]-.2*u[0]+.13*u[1],m[1]-.2*u[1]-.13*u[0]]],D.ink,2)}
+ P.dot(0,0,D.green,7,'s');P.dot(e[0],e[1],D.orange,7);
+ out={legs:legs,x:t.x,y:t.y,S:t.S,c:t.S+t.x*t.y/2,L:t.L};
+ D.say('v','('+D.fmt(t.x)+', '+D.fmt(t.y)+')');D.say('S',D.fmt(t.S));D.say('c',D.fmt(out.c));D.say('L',D.fmt(t.L));
+ var home=!t.x&&!t.y;
+ D.say('s',!legs.length?'No step yet. This is the identity of the group: place (0, 0) and account 0.':home&&!t.S?'You are back at the start and the account is 0. This walk gives the identity of the group, although you have moved.':home?'You are back at the start, but the account is not 0. This element commutes with every other one.':'The square marks the start, and the round point marks where you are.');
+ D.say('w',note||(legs.length<2?'With fewer than two legs there is no order to change.':t.S?'The same legs in the reverse order lead to the same place, with the account '+D.fmt(-t.S)+'.':'The same legs in the reverse order lead to the same place, again with the account 0.'))}
+P.drag({press:function(x,y){var e=total(legs),q=[Math.round(x),Math.round(y)];add(Math.max(-M,Math.min(M,q[0]))-e.x,Math.max(-M,Math.min(M,q[1]))-e.y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

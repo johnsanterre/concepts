@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Disagreement along the edges</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Disagreement along the edges</h1>
+<p>Each person in this network holds an opinion between -5 and 5. The number on an edge is the squared difference between its two ends. The graph Laplacian adds these numbers up. Choose a person and move the slider, or let everyone drift toward their friends.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network of six people in two groups of three, with an opinion in each circle and a squared difference on each edge"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Total disagreement: <b id="q"></b></p><p>Average opinion: <span id="avg"></span></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Let the opinions drift until they stop changing. Where do they stop, and which number stayed the same all the way? Then cut the bridge, start again and compare. How can the disagreement be zero while two people still disagree?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var XY=[[-3.1,2.2],[-3.1,-2.2],[-1.2,0],[1.2,0],[3.1,2.2],[3.1,-2.2]],N=['A','B','C','D','E','F'],E0=[[0,1],[0,2],[1,2],[2,3],[3,4],[3,5],[4,5]],S0=[4,2,3,-1,-4,2],x=S0.slice(),sel=0,cut=false,out;
+var P=D.plot('cv',{x:[-4,4],y:[-3,3],ratio:.76,equal:true,pad:[4,4,4,4]});
+function edges(){return cut?E0.filter(function(e){return e[0]!=2||e[1]!=3}):E0}
+function lap(){var L=N.map(function(){return[0,0,0,0,0,0]});edges().forEach(function(e){L[e[0]][e[0]]++;L[e[1]][e[1]]++;L[e[0]][e[1]]--;L[e[1]][e[0]]--});return L}
+function step(){var L=lap();x=x.map(function(v,i){return v-.2*L[i].reduce(function(t,l,j){return t+l*x[j]},0)})}
+var go=D.play(function(){step();draw();if(out.q<1e-6)return false},120);
+var pick=D.buttons('ui',N,function(i){choose(i)},{pick:0,label:'Person'});
+var V=D.slider('ui',{id:'v',label:'Opinion',min:-5,max:5,step:.1,value:4,show:function(v){return D.fmt(v,1)},on:function(v){go.stop();x[sel]=v;draw()}});
+D.buttons('ui',['One step','Drift','Start again'],function(i){go.stop();if(i==0)step();else if(i==1)go.start();else x=S0.slice();draw()});
+var br=D.buttons('ui',['Cut the bridge'],function(){cut=!cut;br.set(cut?0:-1);draw()});
+function choose(i){sel=i;pick.set(i);draw()}
+function draw(){var q=0,L=lap(),lx=L.map(function(r){return r.reduce(function(t,l,j){return t+l*x[j]},0)}),xl=x.reduce(function(t,v,i){return t+v*lx[i]},0),avg=x.reduce(function(a,b){return a+b},0)/6,g=P.begin().g;
+ edges().forEach(function(e){var d=x[e[0]]-x[e[1]],a=XY[e[0]],b=XY[e[1]];q+=d*d;P.line(a,b,D.gray,2);var m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=D.fmt(d*d,1);g.font='13px system-ui,-apple-system,"Segoe UI",sans-serif';var w=g.measureText(s).width+8;g.fillStyle='#fff';g.fillRect(P.X(m[0])-w/2,P.Y(m[1])-9,w,18);P.text(s,m[0],m[1],D.ink,'center',13)});
+ XY.forEach(function(p,i){var f=Math.min(1,Math.abs(x[i])/5),c=x[i]>=0?[42,120,214]:[194,87,26],mix=c.map(function(v){return Math.round(255+(v-255)*f*.55)});P.dot(p[0],p[1],'rgb('+mix+')',19,'o',i==sel?D.ink:D.line);P.text(D.fmt(x[i],1),p[0],p[1],D.ink,'center',13,0,0,1);P.text(N[i],p[0],p[1],D.ink2,'center',13,p[0]<-2?-29:p[0]>2?29:0,Math.abs(p[0])<2?-30:0,1)});
+ V.set(x[sel]);var z=q<.005,all=Math.max.apply(null,x)-Math.min.apply(null,x)<.05;D.$('q').textContent=D.fmt(q,2);D.$('avg').textContent=D.fmt(avg,2);
+ D.say('s',z?(all?'Neighbors agree, to the accuracy shown, and so does everyone.':cut&&Math.abs(x[0]+x[1]+x[2]-x[3]-x[4]-x[5])>.3?'Neighbors agree, to the accuracy shown, yet the two groups differ. No edge joins them, so the total cannot see that difference.':'Neighbors nearly agree, so the total is close to zero. Small differences remain.'):'The total is positive because some neighbors still disagree.');
+ D.say('w',cut?'The network has two pieces, so the Laplacian has two zero eigenvalues.':'The network is in one piece, so only equal opinions give a total of exactly zero.');
+ out={x:x.slice(),q:q,xl:xl,avg:avg,cut:cut,sel:sel}}
+P.drag({points:function(){return XY},move:function(){},done:function(i){choose(i)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

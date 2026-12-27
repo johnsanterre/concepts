@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Follow the chain back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Follow the chain back</h1>
+<p>The left dots are the members 0, 1, 2 and so on of a set A, and the right squares are those of a set B. The function f goes from left to right and g goes back, and both are one-to-one. Neither has to reach everything. Choose a member of A to see the chain it lies in, and which partner the proof gives it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two columns of numbered members joined by arrows of f and g, with the chosen chain drawn dark"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>With the doubling rules, which numbers from 1 to 12 are paired by f, and which by going back along g? Find the rule before you show all pairs. Then change the rules and look for a case in which f is never used.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=12,half=function(n){return n%2?null:n/2},same=function(n){return n},less=function(n){return n?n-1:null},dbl=function(n){return 2*n},plus=function(n){return n+1};
+var RULES=[{f:dbl,g:dbl,fi:half,gi:half,t:'f(a) = 2a and g(b) = 2b'},{f:plus,g:plus,fi:less,gi:less,t:'f(a) = a + 1 and g(b) = b + 1'},{f:plus,g:same,fi:less,gi:same,t:'f(a) = a + 1 and g(b) = b'}],r=0,a=12,all=false,out;
+var P=D.plot('cv',{x:[-.75,3.75],y:[-12.7,1.5],ratio:1.22});
+D.buttons('ui',['Double, double','Add 1, add 1','Add 1, same'],function(k){r=k;draw()},{pick:0,label:'Rules for f and g'});
+var S=D.slider('ui',{id:'a',label:'Member a',min:0,max:12,step:1,value:a,show:function(v){return String(v)},on:function(v){a=v;draw()}});
+var B=D.buttons('ui',['Show all pairs'],function(){all=!all;B.set(all?0:-1);draw()});
+function back(a){var q=RULES[r],w=[['A',a]],x=a,s='A';for(;;){var y=s==='A'?q.gi(x):q.fi(x);if(y===null)return{walk:w,end:s};s=s==='A'?'B':'A';x=y;if(s==='A'&&x===a)return{walk:w,end:'loop'};w.push([s,x])}}
+function h(a){var c=back(a);return c.end==='B'?RULES[r].gi(a):RULES[r].f(a)}
+function name(q){return q[1]+(q[0]==='B'?"'":'')}
+function pt(s,v){return[s==='A'?0:3,-v]}
+function arrow(s,v,to,col,w){var g=P.g,p=pt(s,v),q=pt(s==='A'?'B':'A',to),x0=P.X(p[0]),y0=P.Y(p[1]),x1=P.X(q[0]),y1=P.Y(q[1]),d=Math.hypot(x1-x0,y1-y0),ux=(x1-x0)/d,uy=(y1-y0)/d,o=s==='A'?-2.5:2.5;y0+=o;y1+=o;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x0+ux*9,y0+uy*9);g.lineTo(x1-ux*16,y1-uy*16);g.stroke();g.beginPath();g.moveTo(x1-ux*9,y1-uy*9);g.lineTo(x1-ux*18-uy*4.5,y1-uy*18+ux*4.5);g.lineTo(x1-ux*18+uy*4.5,y1-uy*18-ux*4.5);g.closePath();g.fill()}
+function draw(){P.begin();var q=RULES[r],c=back(a),on={},i,g=P.g;c.walk.forEach(function(v){on[name(v)]=1});
+ var s='A',x=a;for(i=0;i<40&&x<=K;i++){on[s==='A'?x:x+"'"]=1;x=s==='A'?q.f(x):q.g(x);s=s==='A'?'B':'A'}
+ P.text('A',0,1,D.blue,'center',15,0,0,1).text('B',3,1,D.orange,'center',15,0,0,1);
+ if(all){for(i=0;i<=K;i++){var t=h(i);if(t<=K)P.line([0,-i],[3,-t],back(i).end==='B'?D.orange:D.blue,i===a?6:3)}}
+ else{[0,1].forEach(function(z){for(i=0;i<=K;i++){var u=q.f(i),v=q.g(i);if(u<=K&&!!on[i]===!!z)arrow('A',i,u,z?D.blue:'#d5e3f4',z?2.5:1.2);if(v<=K&&!!on[i+"'"]===!!z)arrow('B',i,v,z?D.orange:'#f3dccd',z?2.5:1.2)}})}
+ for(i=0;i<=K;i++){P.dot(0,-i,on[i]||all?D.blue:'#a9c4e4',6,'o',i===a?D.ink:null).dot(3,-i,on[i+"'"]||all?D.orange:'#e3bfa8',6,'s');P.text(String(i),0,-i,D.ink,'right',13,-13,0,i===a).text(i+"'",3,-i,D.ink,'left',13,13,0,h(a)===i)}
+ out={r:r,a:a,end:c.end,walk:c.walk.map(name),h:h(a),all:all,table:[]};for(i=0;i<=K;i++)out.table.push(h(i));
+ var L=c.walk.map(name),txt=L.length>7?L.slice(0,4).join(' from ')+' and so on, down to '+L[L.length-1]:L.join(' from '),last=L[L.length-1];
+ D.say('s','Here '+q.t+'. '+(c.end==='loop'?'Going back from '+a+' leads to '+L[1]+' and then to '+a+' again, so the chain is a closed loop.':L.length===1?'Nothing leads to '+a+', so its chain starts right there, in A.':'Going back: '+txt+'. Nothing leads to '+last+', so the chain starts in '+c.end+'.'));
+ D.say('w',c.end==='B'?'A chain that starts in B is paired by going back along g. So h('+a+') = '+h(a)+"'.":(c.end==='A'?'A chain that starts in A':'A closed loop')+' is paired by going forward along f. So h('+a+') = '+h(a)+"'"+(h(a)>K?', below the edge of the picture.':'.'));
+ D.say('m',all?'A blue line is a pair made by f, and an orange line is a pair made by going back along g. '+(r===0?'A member without a line has a partner below the edge of the picture.':r===1?'The partner of 12 lies below the edge of the picture.':'Every pair here goes back along g.'):'')}
+P.drag({press:function(x,y){var v=Math.round(-y);if(x>1.2||v<0||v>K)return;a=v;S.set(v);draw()}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Any order, one ending</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Any order, one ending</h1>
+<p>The number at each place is its pile of chips. A place that holds at least as many chips as it has neighbors is ready, and it is drawn as an orange square. Press a ready place to fire it: it sends one chip to each neighbor.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six places joined by seven links, each with its number of chips. Ready places are squares."></canvas></div>
+<div><div id="ui"></div><div id="fire"></div><div id="act"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Firings</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr><tr id="now"></tr><tr id="old"></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Fire by hand until nothing is ready. Then go back to the same start and choose a different order on purpose. Compare the two rows of the table. After that, look for the numbers of chips with which the process can never stop.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NM='ABCDEF',E=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,3]],n=6,m=E.length,N=6,spread=0,seed=1,c,u,start,old=null,rnd=D.rng(7),pos=[],i;
+var nb=NM.split('').map(function(x,v){return E.filter(function(e){return e.indexOf(v)>=0}).map(function(e){return e[0]==v?e[1]:e[0]})});
+for(i=0;i<n;i++)pos.push([Math.cos(Math.PI-i*Math.PI/3),Math.sin(Math.PI-i*Math.PI/3)]);
+var P=D.plot('cv',{x:[-1.55,1.55],y:[-1.3,1.3],ratio:.84,equal:true});
+D.slider('ui',{id:'n',label:'Chips',min:3,max:11,step:1,value:N,on:function(v){N=v;fresh()}});
+var how=D.buttons('ui',['All on A','Spread by chance'],function(k){spread=k;if(k)seed++;fresh()},{pick:0,label:'Start'});
+var F=D.buttons('fire',NM.split('').map(function(x){return'Fire '+x}),fire);
+var act=D.buttons('act',['Same start again','Run in a random order'],function(k){if(k)auto();else reset()});
+function ready(c){return nb.map(function(x,v){return v}).filter(function(v){return c[v]>=nb[v].length})}
+function shot(c,v){var d=c.slice();d[v]-=nb[v].length;nb[v].forEach(function(w){d[w]++});return d}
+function ends(c){var seen={},r;while((r=ready(c)).length){if(seen[c])return false;seen[c]=1;c=shot(c,r[0])}return true}
+function fresh(){start=[0,0,0,0,0,0];if(spread){var r=D.rng(100*seed+N),j;for(j=0;j<N;j++)start[r.i(n)]++}else start[0]=N;old=null;reset()}
+function reset(){c=start.slice();u=[0,0,0,0,0,0];draw()}
+function fire(v){if(c[v]<nb[v].length)return;c=shot(c,v);u[v]++;if(!ready(c).length&&!old)old={u:u.slice(),c:c.slice()};draw()}
+function auto(){var r,k=0;while((r=ready(c)).length&&k<60){var v=r[rnd.i(r.length)];c=shot(c,v);u[v]++;k++}if(!ready(c).length&&!old)old={u:u.slice(),c:c.slice()};draw()}
+function names(a){a=a.map(function(v){return NM[v]});return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function row(id,t,a){D.$(id).innerHTML='<th scope="row">'+t+'</th>'+[0,1,2,3,4,5].map(function(i){return'<td>'+(a?a[i]:'')+'</td>'}).join('')}
+function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function draw(){var r=ready(c),fin=ends(start),k=sum(u);P.begin();E.forEach(function(e){P.line(pos[e[0]],pos[e[1]],D.line,3)});
+ pos.forEach(function(p,v){var on=r.indexOf(v)>=0;P.dot(p[0],p[1],on?D.orange:D.blue,20,on?'s':'o');P.text(String(c[v]),p[0],p[1],'#fff','center',17,0,1,true);P.text(NM[v],p[0]*1.32,p[1]*1.26,D.ink,'center',15,0,0,true)});
+ F.el.forEach(function(b,v){b.disabled=r.indexOf(v)<0;b.style.opacity=b.disabled?.45:1});
+ row('now','This run',u);row('old','First run',old&&old.u);
+ D.say('s',r.length?(k?'After '+k+(k==1?' firing, ':' firings, '):'At the start, ')+names(r)+(r.length>1?' are ready.':' is ready.'):k?'Nothing is ready. This run stopped after '+k+(k==1?' firing.':' firings.')+(old&&String(old.u)==String(u)&&String(old.c)==String(c)?' Its counts and its ending are the ones in the first finished run.':''):'Nothing is ready at the start, so there is nothing to do.');
+ D.say('w',N<m?'There are fewer chips than the 7 links, so every start stops.':N>2*m-n?'There are more than 2 times 7 minus 6 chips, which is 8, so some place is always ready.':'With 7 or 8 chips the start decides. '+(fin?'This start stops.':'This start never stops.'));
+ window.T.s={c:c.slice(),u:u.slice(),r:r,start:start.slice(),old:old,fin:fin,N:N}}
+P.drag({press:function(x,y){var b=0,d=9;pos.forEach(function(p,v){var q=Math.hypot(p[0]-x,p[1]-y);if(q<d){d=q;b=v}});if(d<.4)fire(b)}});
+window.T={state:function(){return this.s},at:function(v){return[P.X(pos[v][0]),P.Y(pos[v][1])]}};fresh();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

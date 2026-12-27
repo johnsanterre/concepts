@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Memory consistency model</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Memory consistency model</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A memory consistency model states which values the reads of a parallel program may return, by limiting the orders in which reads and writes to different addresses can appear to happen.</strong></p><p>Two people leave notes for each other. Each one first posts a note, "I am here", and then looks for the other's note. It seems that at least one of them must find a note, since whoever posts second looks after both are up. On many processors, both can look and find nothing.</p>
+<p>The reason is the <strong>store buffer</strong>. A write to memory is slow, so a core puts it in a private queue and goes on to its next instruction. Its next read may reach memory before its own earlier write does.</p>
+<p>A <strong>memory consistency model</strong> is the contract that says which results are allowed. The strictest common one is <strong>sequential consistency</strong> (SC): the result must be one that some single <a href="thread_interleaving.html">interleaving</a> of all the threads could give, with each thread's instructions in program order and each read returning the latest write to its address.</p>
+<p>Weaker models permit more, because each permission lets hardware or a compiler go faster.</p>
+<ul><li>With <strong>store buffers</strong> (the model called total store order, TSO), a read may pass an earlier write to a different address. A core sees its own waiting writes. Other orders are kept.</li><li><strong>Relaxed</strong> models may also let two writes, or two reads, to different addresses change places when nothing forces their order.</li></ul>
+<p>A <strong>fence</strong> is an instruction that restores order: accesses before it take effect before those after it. Locks contain the ordering they need.</p>
+<p><a href="cache_coherence.html">Cache coherence</a> does not settle this. It orders the accesses to each <em>single</em> address. The notes are at two addresses, and it is the order <em>between</em> addresses that is in question.</p>
+<p>Most programmers rely on a bargain, offered by many languages and machines: if every SC execution of the program is free of a <a href="data_race.html">Data race</a>, with the synchronizing operations marked as such, then the program behaves as if memory were SC.</p></div><div class="txt"><h4>Example</h4><p>At first \(x=y=0\).</p>
+<table><tr><th>Thread 1</th><th>Thread 2</th></tr><tr><td>a: x = 1</td><td>c: y = 1</td></tr><tr><td>b: r1 = y</td><td>d: r2 = x</td></tr></table>
+<p>Under SC there are \(\binom42=6\) interleavings. The order a b c d gives (r1, r2) = (0, 1), the order c d a b gives (1, 0), and the other four give (1, 1).</p>
+<p>Why can (0, 0) not occur? If r1 = 0, then b came before c. If r2 = 0, then d came before a. With program order this makes a before b before c before d before a, a circle, which no single order contains.</p>
+<p>With store buffers, both writes can wait while both reads go to memory and find 0. So (0, 0) is allowed. A fence between the write and the read in <em>both</em> threads forbids it again.</p><h4>Where it goes wrong</h4><p><strong>Testing in place of reasoning.</strong> A forbidden-looking result may occur once in millions of runs, or never on one machine and often on another. A clean test does not show that the ordering is guaranteed.</p>
+<p><strong>Putting a fence in one thread only.</strong> In the example the other thread's read can still pass its write, and (0, 0) remains possible.</p><h4>Try it</h4><p>Thread 1 runs "data = 1; flag = 1". Thread 2 runs "f = flag; v = data". Both variables start at 0. List the pairs (f, v) possible under SC. Is (1, 0) possible with store buffers that release writes in order? What if the two writes may change places?</p><details><summary>Show the solution</summary><p>Under SC the pairs are (0, 0), (0, 1) and (1, 1). If f = 1, the write of data came earlier still, so v = 1. First-in, first-out store buffers do not change this, because data leaves the buffer before flag, and the reads stay in order. If the writes may change places, flag can reach memory first, thread 2 can read both variables at that moment, and (1, 0) appears: the flag says ready while the data is old.</p></details><h4>Check</h4><div class="q"><p>A machine has coherent caches. What does that alone guarantee?</p><button type="button">That the notes example cannot give (0, 0)</button><p class="why" role="status" hidden>Not this one. This involves two addresses, and coherence says nothing about their relative order.</p><button type="button" data-ok=1>That all cores agree on the order of the writes to any one address</button><p class="why" role="status" hidden>Right. This is coherence, one address at a time.</p><button type="button">That a flag set after the data is always seen after the data</button><p class="why" role="status" hidden>Not this one. This too compares two addresses, and needs a consistency model or a fence.</p></div><h4>How it connects</h4><ul><li><a href="partial_order.html">Partial orders</a>: Program order and "reads from" relate only some pairs of events, and SC asks whether they fit inside one total order that explains every read.</li><li><a href="directed_acyclic_graph.html">Directed acyclic graphs</a>: A result is impossible under SC when the order it forces contains a cycle, as (0, 0) does.</li><li><a href="happens_before.html">Happens-before order</a>: The race-free guarantee is stated with this order, in which conflicting accesses must be related.</li><li><a href="lock_free_structure.html">Lock-free data structure</a>: Such structures publish data through a flag or pointer, so their correctness depends on the order in which writes become visible.</li><li><a href="consensus.html">Consensus</a>: Copies held on separate machines face the same question of which orders of operations users may see, with failures added.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def outcomes(progs, tso=False):
+    res = set()
+    def go(pc, mem, buf, regs):
+        done = True
+        for t in range(2):
+            if buf[t]:                                   # oldest buffered write reaches memory
+                done = False; (v, k), rest = buf[t][0], buf[t][1:]
+                go(pc, {**mem, v: k}, [rest if i == t else buf[i] for i in range(2)], regs)
+            if pc[t] &lt; len(progs[t]):
+                done = False; op, v, z = progs[t][pc[t]]
+                q = [pc[i]+(i == t) for i in range(2)]
+                if op == &quot;F&quot;:
+                    if not buf[t]: go(q, mem, buf, regs)
+                elif op == &quot;W&quot; and tso:
+                    go(q, mem, [buf[i]+((v, z),) if i == t else buf[i] for i in range(2)], regs)
+                elif op == &quot;W&quot;: go(q, {**mem, v: z}, buf, regs)
+                else: go(q, mem, buf, {**regs, z: dict(buf[t]).get(v, mem[v])})
+        if done: res.add(tuple(regs[k] for k in sorted(regs)))
+    names = {v for p in progs for o, v, _ in p if o != &quot;F&quot;}
+    go([0, 0], {v: 0 for v in names}, [(), ()], {})
+    return res
+A, B = [(&quot;W&quot;,&quot;x&quot;,1), (&quot;R&quot;,&quot;y&quot;,&quot;r1&quot;)], [(&quot;W&quot;,&quot;y&quot;,1), (&quot;R&quot;,&quot;x&quot;,&quot;r2&quot;)]
+F = (&quot;F&quot;,&quot;&quot;,0); fa, fb = [A[0], F, A[1]], [B[0], F, B[1]]
+assert outcomes([A, B]) == {(0,1),(1,0),(1,1)}
+assert (0,0) in outcomes([A, B], True) and (0,0) in outcomes([fa, B], True)
+assert (0,0) not in outcomes([fa, fb], True)
+W, Rd = [(&quot;W&quot;,&quot;data&quot;,1), (&quot;W&quot;,&quot;flag&quot;,1)], [(&quot;R&quot;,&quot;flag&quot;,&quot;f&quot;), (&quot;R&quot;,&quot;data&quot;,&quot;v&quot;)]
+assert outcomes([W, Rd]) == outcomes([W, Rd], True) == {(0,0),(0,1),(1,1)}
+assert (1,0) in outcomes([W[::-1], Rd])
+from itertools import combinations
+cnt = {}
+for pos in combinations(range(4), 2):                    # places of thread 1&#x27;s two steps
+    m, r, ia, ib = dict(x=0, y=0), {}, iter(A), iter(B)
+    for s in range(4):
+        o, v, z = next(ia if s in pos else ib)
+        if o == &quot;W&quot;: m[v] = z
+        else: r[z] = m[v]
+    cnt[r[&quot;r1&quot;], r[&quot;r2&quot;]] = cnt.get((r[&quot;r1&quot;], r[&quot;r2&quot;]), 0)+1
+assert cnt == {(0,1): 1, (1,0): 1, (1,1): 4}
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="cache_coherence.html">Cache coherence</a>, <a href="thread_interleaving.html">Interleaving</a>, <a href="thread.html">Thread</a></p><p><b>Leads to.</b> <a href="lock_free_structure.html">Lock-free data structure</a></p><p><b>Inside.</b> <span title="">Computer architecture</span></p><p><b>Also connected.</b> <a href="consensus.html">Consensus</a>, <a href="data_race.html">Data race</a>, <a href="descriptor_ring.html">Descriptor ring</a>, <a href="device_register.html">Device register</a>, <a href="directed_acyclic_graph.html">Directed acyclic graphs</a>, <a href="happens_before.html">Happens-before order</a>, <a href="invalidation.html">Invalidation of cached copies</a>, <a href="out_of_order_execution.html">Out-of-order execution</a>, <a href="partial_order.html">Partial orders</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

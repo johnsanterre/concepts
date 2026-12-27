@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One number to repair a model's confidence</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One number to repair a model's confidence</h1>
+<p>A two-class model reports confidences for 1,000 invented held-out cases in five groups of 200. Each round point is a group: its stated confidence, and the share that is right. Points below the dashed line are overconfident, and points above it are too timid. The hollow squares keep the original positions. The temperature T divides every score, which moves the points sideways and changes no answer.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Accuracy against confidence for five groups of cases, with the diagonal dashed and the original positions as hollow marks"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the temperature with the smallest log loss. What happens to the accuracy on the way? Then switch to the mixed fault, and look for a temperature that puts every point on the line.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=1,k=0,out,C=[.6,.7,.8,.9,.98],G=C.map(function(c){return Math.log(c/(1-c))}),A=[[.55,.61,.66,.75,.87],[.72,.78,.80,.82,.84]];
+var P=D.plot('cv',{x:[.5,1],y:[.5,1],ratio:.95,pad:[46,22,22,38]});
+D.buttons('ui',['Too bold everywhere','Mixed fault'],function(j){k=j;draw()},{pick:0,label:'Model'});
+D.slider('ui',{id:'T',label:'T',min:.4,max:5,step:.05,value:1,on:function(v){T=v;draw()}});
+function c(i,t){return 1/(1+Math.exp(-G[i]/t))}
+function L(t){var s=0;G.forEach(function(g,i){s-=(A[k][i]*Math.log(c(i,t))+(1-A[k][i])*Math.log(1-c(i,t)))/5});return s}
+function best(){var b=.4,t;for(var j=8;j<=100;j++){t=j/20;if(L(t)<L(b))b=t}return b}
+function draw(){var b=best(),l=L(T),acc=0,g=0,mx=0;A[k].forEach(function(a,i){acc+=a/5;g+=Math.abs(a-c(i,T))/5;mx=Math.max(mx,Math.abs(a-c(i,T)))});
+ P.begin().axes([.5,.6,.7,.8,.9,1],[.5,.6,.7,.8,.9,1],'stated confidence',null,D.pct,D.pct);P.text('share that is right',.5,1,D.ink2,'left',12,0,-12);P.line([.5,.5],[1,1],D.gray,2,[6,5]);
+ G.forEach(function(g,i){var x=c(i,T),a=A[k][i];P.line([x,a],[a,a],D.orange,2);P.dot(C[i],a,'#fff',5,'s',D.gray);P.dot(x,a,D.blue,8)});
+ out={T:T,l:l,best:b,acc:acc,gap:g,mx:mx,conf:G.map(function(g,i){return c(i,T)})};
+ D.say('s','The log loss is '+D.fmt(l,4)+', against '+D.fmt(L(1),4)+' at T = 1. The accuracy is '+D.pct(acc,1)+' at every temperature. The average gap between confidence and accuracy is '+D.fmt(100*g,1)+' points.');
+ D.say('w',Math.abs(T-b)<1e-9?'No other setting of the slider has a smaller log loss. '+(mx<.03?'Every group is now within 3 points of the line.':'Some groups are still '+D.fmt(100*mx,0)+' points off, because one number cannot repair every group.'):'A '+(b>T?'higher':'lower')+' temperature has a smaller log loss.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

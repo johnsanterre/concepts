@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same truth, a new mix of inputs</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same truth, a new mix of inputs</h1>
+<p>The dashed curve is the true relation, and it never changes. Gray bars show where the training inputs lie, and orange bars show where the inputs in use lie. The gray line is the plain fit, and the orange line is the weighted fit. Drag the triangle to move the inputs in use.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed true curve, a plain fitted line and a weighted fitted line, above bars for the two input distributions"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Plain</th><th scope="col">Weighted</th></tr><tr><th scope="row">Error in training</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Error in use</th><td id="b1"></td><td id="b2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a place where the plain line does very badly in use. How much of the training sample still counts there after weighting? Then switch the model to a parabola and explain why the shift stops mattering.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=1.6,dg=1,out,X=[],i;for(i=-12;i<=12;i++)X.push(i/4);function f(x){return x*x/2}
+function bell(c,s){var w=X.map(function(x){return Math.exp(-(x-c)*(x-c)/(2*s*s))}),t=w.reduce(function(a,b){return a+b},0);return w.map(function(v){return v/t})}
+var p=bell(-1,.9);var P=D.plot('cv',{x:[-3,3],y:[-2.4,5],ratio:.9,pad:[30,12,10,38]});
+D.buttons('ui',['Straight line','Parabola'],function(k){dg=k+1;draw()},{pick:0,label:'Model'});
+var A=D.slider('ui',{id:'m',label:'Center in use',min:-2,max:2,step:.1,value:m,on:function(v){m=v;draw()}});
+function fit(w){var n=dg+1,M=[],i,j,k,t;for(i=0;i<n;i++){M.push([]);for(j=0;j<=n;j++){t=0;X.forEach(function(x,q){t+=w[q]*Math.pow(x,i)*(j<n?Math.pow(x,j):f(x))});M[i].push(t)}}
+ for(i=0;i<n;i++)for(j=0;j<n;j++)if(j!=i){t=M[j][i]/M[i][i];for(k=0;k<=n;k++)M[j][k]-=t*M[i][k]}return M.map(function(r,i){return r[n]/r[i]})}
+function ev(c,x){return c.reduce(function(s,v,i){return s+v*Math.pow(x,i)},0)}
+function er(c,w){return X.reduce(function(s,x,i){return s+w[i]*Math.pow(f(x)-ev(c,x),2)},0)}
+function draw(){var q=bell(m,.6),a=fit(p),b=fit(q),s=0;q.forEach(function(v,i){s+=v*v/p[i]});
+ P.begin().axes([-3,-2,-1,0,1,2,3],[0,1,2,3,4,5],'input x');P.clip();X.forEach(function(x,i){P.rect(x-.11,-2.4,x,-2.4+7*p[i],'#a9a79d');P.rect(x,-2.4,x+.11,-2.4+7*q[i],D.orange)});
+ P.fn(function(x){return ev(a,x)},D.gray,dg==2?7:3);P.fn(function(x){return ev(b,x)},D.orange,3);P.fn(f,D.ink,2.5,[7,5]);P.g.restore();P.dot(m,-.35,D.ink,9,'t');
+ var e=[er(a,p),er(b,p),er(a,q),er(b,q)];out={m:m,dg:dg,a:a,b:b,e:e,ess:1/s,p:p,q:q};
+ ['a1','a2','b1','b2'].forEach(function(k,i){D.$(k).textContent=D.fmt(e[i],3)});
+ D.say('s',dg==2?'The parabola can match the truth, so both fits find it wherever the inputs lie. The two curves coincide with the dashed one.':e[2]>2*e[0]?'In use, the plain gray line has '+D.fmt(e[2]/e[0],1)+' times its training error. The relation is the same, and only the mix of inputs is new.':e[2]<e[0]?'In use, the plain gray line does better than in training, because the new inputs are easier for it.':'In use, the plain gray line does somewhat worse than in training.');
+ D.say('w','After weighting, '+(1/s<.001?'less than 0.1%':'about '+D.pct(1/s,1))+' of a large training sample remains effective.'+(dg==2?' Here weighting has a price and brings nothing.':''))}
+function mv(x){m=Math.round(Math.max(-2,Math.min(2,x))*10)/10;A.set(m);draw()}
+P.drag({points:function(){return[[m,-.35]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

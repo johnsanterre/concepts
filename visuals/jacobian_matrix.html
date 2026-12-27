@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A small square becomes a parallelogram</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A small square becomes a parallelogram</h1>
+<p>A function takes each point of the plane to a new point. The upper picture shows a small square of inputs. The lower picture shows where the square really goes (green) and where the Jacobian matrix says it goes (dashed). Drag the blue corner, and change the size.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The input plane with a small square whose first side is blue and whose second side is orange"></canvas><canvas id="c2" aria-label="The output plane with the green image of the square and the dashed parallelogram predicted by the Jacobian matrix"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the square large and then small. When does the dashed shape become a good copy of the green one? With the fold, cross the horizontal axis and watch the order of the blue and orange sides. For the swirl, which number never changes?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[1,.5],h=.5,k=0,out;
+var K=[{n:'Bend',f:function(x,y){return[(x*x-y*y)/2,x*y]},J:function(x,y){return[[x,-y],[y,x]]}},{n:'Fold',f:function(x,y){return[x,y*y]},J:function(x,y){return[[1,0],[0,2*y]]}},
+{n:'Swirl',f:function(x,y){var r=Math.hypot(x,y),c=Math.cos(r),s=Math.sin(r);return[x*c-y*s,x*s+y*c]},J:function(x,y){var r=Math.hypot(x,y),c=Math.cos(r),s=Math.sin(r),q=r<1e-12?[0,0]:[x/r,y/r],a=-x*s-y*c,b=x*c-y*s;return[[c+a*q[0],-s+a*q[1]],[s+b*q[0],c+b*q[1]]]}}];
+var P=D.plot('cv',{x:[-2,2],y:[-1.5,2],ratio:.66,equal:true,pad:[4,4,4,4]}),Q=D.plot('c2',{x:[-3.4,3.4],y:[-2.6,3.4],ratio:.8,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',K.map(function(q){return q.n}),function(i){k=i;draw()},{pick:0,label:'Function'});
+D.slider('ui',{id:'h',label:'Square size',min:.05,max:.6,step:.05,value:h,on:function(v){h=v;draw()}});
+var X=D.slider('ui',{id:'px',label:'Corner x',min:-1.2,max:1.2,step:.1,value:p[0],on:function(v){p[0]=v;draw()}}),Y=D.slider('ui',{id:'py',label:'Corner y',min:-1.2,max:1.2,step:.1,value:p[1],on:function(v){p[1]=v;draw()}});
+function edge(s,t,u,v){var o=[],i;for(i=0;i<=40;i++)o.push(K[k].f(p[0]+h*(s+(u-s)*i/40),p[1]+h*(t+(v-t)*i/40)));return o}
+function area(b){var s=0,i,j;for(i=0;i<b.length;i++){j=(i+1)%b.length;s+=b[i][0]*b[j][1]-b[j][0]*b[i][1]}return s/2}
+function grid(R,x0,x1,y0,y1){var i;for(i=Math.ceil(x0);i<=x1;i++)R.line([i,y0],[i,y1],i?D.grid:D.line,1);for(i=Math.ceil(y0);i<=y1;i++)R.line([x0,i],[x1,i],i?D.grid:D.line,1)}
+function draw(){var J=K[k].J(p[0],p[1]),o=K[k].f(p[0],p[1]),d=J[0][0]*J[1][1]-J[0][1]*J[1][0],a=[o[0]+h*J[0][0],o[1]+h*J[1][0]],b=[o[0]+h*J[0][1],o[1]+h*J[1][1]],c=[a[0]+b[0]-o[0],a[1]+b[1]-o[1]];
+ var bd=edge(0,0,1,0).concat(edge(1,0,1,1),edge(1,1,0,1),edge(0,1,0,0)),m=area(bd)/(h*h);
+ P.begin();grid(P,-2,2,-1.5,2);P.rect(p[0],p[1],p[0]+h,p[1]+h,'rgba(47,125,79,.25)',D.green,1.5);P.line(p,[p[0]+h,p[1]],D.blue,5).line(p,[p[0],p[1]+h],D.orange,5).dot(p[0],p[1],D.blue,9,'o','#fff');
+ Q.begin();grid(Q,-3.4,3.4,-2.6,3.4);Q.path(bd,D.green,1.5,'rgba(47,125,79,.25)');Q.path(edge(0,0,1,0),D.blue,5);Q.path(edge(0,0,0,1),D.orange,5);Q.path([o,a,c,b,o],D.ink,2,null,[5,4]);Q.dot(o[0],o[1],D.blue,8,'o','#fff');
+ out={p:p.slice(),h:h,k:k,J:J,d:d,m:m,o:o};
+ D.say('m','Jacobian matrix at the corner: first column ('+D.fmt(J[0][0])+', '+D.fmt(J[1][0])+') for the blue side, second column ('+D.fmt(J[0][1])+', '+D.fmt(J[1][1])+') for the orange side.');
+ D.say('s','Its determinant is '+D.fmt(d,3)+'. The true signed area of the image, divided by the area of the square, is '+D.fmt(m,3)+'.');
+ D.say('w',Math.abs(d)<1e-9?'The determinant is 0. The predicted parallelogram is flattened, with no area.':d<0?'The determinant is negative, so near the corner the square is turned over. From blue to orange the turn is now clockwise.':Math.abs(m-d)<.05?'The prediction of the area is within 0.05 of the truth.':'The square is too large for the prediction to be close. The matrix belongs to the corner only.')}
+P.drag({points:function(){return[p]},move:function(i,x,y){p=[x,y].map(function(v){return Math.max(-1.2,Math.min(1.2,Math.round(v*10)/10))});X.set(p[0]);Y.set(p[1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

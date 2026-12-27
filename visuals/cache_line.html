@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One byte asked for, a whole line fetched</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One byte asked for, a whole line fetched</h1>
+<p>The picture is memory from byte 0 to byte 319, with 64 bytes in each row. The boxes are lines of B bytes. A program hops among four places and repeats the round ten times, which makes 40 reads. The cache holds 64 bytes in all and evicts the line unused for longest. Shaded lines are in the cache now. Drag the second place, which has the largest triangle, and the others keep equal steps.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map of 320 bytes of memory divided into lines, with four places marked and the lines now in the cache shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th>Whole program</th><th scope="col">Misses</th><th scope="col">Bytes moved</th></tr><tr><th scope="row">Hop, 40 reads</th><td id="hm"></td><td id="hb"></td></tr><tr><th scope="row">Walk, 256 reads</th><td id="wm"></td><td id="wb"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Keep the step at 100 and change the line length. Which lengths make the hop miss on every read, and why does the walk want the opposite? Then keep B at 32 and bring the places closer. At which step do the misses fall?</p>
+<p>The walk reads bytes 0 to 255 once, in order. Both programs start with an empty cache. A line may sit anywhere in the cache.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var B=32,d=100,n=5,CAP=64,out;
+var P=D.plot('cv',{x:[0,64],y:[0,5.9],ratio:.8,pad:[34,10,26,6]});
+D.slider('ui',{id:'len',label:'Line B',min:0,max:6,step:1,value:5,show:function(v){return String(Math.pow(2,v))},on:function(v){B=Math.pow(2,v);draw()}});
+var A=D.slider('ui',{id:'d',label:'Step',min:1,max:100,step:1,value:d,on:function(v){d=v;draw()}});
+D.slider('ui',{id:'n',label:'Reads done',min:0,max:40,step:1,value:n,on:function(v){n=v;draw()}});
+function hop(){var a=[],i;for(i=0;i<40;i++)a.push(i%4*d);return a}
+function walk(){var a=[],i;for(i=0;i<256;i++)a.push(i);return a}
+function run(tr){var q=[],m=0,hit=null,gone=null,seen={},was=false;tr.forEach(function(a){var b=Math.floor(a/B),k=q.indexOf(b);gone=null;hit=k>=0;was=!!seen[b];seen[b]=1;if(hit)q.splice(k,1);else{m++;if(q.length==CAP/B)gone=q.shift()}q.push(b)});return{q:q,m:m,hit:hit,gone:gone,was:was}}
+function draw(){var h=hop(),now=run(h.slice(0,n)),all=run(h),w=run(walk()),a=n?h[n-1]:null,l=n?Math.floor(a/B):null,r,i,g=P.g,top=5.7,cap=CAP/B;out={B:B,d:d,n:n,q:now.q,m:now.m,hit:now.hit,hop:all.m,walk:w.m};P.begin();
+ function Y(r){return top-r*1.16}
+ [0,16,32,48,63].forEach(function(x){P.text(String(x),x+.5,5.9,D.ink2,'center',12,0,-12)});
+ for(r=0;r<5;r++){var y=Y(r);P.text(String(r*64),0,y-.32,D.ink2,'right',12,-6,0);now.q.forEach(function(b){if(Math.floor(b*B/64)==r)P.rect(b*B%64,y,b*B%64+B,y-.64,n&&b==l?'#9cc3f0':'#d6e6f8')});
+  for(i=0;i<=64;i+=B){var x=i;P.line([x,y],[x,y-.64],B<4?D.line:D.ink2,B<4?.6:1.4)}P.line([0,y],[64,y],D.ink2,1.2);P.line([0,y-.64],[64,y-.64],D.ink2,1.2)}
+ for(i=0;i<4;i++){var p=i*d,y0=Y(Math.floor(p/64)),x0=p%64,on=n&&(n-1)%4==i;P.rect(x0,y0,x0+1,y0-.64,on?D.orange:D.ink);P.dot(x0+.5,y0-.86,on?D.orange:D.ink,i==1?7:5,'t')}
+ D.say('s',!n?'Nothing has been read, and the cache is empty.':'Read '+n+' asks for byte '+a+', which is in line '+l+'. '+(now.hit?'That line is in the cache, so this is a hit.':'This is a miss, and '+(B==1?'only that byte is fetched':'all '+B+' bytes of the line are fetched')+'. '+(now.was?'The line had been here before and was evicted.':'It is the first read of this line.')+(now.gone!=null?' Line '+now.gone+' is evicted to make room.':'')));
+ var S={},K;h.forEach(function(x){S[Math.floor(x/B)]=1});K=Object.keys(S).length;out.K=K;
+ D.say('w','The four places lie in '+(K==1?'1 line':K+' lines')+', and the cache has room for '+(cap==1?'1 line':cap+' lines')+'. '+(K<=cap?'After its first fetch, no line is ever fetched again.':all.m==40?'Every read of the hop is a miss.':'Each line is evicted before the hop returns to it.'));
+ D.say('hm',D.fmt(all.m,0));D.say('hb',D.fmt(all.m*B,0));D.say('wm',D.fmt(w.m,0));D.say('wb',D.fmt(w.m*B,0))}
+function row(y){return Math.max(0,Math.min(4,Math.floor((5.7+.15-y)/1.16)))}
+function go(x,y){d=Math.max(1,Math.min(100,row(y)*64+Math.max(0,Math.min(63,Math.floor(x)))));A.set(d);draw()}
+P.drag({points:function(){return[[d%64+.5,5.7-Math.floor(d/64)*1.16-.6]]},move:function(i,x,y){go(x,y)},press:function(x,y){go(x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

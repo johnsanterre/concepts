@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Straight lines in training, curved paths in use</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Straight lines in training, curved paths in use</h1>
+<p>Time runs from noise at the left to data at the right. The data are two values, 2 and -2. The learned field at each place is the average velocity of all straight lines from noise to data that pass there. The blue curves follow that field exactly. The orange path follows it in a few straight steps. Drag the orange start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Curves from noise values at the left to two data values at the right, with a stepwise path in orange"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Exact curve ends at</th><td id="ex"></td></tr><tr><th scope="row">Steps end at</th><td id="eu"></td></tr><tr><th scope="row">Gap</th><td id="gp"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Use one step and move the start. Where does it always land, and why there? Then find how many steps are needed before the orange path ends within 0.1 of a data value. Is the number the same for every start?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=4,x0=.5,w=.5,show=0,out,P=D.plot('cv',{x:[0,1],y:[-3.2,3.2],ratio:.82,pad:[34,16,10,38]}),Ln=[];
+D.slider('ui',{id:'N',label:'Steps',min:1,max:40,step:1,value:N,on:function(v){N=v;draw()}});
+var S=D.slider('ui',{id:'x0',label:'Start',min:-2.5,max:2.5,step:.05,value:x0,on:function(v){x0=v;draw()}});
+D.slider('ui',{id:'sh',label:'Share at 2',min:.1,max:.9,step:.05,value:w,on:function(v){w=v;mk();draw()}});
+D.buttons('ui',['Curves only','Add training lines'],function(k){show=k;draw()},{pick:0});
+function mk(){var r=D.rng(5),i;Ln=[];for(i=0;i<40;i++)Ln.push([r.n(),r()<w?2:-2])}
+function erfc(x){var z=Math.abs(x),t=1/(1+.5*z),r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(.37409196+t*(.09678418+t*(-.18628806+t*(.27886807+t*(-1.13520398+t*(1.48851587+t*(-.82215223+t*.17087277)))))))));return x>=0?r:2-r}
+function Ph(x){return .5*erfc(-x/Math.SQRT2)}
+function mean(x,t){var g=Math.log(w/(1-w))+4*t*x/((1-t)*(1-t));return 2*Math.tanh(g/2)}
+function v(x,t){return(mean(x,t)-x)/(1-t)}
+// the exact curve keeps the share of the crowd below it, which fixes its height at every time
+function at(a,t){var u=Ph(a),lo=-6,hi=6,m,i;if(t==0)return a;for(i=0;i<50;i++){m=(lo+hi)/2;if((1-w)*Ph((m+2*t)/(1-t))+w*Ph((m-2*t)/(1-t))<u)lo=m;else hi=m}return(lo+hi)/2}
+function curve(a){var c=[],i;for(i=0;i<100;i++)c.push([i/100,at(a,i/100)]);c.push([.997,at(a,.997)]);return c}
+function draw(){var i,x=x0,E=[[0,x0]],u=Ph(x0),tie=Math.abs(u-(1-w))<1e-6,ex=tie?null:u<1-w?-2:2;for(i=0;i<N;i++){x+=v(x,i/N)/N;E.push([(i+1)/N,x])}
+ P.begin().axes([0,.25,.5,.75,1],[-3,-2,-1,0,1,2,3],'time');P.clip();if(show)Ln.forEach(function(l){P.line([0,l[0]],[1,l[1]],'rgba(120,60,160,.3)',1.2)});
+ [-2,-1.5,-1,-.6,-.3,-.1,.1,.3,.6,1,1.5,2].forEach(function(a){P.path(curve(a),'rgba(42,120,214,.4)',1.3)});P.path(curve(x0),D.blue,3.5);P.path(E,D.orange,2.5);P.g.restore();
+ E.forEach(function(e,k){if(k&&(N<=20||k==N))P.dot(e[0],e[1],D.orange,k==N?6:3.5)});P.dot(1,2,D.ink,7,'s').dot(1,-2,D.ink,7,'s').dot(0,x0,D.orange,8,'o',true);
+ out={N:N,x0:x0,w:w,ex:ex,eu:x,mid:at(x0,.5),avg:4*w-2};D.say('ex',ex==null?'no data value':D.fmt(ex));D.say('eu',D.fmt(x,3));D.say('gp',ex==null?'not defined':Math.abs(x-ex)<.0005?'below 0.001':D.fmt(Math.abs(x-ex),3));
+ D.say('s',ex==null?'This start sits on the divide between the starts that go up and those that go down, so its curve settles on neither data value.':N==1?'One step lands on '+D.fmt(4*w-2)+', the average of the data, from every start.':Math.abs(x-ex)<.1?'The steps end within 0.1 of the data value that the exact curve reaches.':x*ex<0?'The steps end nearer to the wrong data value.':'The steps end away from the data value that the exact curve reaches.');
+ D.say('w',show?'The purple training lines cross one another. The blue curves do not.':'The blue curves do not cross, and most of them bend.')}
+function go(x,y){x0=Math.max(-2.5,Math.min(2.5,Math.round(y*20)/20));S.set(x0);draw()}
+P.drag({points:function(){return[[0,x0]]},move:function(i,x,y){go(x,y)},press:go});
+window.T={state:function(){return out},v:v,screen:function(p){var r=P.c.getBoundingClientRect();return[r.left+P.X(p[0]),r.top+P.Y(p[1])]}};mk();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

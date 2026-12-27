@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The band around the nails</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The band around the nails</h1>
+<p>A band is stretched around nine nails. The region inside it is their convex hull. Corners of the hull are blue squares, and the other nails are gray circles. Drag any nail. Then drag the orange triangle, a test point. While it is in the hull, it is a weighted average of at most three nails.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine nails, the convex hull around them, and a test point that can be moved"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move one nail so that the hull has as few corners as you can reach. Then pull a corner inward. Which nails take over? Where must the test point be for a single nail to carry all the weight?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[[1,2],[2.5,6.5],[4,1],[4.5,4],[5.5,7.5],[6,3],[7,5],[8.5,2],[8,6.5]],S=S0.map(function(p){return p.slice()}),q=[5.5,5],out;
+var P=D.plot('cv',{x:[0,10],y:[0,9],ratio:.9,equal:true,pad:[6,6,6,6]});
+var A=D.slider('ui',{id:'qx',label:'Test point x',min:0,max:10,step:.1,value:q[0],on:function(v){q[0]=v;draw()}});
+var B=D.slider('ui',{id:'qy',label:'Test point y',min:0,max:9,step:.1,value:q[1],on:function(v){q[1]=v;draw()}});
+var sd=2;D.buttons('ui',['New nails','First nails'],function(k){if(k)S=S0.map(function(p){return p.slice()});else{var r=D.rng(sd++);S=S0.map(function(){return[R(.6+8.8*r()),R(.6+7.8*r())]})}draw()});
+function R(v){return Math.round(v*10)/10}
+function T(a,b,c){return Math.round(100*((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])))}
+function chain(I){var L=[];I.forEach(function(i){while(L.length>1&&T(S[L[L.length-2]],S[L[L.length-1]],S[i])<=0)L.pop();L.push(i)});return L}
+function hull(){var I=S.map(function(p,i){return i}).sort(function(a,b){return S[a][0]-S[b][0]||S[a][1]-S[b][1]}).filter(function(i,k,a){return!k||S[i][0]!=S[a[k-1]][0]||S[i][1]!=S[a[k-1]][1]});if(I.length<2)return I;var a=chain(I),b=chain(I.slice().reverse());return a.slice(0,-1).concat(b.slice(0,-1))}
+function weights(H){var i,a=H[0],b,c,d,u,v,w;if(H.length==1)return S[a][0]==q[0]&&S[a][1]==q[1]?[[a,1]]:null;
+ if(H.length==2){b=H[1];if(T(S[a],S[b],q))return null;d=Math.abs(S[b][0]-S[a][0])>Math.abs(S[b][1]-S[a][1])?0:1;u=(q[d]-S[a][d])/(S[b][d]-S[a][d]);return u<-1e-9||u>1+1e-9?null:[[a,1-u],[b,u]].filter(function(e){return e[1]>1e-9})}
+ for(i=1;i<H.length-1;i++){b=H[i];c=H[i+1];d=T(S[a],S[b],S[c]);u=T(S[b],S[c],q)/d;v=T(S[c],S[a],q)/d;w=T(S[a],S[b],q)/d;if(u>=0&&v>=0&&w>=0)return[[a,u],[b,v],[c,w]].filter(function(e){return e[1]>0})}return null}
+function draw(){q=[R(q[0]),R(q[1])];var H=hull(),W=weights(H),ar=0,h=H.length;H.forEach(function(i,k){var j=H[(k+1)%h];ar+=(S[i][0]*S[j][1]-S[j][0]*S[i][1])/2});
+ P.begin();P.path(H.concat([H[0]]).map(function(i){return S[i]}),D.blue,3,'rgba(42,120,214,.12)');
+ if(W)W.forEach(function(e){P.line(q,S[e[0]],D.orange,1+7*e[1])});
+ S.forEach(function(p,i){var c=H.indexOf(i)>=0;P.dot(p[0],p[1],c?D.blue:D.gray,c?8:7,c?'s':'o')});P.dot(q[0],q[1],D.orange,10,'t',true);
+ out={S:S,H:H,q:q,W:W,area:ar};
+ D.say('s',h<3?'All nails are on one line or in one place, so the hull has no area.':'The hull has '+h+' corners and area '+D.fmt(ar,1)+'. '+(h==9?'Every nail is a corner.':'The other '+(9-h==1?'nail is':9-h+' nails are')+' not needed to describe it.'));
+ function nm(e){return'('+D.fmt(S[e[0]][0],1)+', '+D.fmt(S[e[0]][1],1)+') with weight '+(e[1]>.9995&&e[1]<1?'above 0.999':e[1]<.0005?'below 0.001':D.fmt(e[1],3))}
+ D.say('w',!W?'The test point is outside the hull, so no weighted average of the nails with nonnegative weights gives it.':W.length==1?'The test point is on a corner, and that nail carries all the weight.':'The test point is in the hull. It is the average of '+W.map(nm).join(', ').replace(/, (?=\([^(]*$)/,' and ')+'. The widths of the orange lines show the weights.')}
+P.drag({points:function(){return[q].concat(S)},move:function(i,x,y){x=R(Math.max(.2,Math.min(9.8,x)));y=R(Math.max(.2,Math.min(8.8,y)));if(i){S[i-1]=[x,y]}else{q=[x,y];A.set(x);B.set(y)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

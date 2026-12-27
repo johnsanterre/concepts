@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Adding up small turns around a missing point</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Adding up small turns around a missing point</h1>
+<p>The origin is missing from the plane. Walk along the five sides in order. Each side adds the angle by which your direction, seen from the origin, turns: blue for counterclockwise, orange for clockwise. Drag the corners, or slide the whole path.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A closed path with five corners around a missing point at the origin, with the angle of each side drawn as a sector"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Side</th><th scope="col">Integral</th><th scope="col">In turns</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Change the shape without letting a side cross the origin. What happens to the total? Then drag one side across the origin and watch the total at that moment.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,a,b,col,w){var g=P.g,x=P.X(b[0]),y=P.Y(b[1]),L=Math.hypot(x-P.X(a[0]),y-P.Y(a[1])),t=Math.atan2(y-P.Y(a[1]),x-P.X(a[0])),s=Math.min(11,L);P.line(a,b,col,w);if(L<1)return;g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x-s*Math.cos(t-.45),y-s*Math.sin(t-.45));g.lineTo(x-s*Math.cos(t+.45),y-s*Math.sin(t+.45));g.closePath();g.fill()}
+var N=5,i,V,dx=0,dy=0,out;function star(m){var a=[];for(var i=0;i<N;i++){var t=Math.PI/2+2*Math.PI*m*i/N;a.push([Math.round(24*Math.cos(t)+3),Math.round(24*Math.sin(t)-2)])}return a}V=star(1);
+var P=D.plot('cv',{x:[-5,5],y:[-4.2,4.2],ratio:.84,equal:true,pad:[8,8,8,8]});
+var A=D.slider('ui',{id:'dx',label:'Path right',min:-4,max:4,step:.1,value:0,on:function(v){dx=Math.round(10*v);draw()}}),B=D.slider('ui',{id:'dy',label:'Path up',min:-3,max:3,step:.1,value:0,on:function(v){dy=Math.round(10*v);draw()}});
+D.buttons('ui',['Once around','Twice around','Walk backward'],function(q){if(q==2)V=[V[0]].concat(V.slice(1).reverse());else{V=star(q+1);dx=dy=0;A.set(0);B.set(0)}draw()});
+function draw(){var U=V.map(function(p){return[p[0]+dx,p[1]+dy]}),T=[],bad=false,t=0,h='',i,g;/* whole tenths, so the test for the origin is exact */
+ for(i=0;i<N;i++){var a=U[i],b=U[(i+1)%N],c=a[0]*b[1]-a[1]*b[0],d=a[0]*b[0]+a[1]*b[1],hit=c==0&&d<=0;bad=bad||hit;T.push(hit?null:Math.atan2(c,d))}
+ T.forEach(function(q){t+=q||0});var n=bad?null:Math.round(t/(2*Math.PI)),W=U.map(function(p){return[p[0]/10,p[1]/10]});
+ P.begin();for(i=-5;i<=5;i++)P.line([i,-4.2],[i,4.2],D.grid,1);for(i=-4;i<=4;i++)P.line([-5,i],[5,i],D.grid,1);P.clip();g=P.g;
+ for(i=0;i<N;i++){if(T[i]==null)continue;var s=Math.atan2(U[i][1],U[i][0]),r=(.45+.17*i)*P.sx;g.beginPath();g.moveTo(P.X(0),P.Y(0));g.arc(P.X(0),P.Y(0),r,-s,-s-T[i],T[i]>0);g.closePath();g.fillStyle=T[i]>0?'rgba(42,120,214,.3)':'rgba(194,87,26,.4)';g.fill()}
+ for(i=0;i<N;i++){P.line([0,0],W[i],D.line,1,[4,4]);arrow(P,W[i],W[(i+1)%N],T[i]==null?D.gray:T[i]<0?D.orange:D.blue,3)}
+ W.forEach(function(p,i){P.dot(p[0],p[1],'#fff',10,'o',D.ink);P.text(String(i+1),p[0],p[1],D.ink,'center',12)});P.dot(0,0,'#fff',5,'o',D.ink);g.restore();
+ for(i=0;i<N;i++)h+='<tr><th scope="row">'+(i+1)+' to '+((i+1)%N+1)+'</th><td>'+(T[i]==null?'none':D.fmt(T[i],3))+'</td><td>'+(T[i]==null?'none':D.fmt(T[i]/2/Math.PI,3))+'</td></tr>';
+ h+='<tr><th scope="row">Whole loop</th><td>'+(bad?'none':D.fmt(t,3))+'</td><td>'+(bad?'none':n)+'</td></tr>';D.$('tb').innerHTML=h;out={U:U,T:T,t:t,n:n,bad:bad};
+ D.say('s',bad?'A side runs through the missing point, where the form is not defined. The integral has no value here.':n==0?'The total is 0. The turns one way and the other way cancel.':'The total is 2 pi times '+n+'. The path makes '+(Math.abs(n)==1?'one net turn ':Math.abs(n)+' net turns ')+(n>0?'counterclockwise':'clockwise')+' around the origin.');
+ D.say('w',bad?'':n==0?'So this loop does not show whether the form is exact.':'An exact form would give 0 around every loop, so this form is not exact.')}
+P.drag({points:function(){return out.U.map(function(p){return[p[0]/10,p[1]/10]})},move:function(i,x,y){V[i]=[Math.round(10*x)-dx,Math.round(10*y)-dy];draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

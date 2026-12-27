@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One bell, two humps</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One bell, two humps</h1>
+<p>The shaded shape p is fixed and has two humps, with 60 percent of its probability on the left one. The thick curve q is a single bell. Drag its center, change its width, and watch the two relative entropies. They judge the same q differently.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shaded two-humped distribution and a movable bell curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">D(p ‖ q), data from p</th><td id="f"></td></tr><tr><th scope="row">D(q ‖ p), data from q</th><td id="r"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>By hand, find the bell with the smallest D(p ‖ q). Then find the one with the smallest D(q ‖ p). Why does one of them cover both humps, and what happens to the other when you begin on the right hump?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=1,s=1,X=[],p=[],i,out,L=Math.log2;for(i=0;i<=120;i++)X.push((i-60)/10);
+function norm(f){var a=X.map(f),t=a.reduce(function(x,y){return x+y},0);return a.map(function(v){return v/t})}
+function bell(c,w){return function(x){return Math.exp(-(x-c)*(x-c)/2/w/w)}}
+p=norm(function(x){return .6*bell(-2,.7)(x)+.4*bell(2,.7)(x)});
+function KL(a,b){var t=0;a.forEach(function(v,i){if(v>0)t+=v*L(v/b[i])});return t}
+var best=[null,null];(function(){var c,w,q,d;for(c=-30;c<=30;c++)for(w=4;w<=30;w++){q=norm(bell(c/10,w/10));d=[KL(p,q),KL(q,p)];[0,1].forEach(function(j){if(!best[j]||d[j]<best[j][0])best[j]=[d[j],c/10,w/10]})}})();
+var P=D.plot('cv',{x:[-6,6],y:[0,.105],ratio:.72,pad:[12,12,14,36]});
+var M=D.slider('ui',{id:'m',label:'Center of q',min:-3,max:3,step:.1,value:m,on:function(v){m=v;draw()}});
+var S=D.slider('ui',{id:'wd',label:'Width of q',min:.4,max:3,step:.1,value:s,on:function(v){s=v;draw()}});
+D.buttons('ui',['Smallest D(p ‖ q)','Smallest D(q ‖ p)'],function(k){m=best[k][1];s=best[k][2];M.set(m);S.set(s);draw()});
+function draw(){m=Math.round(m*10)/10;s=Math.round(s*10)/10;var q=norm(bell(m,s)),f=KL(p,q),r=KL(q,p),right=0,pr=0,top;
+ X.forEach(function(x,i){if(x>0){right+=q[i];pr+=p[i]}});
+ P.begin().axes([-6,-4,-2,0,2,4,6],[],'x');P.path([[-6,0]].concat(X.map(function(x,i){return[x,p[i]]}),[[6,0]]),D.blue,1.5,'rgba(42,120,214,.25)');P.path(X.map(function(x,i){return[x,q[i]]}),D.orange,4);
+ top=q[Math.round(m*10)+60];P.dot(m,top,D.orange,9,'s');P.text('q',m,top,D.orange,'left',15,14,-4,1);P.text('p',-2,.004,D.blue,'center',15,0,-6,1);
+ out={m:m,s:s,f:f,r:r,right:right,best:best};D.$('f').textContent=D.fmt(f,3)+' bits';D.$('r').textContent=D.fmt(r,3)+' bits';
+ var c=100*right;D.say('s','To the right of 0, p has '+D.pct(pr)+' of its probability and q has '+(c<.5?'less than half a percent':c>99.5?'more than 99.5%':D.pct(right))+'.');
+ var F=m===best[0][1]&&s===best[0][2],R=m===best[1][1]&&s===best[1][2];
+ D.say('w',F?'No other setting of the two sliders has a smaller D(p ‖ q).':R?'No other setting of the two sliders has a smaller D(q ‖ p).':'Both relative entropies could be made smaller, each by a different bell.')}
+P.drag({points:function(){var q=norm(bell(m,s));return[[m,q[Math.round(m*10)+60]]]},move:function(i,x){m=Math.max(-3,Math.min(3,Math.round(x*10)/10));M.set(m);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

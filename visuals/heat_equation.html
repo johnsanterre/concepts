@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Bumps cool and dips warm</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Bumps cool and dips warm</h1>
+<p>A rod of length 1 has a temperature at every point. The dashed curve is the start and the solid curve is the temperature now. Drag the square handles to shape the start, then move time forward. The round marker is the point that the text describes.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Temperature along a rod, with a dashed starting curve, a solid curve for now, and a marked point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the ends held at 0, find a start and a place where the rod first warms and later cools. Then insulate the ends and wait. What decides the final temperature?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=8,PRE=[[75,95,60,15,10,45,80,50,20],[0,20,60,90,100,90,60,20,0],[0,90,10,90,10,90,10,90,0]],Y=PRE[0].slice(),ins=false,cf=[],out,pi=Math.PI;
+var P=D.plot('cv',{x:[0,1],y:[-20,120],ratio:.72,pad:[42,14,12,36]});
+var T=D.slider('ui',{id:'t',label:'Time',min:0,max:1,step:.01,value:0,show:function(v){return D.fmt(tm(v),4)},on:draw}),X=D.slider('ui',{id:'x',label:'Marked point',min:.05,max:.95,step:.01,value:.5,on:draw});
+function tm(s){return .5*s*s*s}
+var E=D.buttons('ui',['Ends held at 0','Ends insulated'],function(k){ins=k===1;draw()},{pick:0,label:'Ends of the rod'});
+D.buttons('ui',['Two bumps','One bump','Many wiggles'],function(k){Y=PRE[k].slice();draw()},{label:'Starting shapes'});
+function val(j){return !ins&&(j===0||j===M)?0:Y[j]}
+// the start is the smooth sum of sines (or cosines) through the handles, so each part has an exact decay rate
+function fit(){cf=[];for(var n=0;n<=M;n++){var s=0;for(var j=0;j<=M;j++){var e=j===0||j===M;s+=ins?val(j)*(e?.5:1)*Math.cos(n*pi*j/M):val(j)*Math.sin(n*pi*j/M)}cf.push(s*2/M*(ins&&(n===0||n===M)?.5:1))}if(!ins)cf[0]=cf[M]=0}
+function u(x,t,d){var s=0;for(var n=0;n<=M;n++){var q=n*n*pi*pi;s+=cf[n]*Math.exp(-q*t)*(ins?Math.cos(n*pi*x):Math.sin(n*pi*x))*(d?-q:1)}return s}
+function draw(){fit();var t=tm(T.get()),x=X.get(),v=u(x,t),r=u(x,t,1);out={t:t,x:x,v:v,r:r,ins:ins,Y:Y.map(function(_,j){return val(j)}),mean:cf[0]};
+ P.begin();P.axes([0,.25,.5,.75,1],[0,25,50,75,100],'position along the rod','');
+ P.fn(function(a){return u(a,0)},D.gray,2,[6,5]);P.fn(function(a){return u(a,t)},D.blue,3.5);
+ for(var j=0;j<=M;j++)if(ins||(j>0&&j<M))P.dot(j/M,Y[j],D.gray,6,'s','#fff');P.dot(x,v,D.orange,8,'o',true);
+ D.say('m','Marked point: '+D.fmt(v,1)+' degrees at position '+D.fmt(x)+'.');
+ var f=Math.abs(r)<.5;D.say('s',f?'The temperature here is almost steady, because the curve is almost straight at this point.':r>0?'It is warming. The curve bends upward here, so the point is cooler than the average of its close neighbors.':'It is cooling. The curve bends downward here, so the point is warmer than the average of its close neighbors.');
+ D.say('w',ins?'No heat leaves an insulated rod. Its average stays at '+D.fmt(cf[0],1)+' degrees.':'Heat can leave through the ends, so in the end the whole rod goes to 0 degrees.')}
+P.drag({points:function(){return Y.map(function(y,j){return ins||(j>0&&j<M)?[j/M,y]:[-9,-9]})},move:function(i,x,y){Y[i]=Math.round(Math.max(0,Math.min(100,y)));draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

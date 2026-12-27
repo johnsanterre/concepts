@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Answer, or say nothing</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Answer, or say nothing</h1>
+<p>Each mark is one of 80 invented questions, placed by the system's stated confidence. A blue circle would be answered right, and an orange cross would be answered wrong. Questions left of the cutoff are refused. Drag the triangle to move the cutoff.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eighty marks stacked by stated confidence, with a movable cutoff line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Share answered</th><td id="cov"></td></tr><tr><th scope="row">Wrong among answered</th><td id="risk"></td></tr><tr><th scope="row">Points on these 80</th><td id="tot"></td></tr><tr><th scope="row">Expected points</th><td id="ex"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the cost of a wrong answer to 0 and find the best cutoff. Then raise the cost to 4 and find it again. Now make the system overconfident. Does the same cutoff still work?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var cut=.3,c=2,over=0,seed=3,U,out;function C(j){return .025+.05*j}function chance(q){return over?q*q:q}
+var P=D.plot('cv',{x:[0,1],y:[-.9,4.6],ratio:.6,pad:[16,24,12,38]});
+var A=D.slider('ui',{id:'cut',label:'Cutoff',min:0,max:1,step:.05,value:cut,show:D.pct,on:function(v){cut=v;draw()}});
+D.slider('ui',{id:'c',label:'Cost if wrong',min:0,max:9,step:.5,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['Confidence is honest','Overconfident'],function(k){over=k;draw()},{pick:0,label:'Kind of confidence'});
+D.buttons('ui',['New results'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i;U=[];for(i=0;i<80;i++)U.push(r())}
+function ex(t){var s=0,j;for(j=0;j<20;j++)if(C(j)>t){var p=chance(C(j));s+=4*(p-c*(1-p))}return s}
+function draw(){P.begin();P.rect(0,-.9,cut,4.6,'#efeee9');P.axes([0,.2,.4,.6,.8,1],[],'stated confidence',null,D.pct);
+ var n=0,ok=0,j,i,q,r;for(j=0;j<20;j++)for(i=0;i<4;i++){q=C(j);r=U[4*j+i]<chance(q);if(q>cut){n++;if(r)ok++}P.dot(q,.5+i,r?D.blue:D.orange,Math.min(6,P.W/75),r?'o':'x')}
+ P.line([cut,-.9],[cut,4.6],D.ink,2);P.dot(cut,-.45,D.ink,9,'t');
+ var e=ex(cut),b=-1e9,bt=0,k;for(k=0;k<=20;k++){q=ex(k*.05);if(q>b+1e-9){b=q;bt=k*.05}}
+ out={cut:cut,c:c,over:over,n:n,ok:ok,total:ok-c*(n-ok),ex:e,best:b,bestCut:bt,rule:c/(1+c)};
+ D.$('cov').textContent=D.pct(n/80);D.$('risk').textContent=n?D.pct((n-ok)/n):'none answered';D.$('tot').textContent=D.fmt(out.total,1);D.$('ex').textContent=D.fmt(e,1);
+ D.say('s',e>b-1e-9?'No other cutoff on this slider has more expected points.':cut<bt?'Some questions that are answered here lose points on average.':'Some questions that are refused here would gain points on average.');
+ D.say('w','At this cost, answering pays when the chance of being right is above '+D.pct(out.rule)+'. '+(over?'But the stated confidence is too high here. For example, questions stated near 70% are right about 49% of the time.':'Here the stated confidence is that chance.'))}
+function mv(x){cut=Math.round(Math.max(0,Math.min(1,x))*20)/20;A.set(cut);draw()}
+P.drag({points:function(){return[[cut,-.45]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

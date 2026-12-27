@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which stages may be left out?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which stages may be left out?</h1>
+<p>The arrows lead from earlier stages to later ones. Click a stage to keep it or to leave it out. Filled squares are kept. The number next to each stage counts the separate pieces that the kept stages form among those it can reach. A stage reaches itself. Here there is at most one way to go from one stage to another.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Stages joined by arrows, some kept and some left out, each with a count of pieces"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>For each shape, find the smallest set of kept stages that leaves every colimit unchanged. Then find a choice in which every stage can reach the kept part, and yet some colimit changes.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var H=[{p:[[1,2.6],[3,2.6],[5,2.6],[7,2.6],[9,2.6]],a:[[0,1],[1,2],[2,3],[3,4]],keep:[1,3]},{p:[[1.6,2.6],[7.4,4.3],[7.4,.9]],a:[[0,1],[0,2]],keep:[1,2]},{p:[[1.2,2.6],[5,4.5],[5,.8],[8.8,2.6]],a:[[0,1],[0,2],[1,3],[2,3]],keep:[1,2]},{p:[[1.6,4.4],[1.6,.9],[7.4,4.4],[7.4,.9]],a:[[0,2],[0,3],[1,2],[1,3]],keep:[2,3]}],h,n,kept,le,S={},R=17;
+var P=D.plot('cv',{x:[0,10],y:[0,5.6],ratio:.62});
+function load(i){h=H[i];n=h.p.length;kept=h.p.map(function(_,j){return h.keep.indexOf(j)>=0});le=h.p.map(function(_,a){return h.p.map(function(_,b){return a==b})});h.a.forEach(function(e){le[e[0]][e[1]]=true});for(var k=0;k<n;k++)for(var a=0;a<n;a++)for(var b=0;b<n;b++)if(le[a][k]&&le[k][b])le[a][b]=true;stages()}
+// pieces among the kept stages that j reaches, joined whenever one of two leads to the other
+function pieces(j,K){var I=[],c={};for(var i=0;i<n;i++)if(K[i]&&le[j][i]){I.push(i);c[i]=i}I.forEach(function(a){I.forEach(function(b){if(le[a][b]){var u=c[a],v=c[b];I.forEach(function(x){if(c[x]==u)c[x]=v})}})});var u={};I.forEach(function(x){u[c[x]]=1});return Object.keys(u).length}
+var box=document.createElement('div');
+D.buttons('ui',['Chain','Fork','Square','Crown'],function(i){load(i);draw()},{pick:0,label:'Shape'});D.$('ui').appendChild(box);box.className='row';
+function stages(){box.textContent='';h.p.forEach(function(_,i){var b=document.createElement('button');b.type='button';b.textContent='Stage '+i;b.onclick=function(){kept[i]=!kept[i];draw()};box.appendChild(b)})}
+load(0);
+function arrow(a,b){var g=P.g,x=P.X(a[0]),y=P.Y(a[1]),X=P.X(b[0]),Y=P.Y(b[1]),t=Math.atan2(Y-y,X-x),q=R+4;x+=q*Math.cos(t);y+=q*Math.sin(t);X-=q*Math.cos(t);Y-=q*Math.sin(t);g.strokeStyle=g.fillStyle='#a9a69a';g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(X-6*Math.cos(t),Y-6*Math.sin(t));g.stroke();g.beginPath();g.moveTo(X,Y);g.lineTo(X-11*Math.cos(t-.42),Y-11*Math.sin(t-.42));g.lineTo(X-11*Math.cos(t+.42),Y-11*Math.sin(t+.42));g.closePath();g.fill()}
+function draw(){P.begin();h.a.forEach(function(e){arrow(h.p[e[0]],h.p[e[1]])});var c=h.p.map(function(_,j){return pieces(j,kept)}),bad=c.findIndex(function(x){return x!=1}),fin=bad<0,g=P.g;
+ h.p.forEach(function(p,i){if(kept[i])P.dot(p[0],p[1],D.blue,R,'s');else{P.dot(p[0],p[1],'#fff',R,'o');g.beginPath();g.arc(P.X(p[0]),P.Y(p[1]),R,0,7);g.strokeStyle=D.ink;g.lineWidth=1.5;g.stroke()}P.text(String(i),p[0],p[1],kept[i]?'#fff':D.ink,'center',14,0,1,1);
+  P.text(c[i]+(c[i]==1?' piece':' pieces'),p[0],p[1],c[i]==1?D.ink2:'#b3261e','center',12,0,30,c[i]!=1)});
+ [].forEach.call(box.children,function(b,i){b.setAttribute('aria-pressed',String(kept[i]))});
+ S={kept:kept.slice(),c:c,fin:fin,a:h.a,n:n};
+ D.say('s',fin?'Every stage reaches the kept part in exactly one piece. The inclusion of the kept stages is final, so every diagram of this shape has the same colimit on the kept stages as on all of them.':c[bad]==0?'Stage '+bad+' reaches no kept stage. The inclusion is not final.':'Stage '+bad+' reaches the kept part in '+c[bad]+' separate pieces. The inclusion is not final.');
+ D.say('t',fin?'':'A diagram that shows it: put one token at each stage that stage '+bad+' reaches, itself included, and nothing elsewhere. Over all stages the arrows glue these into 1 token. Over the kept stages there '+(c[bad]==0?'is no token at all.':'remain '+c[bad]+' tokens.'))}
+P.drag({press:function(x,y){var b=30,k=-1;h.p.forEach(function(p,i){var q=Math.hypot(P.X(p[0])-P.X(x),P.Y(p[1])-P.Y(y));if(q<b){b=q;k=i}});if(k>=0){kept[k]=!kept[k];draw()}}});
+window.T={state:function(){return S}};P.c.style.cursor='pointer';D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

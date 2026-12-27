@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Event-driven programming</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Event-driven programming</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>In event-driven programming, a program registers functions to be called when things happen, and a central loop decides when each one runs.</strong></p><p>A page on a screen has twenty buttons, a text box and a clock. Which will the user touch next? Nobody knows, so the program cannot be written as "first do this, then that". Asking each button in turn, "were you pressed?", keeps the machine busy all day for nothing.</p>
+<p><strong>Event-driven</strong> programs turn the question round. For each kind of event, you hand over a function and say: <em>call this when it happens.</em> An <strong>event</strong> is something that occurred, such as a click, a message or a timer running out. The function is its <strong>handler</strong>. Registering a handler uses a <a href="higher_order_function.html">higher-order function</a>, since a function is passed as an argument.</p>
+<pre>button.on_click(save)
+</pre>
+<p>This line does not save anything. It stores <code>save</code> for later.</p>
+<p>Who calls it? An <strong>event loop</strong>, which is usually part of the system and not written by you.</p>
+<ol><li>Wait until the <a href="stack_queue.html">queue</a> of events is not empty.</li><li>Take the oldest event.</li><li>Call each handler registered for it, one after another.</li><li>Go back to 1.</li></ol>
+<p>Your code no longer decides when it runs. The control has moved to the loop, and your functions wait to be called.</p>
+<p><strong>What follows from this.</strong></p>
+<ul><li>A handler cannot keep its place in a story. Anything that must be remembered between two events has to be <a href="mutable_state.html">stored outside the handler</a>.</li><li>In a loop with a single <a href="thread.html">Thread</a>, one handler finishes before the next begins. No other handler can interrupt it halfway. (In languages with <code>await</code>, a handler may hand back control on purpose at a marked point, and other handlers can run there.)</li><li>For the same reason, a slow handler holds up everything behind it.</li></ul>
+<p>Parts of the program need not know each other. The clock announces "midnight", and any number of handlers may listen. Adding a listener does not change the clock.</p></div><div class="txt"><h4>Example</h4><p>Here is a tiny loop and a program that uses it.</p>
+<pre>handlers = {}
+queue = []
+log = []
+
+def on(kind, f):
+    handlers.setdefault(kind, []).append(f)
+
+def run():
+    while queue:
+        kind = queue.pop(0)
+        for f in handlers.get(kind, []):
+            f()
+
+count = 0
+def add():
+    global count
+    count = count + 1
+def show():
+    log.append(count)
+def clear():
+    global count
+    count = 0
+
+on(&quot;click&quot;, add)
+on(&quot;click&quot;, show)
+on(&quot;reset&quot;, clear)
+queue.extend([&quot;click&quot;, &quot;click&quot;, &quot;reset&quot;, &quot;hover&quot;, &quot;click&quot;])
+run()
+</pre>
+<table><tr><th>event</th><th>handlers run</th><th>count afterwards</th><th>log afterwards</th></tr><tr><td>click</td><td>add, show</td><td>1</td><td>1</td></tr><tr><td>click</td><td>add, show</td><td>2</td><td>1, 2</td></tr><tr><td>reset</td><td>clear</td><td>0</td><td>1, 2</td></tr><tr><td>hover</td><td>none</td><td>0</td><td>1, 2</td></tr><tr><td>click</td><td>add, show</td><td>1</td><td>1, 2, 1</td></tr></table>
+<p>The log ends as <code>[1, 2, 1]</code>. The functions <code>add</code> and <code>show</code> never mention each other. The event "hover" had no handler and was passed over in silence.</p>
+<p>The order of registration matters here. Had <code>show</code> been registered before <code>add</code>, the log would be <code>[0, 1, 0]</code>, because each click would be recorded before it was counted.</p><h4>Where it goes wrong</h4><p><strong>Calling the function in place of handing it over.</strong> <code>on(&quot;click&quot;, add())</code> runs <code>add</code> immediately and registers its result, which is <code>None</code>. The sign is a handler that fires once at the start and never again. In the small loop above, the first click would then stop the program with an error, because <code>None</code> cannot be called. Some other systems ignore the click in silence. Leave off the brackets.</p>
+<p><strong>Doing long work in a handler.</strong> While it runs, no click is handled and the screen freezes. Split the work into pieces, or give it to something outside the loop that sends an event when it is done.</p>
+<p><strong>Assuming an order of events.</strong> The reply to the second request may arrive before the reply to the first. Store enough with each event to know which request it answers.</p>
+<p><strong>Never removing handlers.</strong> A closed window whose handlers are still registered keeps reacting, and its memory cannot be released.</p><h4>Try it</h4><p>A loop with one thread has three events waiting to happen. At time 0 a "load" event arrives, and its handler takes 5 seconds. At time 1 a click arrives, and its handler takes 0.1 seconds. At time 2 a second click arrives, also 0.1 seconds.</p>
+<ol><li>When does each click handler finish, and how long did each user action wait for its result?</li><li>The load handler is split into ten pieces of 0.5 seconds. Each piece, when it ends, adds the next piece to the end of the queue. When do the clicks finish now? Assume that a click arriving at the same moment as a piece ends is placed in the queue before the next piece.</li></ol><details><summary>Show the solution</summary><ol><li>The loop is busy until time 5. The first click runs from 5 to 5.1, and the second from 5.1 to 5.2. The results came 4.1 and 3.2 seconds after the clicks.</li><li>The pieces run from 0 to 0.5 and from 0.5 to 1. At time 1 the first click is in the queue before the next piece, so it runs from 1 to 1.1. The third piece runs from 1.1 to 1.6, and the fourth from 1.6 to 2.1. The second click arrived at time 2 and runs from 2.1 to 2.2. The results came 0.1 and 0.2 seconds after the clicks. The total work is the same, and the load finishes a little later, at 5.2, which nobody notices.</li></ol></details><h4>Check</h4><div class="q"><p>A program must react to a button. A student writes <code>on(&quot;click&quot;, play())</code> and hears the sound once when the program starts, and never on a click. Why?</p><button type="button">The event loop has stopped</button><p class="why" role="status" hidden>Not this one. The loop may be running well, but no usable handler was registered.</p><button type="button">A handler may run only once</button><p class="why" role="status" hidden>Not this one. A registered handler runs each time its event occurs.</p><button type="button">The sound is still playing and blocks the loop</button><p class="why" role="status" hidden>Not this one. That would delay the later sounds, and it does not explain the sound at the start.</p><button type="button" data-ok=1>The brackets call <code>play</code> at once, and only its result is registered</button><p class="why" role="status" hidden>Right. The function itself, <code>play</code>, should be handed over.</p></div><h4>How it connects</h4><ul><li><a href="stack_queue.html">Stacks and queues</a>: The loop keeps waiting events in a queue, so events that arrive first are handled first.</li><li><a href="mutable_state.html">Mutable state</a>: Handlers run at separate moments, so one informs a later one through stored values that both can reach, or through data carried by an event that it sends.</li><li><a href="race_condition.html">Race condition</a>: With one thread and no <code>await</code>, two handlers never interleave inside their bodies, but the order in which replies arrive can still change the result.</li><li><a href="queueing_delay.html">Queueing delay</a>: The loop is a queue with a single server, so an event waits for the rest of the running handler and for all the handlers of the events ahead of it.</li><li><a href="finite_automaton.html">Finite automaton</a>: If the stored information has finitely many values, there are finitely many kinds of event, and the handlers read nothing else, then the handlers together are a transition function that takes the current state and an event to the next state.</li><li><a href="interrupt.html">Interrupt</a>: An interrupt is an event at the level of the processor, and it can stop running code between two instructions, while an event loop waits for the current handler to finish.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def program(order):
+    handlers, queue, log, st = {}, [], [], {&quot;n&quot;: 0}
+    on = lambda k, f: handlers.setdefault(k, []).append(f)
+    def add(): st[&quot;n&quot;] += 1
+    def show(): log.append(st[&quot;n&quot;])
+    def clear(): st[&quot;n&quot;] = 0
+    fs = {&quot;add&quot;: add, &quot;show&quot;: show}
+    for name in order: on(&quot;click&quot;, fs[name])
+    on(&quot;reset&quot;, clear)
+    queue.extend([&quot;click&quot;, &quot;click&quot;, &quot;reset&quot;, &quot;hover&quot;, &quot;click&quot;])
+    while queue:
+        for f in handlers.get(queue.pop(0), []): f()
+    return log, st[&quot;n&quot;]
+assert program([&quot;add&quot;, &quot;show&quot;]) == ([1, 2, 1], 1) and program([&quot;show&quot;, &quot;add&quot;])[0] == [0, 1, 0]
+
+def simulate(pieces, length):            # times in tenths of a second
+    arrivals = [(10, &quot;c1&quot;), (20, &quot;c2&quot;)]; q = [(&quot;load&quot;, pieces)]; t = 0; done = {}
+    while q or arrivals:
+        if not q: t = max(t, arrivals[0][0])
+        while arrivals and arrivals[0][0] &lt;= t: q.append((arrivals.pop(0)[1], 0))
+        k, left = q.pop(0)
+        t += length if k == &quot;load&quot; else 1
+        while arrivals and arrivals[0][0] &lt;= t: q.append((arrivals.pop(0)[1], 0))
+        if k == &quot;load&quot; and left &gt; 1: q.append((&quot;load&quot;, left - 1))
+        else: done[k] = t
+    return done
+assert simulate(1, 50) == {&quot;load&quot;: 50, &quot;c1&quot;: 51, &quot;c2&quot;: 52}
+assert simulate(10, 5) == {&quot;c1&quot;: 11, &quot;c2&quot;: 22, &quot;load&quot;: 52}
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="higher_order_function.html">Higher-order function</a></p><p><b>Leads to.</b> <a href="app_lifecycle.html">App lifecycle</a>, <a href="asynchronous_code.html">Asynchronous code</a>, <a href="blocked_event_loop.html">Blocked loop</a>, <a href="event_handler.html">Event handler</a>, <a href="event_loop.html">Event loop</a>, <a href="event_driven_io.html">Event-driven input and output</a></p><p><b>Inside.</b> <span title="">Ways of writing programs</span></p><p><b>Holds.</b> <a href="blocked_event_loop.html">Blocked loop</a>, <a href="event_handler.html">Event handler</a>, <a href="event_loop.html">Event loop</a>, <a href="event_driven_io.html">Event-driven input and output</a></p><p><b>Also connected.</b> <a href="control_flow.html">Control flow</a>, <a href="design_pattern.html">Design pattern</a>, <a href="discrete_event_simulation.html">Discrete event simulation</a>, <a href="dynamic_dispatch.html">Dynamic dispatch</a>, <a href="entry_point.html">Entry point</a>, <a href="finite_automaton.html">Finite automaton</a>, <a href="game_loop.html">Game loop</a>, <a href="interrupt.html">Interrupt</a>, <a href="interrupt_handler.html">Interrupt handler</a>, <a href="listening_socket.html">Listening socket</a>, <a href="mutable_state.html">Mutable state</a>, <a href="polling.html">Polling</a>, <a href="queueing_delay.html">Queueing delay</a>, <a href="race_condition.html">Race condition</a>, <a href="socket_interface.html">Socket interface</a>, <a href="stack_queue.html">Stacks and queues</a>, <a href="thread.html">Thread</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

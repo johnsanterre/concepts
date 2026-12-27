@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Add up the slopes along the way</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Add up the slopes along the way</h1>
+<p>A model has two inputs, and darker blue means a larger output. Drag the round input, or the square baseline. We walk in a straight line from the baseline to the input. The lower picture shows how fast the output rises on the way, split between the two inputs. The bars are the samples that a program would take.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The plane of two inputs, shaded by the output, with a straight path from the baseline to the input"></canvas><canvas id="c2v" aria-label="Rate of change of the output along the path, split between the two inputs, with sample bars"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Along the path</th><th scope="col">Bars</th><th scope="col">Slope at end times change</th></tr><tr><th scope="row">Input 1</th><td id="a1"></td><td id="b1"></td><td id="c1"></td></tr><tr><th scope="row">Input 2</th><td id="a2"></td><td id="b2"></td><td id="c2"></td></tr><tr><th scope="row">Sum</th><td id="a3"></td><td id="b3"></td><td id="c3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the model that levels off, and place the input far beyond the line where it stops rising. What does the slope at the end say, and what does the path say? Then move the baseline and watch which sums stay right.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=[2,3],b=[0,0],m=4,mode=0,out;function f(p){return mode?Math.min(p[0]+p[1],2):p[0]*p[1]*p[1]}function gr(p){if(mode){var v=p[0]+p[1]<2-1e-12?1:0;return[v,v]}return[p[1]*p[1],2*p[0]*p[1]]}
+function at(t){return[b[0]+t*(x[0]-b[0]),b[1]+t*(x[1]-b[1])]}function rate(t){var g=gr(at(t));return[g[0]*(x[0]-b[0]),g[1]*(x[1]-b[1])]}
+function exact(){if(!mode){var p=rate(0),q=rate(.5),r=rate(1);return[0,1].map(function(i){return(p[i]+4*q[i]+r[i])/6})}var u=b[0]+b[1],v=x[0]+x[1],s;if(u<2&&v<=2)s=1;else if(u>=2&&v>=2)s=0;else s=u<2?(2-u)/(v-u):(2-v)/(u-v);return[s*(x[0]-b[0]),s*(x[1]-b[1])]}
+var P=D.plot('cv',{x:[0,3],y:[0,3],ratio:.8,equal:true,pad:[34,10,30,38]}),R=null;
+D.buttons('ui',['Input 1 times input 2 squared','Sum that levels off at 2'],function(k){mode=k;draw()},{pick:0,label:'Model'});
+D.slider('ui',{id:'m',label:'Samples',min:1,max:40,step:1,value:m,on:function(v){m=v;draw()}});
+var S=[['x1','Input 1',x,0],['x2','Input 2',x,1],['y1','Baseline 1',b,0],['y2','Baseline 2',b,1]].map(function(a){return D.slider('ui',{id:a[0],label:a[1],min:0,max:3,step:.1,value:a[2][a[3]],on:function(v){a[2][a[3]]=v;draw()}})});
+function draw(){var i,j,k,N=30,top=mode?2:27,e=exact(),q=[0,0],g=gr(x),c=[g[0]*(x[0]-b[0]),g[1]*(x[1]-b[1])],df=f(x)-f(b),r;
+ P.begin();for(i=0;i<N;i++)for(j=0;j<N;j++)P.rect(i*.1,j*.1,(i+1)*.1,(j+1)*.1,'rgba(42,120,214,'+(.6*Math.sqrt(f([i*.1+.05,j*.1+.05])/top)).toFixed(3)+')');P.axes([0,1,2,3],[0,1,2,3],'input 1','');P.text('input 2',0,3,D.ink2,'left',12,-20,-20);if(mode)P.line([0,2],[2,0],D.ink2,2,[6,5]);P.line(b,x,D.ink,3);for(k=0;k<m;k++){r=at((k+.5)/m);P.dot(r[0],r[1],'#fff',3.5,'o',D.ink)}P.dot(b[0],b[1],D.gray,10,'s',true);P.dot(x[0],x[1],D.orange,10,'o',true);
+ var lo=0,hi=.5;for(k=0;k<=60;k++){r=rate(k/60);lo=Math.min(lo,r[0],r[1],r[0]+r[1]);hi=Math.max(hi,r[0],r[1],r[0]+r[1])}
+ R=D.plot('c2v',{x:[0,1],y:[lo*1.1,hi*1.15],ratio:.45,pad:[34,10,12,34]});R.begin().axes([0,.5,1],[0,D.fmt(hi,1)*1],'share of the way walked','');
+ for(k=0;k<m;k++){r=rate((k+.5)/m);q[0]+=r[0]/m;q[1]+=r[1]/m;var same=r[0]*r[1]>=0;R.rect(k/m,0,(k+1)/m,r[0],'rgba(42,120,214,.45)','#fff');R.rect(k/m,same?r[0]:0,(k+1)/m,same?r[0]+r[1]:r[1],'rgba(194,87,26,.45)','#fff')}
+ R.line([0,0],[1,0],D.ink2,1);out={x:x.slice(),b:b.slice(),m:m,mode:mode,e:e,q:q,c:c,df:df};
+ [['a',e],['b',q],['c',c]].forEach(function(a){D.$(a[0]+'1').textContent=D.fmt(a[1][0],2);D.$(a[0]+'2').textContent=D.fmt(a[1][1],2);D.$(a[0]+'3').textContent=D.fmt(a[1][0]+a[1][1],2)});
+ var gap=Math.abs(q[0]+q[1]-df),ge=Math.abs(c[0]+c[1]-df);
+ D.say('s','The output changes by '+D.fmt(df,2)+' from the baseline to the input. The scores along the path add up to this change.'+(gap<.005?' The bars match it to two decimals.':' The bars miss it by '+(gap<.01?'less than 0.01':D.fmt(gap,2))+'.')+' In the lower picture blue is input 1 and orange is input 2.');
+ D.say('w',x[0]==b[0]&&x[1]==b[1]?'The input equals the baseline, so there is nothing to share out.':mode&&Math.abs(x[0]+x[1]-2)<1e-9?'The input lies on the dashed line, where this model has a kink and no single slope. The last column uses the slope just beyond the line, which is zero.':c[0]==0&&c[1]==0&&Math.abs(df)>1e-9?'The slopes at the input are zero, or belong to an input that did not change, so they give no credit at all.':ge<.005?'Here the slopes at the end point happen to give the right sum too.':'The slopes at the end point alone give a sum that is off by '+(ge<.01?'less than 0.01':D.fmt(ge,2))+'.')}
+P.drag({points:function(){return[x,b]},move:function(i,u,v){var p=i?b:x;p[0]=Math.round(u*10)/10;p[1]=Math.round(v*10)/10;S[2*i].set(p[0]);S[2*i+1].set(p[1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

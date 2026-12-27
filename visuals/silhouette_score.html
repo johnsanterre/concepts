@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is this point in the right group?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is this point in the right group?</h1>
+<p>Nine points are divided into three groups, shown by shape. Drag a point. Solid lines run from it to its own group, and dashed lines to the other group that is nearest on average. The silhouette compares the two mean lengths.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine movable points in three groups, with lines from the chosen point to its own group and to the nearest other group"></canvas><canvas id="bars" aria-label="A bar for the silhouette of each of the nine points, from minus 1 to 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">a, own group</th><td id="a"></td></tr><tr><th scope="row">b, nearest other</th><td id="b"></td></tr><tr><th scope="row">Silhouette</th><td id="sv"></td></tr><tr><th scope="row">Mean of all</th><td id="m"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Point 3 starts in the wrong group. Give it to another group and watch the mean. Then place a point so that its silhouette is almost exactly 0. Can you find a point with a negative silhouette whose move to another group lowers the mean?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[[3,4],[5,3],[11,9.5],[14,11],[16,9],[15,13],[14,3],[16,4],[17,2]],G=[0,0,0,1,1,1,2,2,2],c=2,out,C=[D.blue,D.orange,D.green],S=['o','s','t'],N=['round','square','triangle'];
+var P=D.plot('cv',{x:[0,20],y:[0,15],ratio:.75,equal:true}),Q=D.plot('bars',{x:[.4,9.6],y:[-1.05,1.05],ratio:.42,pad:[34,8,10,24]});
+var K=D.slider('ui',{id:'pt',label:'Point',min:1,max:9,step:1,value:3,on:function(v){c=v-1;draw()}}),
+ A=D.slider('ui',{id:'px',label:'Across',min:1,max:19,step:.1,value:11,on:function(v){X[c][0]=v;draw()}}),
+ B=D.slider('ui',{id:'py',label:'Up',min:1,max:14,step:.1,value:9.5,on:function(v){X[c][1]=v;draw()}}),
+ R=D.buttons('ui',['Round','Square','Triangle'],function(k){G[c]=k;draw()},{pick:0,label:'Group of the chosen point'});
+function sil(i){var s=[0,0,0],n=[0,0,0],j,g=G[i],k,b=Infinity,w=-1;for(j=0;j<9;j++)if(j!=i){s[G[j]]+=Math.hypot(X[i][0]-X[j][0],X[i][1]-X[j][1]);n[G[j]]++}
+ for(k=0;k<3;k++)if(k!=g&&n[k]&&s[k]/n[k]<b){b=s[k]/n[k];w=k}
+ var a=n[g]?s[g]/n[g]:NaN;return{a:a,b:b,w:w,s:w<0?NaN:!n[g]||Math.max(a,b)==0?0:(b-a)/Math.max(a,b)}}
+function draw(){var all=X.map(function(x,i){return sil(i)}),z=all[c],m=0,j;all.forEach(function(q){m+=q.s/9});
+ P.begin();for(j=0;j<9;j++)if(j!=c){if(G[j]==G[c])P.line(X[c],X[j],C[G[c]],2);else if(G[j]==z.w)P.line(X[c],X[j],C[z.w],1.5,[5,5])}
+ X.forEach(function(x,i){P.dot(x[0],x[1],C[G[i]],i==c?11:9,S[G[i]],i==c);P.text(String(i+1),x[0],x[1],'#fff','center',11,0,G[i]==2?1:0,true)});
+ Q.begin().axes([],[-1,0,1]);all.forEach(function(q,i){if(isFinite(q.s))Q.rect(i+.7,0,i+1.3,q.s,C[G[i]],i==c?D.ink:null,2);Q.text(String(i+1),i+1,-1.05,D.ink2,'center',12,0,12,i==c)});Q.line([.4,0],[9.6,0],D.gray,1);
+ K.set(c+1);A.set(X[c][0]);B.set(X[c][1]);R.set(G[c]);D.$('a').textContent=D.fmt(z.a);D.$('b').textContent=D.fmt(z.b);D.$('sv').textContent=D.fmt(z.s,3);D.$('m').textContent=D.fmt(m,3);
+ out={c:c,X:X.map(function(x){return x.slice()}),G:G.slice(),a:z.a,b:z.b,s:z.s,all:all.map(function(q){return q.s}),mean:m,w:z.w};
+ var t='Point '+(c+1)+' ';
+ D.say('s',z.w<0?'All points are in one group. There is no other group to compare with, so no silhouette is defined.':!isFinite(z.a)?t+'is alone in its group. Its silhouette is 0 by convention.':z.a==0&&z.b>0?t+'lies exactly on every other member of its group, so its silhouette is 1.':z.s>.005?t+'is nearer on average to its own group. The '+N[z.w]+' group is '+D.fmt(z.b/z.a)+' times as far.':z.s<-.005?t+'is nearer on average to the '+N[z.w]+' group than to its own.':t+'is about as far from the '+N[z.w]+' group as from its own.')}
+function put(x,y){X[c]=[Math.round(10*Math.max(1,Math.min(19,x)))/10,Math.round(10*Math.max(1,Math.min(14,y)))/10];draw()}
+P.drag({points:function(){return X},move:function(i,x,y){c=i;put(x,y)},done:function(i){c=i;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

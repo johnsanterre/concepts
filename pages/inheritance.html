@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Inheritance</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Inheritance</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Inheritance defines a new class by naming an existing one and stating only what is added or changed.</strong></p><p>A new class often resembles an old one: the same data, nine of the same ten methods, one difference. With <strong>inheritance</strong> you name the old class as the <strong>parent</strong> and write only the difference. The new class is the <strong>child</strong>. It may add methods, and it may replace one of the parent's, which is called <a href="method_overriding.html">overriding</a>.</p>
+<p><strong>The lookup rule.</strong> Assume that each class has one parent, or none. To find the method <code>m</code> of an object, look in the class of the object. If <code>m</code> is not there, look in the parent, then in the parent's parent, and stop at the first one found. If the chain ends, it is an error. A child can also ask for the parent's version by name, usually with a word such as <code>super</code>, and the search then starts one class above the class in which that call is <em>written</em>, whatever the class of the object.</p>
+<p>The rule has a consequence that is easy to miss. Suppose that an inherited method calls another method on the object itself. The search for that second method starts again <strong>at the object's own class</strong>, by <a href="dynamic_dispatch.html">Dynamic dispatch</a>. So a child's override can change what the parent's code does. This is what makes a framework with gaps to fill possible, and it is also the main risk.</p>
+<p><strong>Why it is a strong dependence.</strong> An ordinary user of a class relies on what its methods promise. A child that overrides methods can also depend on <em>which of the parent's methods call which others</em>. That is usually an internal detail, hidden by <a href="encapsulation.html">Encapsulation</a> from everyone else. When the parent's author changes it, no promise to ordinary users is broken, and the child can break anyway.</p>
+<p>The alternative is <strong>composition</strong>: the new class holds an object of the old class in a field and calls its public methods. It then depends only on what they promise. The price is that each method you want to offer must be passed on explicitly.</p></div><div class="txt"><h4>Example</h4><pre>class Shelf:
+    def __init__(self): self.books = []
+    def add(self, b): self.books.append(b)
+    def add_many(self, bs):
+        for b in bs: self.add(b)
+
+class CountingShelf(Shelf):
+    def __init__(self):
+        super().__init__()
+        self.added = 0
+    def add(self, b):
+        self.added += 1
+        super().add(b)
+    def add_many(self, bs):
+        self.added += len(bs)
+        super().add_many(bs)
+</pre>
+<p>Put 3 books on a <code>CountingShelf</code> with <code>add_many</code>.</p>
+<ol><li>The child's <code>add_many</code> runs, and <code>added</code> becomes 3.</li><li>It calls the parent's <code>add_many</code>, which calls <code>self.add</code> three times.</li><li>The object is a <code>CountingShelf</code>, so each call finds the <strong>child's</strong> <code>add</code>, which adds 1 to the count.</li></ol>
+<p>The shelf holds 3 books and <code>added</code> is 6. Each class looks right when read alone. The fault lies in the unstated fact that <code>add_many</code> uses <code>add</code>.</p>
+<p>With composition, the counter keeps a plain <code>Shelf</code> in a field. Its <code>add_many</code> adds 3 to the count and calls the shelf's own <code>add_many</code>. The inner calls stay inside the plain shelf, so the count is 3.</p><h4>Where it goes wrong</h4><p><strong>Inheriting to save typing.</strong> A stack that inherits from a list also receives "insert in the middle", which a stack must not offer. Inherit when the child can keep every promise of the parent.</p>
+<p><strong>Confusing it with replacement.</strong> Whether a child may stand in for the parent is the question of <a href="subtyping.html">Subtyping</a>. Sharing code does not settle it.</p>
+<p><strong>Forgetting the parent's setup.</strong> If the child's <code>__init__</code> does not run the parent's, the field <code>books</code> never comes into being, and the failure appears later, in another method.</p><h4>Try it</h4><p>Remove <code>add_many</code> from <code>CountingShelf</code> and keep only the overridden <code>add</code>. What is <code>added</code> after adding 3 books with <code>add_many</code>? Then the author of <code>Shelf</code> changes <code>add_many</code> to <code>self.books.extend(bs)</code>, which puts the same books on the shelf. What is <code>added</code> now?</p><details><summary>Show the solution</summary><p>At first the inherited <code>add_many</code> calls the child's <code>add</code> three times, so <code>added</code> is 3, which is right. After the change <code>add</code> is never called, so <code>added</code> is 0, although the shelf still holds 3 books. The parent behaves exactly as before for its ordinary users, and the child is broken. A parent that is meant to be extended should state which of its methods call which.</p></details><h4>Check</h4><div class="q"><p>Class <code>P</code> has methods <code>f</code> and <code>g</code>, and <code>f</code> calls <code>self.g()</code>. Class <code>C</code> inherits from <code>P</code> and overrides only <code>g</code>. An object of class <code>C</code> receives the call <code>f()</code>. Which <code>g</code> runs?</p><button type="button">The one in <code>P</code>, because <code>f</code> was written in <code>P</code></button><p class="why" role="status" hidden>Not this one. The place where the calling code was written does not decide the lookup.</p><button type="button" data-ok=1>The one in <code>C</code></button><p class="why" role="status" hidden>Right. The search for <code>g</code> starts at the class of the object, which is <code>C</code>.</p><button type="button">Both, the parent's first</button><p class="why" role="status" hidden>Not this one. The parent's version runs too only if the child's version calls it.</p><button type="button">Neither, because <code>C</code> has no <code>f</code></button><p class="why" role="status" hidden>Not this one. The lookup finds <code>f</code> in the parent.</p></div><h4>How it connects</h4><ul><li><a href="dynamic_dispatch.html">Dynamic dispatch</a>: Dispatch chooses the method by the object's class at run time, and inheritance supplies the chain of classes in which it is sought.</li><li><a href="self_call_dispatch.html">Calls on the object itself</a>: The double count is a call on the object itself that reaches the child's newer version.</li><li><a href="subtyping.html">Subtyping</a>: Subtyping asks when a value may replace another, and inheritance only says where code comes from.</li><li><a href="coupling_cohesion.html">Coupling and cohesion</a>: A child that overrides methods is coupled to the parent's internal calls, a tighter coupling than that of a caller.</li><li><a href="partial_order.html">Partial orders</a>: The relation "is, or inherits from" is a partial order on classes, since a class cannot be its own ancestor. With single inheritance the ancestors of any class form one chain.</li><li><a href="lexical_scope.html">Lexical scope</a>: Both rules search a chain and stop at the first match. Scope follows the nesting of the text, and inheritance follows the parents of the object's class.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>class Shelf:
+    def __init__(self): self.books = []
+    def add(self, b): self.books.append(b)
+    def add_many(self, bs):
+        for b in bs: self.add(b)
+class CountingShelf(Shelf):
+    def __init__(self): super().__init__(); self.added = 0
+    def add(self, b): self.added += 1; super().add(b)
+    def add_many(self, bs): self.added += len(bs); super().add_many(bs)
+s = CountingShelf(); s.add_many(&quot;abc&quot;); assert (len(s.books), s.added) == (3, 6)
+class Counter:
+    def __init__(self): self.shelf = Shelf(); self.added = 0
+    def add_many(self, bs): self.added += len(bs); self.shelf.add_many(bs)
+c = Counter(); c.add_many(&quot;abc&quot;); assert (len(c.shelf.books), c.added) == (3, 3)
+class OnlyAdd(Shelf):
+    def __init__(self): super().__init__(); self.added = 0
+    def add(self, b): self.added += 1; super().add(b)
+o = OnlyAdd(); o.add_many(&quot;abc&quot;); assert o.added == 3
+Shelf.add_many = lambda self, bs: self.books.extend(bs)
+o = OnlyAdd(); o.add_many(&quot;abc&quot;); assert (len(o.books), o.added) == (3, 0)
+class P:
+    def f(self): return self.g()
+    def g(self): return &quot;P&quot;
+class C(P):
+    def g(self): return &quot;C&quot;
+assert C().f() == &quot;C&quot;
+class D(C):
+    def g(self): return &quot;D&quot; + super().g()
+class E(D): pass
+assert E().g() == &quot;DC&quot;                # the search starts above D, not above E
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dynamic_dispatch.html">Dynamic dispatch</a>, <a href="encapsulation.html">Encapsulation</a>, <a href="subtyping.html">Subtyping</a></p><p><b>Leads to.</b> <a href="method_overriding.html">Overriding</a></p><p><b>Inside.</b> <span title="">Ways of writing programs</span></p><p><b>Also connected.</b> <a href="self_call_dispatch.html">Calls on the object itself</a>, <a href="coupling_cohesion.html">Coupling and cohesion</a>, <a href="encapsulation.html">Encapsulation</a>, <a href="lexical_scope.html">Lexical scope</a>, <a href="partial_order.html">Partial orders</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

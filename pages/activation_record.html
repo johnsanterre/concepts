@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Activation record</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Activation record</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An activation record holds what one call of a procedure needs while it is in progress, including where to return to and where to find the variables of the procedures that surround it.</strong></p><p>With <a href="recursion.html">Recursion</a>, several calls of one procedure can be in progress together, each with its own values. So the values belong to the call, and the memory that holds them is the call's <strong>activation record</strong>.</p>
+<p>A record typically contains the arguments, the local variables, saved partial results and the return address. It is usually a frame of the <a href="call_stack.html">Call stack</a>. A compiler must also know which record is <em>outside</em> this one, and how long it must last.</p>
+<p><strong>Two links.</strong> Suppose that a procedure defined inside another uses a variable of the outer one.</p>
+<ul><li>The <strong>control link</strong> leads to the record of the <strong>caller</strong>. It is followed when the call ends.</li><li>The <strong>access link</strong> leads to the record of the call in which this procedure was <strong>defined</strong>. It is followed to find an outer variable.</li></ul>
+<p>They can differ, since a procedure may be passed along and called from somewhere else. Under <a href="lexical_scope.html">Lexical scope</a>, a name refers to a declaration that surrounds it in the text. So variables are looked up along the access links. If the variable is declared \(m\) levels further out in the text, exactly \(m\) access links are followed, a number that the compiler knows in advance.</p>
+<p><strong>Stack or not.</strong> A call ends before its caller does, so in the simple case the records can be stacked. This works if nothing refers to a record after its call has ended. If a procedure returns an inner procedure that still uses its variables, a <a href="closure.html">Closure</a>, those variables must outlive the call. They are kept elsewhere, usually in memory reclaimed when no longer reachable.</p></div><div class="txt"><h4>Example</h4><pre>def walk(n, f):
+    def mine():
+        return n
+    if n == 0:
+        return f()
+    return walk(n - 1, mine if n == 2 else f)
+
+walk(3, None)
+</pre>
+<ol><li><code>walk</code> with \(n=3\) passes on <code>None</code>.</li><li><code>walk</code> with \(n=2\) passes on its own <code>mine</code>. That <code>mine</code> carries an access link to the record with \(n=2\).</li><li><code>walk</code> with \(n=1\) passes it on, and <code>walk</code> with \(n=0\) calls it.</li></ol>
+<p>Now <code>mine</code> runs, and five records exist.</p>
+<table><tr><th>record</th><th>n</th><th>control link to</th><th>access link to</th></tr><tr><td>walk</td><td>3</td><td>main program</td><td>main program</td></tr><tr><td>walk</td><td>2</td><td>walk, n = 3</td><td>main program</td></tr><tr><td>walk</td><td>1</td><td>walk, n = 2</td><td>main program</td></tr><tr><td>walk</td><td>0</td><td>walk, n = 1</td><td>main program</td></tr><tr><td>mine</td><td>none</td><td>walk, n = 0</td><td>walk, n = 2</td></tr></table>
+<p><code>mine</code> needs <code>n</code>. It follows its access link once and finds <strong>2</strong>. The control link would have led to the record with \(n=0\), and the wrong answer 0.</p><h4>Where it goes wrong</h4><p><strong>Looking for outer variables in the caller.</strong> In many small tests the caller is also the surrounding procedure, so both links agree and the error stays hidden.</p>
+<p><strong>Taking "the latest record of <code>walk</code>" as the outer one.</strong> That is the record with \(n=0\).</p>
+<p><strong>Returning something that lives in a stacked record.</strong> The memory is reused by the next call.</p><h4>Try it</h4><pre>def make(k):
+    def add(x):
+        return x + k
+    return add
+
+p = make(5)
+q = make(7)
+</pre>
+<p>What is <code>p(1) + q(1)</code>? When <code>p(1)</code> runs, which calls are in progress? What would happen if the records were strictly stacked?</p><details><summary>Show the solution</summary><p><code>p</code> is linked to the record with \(k=5\) and <code>q</code> to the one with \(k=7\). So the sum is \((1+5)+(1+7)=14\).</p>
+<p>While <code>p(1)</code> runs, only the main program and <code>add</code> are in progress. Both calls of <code>make</code> have ended. Even so, both values of <code>k</code> are needed.</p>
+<p>With strict stacking, the second call of <code>make</code> would probably use the same memory as the first. Both links would lead to that place, which is no longer reserved. The result might be 16, from \(k=7\) twice.</p></details><h4>Check</h4><div class="q"><p>A procedure refers to a variable of the procedure that surrounds it in the text. How does lexical scope find the value?</p><button type="button">In the record of the caller</button><p class="why" role="status" hidden>Not this one. The caller may be some other procedure, to which this one was passed.</p><button type="button" data-ok=1>Through the access link, in the record of the call in which the procedure was defined</button><p class="why" role="status" hidden>Right. That record belongs to the surrounding text.</p><button type="button">In the most recent record of the surrounding procedure</button><p class="why" role="status" hidden>Not this one. With recursion, a later call of it may be in progress with another value.</p><button type="button">In a fixed memory place for the variable</button><p class="why" role="status" hidden>Not this one. With recursion, there can be several values of it at once.</p></div><h4>How it connects</h4><ul><li><a href="closure.html">Closure</a>: A closure is the code of a procedure together with an access link, or with copies of the outer values it uses.</li><li><a href="garbage_collection.html">Garbage collection</a>: Variables that outlive their call are reclaimed when no closure that uses them can be reached.</li><li><a href="stack_lifo.html">Stack</a>: Records can be stacked because calls end in the reverse order of their beginning, provided that nothing refers to them later.</li><li><a href="linked_structure.html">Linked structure</a>: Each kind of link joins the records into chains, and from one record the two chains can pass through different records.</li><li><a href="memoization.html">Memoization</a>: A remembered table must outlive the call that fills it, so it cannot be a local variable in that call's record.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import sys
+seen=[]
+def walk(n,f):
+    def mine():
+        fr=sys._getframe(); ns=[]
+        while fr:
+            if fr.f_code.co_name==&#x27;walk&#x27;: ns.append(fr.f_locals[&#x27;n&#x27;])
+            fr=fr.f_back
+        seen.append(ns); return n
+    if n==0: return f()
+    return walk(n-1, mine if n==2 else f)
+assert walk(3,None)==2 and seen==[[0,1,2,3]]     # nearest caller has n = 0, the answer is 2
+def make(k):
+    def add(x): return x+k
+    return add
+p=make(5); q=make(7)
+assert p(1)+q(1)==14 and (1+7)+(1+7)==16
+assert p.__closure__[0].cell_contents==5 and q.__closure__[0].cell_contents==7
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="call_stack.html">Call stack</a>, <a href="lexical_scope.html">Lexical scope</a>, <a href="recursion.html">Recursion</a></p><p><b>Leads to.</b> <a href="code_generation.html">Code generation</a></p><p><b>Inside.</b> <span title="">How languages are implemented</span></p><p><b>Also connected.</b> <a href="closure.html">Closure</a>, <a href="garbage_collection.html">Garbage collection</a>, <a href="linked_structure.html">Linked structure</a>, <a href="memoization.html">Memoization</a>, <a href="stack_lifo.html">Stack</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

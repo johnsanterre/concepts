@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What an ideal leaves out</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What an ideal leaves out</h1>
+<p>The square at column a and row b stands for the monomial x to the power a times y to the power b. Tap squares to choose generators, marked with a dot. The ideal contains every square that lies right of a generator, above it, or both, and these are blue. The squares left out are covered by pieces, one for each associated prime, and pieces may overlap.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of monomials with the ideal shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="g" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Remove x² from the start and see which piece disappears and which one appears. Then build an ideal that has all three pieces. Which choices give only the corner piece?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=6,G,cur=[0,2],show=0,out,sup=['','','²','³','⁴','⁵','⁶'];
+var P=D.plot('cv',{x:[0,N],y:[0,N],ratio:1,equal:true,pad:[26,6,6,26]});
+var pre=[[[2,0],[1,1]],[[2,1],[1,2]],[[3,0],[1,1],[0,2]],[[2,3]]];
+D.buttons('ui',['x², xy','x²y, xy²','x³, xy, y²','x²y³'],function(k){G=pre[k].map(function(e){return e.slice()});draw()},{label:'Start from'});
+var V=D.buttons('ui',['All pieces','(x)','(y)','(x, y)'],function(k){show=k;draw()},{pick:0,label:'Show the piece for'});
+D.slider('ui',{id:'cx',label:'Power of x',min:0,max:5,step:1,value:cur[0],on:function(v){cur[0]=v;draw()}});
+D.slider('ui',{id:'cy',label:'Power of y',min:0,max:5,step:1,value:cur[1],on:function(v){cur[1]=v;draw()}});
+D.buttons('ui',['Add or remove this square'],function(){tog(cur[0],cur[1])});
+function mono(a,b){return(a?'x'+sup[a]:'')+(b?'y'+sup[b]:'')||'1'}
+function inI(g,a,b){return g.some(function(e){return a>=e[0]&&b>=e[1]})}
+function minimal(g){return g.filter(function(e,i){return!g.some(function(h,j){return j!==i&&e[0]>=h[0]&&e[1]>=h[1]&&(e[0]!==h[0]||e[1]!==h[1]||j<i)})}).sort(function(p,q){return q[0]-p[0]})}
+function tog(a,b){var k=-1;G.forEach(function(e,i){if(e[0]===a&&e[1]===b)k=i});if(k>=0)G.splice(k,1);else{G.push([a,b]);G=minimal(G);}draw()}
+// the pieces: strips left of the first column and below the first row, and rectangles at the inner corners of the staircase
+function parts(){var g=minimal(G),r=[];if(!g.length)return{zero:1};if(!g[0][0]&&!g[0][1])return{one:1};var a0=g[g.length-1][0],b0=g[0][1],c=[],i;for(i=0;i+1<g.length;i++)c.push([g[i][0],g[i+1][1]]);return{a0:a0,b0:b0,c:c}}
+function draw(){var g,i,a,b,Q=parts(),z=P.g;G=minimal(G);g=G;P.begin();
+ for(a=0;a<N;a++)for(b=0;b<N;b++){var I=inI(g,a,b),px=Q.a0&&a<Q.a0,py=Q.b0&&b<Q.b0,pc=Q.c&&Q.c.some(function(e){return a<e[0]&&b<e[1]});P.rect(a+.03,b+.03,a+.97,b+.97,I?'#cfe0f7':'#fff',D.grid,1);
+  if(px&&(show===0||show===1))P.line([a+.22,b+.15],[a+.22,b+.85],D.orange,4);if(py&&(show===0||show===2))P.line([a+.15,b+.2],[a+.85,b+.2],D.green,4);if(pc&&(show===0||show===3))P.dot(a+.64,b+.64,D.purple,Math.min(7,P.sx*.13),'t')}
+ for(i=0;i<N;i++){P.text(String(i),i+.5,0,D.ink2,'center',12,0,12);P.text(String(i),0,i+.5,D.ink2,'right',12,-6,0)}P.text('x',N,0,D.ink2,'right',13,0,12,true);P.text('y',0,N,D.ink2,'right',13,-6,6,true);
+ g.forEach(function(e){P.dot(e[0]+.5,e[1]+.5,D.ink,6)});z.strokeStyle=D.ink;z.lineWidth=2;z.setLineDash([4,3]);z.strokeRect(P.X(cur[0]+.05),P.Y(cur[1]+.95),P.sx*.9,P.sy*.9);z.setLineDash([]);
+ var pr=[],q=[];if(Q.a0){pr.push('(x)');q.push('('+mono(Q.a0,0)+')')}if(Q.b0){pr.push('(y)');q.push('('+mono(0,Q.b0)+')')}if(Q.c&&Q.c.length){pr.push('(x, y)');q.push(Q.c.length===1?'('+mono(Q.c[0][0],0)+', '+mono(0,Q.c[0][1])+')':'['+Q.c.map(function(e){return'('+mono(e[0],0)+', '+mono(0,e[1])+')'}).join(' ∩ ')+']')}
+ out={G:g.map(function(e){return e.slice()}),a0:Q.a0||0,b0:Q.b0||0,c:Q.c||[],primes:pr,kind:Q.zero?'zero':Q.one?'one':'proper'};
+ var name='('+g.map(function(e){return mono(e[0],e[1])}).join(', ')+')';
+ if(Q.zero){D.say('g','No generators: the ideal is (0).');D.say('s','The ring of polynomials has no zero divisors, so (0) is already prime. Tap a square to begin.');D.say('w','');return}
+ if(Q.one){D.say('g','The ideal contains 1.');D.say('s','It is the whole ring, so nothing is left out and there is nothing to decompose.');D.say('w','');return}
+ D.say('g',name+' = '+q.join(' ∩ '));
+ D.say('s',pr.length===1?'There is one associated prime, '+pr[0]+', so the ideal is primary.':'The associated primes are '+pr.join(' and ').replace(' and ',pr.length===3?', ':' and ')+', so the ideal is not primary.');
+ D.say('w',(Q.a0?'Orange bars: columns with too few x. ':'')+(Q.b0?'Green bars: rows with too few y. ':'')+(Q.c.length?'Purple triangles: a finite corner'+(Q.a0||Q.b0?'. Its prime (x, y) is embedded.':'.'):''))}
+P.drag({press:function(x,y){var a=Math.floor(x),b=Math.floor(y);if(a<0||b<0||a>=N||b>=N)return;cur=[a,b];D.$('cx').value=a;D.$('cy').value=b;['cx','cy'].forEach(function(i){D.$(i).parentNode.querySelector('output').textContent=D.$(i).value});tog(a,b)}});
+G=pre[0].map(function(e){return e.slice()});window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

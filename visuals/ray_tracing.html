@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What does this pixel see?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What does this pixel see?</h1>
+<p>This is a flat slice through a scene, seen from the side. The black dot is the eye O, and one ray leaves it for one pixel. The small ball and the orange triangle, which is the lamp, slide up and down. Drag the black square to turn the ray, or drag the ball or the lamp.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="An eye, a ray, a large sphere, a small ball and a lamp, with the shadow ray and the mirror ray from the point that is seen"></canvas></div>
+<div><div id="ui"></div><p style="margin-top:8px"><b style="color:#2a78d6">Blue</b>: the ray from the eye. <b style="color:#c2571a">Orange dashes</b>: from the point to the lamp. <b style="color:#783ca0">Purple</b>: the mirror direction. <b style="color:#2f7d4f">Green</b>: the normal n. Hollow dots are later meetings, which the eye does not see.</p><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the ray level and bring the lamp's light back to the point by moving only the ball. Then find a ball position that changes what the eye sees. Can the point be dark with nothing between it and the lamp?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a point is [z, x]: z runs to the right and x runs up, as in the example of the page
+var O=[0,0],a=0,ball=-3,lamp=-6,out,C=[10,3];
+var P=D.plot('cv',{x:[-4,16],y:[-9,9],ratio:.9,equal:true});
+function dot(u,v){return u[0]*v[0]+u[1]*v[1]}function at(p,d,t){return[p[0]+t*d[0],p[1]+t*d[1]]}
+function roots(o,d,c,r){var m=[o[0]-c[0],o[1]-c[1]],b=dot(m,d),k=b*b-dot(m,m)+r*r;return k<0?[]:[-b-Math.sqrt(k),-b+Math.sqrt(k)]}
+function lim(v,q){return Math.max(-q,Math.min(q,v))}
+var A=D.slider('ui',{id:'a',label:'Ray angle',min:-60,max:60,step:1,value:a,show:function(v){return v+'°'},on:function(v){a=v;draw()}}),
+B=D.slider('ui',{id:'ball',label:'Ball',min:-7,max:7,step:.5,value:ball,on:function(v){ball=v;draw()}}),
+L=D.slider('ui',{id:'lamp',label:'Lamp',min:-8,max:8,step:.5,value:lamp,on:function(v){lamp=v;draw()}});
+function draw(){var d=[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)],ob=[{n:'large sphere',c:C,r:5},{n:'small ball',c:[2,ball],r:1}],all=[],l=[-2,lamp],h=null;
+ ob.forEach(function(o,i){roots(O,d,o.c,o.r).forEach(function(t){if(t>1e-9)all.push({t:t,i:i})})});all.sort(function(u,v){return u.t-v.t});
+ P.begin();ob.forEach(function(o,i){var q=[],k;for(k=0;k<=90;k++)q.push(at(o.c,[Math.cos(k*Math.PI/45),Math.sin(k*Math.PI/45)],o.r));P.path(q,D.gray,1.5,i?'#d9d7cd':'#efeee9')});
+ out={t:null,what:null,lit:null,facing:null,mirror:null,all:all.length};
+ if(all.length){h=all[0];var o=ob[h.i],x=ob[1-h.i],p=at(O,d,h.t),n=[(p[0]-o.c[0])/o.r,(p[1]-o.c[1])/o.r],v=[l[0]-p[0],l[1]-p[1]],len=Math.sqrt(dot(v,v)),u=[v[0]/len,v[1]/len],face=dot(n,u)>1e-9,block=roots(p,u,x.c,x.r).some(function(t){return t>1e-9&&t<len}),r=at(d,n,-2*dot(d,n)),mr=roots(p,r,x.c,x.r).filter(function(t){return t>1e-9});
+  P.line(p,at(O,d,all[all.length-1].t),D.gray,1.5,[2,5]);P.line(p,l,D.orange,2,[7,5]);P.line(p,at(p,r,mr.length?mr[0]:30),D.purple,2.5);P.line(p,at(p,n,2),D.green,3);P.line(O,p,D.blue,3.5);
+  all.slice(1).forEach(function(k){var q=at(O,d,k.t);P.dot(q[0],q[1],'#fff',4.5,'o',D.gray)});P.dot(p[0],p[1],D.blue,6);
+  out={t:h.t,what:o.n,p:p,n:n,r:r,lit:face&&!block,facing:face,block:block,mirror:mr.length?x.n:null,all:all.length};
+  D.say('s','The eye sees the '+o.n+' at t = '+D.fmt(h.t)+', the smallest positive t.'+(all.some(function(k){return k.i!=h.i})?' The ray would also meet the '+x.n+', but only later, so the '+x.n+' is hidden here.':''));
+  D.say('w',!face?'The surface at this point faces away from the lamp, so the lamp adds no direct light.':block?'The '+x.n+' lies between the point and the lamp, so the point is in shadow.':'Nothing lies between the point and the lamp, so the lamp lights the point.');
+  D.say('m',mr.length?'If the surface were a mirror, the new ray would meet the '+x.n+'.':'If the surface were a mirror, the new ray would leave the scene.')}
+ else{P.line(O,at(O,d,30),D.blue,3.5);D.say('s','The ray meets nothing, so this pixel shows the background.');D.say('w','There is no point to light, so no shadow ray is sent.');D.say('m','There is no mirror ray either.')}
+ P.dot(0,0,D.ink,7);var k=hand();P.dot(k[0],k[1],D.ink,6,'s');P.dot(l[0],l[1],D.orange,9,'t')}
+function hand(){return[3.4*Math.cos(a*Math.PI/180),3.4*Math.sin(a*Math.PI/180)]}
+P.drag({points:function(){return[hand(),[2,ball],[-2,lamp]]},move:function(i,x,y){if(i==0){a=Math.round(lim(Math.atan2(y,Math.max(x,.01))*180/Math.PI,60));A.set(a)}else if(i==1){ball=lim(Math.round(2*y)/2,7);B.set(ball)}else{lamp=lim(Math.round(2*y)/2,8);L.set(lamp)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

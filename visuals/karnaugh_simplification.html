@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Merging neighboring cases</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Merging neighboring cases</h1>
+<p>Each cell is one row of a truth table for the letters a, b, c, d. Neighboring cells differ in one letter, and so do cells at opposite ends of a line. Tap a cell to switch it between 0 and 1. The outlines show a shortest rule that covers all the ones.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A four by four Karnaugh map of zeros and ones with outlined blocks"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p><span class="k">Shortest rule: </span><span id="f"></span></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the four corners and explain why they form one block. Then find eight ones for which nothing can be merged, and eight ones for which a single letter is enough.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var G=[[0,0],[0,1],[1,1],[1,0]],L='abcd',col=[D.blue,D.orange,D.green,D.purple],on,at=0,best;
+function row(i){return G[i>>2].concat(G[i%4])}                              // cell i: grid row i>>2 gives ab, grid column gives cd
+var Tm=[];(function(){for(var i=0;i<81;i++){var t=[i%3,(i/3|0)%3,(i/9|0)%3,(i/27|0)%3],m=0;for(var c=0;c<16;c++){var r=row(c);if(t.every(function(v,j){return v===2||v===r[j]}))m|=1<<c}Tm.push({t:t,m:m,k:t.filter(function(v){return v<2}).length})}})();
+function pop(m){var n=0;while(m){n+=m&1;m>>>=1}return n}
+function solve(ones){if(!ones)return{pr:[],c:[],n:1,all:1};var im=Tm.filter(function(t){return(t.m&~ones)===0}),pr=im.filter(function(t){return!im.some(function(u){return u!==t&&(t.m&~u.m)===0})}),sol=null,seen;
+ for(var K=1;!sol;K++){seen={};(function go(c,m){var left=ones&~m;if(!left){var key=c.map(function(t){return t.m}).sort(function(a,b){return a-b}).join(),q=c.reduce(function(s,t){return s+t.k},0);if(seen[key])return;seen[key]=1;if(!sol||q<sol.q)sol={c:c.slice(),q:q,n:1};else if(q===sol.q)sol.n++;return}if(c.length===K)return;var b=left&-left;pr.forEach(function(t){if(t.m&b){c.push(t);go(c,m|t.m);c.pop()}})})([],0)}
+ return{pr:pr,c:sol.c,q:sol.q,n:sol.n}}
+function name(t){var s='';t.t.forEach(function(v,j){if(v<2)s+=(s?' and ':'')+(v?'':'not ')+L[j]});return s||'always'}
+var P=D.plot('cv',{x:[-.75,4.05],y:[-.05,4.7],ratio:.98,equal:true});
+function set(m){on=m;draw()}
+D.buttons('ui',['Four corners','Majority','Alternating','Clear'],function(i){set([bits(function(r){return!r[1]&&!r[3]}),bits(function(r){return r[0]+r[1]+r[2]+r[3]>2}),bits(function(r){return(r[0]+r[1]+r[2]+r[3])%2}),0][i])},{label:'Examples'});
+function bits(f){var m=0;for(var c=0;c<16;c++)if(f(row(c)))m|=1<<c;return m}
+var S=D.slider('ui',{id:'cell',label:'Cell abcd',min:0,max:15,step:1,value:0,show:function(v){return row(v).join('')},on:function(v){at=v;draw()}});
+D.buttons('ui',['Switch this cell'],function(){set(on^1<<at)});
+function runs(a){/* a: indices 0..3 that belong; returns [start,end) pieces, open where they wrap */var o=[],i=0;while(i<4){if(a.indexOf(i)<0){i++;continue}var j=i;while(j<4&&a.indexOf(j)>=0)j++;o.push([i,j]);i=j}return o.length===2&&o[0][0]===0&&o[1][1]===4&&a.length===2?[[o[0][0]-.3,o[0][1]],[o[1][0],o[1][1]+.3]]:o}
+function draw(){var g,i,r;best=solve(on);P.begin();g=P.g;
+ for(i=0;i<16;i++){r=i>>2;var c=i%4,v=on>>i&1;P.rect(c,3-r,c+1,4-r,v?'#f1f0ea':'#fff',D.line,1);P.text(v?'1':'0',c+.5,3.5-r,v?D.ink:D.gray,'center',v?20:16,0,0,v)}
+ for(i=0;i<4;i++){P.text(G[i].join(''),i+.5,4,D.ink2,'center',14,0,-13);P.text(G[i].join(''),0,3.5-i,D.ink2,'right',14,-11,0)}
+ P.text('cd',4,4,D.ink2,'right',13,0,-34);P.text('ab',0,4,D.ink2,'right',13,-11,-13);
+ g.strokeStyle=D.ink;g.lineWidth=1;g.setLineDash([2,3]);g.strokeRect(P.X(at%4)+2,P.Y(4-(at>>2))+2,P.sx-4,P.sy-4);g.setLineDash([]);
+ best.c.forEach(function(t,k){var R=[],C=[];for(var i=0;i<16;i++)if(t.m>>i&1){if(R.indexOf(i>>2)<0)R.push(i>>2);if(C.indexOf(i%4)<0)C.push(i%4)}var d=5+4*(k%4);
+  P.clip.call(P);g.restore();g.save();g.beginPath();g.rect(P.X(0)-1,P.Y(4)-1,4*P.sx+2,4*P.sy+2);g.clip();g.strokeStyle=col[k%4];g.lineWidth=3;g.setLineDash([[],[9,4],[3,4],[12,4,3,4]][k%4]);
+  runs(R).forEach(function(a){runs(C).forEach(function(b){g.beginPath();g.rect(P.X(b[0])+d,P.Y(4-a[0])+d,(b[1]-b[0])*P.sx-2*d,(a[1]-a[0])*P.sy-2*d);g.stroke()})});g.restore()});
+ var F=D.$('f'),n=pop(on);F.textContent='';if(!n)F.textContent='never';best.c.forEach(function(t,k){if(k)F.appendChild(document.createTextNode(' or '));var s=document.createElement('span');s.style.color=col[k%4];s.style.fontWeight=650;s.textContent=best.c.length>1&&t.k>1?'('+name(t)+')':name(t);F.appendChild(s)});
+ var one=function(k,w){return k+' '+w+(k===1?'':'s')};
+ D.say('s',!n?'No cell is 1, so the rule is never true.':'One term for each 1 would take '+one(n,'term')+' and '+4*n+' letters. The shortest rule takes '+one(best.c.length,'term')+' and '+one(best.q,'letter')+'.');
+ D.say('w',!n?'Switch some cells to 1.':best.c.length===n?(n===1?'A single 1 has no neighbor to merge with.':'No 1 has a neighbor that is also 1, so nothing can be merged.'):best.n>1?'There are '+best.n+' equally short rules of this kind. One of them is shown.':'This is the only rule of this kind that is so short.');
+ window.T={state:function(){return{on:on,n:n,t:best.c.map(function(t){return t.t}),q:best.q,cnt:best.n,row:Array.from({length:16},function(_,i){return row(i)})}}}}
+P.drag({press:function(x,y){var c=Math.floor(x),r=Math.floor(4-y);if(c>=0&&c<4&&r>=0&&r<4){at=4*r+c;S.set(at);set(on^1<<at)}}});
+on=bits(function(r){return!r[1]&&!r[3]||r[1]&&r[2]});D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

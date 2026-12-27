@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Decide what does not count</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Decide what does not count</h1>
+<p>The ring X has 8 points and 8 edges. Click points and edges to put them into A (orange squares and thick lines). Whatever lies in A counts as zero. The right side shows X with all of A crushed to one point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="On the left a ring with the subspace A marked, on the right the ring with A crushed to a point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the rank of H<sub>1</sub>(X, A) equal to 4. Then add one edge to A without changing the rank, and one more that lowers it. What do you have to count?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=8,V=[],E=[],i,cur=0,out,C=[D.blue,D.green,D.purple,D.ink];for(i=0;i<N;i++){V.push(i==0||i==3);E.push(false)}
+var P=D.plot('cv',{x:[-2.6,7.4],y:[-2.6,2.6],ratio:.56,equal:true});
+function pt(k,r){var a=Math.PI/2-2*Math.PI*k/N;return[(r||1.9)*Math.cos(a),(r||1.9)*Math.sin(a)]}
+function tog(k){if(k%2==0){k/=2;V[k]=!V[k];if(!V[k]){E[k]=false;E[(k+N-1)%N]=false}}else{k=(k-1)/2;E[k]=!E[k];if(E[k])V[k]=V[(k+1)%N]=true}}
+var S=D.slider('ui',{id:'pc',label:'Choose',min:0,max:15,step:1,value:0,show:function(v){return(v%2?'edge ':'point ')+(Math.floor(v/2)+1)},on:function(v){cur=v;draw()}});
+D.buttons('ui',['Put in A or take out'],function(){tog(cur);draw()});
+D.buttons('ui',['A empty','A everything','A two points'],function(k){for(var i=0;i<N;i++){V[i]=k==1||(k==2&&(i==0||i==3));E[i]=k==1}draw()});
+function rank(M){M=M.map(function(r){return r.slice()});var r=0,c,i,j,p,f;if(!M.length)return 0;for(c=0;c<M[0].length;c++){p=-1;for(i=r;i<M.length;i++)if(Math.abs(M[i][c])>1e-9){p=i;break}if(p<0)continue;f=M[p];M[p]=M[r];M[r]=f;for(i=r+1;i<M.length;i++){f=M[i][c]/M[r][c];for(j=c;j<M[0].length;j++)M[i][j]-=f*M[r][j]}r++}return r}
+function draw(){var rv=[],re=[],i,k;for(i=0;i<N;i++){if(!V[i])rv.push(i);if(!E[i])re.push(i)}
+ var d=rv.map(function(v){return re.map(function(e){return((e+1)%N==v?1:0)-(e==v?1:0)})}),r=re.length&&rv.length?rank(d):0,h0=rv.length-r,h1=re.length-r,na=N-rv.length;
+ // gaps: runs of edges outside A between points of A
+ var gap=[],id=[];for(i=0;i<N;i++)id.push(-1);if(na)for(i=0;i<N;i++)if(V[i]&&!E[i]){k=i;do{id[k]=gap.length;k=(k+1)%N}while(!V[k]);gap.push(i)}
+ P.begin();
+ for(i=0;i<N;i++){var a=pt(i),b=pt(i+1);if(E[i])P.line(a,b,D.orange,8);else{P.line(a,b,na?C[id[i]%4]:D.gray,3,id[i]>=4?[6,4]:null)}}
+ gap.forEach(function(g,j){if(gap.length>1){var L=0,k=g;do{L++;k=(k+1)%N}while(!V[k]);var p=pt(g+L/2,1.25);P.text(String(j+1),p[0],p[1],D.ink,'center',14,0,0,true)}});
+ for(i=0;i<N;i++){var p=pt(i);if(V[i])P.dot(p[0],p[1],D.orange,8,'s');else P.dot(p[0],p[1],D.ink,5)}
+ var c=cur%2?pt((cur-1)/2+.5,1.755):pt(cur/2);P.g.beginPath();P.g.arc(P.X(c[0]),P.Y(c[1]),13,0,7);P.g.strokeStyle=D.ink2;P.g.lineWidth=1.5;P.g.stroke();
+ var ox=5;P.text('X',-2.45,2.3,D.ink,'left',15,0,0,true);P.text(na?'X / A':'X (A is empty)',7.3,2.3,D.ink,'right',15,0,0,true);
+ if(!na){var q=[];for(i=0;i<=60;i++)q.push([ox+1.4*Math.cos(i*Math.PI/30),1.4*Math.sin(i*Math.PI/30)]);P.path(q,D.gray,3)}
+ gap.forEach(function(g,j){var n=gap.length,w=Math.min(1.1,Math.PI/n*.85),t0=Math.PI/2-2*Math.PI*j/n,q=[],t,u,R;for(t=0;t<=40;t++){u=-1+t/20;R=2*Math.cos(u*Math.PI/2);q.push([ox+R*Math.cos(t0+u*w),R*Math.sin(t0+u*w)])}P.path(q,C[j%4],3,null,j>=4?[6,4]:null);if(n>1)P.text(String(j+1),ox+1.35*Math.cos(t0),1.35*Math.sin(t0),D.ink,'center',14,0,0,true)});
+ if(na)P.dot(ox,0,D.orange,8,'s');
+ out={V:V.slice(),E:E.slice(),h0:h0,h1:h1,rv:rv.length,re:re.length,r:r,gaps:gap.length};
+ D.say('s','Outside A there are '+re.length+(re.length==1?' edge':' edges')+' and '+rv.length+(rv.length==1?' point':' points')+'. The relative boundary matrix has rank '+r+'.');
+ D.say('w','H\u2081(X, A) has rank '+re.length+' \u2212 '+r+' = '+h1+', and H\u2080(X, A) has rank '+rv.length+' \u2212 '+r+' = '+h0+'.');
+ D.say('q',!na?'With A empty this is the ordinary homology of the ring: one piece and one loop.':!re.length?'A is all of X, so nothing is left to count.':h1==1?'One stretch lies outside A. Its boundary is in A, so it is a relative cycle.':h1+' separate stretches lie outside A. Each has its boundary in A, so each is a relative cycle.')}
+P.drag({press:function(x,y){var b=.55,h=-1,k,p,d;for(k=0;k<16;k++){p=k%2?pt((k-1)/2+.5,1.755):pt(k/2);d=Math.hypot(p[0]-x,p[1]-y);if(d<b){b=d;h=k}}if(h>=0){cur=h;S.set(h);tog(h);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

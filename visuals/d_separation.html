@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which paths are open?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which paths are open?</h1>
+<p>Three paths join X and Y. Click C, M, K or D to hold that variable fixed, or use the buttons. An open path is thick and orange. A blocked path is thin and dashed.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph in which C points to X and Y, X points to M and M points to Y, X and Y point to K, and K points to D"></canvas></div>
+<div><div class="row" id="ui" role="group" aria-label="Variables held fixed"></div><div class="say" aria-live="polite"><p id="s"></p><p id="p1"></p><p id="p2"></p><p id="p3"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Separate X from Y. There are sixteen choices of what to hold fixed. How many of them work? Then start from one that works and hold D fixed as well. D is only a consequence of K, so why does it matter?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={X:[1,5],Y:[9,5],C:[5,8.6],M:[5,5],K:[5,2.6],D:[5,.7]},E=[['C','X',0],['C','Y',0],['X','M',1],['M','Y',1],['X','K',2],['Y','K',2],['K','D',3]],F=['C','M','K','D'],Z={C:0,M:0,K:0,D:0},out,B={};
+var P=D.plot('cv',{x:[0,10],y:[0,9.4],ratio:.86,pad:[6,6,6,6]});
+F.forEach(function(n){var e=document.createElement('button');e.type='button';e.textContent='Hold '+n+' fixed';e.onclick=function(){flip(n)};D.$('ui').appendChild(e);B[n]=e});
+function flip(n){Z[n]=1-Z[n];draw()}
+// exact partial correlation of X and Y when every variable is the sum of its parents plus its own unit noise. K takes twice each parent: with weight 1, fixing C and D would cancel by accident
+function partial(){var c={C:[1,0,0,0,0,0]},add=function(k,l){var v=[0,0,0,0,0,0];l.forEach(function(q){c[q].forEach(function(x,i){v[i]+=x})});v[k]+=1;return v};c.X=add(1,['C']);c.M=add(2,['X']);c.Y=add(3,['C','M']);c.K=add(4,['X','X','Y','Y']);c.D=add(5,['K']);
+ var dot=function(a,b){return a.reduce(function(s,x,i){return s+x*b[i]},0)},ba=[],res=function(v){v=v.slice();ba.forEach(function(b){var f=dot(v,b)/dot(b,b);v=v.map(function(x,i){return x-f*b[i]})});return v};
+ F.forEach(function(n){if(Z[n])ba.push(res(c[n]))});var x=res(c.X),y=res(c.Y);return dot(x,y)/Math.sqrt(dot(x,x)*dot(y,y))}
+function arrow(a,b,col,w,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),l=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/l,v=(y1-y0)/l,R=20;x0+=u*R;y0+=v*R;x1-=u*R;y1-=v*R;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-u*9,y1-v*9);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-u*13-v*7,y1-v*13+u*7);g.lineTo(x1-u*13+v*7,y1-v*13-u*7);g.closePath();g.fill()}
+function draw(){var o=[!Z.C,!Z.M,!!(Z.K||Z.D)],sep=!o[0]&&!o[1]&&!o[2],r=partial();P.begin();
+ E.forEach(function(e){var on=e[2]<3&&o[e[2]];arrow(V[e[0]],V[e[1]],e[2]==3?D.ink2:on?D.orange:D.gray,on?5:2,e[2]==3||on?[]:[6,5])});
+ Object.keys(V).forEach(function(n){var x=V[n][0],y=V[n][1],h=Z[n],end=n=='X'||n=='Y';P.dot(x,y,h?D.ink:end?D.blue:'#fff',18,h?'s':'o',D.ink).text(n,x,y,h||end?'#fff':D.ink,'center',16,0,1,1)});
+ F.forEach(function(n){B[n].setAttribute('aria-pressed',String(!!Z[n]))});out={Z:Z,open:o,sep:sep,r:r};
+ D.say('s',sep?'Every path is blocked. X and Y must be independent given what you hold fixed.':'X and Y are not separated, so they may be dependent.');
+ D.say('p1','Through C, a common cause: '+(o[0]?'open.':'blocked, because C is fixed.'));D.say('p2','Through M, a step in a chain: '+(o[1]?'open.':'blocked, because M is fixed.'));
+ D.say('p3','Through K, where two arrows meet: '+(o[2]?'open, because '+(Z.K?'K is fixed.':'D, a consequence of K, is fixed.'):'blocked, because neither K nor D is fixed.'));
+ D.say('w','In an example model, each variable is the sum of its parents plus its own noise, and K counts its parents twice. There the correlation of X and Y with these variables held fixed is '+D.fmt(r,2)+'.')}
+P.drag({press:function(x,y){F.forEach(function(n){if(Math.hypot((x-V[n][0])*P.sx,(y-V[n][1])*P.sy)<26)flip(n)})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

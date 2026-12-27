@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A reversible cipher from a function that is not</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A reversible cipher from a function that is not</h1>
+<p>A block of 8 bits is split into a left and a right half. In each round, the right half moves to the left unchanged, and the old left half is combined with f of the right half. Tap a bit in the top row to flip it. Thick orange frames mark every bit that your last flip changed. This is a toy that protects nothing.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rows of eight bits, one row for the start and one for each round, with changed bits framed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="u"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the constant function, which forgets its input completely. Why can the block still be recovered? With the squaring function, flip a bit on the left and then one on the right. Which one spreads sooner, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=[3,7,12,5],F=[function(r,k){return(r*r+k)%16},function(r,k){return(k*5+6)%16},function(r,k){return[9,14,2,7,2,11,4,0,13,9,6,15,1,4,10,7][r^k]}],w=0,n=3,x=[5,11],old=[5,11],bit=0,out;
+var P=D.plot('cv',{x:[-1.7,8.6],y:[-.2,5.6],ratio:.68,pad:[2,2,4,4]});
+D.buttons('ui',['Square plus key','Constant','Fixed table'],function(k){w=k;draw()},{pick:0,label:'The function f'});
+D.slider('ui',{id:'n',label:'Rounds',min:1,max:4,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'bit',label:'Bit to flip',min:1,max:8,step:1,value:1,on:function(v){bit=v-1}});
+D.buttons('ui',['Flip that bit'],function(){flip(bit)});
+function flip(i){old=x.slice();x=x.slice();x[i>>2]^=8>>(i&3);draw()}
+function run(b){var a=[b.slice()],i;for(i=0;i<n;i++){b=[b[1],b[0]^F[w](b[1],K[i])];a.push(b)}return a}
+function back(b){for(var i=n-1;i>=0;i--)b=[b[1]^F[w](b[0],K[i]),b[0]];return b}
+function bits(b){var v=b[0]<<4|b[1];return[7,6,5,4,3,2,1,0].map(function(k){return v>>k&1})}
+function draw(){var a=run(x),o=run(old),i,set={},im={},j,ch=[];for(i=0;i<256;i++){j=run([i>>4,i&15])[n];set[j[0]<<4|j[1]]=1}for(i=0;i<16;i++)im[F[w](i,K[0])]=1;
+ P.begin();P.text('left half',1.95,5.3,D.ink2,'center',13);P.text('right half',6.35,5.3,D.ink2,'center',13);
+ a.forEach(function(b,r){var y=4.1-r,c=bits(b),d=bits(o[r]),m=0;P.text(r?'round '+r:'start',-1.65,y+.4,D.ink,'left',13);c.forEach(function(v,k){var q=k+(k>3?.4:0),z=v!==d[k];m+=z;P.rect(q+.06,y,q+.94,y+.8,v?'#cfe0f6':'#fff',D.line,1);if(z)P.rect(q+.09,y+.03,q+.91,y+.77,null,D.orange,3.5);P.text(String(v),q+.5,y+.4,D.ink,'center',15,0,1,v)});ch.push(m)});
+ var e=a[n],q=back(e);out={x:x.slice(),end:e,back:q,distinct:Object.keys(set).length,values:Object.keys(im).length,ch:ch,n:n};
+ D.say('s','In round 1, f takes '+out.values+' of 16 possible values. All 256 starting blocks were tried, and they give '+out.distinct+' different results.');
+ D.say('u','Undoing the rounds from the last row gives '+bits(q).join('')+', which is '+(q[0]===x[0]&&q[1]===x[1]?'the starting block.':'not the starting block.'));
+ D.say('w',ch[0]?'Your last flip changed '+ch[n]+' of the 8 bits in the last row.':'No bit has been flipped yet.')}
+P.drag({press:function(X,Y){if(Y>4&&Y<5){var k=X<4?Math.floor(X):Math.floor(X-.4);if(X>=0&&k>=0&&k<8&&!(X>=4&&X<4.4))flip(k)}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

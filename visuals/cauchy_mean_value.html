@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One moment for two rates</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One moment for two rates</h1>
+<p>A point travels from the square to the triangle. Its horizontal position is g(t) and its height is f(t). The dashed line is the chord from start to finish, and the orange line shows the direction of travel at the moment t. Look for a moment when the two lines are parallel. Drag the orange dot along the path.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A path in the plane with its chord and the direction of travel at a movable moment"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Find every parallel moment by hand on each path, then press the button to check. On the cusp, set the start to -1 and the end to 1. The equation of the theorem still has a solution. What happens to the direction of travel there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=0,a=-1.2,b=1,t=-.2,next=0,out,C=[{n:'Graph',g:function(t){return t},f:function(t){return t*t*t-t},G:[0,0,1],F:[3,0,-1],x:[-1.8,1.8],y:[-2.1,2.1]},{n:'Loop',g:function(t){return t*t*t-2*t},f:function(t){return t*t},G:[3,0,-2],F:[0,2,0],x:[-1.4,1.4],y:[-.5,2.5]},{n:'Cusp',g:function(t){return t*t},f:function(t){return t*t*t},G:[0,2,0],F:[3,0,0],x:[-.6,2.5],y:[-3.6,3.6]}];
+function val(q,t){return(q[0]*t+q[1])*t+q[2]}
+// the equation (change of g) f'(t) = (change of f) g'(t) is quadratic in t for these paths, so its solutions are exact
+function roots(){var c=C[K],u=c.g(b)-c.g(a),v=c.f(b)-c.f(a),q=[0,1,2].map(function(i){return u*c.F[i]-v*c.G[i]}),r=[],s;if(Math.abs(q[0])<1e-12){if(Math.abs(q[1])>1e-12)r=[-q[2]/q[1]]}else{s=q[1]*q[1]-4*q[0]*q[2];if(s>=0){s=Math.sqrt(s);r=[(-q[1]-s)/(2*q[0]),(-q[1]+s)/(2*q[0])]}}
+ r=r.map(function(x){return Math.abs(x)<1e-12?0:x}).filter(function(x){return x>a+1e-9&&x<b-1e-9}).sort(function(x,y){return x-y});return r.filter(function(x,i){return!i||x-r[i-1]>1e-9})}
+var o={x:[-1,1],y:[-1,1],ratio:.86,pad:[36,12,10,40]},P=D.plot('cv',o);
+D.buttons('ui',C.map(function(c){return c.n}),function(i){K=i;next=0;draw()},{pick:0,label:'Path'});
+D.slider('ui',{id:'a',label:'Start a',min:-1.5,max:-.1,step:.1,value:a,on:function(v){a=v;next=0;draw()}});
+D.slider('ui',{id:'b',label:'End b',min:.1,max:1.5,step:.1,value:b,on:function(v){b=v;next=0;draw()}});
+var M=D.slider('ui',{id:'t',label:'Moment t',min:-1.5,max:1.5,step:.01,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['Go to a promised moment'],function(){var r=roots();if(r.length){t=r[next%r.length];next++}draw()});
+function deg(x,y,u,v){return Math.atan2(Math.abs(x*v-y*u),Math.abs(x*u+y*v))*180/Math.PI}
+function draw(){t=Math.max(a,Math.min(b,t));M.set(t);var c=C[K],r=roots(),A=[c.g(a),c.f(a)],B=[c.g(b),c.f(b)],T=[c.g(t),c.f(t)],u=B[0]-A[0],v=B[1]-A[1],p=val(c.G,t),q=val(c.F,t),sp=Math.hypot(p,q),pts=[],i,ex=r.some(function(x){return Math.abs(x-t)<1e-9});
+ o.x=c.x;o.y=c.y;P.begin().axes([-1,0,1,2].filter(function(z){return z>=o.x[0]&&z<=o.x[1]}),[-3,-2,-1,0,1,2,3].filter(function(z){return z>=o.y[0]&&z<=o.y[1]}),'g(t)','f(t)');for(i=0;i<=200;i++){var z=a+(b-a)*i/200;pts.push([c.g(z),c.f(z)])}
+ P.clip();P.path(pts,D.blue,3);P.line(A,B,D.ink2,2,[7,5]);if(sp>1e-9){var L=.55*Math.min((o.x[1]-o.x[0]),(o.y[1]-o.y[0]))/2,l=L/sp;P.line([T[0]-l*p,T[1]-l*q],[T[0]+l*p,T[1]+l*q],D.orange,3)}P.g.restore();P.dot(A[0],A[1],D.ink,7,'s');P.dot(B[0],B[1],D.ink,8,'t');P.dot(T[0],T[1],D.orange,8,'o',true);
+ var an=sp>1e-9?deg(p,q,u,v):null;out={K:K,a:a,b:b,t:t,roots:r,angle:an,p:p,q:q,u:u,v:v};
+ D.say('s','From start to finish, g changes by '+D.fmt(u,3)+' and f changes by '+D.fmt(v,3)+'. At this moment g has rate '+D.fmt(p,3)+' and f has rate '+D.fmt(q,3)+'.');
+ D.say('w',an===null?'Both rates are 0 here, so the equation of the theorem holds, but the path has no direction of travel at this moment.':ex?'The two lines are parallel. The rates are in the same proportion as the total changes.':an<.1?'The two lines are almost parallel. The angle between them is below 0.1 degrees.':'The two lines are not parallel. The angle between them is '+D.fmt(an,1)+' degrees.');
+ D.say('v','For this path and these ends, the equation has '+(r.length==1?'one solution':'two solutions')+' strictly between a and b.')}
+P.drag({points:function(){return[[C[K].g(t),C[K].f(t)]]},move:function(i,x,y){var c=C[K],best=1e9,j,z,e,w=Math.max(.15,(b-a)/12);for(j=0;j<=60;j++){z=Math.max(a,Math.min(b,t-w+2*w*j/60));e=Math.hypot((c.g(z)-x)*P.sx,(c.f(z)-y)*P.sy);if(e<best-1e-9){best=e;out.z=z}}t=out.z;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

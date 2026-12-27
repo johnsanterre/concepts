@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One court, nine requests</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One court, nine requests</h1>
+<p>Each bar is a request for the same tennis court. Accepted bars are green and may not overlap, though one may start when another ends. Choose a rule and see how many requests it accepts. Drag a bar sideways to change its time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine bars on a time line, with the accepted requests filled in green"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Accepted: <b id="q"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Load the crowded case and compare the four rules. Then start again, and move requests until all four rules accept the same number. Can you ever make the earliest end lose?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R0=[[9,14],[10,11],[11,13],[12.5,14.5],[14,16],[13.5,17],[16,18],[15.5,16.5],[18,19.5]],R1=[[12.5,15.5],[8,11],[11,14],[14,17],[17,20],[9.5,12.5],[9.5,12.5],[15.5,18.5],[15.5,18.5]],R=R0.map(function(r){return r.slice()}),rule=2,cur=0,out;
+var K=['Earliest end','Earliest start','Shortest','Fewest clashes'];
+var P=D.plot('cv',{x:[8,20],y:[-.7,9],ratio:.8,pad:[26,12,8,38]});
+D.buttons('ui',K,function(k){rule=k;draw()},{pick:2,label:'Rule'});
+var S=D.slider('ui',{id:'n',label:'Request',min:1,max:9,step:1,value:1,on:function(v){cur=v-1;sync();draw()}});
+var A=D.slider('ui',{id:'st',label:'Its start',min:8,max:19.5,step:.5,value:9,on:function(v){place(cur,v);sync();draw()}});
+var L=D.slider('ui',{id:'len',label:'Its length',min:.5,max:6,step:.5,value:5,on:function(v){R[cur][1]=Math.min(20,R[cur][0]+v);sync();draw()}});
+D.buttons('ui',['Start again','Crowded case'],function(k){cur=0;R=(k?R1:R0).map(function(r){return r.slice()});sync();draw()});
+function sync(){S.set(cur+1);A.set(R[cur][0]);L.set(R[cur][1]-R[cur][0])}
+function place(i,s){var l=R[i][1]-R[i][0];s=Math.max(8,Math.min(20-l,Math.round(2*s)/2));R[i]=[s,s+l]}
+function hit(a,b){return a[0]<b[1]&&b[0]<a[1]}
+function run(k){var left=R.map(function(r,i){return i}),acc=[];while(left.length){var best=null,bv=0;left.forEach(function(i){var r=R[i],v=k===0?r[1]:k===1?r[0]:k===2?r[1]-r[0]:left.filter(function(j){return j!==i&&hit(r,R[j])}).length;if(best===null||v<bv){best=i;bv=v}});acc.push(best);left=left.filter(function(j){return j!==best&&!hit(R[best],R[j])})}return acc.sort(function(a,b){return R[a][0]-R[b][0]})}
+function most(){var b,m=0;for(b=1;b<512;b++){var a=[],i,j,ok=1;for(i=0;i<9;i++)if(b>>i&1)a.push(R[i]);for(i=0;i<a.length&&ok;i++)for(j=0;j<i;j++)if(hit(a[i],a[j])){ok=0;break}if(ok)m=Math.max(m,a.length)}return m}
+function draw(){var a=run(rule),m=most(),pins=a.map(function(i){return R[i][1]});P.begin().axes([8,10,12,14,16,18,20],[],'hour');
+ if(rule===0)pins.forEach(function(x){P.line([x,-.35],[x,9],D.orange,1.5,[4,4]);P.dot(x,-.35,D.orange,6,'t')});
+ R.forEach(function(r,i){var y=8.5-i,on=a.indexOf(i)>=0;P.rect(r[0],y-.32,r[1],y+.32,on?D.green:'#e6e4dc',i===cur?D.ink:on?D.green:D.gray,i===cur?2.5:1);P.text(String(i+1),8,y,D.ink,'center',14,-13,0,on)});
+ D.$('q').textContent=a.map(function(i){return i+1}).join(', ');out={R:R.map(function(r){return r.slice()}),rule:rule,acc:a,most:m,pins:pins,px:R.map(function(r,i){return[P.X((r[0]+r[1])/2),P.Y(8.5-i)]}),sx:P.sx,all:[0,1,2,3].map(function(k){return run(k).length})};
+ D.say('s','This rule accepts '+a.length+' of the 9 requests. The most that any choice can accept is '+m+', found by trying all choices.'+(a.length<m?' So the rule fails for these times.':rule?' So the rule succeeds for these times, which does not prove that it always does.':''));
+ D.say('w',rule===0?'The triangles are pins at the accepted ends. Every request contains a pin after its start and no later than its end. Requests that share a pin overlap, so no choice can accept more than '+a.length+'.':'When two requests are equal under the rule, the one with the lower number goes first.')}
+P.drag({points:function(){return R.map(function(r,i){return[(r[0]+r[1])/2,8.5-i]})},move:function(i,x){cur=i;place(i,x-(R[i][1]-R[i][0])/2);sync();draw()},press:function(x,y){var i=Math.floor(9-y);if(i>=0&&i<9){cur=i;sync();draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which wells should count?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which wells should count?</h1>
+<p>Three wells have been measured, and the cross is the place to predict. Values that lie closer together are more alike. Drag the wells or the cross. The numbers are the kriging weights, and they always add to 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map with three wells labeled A, B and C and a cross at the place to predict"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Well</th><th scope="col">Weight</th></tr><tr><th scope="row">A</th><td id="a"></td></tr><tr><th scope="row">B</th><td id="b"></td></tr><tr><th scope="row">C</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag B next to A, and then to the far side of the map, at about the same distance from the cross. Compare the weight of C. Then hide B behind A as seen from the cross. How small can its weight become? The covariance is exp(-distance/range), and each measurement carries a small error of variance 0.02.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[[2.2,4.6],[2.2,3.2],[7.8,4]],t=[5,4],R=4,out,N='ABC';var P=D.plot('cv',{x:[0,10],y:[0,8],ratio:.8,equal:true,pad:[6,6,6,6]});
+var bx=D.slider('ui',{id:'bx',label:'B across',min:.5,max:9.5,step:.1,value:p[1][0],on:function(v){p[1][0]=v;draw()}});
+var by=D.slider('ui',{id:'by',label:'B up',min:.5,max:7.5,step:.1,value:p[1][1],on:function(v){p[1][1]=v;draw()}});
+D.slider('ui',{id:'R',label:'Range',min:.5,max:12,step:.5,value:R,on:function(v){R=v;draw()}});
+function cov(a,b){return Math.exp(-Math.hypot(a[0]-b[0],a[1]-b[1])/R)}
+function solve(A){var n=A.length,i,j,k,q;for(i=0;i<n;i++){q=i;for(j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[q][i]))q=j;k=A[i];A[i]=A[q];A[q]=k;for(j=0;j<n;j++)if(j!==i){var m=A[j][i]/A[i][i];for(k=i;k<=n;k++)A[j][k]-=m*A[i][k]}}return A.map(function(r,i){return r[n]/r[i]})}
+function draw(){var A=p.map(function(a,i){return p.map(function(b,j){return cov(a,b)+(i===j?.02:0)}).concat([1,cov(a,t)])});A.push([1,1,1,0,1]);var C=A.map(function(r){return r.slice()}),x=solve(A),l=x.slice(0,3),v=1-x[3],e=1,i,j;for(i=0;i<3;i++){v-=l[i]*C[i][4];e-=2/3*C[i][4];for(j=0;j<3;j++)e+=C[i][j]/9}
+ P.begin();p.forEach(function(a,i){P.line(a,t,l[i]<0?D.orange:D.blue,1+14*Math.abs(l[i]))});
+ P.dot(t[0],t[1],'#fff',13).dot(t[0],t[1],D.ink,9,'x');p.forEach(function(a,i){P.dot(a[0],a[1],[D.blue,D.green,D.purple][i],9,['o','s','t'][i],true);var up=a[1]>7?18:-20;P.g.fillStyle='rgba(255,255,255,.85)';P.g.fillRect(P.X(a[0])-32,P.Y(a[1])+up-9,64,18);P.text(N[i]+'  '+l[i].toFixed(2),a[0],a[1],D.ink,'center',14,0,up,true)});
+ out={p:p,t:t,R:R,l:l,mu:x[3],v:v,e:e};['a','b','c'].forEach(function(q,i){D.$(q).textContent=l[i].toFixed(3)});
+ D.say('s','The error variance is '+D.fmt(v,3)+'. Counting each well one third would give '+D.fmt(e,3)+'.');
+ var d=[[0,1],[0,2],[1,2]].map(function(q){return[Math.hypot(p[q[0]][0]-p[q[1]][0],p[q[0]][1]-p[q[1]][1]),q]}).sort(function(a,b){return a[0]-b[0]})[0],q=d[1],g=[0,1,2].filter(function(i){return l[i]<-.0005}),z=3-q[0]-q[1];
+ D.say('w',g.length?'Negative weight: '+g.map(function(i){return N[i]}).join(' and ')+'. This is allowed, and the three weights still add to 1.':N[q[0]]+' and '+N[q[1]]+' are the closest pair of wells. Together they get '+D.fmt(l[q[0]]+l[q[1]],2)+', and '+N[z]+' alone gets '+D.fmt(l[z],2)+'.')}
+P.drag({points:function(){return p.concat([t])},move:function(i,x,y){x=Math.max(.5,Math.min(9.5,x));y=Math.max(.5,Math.min(7.5,y));if(i===3)t=[x,y];else p[i]=[x,y];bx.set(p[1][0]);by.set(p[1][1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

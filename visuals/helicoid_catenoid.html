@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>From a spool to a spiral ramp</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>From a spool to a spiral ramp</h1>
+<p>Move the first slider to bend the surface. At one end it is a spool-shaped catenoid with a cut from rim to rim. At the other end it is one turn of a spiral ramp, the helicoid. Drag the picture sideways, or use the second slider, to look from another side.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curved surface with three marked curves on it, bending between a catenoid and a helicoid"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="col">Curve</th><th scope="col">Length</th><th scope="col">End to end</th></tr><tr><th scope="row">Waist, orange</th><td id="l0"></td><td id="e0"></td></tr><tr><th scope="row">Profile, blue dashed</th><td id="l1"></td><td id="e1"></td></tr><tr><th scope="row">Upper rim, black</th><td id="l2"></td><td id="e2"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Bend the surface all the way and back. Which column of the table never changes, and what does that say about the material? Which marked curves become straight, and where does their bending go?</p>
+<p>Lengths are added up along the drawn surface at each setting. &ldquo;End to end&rdquo; is the straight distance in space between the two ends of the curve.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var b=20,a=25,out,R=Math.PI/180,TI=.42,NU=14,NV=56,V=2*Math.PI;
+var P=D.plot('cv',{x:[-3.7,3.7],y:[-3.7,3.7],ratio:.95,equal:true});
+D.slider('ui',{id:'b',label:'Bend',min:0,max:90,step:1,value:b,show:function(v){return v+'\u00b0'},on:function(v){b=v;draw()}});
+var sa=D.slider('ui',{id:'a',label:'View',min:-180,max:180,step:1,value:a,show:function(v){return v+'\u00b0'},on:function(v){a=v;draw()}});
+// b = 0 is the catenoid, b = 90 the helicoid. The height is centered.
+function X(u,v){var s=Math.cos(b*R),c=Math.sin(b*R),C=Math.cosh(u),S=Math.sinh(u);return[c*S*Math.sin(v)+s*C*Math.cos(v),-c*S*Math.cos(v)+s*C*Math.sin(v),s*u+c*(v-Math.PI)]}
+function pr(p){var q=a*R,x=p[0]*Math.cos(q)-p[1]*Math.sin(q),y=p[0]*Math.sin(q)+p[1]*Math.cos(q);return[x,p[2]*Math.cos(TI)+y*Math.sin(TI),-y*Math.cos(TI)+p[2]*Math.sin(TI)]}
+function dist(p,q){return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])}
+var CV=[function(t){return[0,V*t]},function(t){return[-1+2*t,Math.PI]},function(t){return[1,V*t]}];
+function measure(k){var n=1200,i,L=0,p=X.apply(null,CV[k](0)),f=p,q;for(i=1;i<=n;i++){q=X.apply(null,CV[k](i/n));L+=dist(p,q);p=q}return{L:L,e:dist(f,p)}}
+function draw(){var i,j,T=[],M=[0,1,2].map(measure),g;
+ for(i=0;i<NU;i++)for(j=0;j<NV;j++){var u=-1+2*i/NU,v=V*j/NV,u2=u+2/NU,v2=v+V/NV,A=[X(u,v),X(u2,v),X(u2,v2),X(u,v2)],B=A.map(pr),e=[A[2][0]-A[0][0],A[2][1]-A[0][1],A[2][2]-A[0][2]],h=[A[3][0]-A[1][0],A[3][1]-A[1][1],A[3][2]-A[1][2]],n=[e[1]*h[2]-e[2]*h[1],e[2]*h[0]-e[0]*h[2],e[0]*h[1]-e[1]*h[0]],l=Math.hypot(n[0],n[1],n[2]),w=pr(n);
+  T.push({d:(B[0][2]+B[1][2]+B[2][2]+B[3][2])/4,B:B,s:Math.abs(w[2]/l),f:w[2]>0})}
+ // the marked curves are cut into short pieces and sorted together with the faces
+ [[D.orange,4],[D.blue,3.5],[D.ink,3]].forEach(function(c,k){var m=112,p=pr(X.apply(null,CV[k](0))),q;for(var i=1;i<=m;i++){q=pr(X.apply(null,CV[k](i/m)));if(k!=1||Math.floor(i/8)%2==0)T.push({d:(p[2]+q[2])/2+.14,L:[p,q],c:c[0],w:c[1]});p=q}});
+ T.sort(function(x,y){return x.d-y.d});P.begin();T.forEach(function(t){if(t.L)P.path(t.L,t.c,t.w);else{var z=Math.round(200+45*t.s);P.path(t.B.concat([t.B[0]]),'rgba(120,118,108,.28)',.7,t.f?'rgb('+(z-14)+','+(z-3)+','+z+')':'rgb('+z+','+(z-3)+','+(z-16)+')')}});
+ out={b:b,a:a,L:M.map(function(m){return m.L}),e:M.map(function(m){return m.e}),p:[X(.6,1.1),X(.6001,1.1),X(.6,1.1001)]};
+ M.forEach(function(m,k){D.$('l'+k).textContent=D.fmt(m.L,2);D.$('e'+k).textContent=D.fmt(m.e,2)});
+ D.say('s',b==0?'This is the catenoid. The waist is a circle, and the two edges of the cut touch.':b==90?'This is the helicoid. The waist has become the straight axis, and the profile curve is straight too.':'This is a surface between the two. The edges of the cut are shifted up and down.'+(b<20?' Near the cut the surface passes a little through itself, which real material could not do.':''));
+ D.say('w','The curves change their shape, and their lengths stay the same. Every stage is a minimal surface, with as much bending one way as the other.')}
+var c=D.$('cv'),x0=null,a0;c.addEventListener('pointerdown',function(e){x0=e.clientX;a0=a;c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',function(e){if(x0==null)return;a=Math.round(a0+(e.clientX-x0)*.7);a=((a+180)%360+360)%360-180;sa.set(a);draw()});['pointerup','pointercancel'].forEach(function(n){c.addEventListener(n,function(){x0=null})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

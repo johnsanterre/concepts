@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Take away a point and count the pieces</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Take away a point and count the pieces</h1>
+<p>These letters are made of thin wire. Bending and stretching the wire never changes how many pieces are left when a point is taken away. Drag the white point along the letter, or use the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A wire letter with one or two points removed, and each remaining piece in its own color"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the largest number of pieces that each letter can give with one point removed. Which letters does that number fail to tell apart? Then remove two points and separate O from theta.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var K=16,c=Math.cos,s=Math.sin,pi=Math.PI;
+function seg(a,b){return function(t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}}
+function arc(x,y,r,a,b){return function(t){var u=(a+(b-a)*t)*pi/180;return[x+r*c(u),y+r*s(u)]}}
+// each letter: edges [from, to, curve]
+var L={O:[[0,1,arc(0,0,1,90,270)],[1,0,arc(0,0,1,270,450)]],I:[[0,1,seg([0,1],[0,-1])]],T:[[0,1,seg([0,1],[-.9,1])],[0,2,seg([0,1],[.9,1])],[0,3,seg([0,1],[0,-1])]],X:[[0,1,seg([0,0],[-.8,1])],[0,2,seg([0,0],[.8,1])],[0,3,seg([0,0],[-.8,-1])],[0,4,seg([0,0],[.8,-1])]],
+'8':[[0,0,arc(0,.5,.5,-90,270)],[0,0,arc(0,-.5,.5,90,450)]],theta:[[0,1,arc(0,0,1,180,0)],[0,1,arc(0,0,1,180,360)],[0,1,seg([-1,0],[1,0])]]};
+var names=['O','I','T','X','8','theta'],cur=2,G,p=0,q=8,twoP=0,best={},out,col=[D.blue,D.orange,D.green,D.purple];
+// wire cut into short links; only every second node may be removed, so a bit of wire always remains between two removed points
+function build(n){var V=[],A=[],E=[],id={},R=[];function add(xy){V.push(xy);A.push([]);return V.length-1}
+ L[n].forEach(function(e){var prev,j,v;for(j=0;j<=K;j++){if(j===0||j===K){var w=e[j?1:0];if(id[w]==null)id[w]=add(e[2](j/K));v=id[w]}else v=add(e[2](j/K));if((j%2===0)&&R.indexOf(v)<0)R.push(v);if(j){A[prev].push(v);A[v].push(prev);E.push([prev,v])}prev=v}});return{V:V,A:A,E:E,R:R}}
+function count(cut){var m=G.V.map(function(){return-1}),n=0;cut.forEach(function(v){m[v]=-2});G.V.forEach(function(_,i){if(m[i]!==-1)return;var st=[i];m[i]=n;while(st.length)G.A[st.pop()].forEach(function(b){if(m[b]===-1){m[b]=n;st.push(b)}});n++});return{n:n,m:m}}
+var P=D.plot('cv',{x:[-1.3,1.3],y:[-1.25,1.25],ratio:.9,equal:true,pad:[8,8,8,8]});
+D.buttons('ui',names,function(j){cur=j;load();draw()},{pick:2,label:'Letter'});
+D.buttons('ui',['Remove one point','Remove two points'],function(j){twoP=j;S2.el.disabled=!j;draw()},{pick:0,label:'How many points'});
+var S1=D.slider('ui',{id:'p',label:'First point',min:0,max:10,step:1,value:4,show:function(){return''},on:function(v){p=v;draw()}});
+var S2=D.slider('ui',{id:'q',label:'Second point',min:0,max:10,step:1,value:8,show:function(){return''},on:function(v){q=v;draw()}});S2.el.disabled=true;
+[S1,S2].forEach(function(x){x.label.style.gridTemplateColumns='6.6em 1fr 0'});
+function load(){G=build(names[cur]);S1.el.max=S2.el.max=G.R.length-1;p=4;q=Math.min(12,G.R.length-1);if(q===p)q--;S1.set(p);S2.set(q)}
+function draw(){var cut=[G.R[p]];if(twoP&&q!==p)cut.push(G.R[q]);var r=count(cut),n=names[cur],key=n+twoP;best[key]=Math.max(best[key]||0,r.n);P.begin();
+ G.E.forEach(function(e){var m=r.m[e[0]]>=0?r.m[e[0]]:r.m[e[1]];P.line(G.V[e[0]],G.V[e[1]],col[m%4],8)});
+ G.V.forEach(function(v,i){if(r.m[i]>=0)P.dot(v[0],v[1],col[r.m[i]%4],4)});
+ cut.forEach(function(v){P.dot(G.V[v][0],G.V[v][1],'#fff',9,'o',true)});
+ out={letter:n,two:twoP,n:r.n,best:best[key],p:p,q:q,R:G.R.length};
+ D.say('s','What is left of '+n+(r.n===1?' is 1 piece.':' is '+r.n+' pieces.'));
+ D.say('w',twoP&&p===q?'The two points are at the same place, so only one point is removed.':'The most pieces you have found for '+n+' with '+(twoP?'two points':'one point')+' removed: '+best[key]+'.');
+ D.say('u',best[key]>1&&!twoP?'A letter that can never give '+best[key]+' pieces this way cannot be bent into '+n+'.':'Equal largest counts do not prove that one letter can be bent into another. Different largest counts prove that it cannot.')}
+P.drag({points:function(){return(twoP?[p,q]:[p]).map(function(i){return G.V[G.R[i]]})},move:function(i,x,y){var b=0,d=9;G.R.forEach(function(v,j){var e=Math.hypot(G.V[v][0]-x,G.V[v][1]-y);if(e<d){d=e;b=j}});if(i)q=b;else p=b;S1.set(p);S2.set(q);draw()}});
+load();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

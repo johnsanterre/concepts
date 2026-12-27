@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can a formula describe your set?</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:pointer}#pairs .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}</style></head><body><main>
+<h1>Can a formula describe your set?</h1>
+<p>The only fact recorded is which points are joined. Click points to put them in your set. The lower picture carries out one symmetry of the drawing: points change places, and all joined pairs are still joined. If your set lands on different places, no formula can describe it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph with numbered points, where filled squares belong to the chosen set"></canvas><canvas id="cw" aria-label="The same graph after a symmetry, with ringed places where the set has changed"></canvas></div>
+<div><div id="ui"></div><div id="pt"></div><div id="act"></div><div class="say" aria-live="polite"><p class="k" id="v"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the bow tie, find every set that no symmetry moves. How many are there? Is there a set of corners of the cube, other than none and all, that survives every symmetry? What is different about the last drawing?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function circ(m,r,cx,off){var a=[],i;for(i=0;i<m;i++)a.push([(cx||0)+r*Math.cos(Math.PI/2+(off||0)-i*2*Math.PI/m),r*Math.sin(Math.PI/2+(off||0)-i*2*Math.PI/m)]);return a}
+function ring(a){return a.map(function(v,i){return[v,a[(i+1)%a.length]]})}
+var CU=[[-1.7,-1.7],[.7,-1.7],[-1.7,.7],[.7,.7],[-.7,-.7],[1.7,-.7],[-.7,1.7],[1.7,1.7]],CE=[];(function(){for(var i=0;i<8;i++)for(var b=1;b<8;b*=2)if(!(i&b))CE.push([i,i|b])})();
+function autos(m,E){var A=[],i;for(i=0;i<m;i++)A.push(new Array(m).fill(0));E.forEach(function(e){A[e[0]][e[1]]=A[e[1]][e[0]]=1});var out=[];(function go(h){var i=h.length;if(i==m){out.push(h.slice());return}for(var v=0;v<m;v++){if(h.indexOf(v)>=0)continue;var ok=true;for(var j=0;j<i&&ok;j++)ok=A[i][j]==A[v][h[j]];if(ok){h.push(v);go(h);h.pop()}}})([]);return out}
+function blocks(m,H){var b=new Array(m).fill(-1),c=0,i;for(i=0;i<m;i++)if(b[i]<0){H.forEach(function(h){b[h[i]]=c});c++}return{b:b,c:c}}
+var bt=[[0,0],[-1.7,1.1],[-1.7,-1.1],[1.7,1.1],[1.7,-1.1]],sp=[[0,0],[0,1.4],[-.9,-.9],[-1.8,-1.8],[.65,-.6],[1.3,-1.2],[1.95,-1.8]];
+var Gs=[{p:bt,e:[[0,1],[1,2],[2,0],[0,3],[3,4],[4,0]]},{p:circ(6,1.8),e:ring([0,1,2,3,4,5])},{p:CU,e:CE},{p:sp,e:[[0,1],[0,2],[2,3],[0,4],[4,5],[5,6]]}];Gs.forEach(function(g){g.H=autos(g.p.length,g.e)});
+var g=Gs[0],S={1:1,3:1},hi=1,out,o={x:[-2.4,2.4],y:[-2.2,2.2],ratio:.66,equal:true},P=D.plot('cv',o),Q=D.plot('cw',o);
+D.buttons('ui',['Bow tie','Hexagon','Cube','Uneven tree'],function(i){g=Gs[i];S={1:1,3:1};hi=mover();if(hi<0)hi=0;mk();draw()},{pick:0,label:'Drawing'});
+var PB;function mk(){D.$('pt').textContent='';PB=D.buttons('pt',g.p.map(function(x,i){return'Point '+(i+1)}),function(i){tog(i)},{label:'Points in the set'})}
+D.buttons('act',['Next symmetry','Show one that moves the set'],function(i){if(i==0)hi=(hi+1)%g.H.length;else{var m=mover();if(m>=0)hi=m}draw()});
+function moves(h){return h.some(function(v,i){return!!S[i]!=!!S[v]})}function mover(){for(var i=0;i<g.H.length;i++)if(moves(g.H[i]))return i;return-1}
+function tog(i){S[i]=S[i]?0:1;draw()}
+function pic(P,lab,ins,ch){P.begin();g.e.forEach(function(e){P.line(g.p[e[0]],g.p[e[1]],D.gray,2)});g.p.forEach(function(q,i){var s=ins[i];if(ch&&ch[i])P.dot(q[0],q[1],'#fff',19,'o',D.orange);P.dot(q[0],q[1],s?D.blue:'#fff',13,s?'s':'o',D.ink);P.text(String(lab[i]+1),q[0],q[1],s?'#fff':D.ink,'center',13,0,0,true)})}
+function draw(){var m=g.p.length,h=g.H[hi],id=[],ins=[],L=[],J=[],C=[],i,mv=0;for(i=0;i<m;i++){id.push(i);ins.push(!!S[i])}for(i=0;i<m;i++){L[h[i]]=i;J[h[i]]=ins[i]}for(i=0;i<m;i++)C.push(J[i]!=ins[i]);g.H.forEach(function(x){if(moves(x))mv++});
+ pic(P,id,ins);pic(Q,L,J,C);PB.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(ins[i]))});
+ out={m:m,ins:ins,h:h.slice(),edges:g.e,total:g.H.length,mv:mv,here:C.some(Boolean),blocks:blocks(m,g.H).c};
+ D.say('v',mv?'No formula defines this set.':'Some formula defines this set.');
+ D.say('s',g.H.length==1?'This drawing has no symmetry except leaving every point in place, so nothing can move a set. The drawing is finite, so every set of its points can be defined.':mv?'Of the '+g.H.length+' symmetries, '+mv+(mv==1?' moves':' move')+' the set.':'None of the '+g.H.length+' symmetries moves the set. For a finite drawing, that is enough for a formula to exist.');
+ D.say('w',hi==0?'The lower picture shows the symmetry that leaves every point in place.':out.here?'The symmetry shown moves the set. Rings mark the places that changed.':'The symmetry shown moves points, but the set covers the same places as before.')}
+P.drag({press:function(x,y){var b=-1,bd=.35;g.p.forEach(function(q,i){var d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;b=i}});if(b>=0)tog(b)}});P.c.style.cursor='pointer';Q.c.style.cursor='default';
+window.T={state:function(){return out}};mk();hi=mover();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

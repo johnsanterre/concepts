@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where do p-values fall?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where do p-values fall?</h1>
+<p>One waiting time is observed in each study. The null says that the mean wait is 10 minutes, and long waits count against it. The bars show the p-values of 4,000 simulated studies in 20 equal ranges. The dashed line shows the exact shares. Drag the triangle to move the cutoff.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A bar chart of simulated p-values from 0 to 1 with a dashed line of exact shares and a movable cutoff"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Leave the true mean at 10 and move the cutoff. What is the rule for the share to its left? Then raise the true mean. How often does a study with a real effect still give a p-value above 0.05? What happens for a mean below 10?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=10,c=.05,seed=3,N=4000,U,out;
+var P=D.plot('cv',{x:[0,1],y:[-.028,.32],ratio:.74,pad:[40,14,10,38]});
+D.slider('ui',{id:'m',label:'True mean',min:4,max:25,step:1,value:m,on:function(v){m=v;draw()}});
+var C=D.slider('ui',{id:'c',label:'Cutoff',min:.05,max:.95,step:.05,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['New 4,000 studies'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i;U=[];for(i=0;i<N;i++)U.push(1-r())}
+function ex(u){return Math.pow(u,10/m)}
+function draw(){var B=[],i,n=0,k=Math.round(c*20);c=k/20;for(i=0;i<20;i++)B.push(0);
+ U.forEach(function(u){var wait=-m*Math.log(u),p=Math.exp(-wait/10);B[Math.min(19,Math.floor(p*20))]++;if(p<=c)n++});
+ P.begin().axes([0,.2,.4,.6,.8,1],[0,.1,.2,.3],'p-value','share of studies');
+ B.forEach(function(b,i){P.rect(i/20+.004,0,(i+1)/20-.004,b/N,i<k?D.orange:'rgba(42,120,214,.55)')});
+ for(i=0;i<20;i++){var e=ex((i+1)/20)-ex(i/20);P.line([i/20,e],[(i+1)/20,e],D.ink,2,[4,3])}
+ P.line([0,0],[1,0],D.line,1.5);P.line([c,0],[c,.27],D.ink,1.5);P.dot(c,-.014,D.ink,9,'t');
+ out={m:m,c:c,share:n/N,exact:ex(c),sum:B.reduce(function(a,b){return a+b},0),B:B};
+ D.say('s','At or below '+D.fmt(c)+': '+D.pct(n/N,1)+' of these studies. The exact chance is '+D.pct(ex(c),1)+'.');
+ D.say('w',m===10?'The null is true. Every range of the same width is equally likely, so the chance of a p-value at or below the cutoff is the cutoff itself.':m>10?'The null is false, and the true mean is larger. Small p-values are more common than under the null. At the 0.05 level, one wait would miss this effect '+D.pct(1-ex(.05),0)+' of the time.':'The true mean is below 10, so the waits point away from the alternative. The p-values lean toward 1, and small ones are rarer than under a mean of 10.')}
+function mv(x){c=Math.max(1,Math.min(19,Math.round(x*20)))/20;C.set(c);draw()}
+P.drag({points:function(){return[[c,-.014]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

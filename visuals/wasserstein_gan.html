@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which way should the generator move?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which way should the generator move?</h1>
+<p>The blue block is the real data, spread evenly from 0 to 1. The dashed orange block is the generated data. Drag it. The middle picture is a best critic whose slope never exceeds 1. The lowest picture compares two ways to measure how different the blocks are, for every position of the generated block. The solid purple line with a circle is the transport distance, and the dashed gray line with a square is the Jensen-Shannon divergence.</p>
+<div class="wrap"><div><canvas id="ca" aria-label="A block of real data and a movable block of generated data"></canvas><canvas id="cb" aria-label="A best critic with slope between minus one and one"></canvas><canvas id="cc" aria-label="Transport distance and Jensen-Shannon divergence against the position of the generated block"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Transport distance</th><td id="W"></td></tr><tr><th scope="row">Critic's average gap</th><td id="G"></td></tr><tr><th scope="row">Jensen-Shannon</th><td id="J"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Put the orange block far away and move it one step at a time. Which of the two curves tells it where to go? Then make the block wider or narrower and find the position with the smallest distance. What does the critic look like there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=2.5,w=1,out,lo=-5,hi=6,h=.01;
+var A=D.plot('ca',{x:[lo,hi],y:[0,2.2],ratio:.26,pad:[36,10,8,24]}),B=D.plot('cb',{x:[lo,hi],y:[-3.5,3.5],ratio:.34,pad:[36,10,8,24]}),C=D.plot('cc',{x:[lo,hi],y:[0,4.6],ratio:.44,pad:[36,10,8,38]});
+var S=D.slider('ui',{id:'a',label:'Left end',min:-4,max:4,step:.1,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'wd',label:'Width',min:.5,max:2,step:.1,value:w,on:function(v){w=v;draw()}});
+function F(x){return Math.max(0,Math.min(1,x))}function Gc(x,a){return Math.max(0,Math.min(1,(x-a)/w))}
+function dist(a){var s=0,x;for(x=lo+h/2;x<hi+1;x+=h)s+=Math.abs(F(x)-Gc(x,a))*h;return s}
+function js(a){var L=Math.max(0,Math.min(1,a+w)-Math.max(0,a));if(L<1e-9)L=0;var m=(1+1/w)/2;return .5*((1-L)*Math.LN2-L*Math.log(m))+.5*((1-L/w)*Math.LN2+(L/w)*Math.log(1/w/m))}
+function crit(){var f=[],y=0,x;for(x=lo;x<hi;x+=h){f.push([x,y]);var e=Gc(x+h/2,a)-F(x+h/2);y+=Math.abs(e)<1e-12?0:e>0?h:-h}return f}
+function avg(f,l,r){var s=0,n=0;f.forEach(function(p){var c=p[0]+h/2;if(c>l&&c<r){s+=p[1];n++}});return s/n}
+function draw(){var f=crit(),er=avg(f,0,1),eg=avg(f,a,a+w),mid=(er+eg)/2;f=f.map(function(p){return[p[0],p[1]-mid]});var W=dist(a),J=Math.max(0,js(a)),l=dist(a-.1),r=dist(a+.1);
+ A.begin().axes([-4,-2,0,2,4,6],[0,1,2]);A.rect(0,0,1,1,'rgba(42,120,214,.25)',D.blue,2.5);A.g.setLineDash([7,4]);A.rect(a,0,a+w,1/w,'rgba(194,87,26,.22)',D.orange,2.5);A.g.setLineDash([]);
+ B.begin().axes([-4,-2,0,2,4,6],[-2,0,2]);B.path(f,D.purple,3);
+ C.begin().axes([-4,-2,0,2,4,6],[0,2,4],'left end of the generated block');var i,u=[],v=[];for(i=-40;i<=40;i++){u.push([i/10,dist(i/10)]);v.push([i/10,js(i/10)])}C.path(u,D.purple,3);C.path(v,D.ink2,3,null,[8,5]);C.dot(a,W,D.purple,7);C.dot(a,J,D.ink2,7,'s');
+ var apart=a+w<=1e-9||a>=1-1e-9;out={a:a,w:w,W:W,G:er-eg,J:J,left:l,right:r,apart:apart};
+ function t(v){return v<1e-9?'0':v<.0005?'under 0.001':D.fmt(v,3)}D.$('W').textContent=t(W);D.$('G').textContent=t(er-eg);D.$('J').textContent=t(J);
+ D.say('s',apart?'The blocks do not overlap. The Jensen-Shannon value is ln 2 = 0.693, and it stays there for every such position.':W<1e-9?'The two blocks are the same, and both measures are 0.':'The blocks overlap, so both measures are below their values for blocks that are far apart.');
+ D.say('w',l<W-1e-6?'Moving the generated block one step to the left lowers the transport distance.':r<W-1e-6?'Moving the generated block one step to the right lowers the transport distance.':'Neither step to the side lowers the transport distance.')}
+function mv(c){a=Math.round(Math.max(-4,Math.min(4,c-w/2))*10)/10;S.set(a);draw()}
+A.drag({points:function(){return[[a+w/2,.5/w],[a+w/4,.5/w],[a+3*w/4,.5/w]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

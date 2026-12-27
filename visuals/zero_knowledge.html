@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Ask for one edge</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Ask for one edge</h1>
+<p>The prover claims to know a coloring in which every edge joins two different colors. In each round the prover shuffles the color names and covers all the vertices. You choose an edge, and only its two ends are opened. Click an edge or use the buttons. Letters stand for the colors: R, G and B.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph with six covered vertices, where the ends of the chosen edge show their colors"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Ask an honest prover about the same edge many times. What do you learn about its true colors? Then switch to the prover who has no valid coloring, and see how long the claim survives.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[[0,1.5],[-1.6,.55],[1.6,.55],[-1,-1.3],[1,-1.3],[0,-.1]],E=[[0,1],[0,2],[1,3],[2,4],[3,4],[5,0],[5,1],[5,3],[5,4]],C=[[0,1,2,0,1,2],[0,1,2,0,0,2]],N='RGB',K=[D.orange,D.green,D.blue],who=0,rounds=0,caught=0,last=null,perm=[0,1,2],cnt={},rg=D.rng(11),pick=0,out;
+var P=D.plot('cv',{x:[-2.1,2.1],y:[-1.8,2],ratio:.86});
+D.buttons('ui',['Honest prover','No valid coloring'],function(j){who=j;reset()},{pick:0,label:'Prover'});
+D.slider('ui',{id:'e',label:'Edge',min:1,max:9,step:1,value:1,on:function(v){pick=v-1;last=null;draw()}});
+D.buttons('ui',['Ask this edge','Ask 10 random edges','Start again'],function(j){if(j==2)return reset();if(j==0)ask(pick);else for(var i=0;i<10;i++)ask(rg.i(9));draw()});
+function reset(){rounds=caught=0;last=null;cnt={};draw()}
+function ask(e){perm=rg.shuffle([0,1,2]);rounds++;last=e;pick=e;D.$('e').value=e+1;var a=perm[C[who][E[e][0]]],b=perm[C[who][E[e][1]]];if(a==b)caught++;var k=e+':'+N[a]+N[b];cnt[k]=(cnt[k]||0)+1;lab()}
+function lab(){var o=D.$('e').parentNode.querySelector('output');if(o)o.textContent=pick+1}
+function draw(){P.begin();E.forEach(function(e,i){var on=i==pick;P.line(V[e[0]],V[e[1]],on?D.ink:D.line,on?5:2.5)});
+ var bad=E.map(function(e,i){return C[who][e[0]]==C[who][e[1]]?i:-1}).filter(function(i){return i>=0});
+ V.forEach(function(v,i){var open=last!=null&&E[last].indexOf(i)>=0,c=perm[C[who][i]];P.dot(v[0],v[1],open?K[c]:'#d9d7cf',19,'o',D.ink);P.text(open?N[c]:'?',v[0],v[1],open?'#fff':D.ink2,'center',16,0,0,1)});
+ var seen={};Object.keys(cnt).forEach(function(k){var q=k.split(':');if(+q[0]==pick)seen[q[1]]=cnt[k]});
+ out={who:who,rounds:rounds,caught:caught,last:last,pick:pick,bad:bad,seen:seen,survive:Math.pow(8/9,rounds),open:last==null?null:[perm[C[who][E[last][0]]],perm[C[who][E[last][1]]]]};
+ var t=Object.keys(seen).sort().map(function(k){return k+' '+seen[k]}).join(', ');
+ D.say('s',last==null?'Everything is covered. Choose an edge and ask.':(out.open[0]==out.open[1]?'The two ends show the same color. The prover is caught.':'The two ends show different colors, so this round is accepted.')+' Answers at edge '+(pick+1)+' so far: '+t+'.');
+ D.say('w',(rounds==1?'1 round':rounds+' rounds')+', '+caught+(caught==1?' failure. ':' failures. ')+(who==0?'Every edge of this coloring joins different colors, so the honest prover does not fail. The six ordered pairs of different colors are equally likely at every edge, whatever the true colors are.':'This prover has one bad edge out of nine and is not caught in a random round with chance 8/9. For '+(rounds==1?'1 random round':rounds+' random rounds')+' that gives '+(rounds==0?'1':out.survive<.001?'less than 0.001':D.fmt(out.survive,3))+'.'))}
+P.drag({points:function(){return[]},press:function(x,y){var b=.3,k=null;E.forEach(function(e,i){var a=V[e[0]],c=V[e[1]],dx=c[0]-a[0],dy=c[1]-a[1],t=Math.max(.1,Math.min(.9,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy))),d=Math.hypot(a[0]+t*dx-x,a[1]+t*dy-y);if(d<b){b=d;k=i}});if(k!=null){ask(k);draw()}}});
+window.T={state:function(){return out},E:E,V:V,C:C};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

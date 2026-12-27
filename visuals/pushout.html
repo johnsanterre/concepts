@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Glue two sets, one pair at a time</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Glue two sets, one pair at a time</h1>
+<p>Set A has four round beads and set B has four square beads. Drag from a round bead to a square bead to glue them, or choose the two beads with the buttons. The lower picture shows what is left when glued beads count as one thing. This is the pushout.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four round beads above four square beads, with a line for each glued pair"></canvas><canvas id="c2" aria-label="One box for each thing in the pushout, holding the beads that were glued together"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make two round beads become one thing, although you can only glue round to square. Then find a gluing that you can add without changing the number of things. What had to be true before you added it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var g0=[[0,0],[1,0],[2,2]],gl=g0.slice(),sa=3,sb=2,hot=null,out;
+var P=D.plot('cv',{x:[0,8],y:[0,4],ratio:.46}),Q=D.plot('c2',{x:[0,8],y:[0,4],ratio:.46});
+function X(k){return 1.4+1.9*k}function nm(p){return p<4?'a'+(p+1):'b'+(p-3)}
+var A=D.buttons('ui',['a1','a2','a3','a4'],function(k){sa=k;draw()},{pick:sa,label:'Bead of A'}),B=D.buttons('ui',['b1','b2','b3','b4'],function(k){sb=k;draw()},{pick:sb,label:'Bead of B'});
+D.buttons('ui',['Glue these two','Undo the last','Clear all'],function(k){if(k===0)glue(sa,sb);else if(k===1){gl=gl.slice(0,-1);msg=''}else{gl=[];msg=''}draw()});
+var msg='';
+function classes(L){var id=[0,1,2,3,4,5,6,7];L.forEach(function(e){var u=id[e[0]],v=id[4+e[1]];if(u!==v)id=id.map(function(t){return t===v?u:t})});var o={};id.forEach(function(t,p){(o[t]=o[t]||[]).push(p)});return Object.keys(o).map(function(k){return o[k]}).sort(function(x,y){return x[0]-y[0]})}
+function glue(a,b){if(gl.some(function(e){return e[0]===a&&e[1]===b})){msg='That pair is already glued. ';return}var n=classes(gl).length;gl=gl.concat([[a,b]]);msg=classes(gl).length===n?'The last gluing changed nothing, because a'+(a+1)+' and b'+(b+1)+' were already one thing. ':''}
+function draw(){var i,C=classes(gl);
+ P.begin();gl.forEach(function(e){P.line([X(e[0]),3],[X(e[1]),1],D.purple,3)});if(hot)P.line([X(hot[0]),3],[hot[1],hot[2]],D.purple,2,[5,5]);
+ for(i=0;i<4;i++){P.dot(X(i),3,D.blue,10,'o',i===sa?D.ink:'#fff').text('a'+(i+1),X(i),3,D.blue,'center',14,0,-21,1).dot(X(i),1,D.orange,10,'s',i===sb?D.ink:'#fff').text('b'+(i+1),X(i),1,D.orange,'center',14,0,22,1)}
+ P.text('A',.45,3,D.ink,'center',15,0,0,1).text('B',.45,1,D.ink,'center',15,0,0,1);
+ // one box per class: beads of A above, beads of B below, box width by the larger number of beads
+ Q.begin();var wid=C.map(function(c){return Math.max(c.filter(function(p){return p<4}).length,c.filter(function(p){return p>3}).length)}),tot=wid.reduce(function(s,v){return s+v},0),gap=.12,u=Math.min(1,(7.8-gap*(C.length-1))/tot),x=(8-u*tot-gap*(C.length-1))/2;
+ C.forEach(function(c,k){var w=wid[k]*u;Q.rect(x,.5,x+w,3.5,c.length>1?'#f3edf7':'#fff',c.length>1?D.purple:D.line,c.length>1?2:1);[0,1].forEach(function(r){var m=c.filter(function(p){return(p>3?1:0)===r});m.forEach(function(p,j){var q=x+w*(j+.5)/m.length;Q.dot(q,r?1.55:2.75,r?D.orange:D.blue,7,r?'s':'o').text(nm(p),q,r?1.55:2.75,r?D.orange:D.blue,'center',12,0,17,1)})});x+=w+gap});
+ var n=C.length,f=8-gl.length,m=null;C.forEach(function(c){var r=c.filter(function(p){return p<4}),q=c.filter(function(p){return p>3});if(!m)m=r.length>1?[r[0],r[1],c]:q.length>1?[q[0],q[1],c]:null});out={C:C,n:n,f:f,gl:gl};
+ D.say('s','A has 4 beads, B has 4 beads, and '+(gl.length===1?'1 pair is':gl.length+' pairs are')+' glued. The pushout has '+n+(n===1?' thing.':' things.'));
+ D.say('w',msg+(!gl.length?'With nothing glued, this is the disjoint union.':(m?nm(m[0])+' and '+nm(m[1])+' come from the same set and were never glued to each other directly, but a chain of gluings makes them one thing. ':'No two beads of the same set were merged, so A and B both sit inside the result. ')+(f===n?'Each pair removed exactly one thing: 8 - '+gl.length+' = '+n+'.':'Counting 8 - '+gl.length+' = '+f+' is wrong here, because some gluing joined beads that were already one thing.')))}
+P.drag({points:function(){return[0,1,2,3].map(function(i){return[X(i),3]}).concat([0,1,2,3].map(function(i){return[X(i),1]}))},move:function(i,x,y){if(i>3){sb=i-4;B.set(sb);draw();return}sa=i;A.set(i);hot=[i,x,y];draw()},done:function(i){if(i<4&&hot&&hot[2]<2){var b=0;for(var k=1;k<4;k++)if(Math.abs(X(k)-hot[1])<Math.abs(X(b)-hot[1]))b=k;sb=b;B.set(b);glue(i,b)}hot=null;draw()}});
+window.T={state:function(){return{gl:gl,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

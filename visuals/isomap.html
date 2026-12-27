@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Along the road or through the air</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Along the road or through the air</h1>
+<p>Sixty points lie on a spiral road. Two points are joined when they are at most the chosen distance apart. The thick line is the shortest route between the two marked points along these joins. Drag the marks. The lower picture shows where Isomap puts each point on one line, against its true place along the road.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Points on a spiral with a neighbor graph and a shortest route between two marked points"></canvas><canvas id="c2" aria-label="Recovered position against true position along the spiral"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Between the marks</th><th scope="col">Length</th></tr><tr><th scope="row">Along the road</th><td id="a"></td></tr><tr><th scope="row">Route in the graph</th><td id="g"></td></tr><tr><th scope="row">Straight</th><td id="l"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise the joining distance slowly from its smallest value. Find the range in which the lower picture is nearly a straight line. What ends that range on each side? How many false joins are enough to spoil it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=60,b=.25,eps=.6,i,j,X=[],arc=[],m=[2,57],out,R,M=null;
+// arc length of r = b t
+function len(t){return b/2*(t*Math.sqrt(1+t*t)+Math.asinh(t))}
+(function(){var r=D.rng(3),a=len(2),z=len(12.2),t,s,lo,hi,q;for(i=0;i<N;i++){s=a+(z-a)*(i+(i&&i<N-1?.5*(r()-.5):0))/(N-1);lo=1;hi=13;for(q=0;q<50;q++){t=(lo+hi)/2;len(t)<s?lo=t:hi=t}X.push([b*t*Math.cos(t),b*t*Math.sin(t)]);arc.push(s-a)}})();
+var P=D.plot('cv',{x:[-3.3,3.3],y:[-3.3,3.3],ratio:.9,equal:true}),Q=D.plot('c2',{x:[0,18.5],y:[-10,10],ratio:.5,pad:[34,10,10,38]});
+D.slider('ui',{id:'eps',label:'Join within',min:.2,max:3,step:.05,value:eps,on:function(v){eps=v;M=null;draw()}});
+var A=D.slider('ui',{id:'p',label:'First mark',min:1,max:N,step:1,value:m[0]+1,on:function(v){m[0]=v-1;draw()}}),B=D.slider('ui',{id:'q',label:'Second mark',min:1,max:N,step:1,value:m[1]+1,on:function(v){m[1]=v-1;draw()}});
+function st(i,j){return Math.hypot(X[i][0]-X[j][0],X[i][1]-X[j][1])}
+function build(){var d=[],nx=[],k,E=[],f=0;for(i=0;i<N;i++){d.push([]);nx.push([]);for(j=0;j<N;j++){var s=st(i,j),e=i!=j&&s<=eps;d[i].push(i==j?0:e?s:1/0);nx[i].push(j);if(e&&i<j){var far=arc[j]-arc[i]>2*s;if(far)f++;E.push([i,j,far])}}}
+ for(k=0;k<N;k++)for(i=0;i<N;i++)for(j=0;j<N;j++)if(d[i][k]+d[k][j]<d[i][j]-1e-12){d[i][j]=d[i][k]+d[k][j];nx[i][j]=nx[i][k]}
+ var con=d[0].every(isFinite),y=null,res=0,lam=0;if(con){var r=d.map(function(u){return u.reduce(function(a,v){return a+v*v/N},0)}),al=r.reduce(function(a,v){return a+v/N},0),G=d.map(function(u,i){return u.map(function(v,j){return-.5*(v*v-r[i]-r[j]+al)})}),v=arc.map(function(a,i){return a-9+Math.sin(i)}),w,q,n;
+  for(q=0;q<3000;q++){w=G.map(function(u){return u.reduce(function(a,g,j){return a+g*v[j]},0)});n=Math.sqrt(w.reduce(function(a,z){return a+z*z},0));lam=w.reduce(function(a,z,j){return a+z*v[j]},0)/v.reduce(function(a,z){return a+z*z},0);w=w.map(function(z){return z/n});var df=0;w.forEach(function(z,j){df=Math.max(df,Math.abs(z-v[j]))});v=w;if(df<1e-10)break}
+  w=G.map(function(u){return u.reduce(function(a,g,j){return a+g*v[j]},0)});w.forEach(function(z,j){res=Math.max(res,Math.abs(z-lam*v[j]))});var sg=v[N-1]>=v[0]?1:-1;y=v.map(function(z){return sg*z*Math.sqrt(Math.max(lam,0))})}
+ return{d:d,nx:nx,E:E,f:f,con:con,y:y,res:res,lam:lam}}
+function draw(){if(!M)M=build();P.begin();M.E.forEach(function(e){P.line(X[e[0]],X[e[1]],e[2]?'rgba(194,87,26,.55)':'rgba(82,81,78,.35)',e[2]?1.5:1.2)});
+ var a=m[0],c=m[1],L=M.d[a][c],pa=[X[a]],u=a;if(isFinite(L)){while(u!=c){u=M.nx[u][c];pa.push(X[u])}if(pa.length>1)P.path(pa,D.blue,5)}
+ X.forEach(function(p){P.dot(p[0],p[1],D.ink,3.2)});P.dot(X[c][0],X[c][1],D.purple,8,'s',true);P.dot(X[a][0],X[a][1],D.green,8,'o',true);
+ Q.begin().axes([0,6,12,18],[-8,-4,0,4,8],'true place along the road','place found');var rms=null,ok;if(M.con){var mean=arc.reduce(function(s,v){return s+v/N},0);rms=Math.sqrt(M.y.reduce(function(s,v,i){return s+Math.pow(v-arc[i]+mean,2)/N},0));M.y.forEach(function(v,i){Q.dot(arc[i],v,D.blue,3.5)})}else Q.text('Some pairs have no route, so there is no map.',9.2,0,D.ink2,'center',13);
+ ok=M.con&&rms<.5;D.$('a').textContent=D.fmt(Math.abs(arc[a]-arc[c]),2);D.$('g').textContent=isFinite(L)?D.fmt(L,2):'no route';D.$('l').textContent=D.fmt(st(a,c),2);
+ out={eps:eps,con:M.con,f:M.f,L:isFinite(L)?L:-1,arc:Math.abs(arc[a]-arc[c]),st:st(a,c),rms:rms,res:M.res,lam:M.lam,n:M.E.length};
+ D.say('s',!M.con?'The graph is in pieces. Some points cannot be reached from others.':M.f?'The graph is connected, but '+M.f+(M.f==1?' join is':' joins are')+' false: the road between the ends is more than twice as long as the join.':'The graph is connected, and no join is a jump from one turn of the spiral to the next.');
+ D.say('w',!M.con?'Raise the joining distance to connect them.':'The places found differ from the true ones by '+D.fmt(rms,2)+' on average (root mean square), on a road of length '+D.fmt(arc[N-1],1)+'. '+(ok?'The road has been unrolled.':'The road has not been unrolled correctly.'))}
+function near(x,y){var k=0,z=9e9;X.forEach(function(p,i){var d=Math.hypot(p[0]-x,p[1]-y);if(d<z){z=d;k=i}});return k}
+P.drag({points:function(){return[X[m[0]],X[m[1]]]},move:function(i,x,y){m[i]=near(x,y);(i?B:A).set(m[i]+1);draw()}});
+window.T={state:function(){return out},X:X,arc:arc};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

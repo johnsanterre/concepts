@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The nearest point of a set</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The nearest point of a set</h1>
+<p>The round point x and the square point y can be dragged. Each is joined to its nearest point in the shaded set. The dashed line is the wall through the point nearest to x, perpendicular to the direction of x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shaded set, two movable points x and y, and lines to their nearest points in the set"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="a"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the convex sets, try to make the two nearest points farther apart than x and y. Then choose the L shape and find a place for x with two nearest points. What does that place have to do with the missing corner?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S={Polygon:[[-2,-1.5],[1.5,-2],[2,.5],[0,2],[-1.8,1]],Disk:null,'L shape':[[-2,-2],[2,-2],[2,0],[0,0],[0,2],[-2,2]]},N=Object.keys(S),k='Polygon',q=[[3,2],[-1,3.2]],out,R=2;
+var P=D.plot('cv',{x:[-4,4],y:[-4,4],ratio:1,equal:true,pad:[8,8,8,8]});
+D.buttons('ui',N,function(i){k=N[i];draw()},{pick:0,label:'Set'});
+var L=[['x1','x across',0,0],['x2','x up',0,1],['y1','y across',1,0],['y2','y up',1,1]].map(function(a){return D.slider('ui',{id:a[0],label:a[1],min:-3.8,max:3.8,step:.1,value:q[a[2]][a[3]],on:function(v){q[a[2]][a[3]]=v;draw()}})});
+function sub(a,b){return[a[0]-b[0],a[1]-b[1]]}function dot(a,b){return a[0]*b[0]+a[1]*b[1]}function len(a){return Math.hypot(a[0],a[1])}
+function inside(p,V){var c=false,i,j;for(i=0,j=V.length-1;i<V.length;j=i++){var a=V[i],b=V[j];if((a[1]>p[1])!=(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function near(p){if(!S[k]){var r=len(p);return r<=R+1e-9?{d:0,pts:[p]}:{d:r-R,pts:[[p[0]*R/r,p[1]*R/r]]}}
+ var V=S[k],best=1/0,pts=[];if(inside(p,V))return{d:0,pts:[p]};V.forEach(function(a,i){var b=V[(i+1)%V.length],u=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(p,a),u)/dot(u,u))),c=[a[0]+t*u[0],a[1]+t*u[1]],d=len(sub(p,c));if(d<best-1e-9){best=d;pts=[c]}else if(d<best+1e-9&&!pts.some(function(z){return len(sub(z,c))<1e-6}))pts.push(c)});return best<1e-9?{d:0,pts:[p]}:{d:best,pts:pts}}
+function smallest(p,c){/* smallest angle at c between the directions to p and to another point of the set */var W=S[k]||[],m=180,u=sub(p,c),i;if(!S[k])for(i=0;i<720;i++)W.push([R*Math.cos(i*Math.PI/360),R*Math.sin(i*Math.PI/360)]);W.forEach(function(v){var z=sub(v,c);if(len(z)>1e-6)m=Math.min(m,Math.acos(Math.max(-1,Math.min(1,dot(z,u)/len(z)/len(u))))*180/Math.PI)});return m}
+function draw(){var A=near(q[0]),B=near(q[1]),g=P.begin().g,c=A.pts[0],ang=null,W=S[k]||[],i;if(!S[k])for(i=0;i<120;i++)W.push([R*Math.cos(i*Math.PI/60),R*Math.sin(i*Math.PI/60)]);
+ P.path(W.concat([W[0]]),D.gray,1.5,'rgba(47,125,79,.16)');
+ if(A.d>0){ang=smallest(q[0],c);if(A.pts.length==1){var u=sub(q[0],c),n=len(u);u=[-u[1]/n,u[0]/n];P.clip();P.line([c[0]-12*u[0],c[1]-12*u[1]],[c[0]+12*u[0],c[1]+12*u[1]],D.gray,1.5,[6,5]);g.restore()}}
+ [[A,q[0],D.blue],[B,q[1],D.orange]].forEach(function(z,j){z[0].pts.forEach(function(c){if(z[0].d>0){P.line(z[1],c,z[2],2.5);P.dot(c[0],c[1],'#fff',5,j?'s':'o',z[2])}});P.dot(z[1][0],z[1][1],z[2],9,j?'s':'o');P.text(j?'y':'x',z[1][0],z[1][1],z[2],'left',15,12,-13,true)});
+ var dx=len(sub(q[0],q[1])),one=A.pts.length==1&&B.pts.length==1,dp=one?len(sub(c,B.pts[0])):null,cv=k!='L shape';
+ out={k:k,x:q[0].slice(),y:q[1].slice(),A:A,B:B,dx:dx,dp:dp,ang:ang};
+ D.say('s',A.d==0?'x is in the set, so it is its own nearest point.':A.pts.length>1?'x has '+(A.pts.length==2?'two':A.pts.length)+' nearest points, both at distance '+D.fmt(A.d,3)+'. This cannot happen for a convex set.':'x has one nearest point, at distance '+D.fmt(A.d,3)+'.');
+ D.say('a',A.d==0?'There is no wall to draw, because the distance is 0.':A.pts.length>1?'The set is not convex: the midpoint of the two nearest points is outside it.':cv?'The set is convex, so all of it lies on or behind the dashed wall, on the side away from x.':ang<90-1e-6?'Part of the set crosses the dashed wall toward x. A convex set could not do that.':'Here the whole set lies on or behind the wall, although the set is not convex.');
+ D.say('w',dp==null?'Without a single nearest point for each, their distances cannot be compared.':'The points x and y are '+D.fmt(dx,3)+' apart, and their nearest points are '+D.fmt(dp,3)+' apart. '+(dp>dx+1e-9?'The nearest points are farther apart than x and y.':Math.abs(dp-dx)<=1e-9?'The two distances are equal.':'The nearest points are closer together.'))}
+function snap(v){return Math.round(Math.max(-3.8,Math.min(3.8,v))*10)/10}
+P.drag({points:function(){return q},move:function(i,x,y){q[i]=[snap(x),snap(y)];L[2*i].set(q[i][0]);L[2*i+1].set(q[i][1]);draw()}});
+window.T={state:function(){return out},S:S};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

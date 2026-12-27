@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Find your partner in the crowd</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Find your partner in the crowd</h1>
+<p>Each vector has length 1, so it is a point on the circle. The black circle is the anchor, the green square is its partner, and the orange triangles are two items that do not match. The dot products with the anchor, divided by the temperature, become probabilities. The arrow shows which way the next training step turns the anchor. Its length is squeezed to fit, and a step that would overshoot is shortened. Drag any point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A circle with an anchor, its partner and two other items, and an arrow showing the direction of the next step"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Dot product</th><th scope="col">Probability</th></tr><tr><th scope="row">Partner</th><td id="d0"></td><td id="p0"></td></tr><tr><th scope="row">Triangle 1</th><td id="d1"></td><td id="p1"></td></tr><tr><th scope="row">Triangle 2</th><td id="d2"></td><td id="p2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press the step button until the anchor settles. Does it stop exactly at its partner? Then find a position of the triangles for which the step turns the anchor away from its partner, and explain it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[0,53,37,-60],t=.2,out,R=Math.PI/180;
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.35,1.35],ratio:1,equal:true,pad:[4,4,4,4]}),S=[];
+D.slider('ui',{id:'t',label:'Temperature',min:.05,max:1,step:.05,value:t,on:function(x){t=x;draw()}});
+['Anchor','Partner','Triangle 1','Triangle 2'].forEach(function(n,k){S.push(D.slider('ui',{id:'a'+k,label:n,min:-180,max:180,step:1,value:A[k],show:function(v){return Math.round(v)+'\u00b0'},on:function(x){A[k]=x;draw()}}))});
+D.buttons('ui',['One step','Fifty steps'],function(k){for(var i=0;i<(k?50:1);i++){var c=calc(),a=A[0],h=Math.max(-10,Math.min(10,.15*c.turn/R)),j=0;do{A[0]=a+h;h/=2}while(calc().L>c.L&&++j<40);if(j==40)A[0]=a}A[0]=wrap(A[0]);S[0].set(A[0]);draw()});
+function wrap(a){return a-360*Math.round(a/360)}
+function pt(a,r){return[(r||1)*Math.cos(a*R),(r||1)*Math.sin(a*R)]}
+function calc(){var d=[1,2,3].map(function(k){return Math.cos((A[k]-A[0])*R)}),m=Math.max.apply(null,d),e=d.map(function(x){return Math.exp((x-m)/t)}),z=e[0]+e[1]+e[2],p=e.map(function(x){return x/z}),L=-(d[0]-m)/t+Math.log(z),h=[1,2,3].map(function(k){return Math.sin((A[k]-A[0])*R)});
+ return{d:d,p:p,L:L,turn:(p[1]*(h[0]-h[1])+p[2]*(h[0]-h[2]))/t,side:h[0]}}
+function draw(){var c=calc(),i,a=[],z=pt(A[0]),n=1;for(i=0;i<=120;i++)a.push(pt(3*i));P.begin();P.path(a,D.line,2);for(i=0;i<4;i++)P.line([0,0],pt(A[i],.93),i?D.grid:D.gray,1.5);
+ if(Math.abs(c.turn)>1e-3){var s=c.turn>0?1:-1,g=Math.abs(c.turn),l=(8+34*g/(g+1))*s,q=[];for(i=0;i<=20;i++)q.push(pt(A[0]+s*6+l*i/20,1.17));P.path(q,D.purple,4);var e=A[0]+s*6+l;P.path([pt(e+5*s,1.17),pt(e-1*s,1.23),pt(e-1*s,1.11)],null,0,D.purple)}
+ P.dot(pt(A[1])[0],pt(A[1])[1],D.green,10,'s');[2,3].forEach(function(k){var w=pt(A[k]);P.dot(w[0],w[1],D.orange,10,'t');var u=pt(A[k],.8);P.text(String(k-1),u[0],u[1],D.ink,'center',14,0,0,true)});P.dot(z[0],z[1],D.ink,8);
+ for(i=0;i<3;i++){D.$('d'+i).textContent=D.fmt(c.d[i],3);D.$('p'+i).textContent=D.pct(c.p[i],1)}
+ var dir=c.turn*c.side,same=c.d[0]>1-1e-9,opp=c.d[0]<-1+1e-9,none=Math.abs(c.turn)<=1e-3;out={A:A.slice(),t:t,d:c.d,p:c.p,L:c.L,turn:c.turn};
+ D.say('s','The loss is '+D.fmt(c.L,3)+'. A three-way tie would cost '+D.fmt(Math.log(3),3)+'.');
+ D.say('w',none?'The next step leaves the anchor practically where it is.':(same||(!opp&&dir<0))?'The next step turns the anchor away from its partner, because the push from the triangles outweighs the pull of the partner.':'The next step turns the anchor toward its partner.')}
+P.drag({points:function(){return A.map(function(a){return pt(a)})},move:function(i,x,y){A[i]=Math.round(Math.atan2(y,x)/R);S[i].set(A[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A cart becomes a point</title><link rel="stylesheet" href="demo.css"><style>.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two p{margin:0 0 6px}.low{margin-top:12px}@media(max-width:640px){.two{grid-template-columns:1fr}}</style></head><body><main>
+<h1>A cart becomes a point</h1>
+<p>A square cart slides in a room without turning. Its pose is q = (x, y), the place of its lower left corner. Drag the cart in the room, or drag the point in the configuration space. Both pictures always show the same pose.</p>
+<div class="wrap two"><div><p><b class="k">The room.</b> The gray block is the pillar.</p><canvas id="room" aria-label="A room with a pillar in the middle and a movable square cart"></canvas></div>
+<div><p><b class="k">The configuration space.</b> Green poses are free.</p><canvas id="conf" aria-label="All poses of the cart, with the free poses in green, the forbidden poses in orange, and the present pose as a movable point"></canvas></div></div>
+<div class="wrap low"><div><div id="ui"></div><p>Orange poses overlap the pillar, whose outline is dashed. White poses would put part of the cart through a wall. Touching is allowed.</p></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="a"></p></div></div>
+<p class="try"><b>Try this</b>Take the cart from the left of the pillar to the right without entering the orange set. Then make the cart larger. At what size does the trip become impossible, and what happens to the green set at that moment?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// lengths are whole tenths, so that touching is decided exactly
+var s=20,x=30,y=40,out,pad=[34,12,12,44],O={x:[0,10],y:[0,8],ratio:.84,pad:pad,equal:true},R=D.plot('room',O),C=D.plot('conf',O);
+var SX=D.slider('ui',{id:'x',label:'Corner x',min:0,max:8,step:.1,value:3,on:function(v){go(v*10,y)}});
+var SY=D.slider('ui',{id:'y',label:'Corner y',min:0,max:6,step:.1,value:4,on:function(v){go(x,v*10)}});
+D.slider('ui',{id:'side',label:'Cart side',min:.5,max:4,step:.1,value:2,on:function(v){s=Math.round(v*10);go(x,y)}});
+function go(a,b){x=Math.max(0,Math.min(100-s,Math.round(a)));y=Math.max(0,Math.min(80-s,Math.round(b)));SX.el.max=(100-s)/10;SY.el.max=(80-s)/10;SX.set(x/10);SY.set(y/10);draw()}
+// the numbers stand far enough out that the movable point never covers them
+function no(){return ''}
+function ax(P){P.axes([0,2,4,6,8,10],[0,2,4,6,8],0,0,no,no);[0,2,4,6,8,10].forEach(function(v){P.text(v,v,0,D.ink2,'center',12,0,18)});[0,2,4,6,8].forEach(function(v){P.text(v,0,v,D.ink2,'right',12,-13,0)});P.text('x',10,0,D.ink2,'right',12,3,34);P.text('y',0,8,D.ink2,'right',12,-13,16)}
+function draw(){var q=s/10,u=x/10,v=y/10,hit=x+s>40&&x<60&&y+s>30&&y<50,edge=!hit&&x+s>=40&&x<=60&&y+s>=30&&y<=50,W=10-q,H=8-q,i;
+ var fx=[4-q,6],fy=[Math.max(0,3-q),Math.min(H,5)],bad=(fx[1]-fx[0])*(fy[1]-fy[0]),free=W*H-bad,pieces=s<=30?1:2,col=hit?D.orange:D.blue;
+ R.begin();ax(R);R.rect(4,3,6,5,'#b9b7ad');R.rect(0,0,10,8,null,D.ink,2);R.rect(u,v,u+q,v+q,hit?'rgba(194,87,26,.35)':'rgba(42,120,214,.3)',col,2.5);R.dot(u,v,col,7,hit?'x':'o');
+ C.begin();ax(C);C.rect(fx[0],fy[0],fx[1],fy[1],'#f0c3a6');
+ var B=[[0,0,4-q,H],[6,0,W,H]];if(s<=30)B.push([0,0,W,3-q],[0,5,W,H]);
+ B.forEach(function(b){C.rect(b[0],b[1],b[2],b[3],'#bfe0c9')});B.forEach(function(b){if(b[2]-b[0]<.05||b[3]-b[1]<.05)C.line([b[0],b[1]],[b[2],b[3]],D.green,3.5)});
+ C.path([[4,3],[6,3],[6,5],[4,5],[4,3]],D.ink2,1.5,null,[5,4]);C.dot(u,v,col,8,hit?'x':'o',hit?false:'#fff');
+ out={s:q,x:u,y:v,hit:hit,edge:edge,bad:bad,free:free,pieces:pieces};var at='('+D.fmt(u,1)+', '+D.fmt(v,1)+')',inside=u>=4&&u<=6&&v>=3&&v<=5;
+ D.say('s','q = '+at+' is '+(hit?'forbidden. The cart covers part of the pillar'+(inside?'.':', although its corner is outside the pillar.'):edge?'free. The cart touches the pillar and does not overlap it.':'free. The cart is clear of the pillar.'));
+ D.say('w',s<30?'The free set is one piece, so a cart of this size can go from any free pose to any other.':s==30?'The strips above and below have shrunk to lines. The free set is still one piece, but the cart can pass only by touching both the pillar and a wall.':s<40?'The free set is in two pieces, so a cart of this size cannot go from one side of the pillar to the other.':'The free set is two separate lines. In every free pose the cart touches both the pillar and a side wall, and it can only slide up and down.');
+ D.say('a','The orange set has area '+D.fmt(bad)+' and the green set has area '+D.fmt(free)+'. The pillar itself has area 4.')}
+R.drag({points:function(){return[[x/10,y/10],[(x+s/2)/10,(y+s/2)/10]]},move:function(i,a,b){go(a*10-(i?s/2:0),b*10-(i?s/2:0))},press:function(a,b){go(a*10-s/2,b*10-s/2)}});
+C.drag({points:function(){return[[x/10,y/10]]},move:function(i,a,b){go(a*10,b*10)},press:function(a,b){go(a*10,b*10)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Push a loop across the paper</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Push a loop across the paper</h1>
+<p>The sheet is made of triangles and has a hole in the middle. Click a triangle to add its rim to the loop. Edges used twice cancel. Can you push the loop until nothing is left?</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A ring of triangles around a hole, with the edges of the current loop drawn thick"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with the loop around the hole and use triangles to turn it into the outer rim. Then try to remove it completely. What changes when the hole is filled?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=8,R=[1,2.15,3.3],V=[],Tr=[],E={},L={},filled=false,show=false,cur=0,out;
+for(var r=0;r<3;r++)for(var i=0;i<M;i++){var a=2*Math.PI*(i+r*.5)/M;V.push([R[r]*Math.cos(a),R[r]*Math.sin(a)])}
+function v(r,i){return r*M+((i%M)+M)%M}function ek(a,b){return Math.min(a,b)+' '+Math.max(a,b)}
+for(r=0;r<2;r++)for(i=0;i<M;i++){Tr.push([v(r,i),v(r,i+1),v(r+1,i)]);Tr.push([v(r,i+1),v(r+1,i),v(r+1,i+1)])}
+function es(t){return[ek(t[0],t[1]),ek(t[1],t[2]),ek(t[0],t[2])]}
+Tr.forEach(function(t,k){es(t).forEach(function(e){(E[e]=E[e]||[]).push(k)})});
+for(i=0;i<M;i++)E[ek(v(0,i),v(0,i+1))].push('hole');for(i=0;i<M;i++)E[ek(v(2,i),v(2,i+1))].push('out');
+function flip(e){if(L[e])delete L[e];else L[e]=1}function add(k){cur=k;S.set(k+1);es(Tr[k]).forEach(flip)}
+function rim(){L={};for(var i=0;i<M;i++)L[ek(v(0,i),v(0,i+1))]=1}function side(){L={};[0,1,2,17].forEach(function(k){es(Tr[k]).forEach(flip)})}
+// color every region: the outside is 0, and crossing an edge of the loop changes the color
+function fill(){var c={out:0},q=['out'],nb={};Object.keys(E).forEach(function(e){var a=E[e][0],b=E[e][1],w=L[e]?1:0;(nb[a]=nb[a]||[]).push([b,w]);(nb[b]=nb[b]||[]).push([a,w])});while(q.length){var x=q.shift();nb[x].forEach(function(n){if(!(n[0] in c)){c[n[0]]=c[x]^n[1];q.push(n[0])}})}return c}
+var P=D.plot('cv',{x:[-3.6,3.6],y:[-3.6,3.6],ratio:1,equal:true});
+var B=D.buttons('ui',['Loop around the hole','Loop beside the hole'],function(k){k?side():rim();draw()},{pick:0,label:'Starting loop'});
+var S=D.slider('ui',{id:'tri',label:'Triangle',min:1,max:Tr.length,step:1,value:1,show:function(x){return D.fmt(x,0)},on:function(x){cur=x-1;draw()}});
+D.buttons('ui',['Add this triangle'],function(){add(cur);draw()});
+var F=D.buttons('ui',['Fill the hole'],function(){filled=!filled;F.set(filled?0:-1);draw()}),W=D.buttons('ui',['Show a patch with this rim'],function(){show=!show;W.set(show?0:-1);draw()});
+function draw(){var c=fill(),n=Object.keys(L).length,bounds=!c.hole||filled,k;P.begin();
+ Tr.forEach(function(t,k){P.path(t.map(function(i){return V[i]}).concat([V[t[0]]]),D.line,1,show&&bounds&&c[k]?'#cfe3d6':'#f4f3ee')});
+ var H=V.slice(0,M);P.path(H.concat([H[0]]),D.line,1,filled?(show&&c.hole?'#cfe3d6':'#f4f3ee'):'#fff');if(!filled)P.text('hole',0,0,D.ink2,'center',14);
+ var q=Tr[cur].map(function(i){return V[i]}),x=(q[0][0]+q[1][0]+q[2][0])/3,y=(q[0][1]+q[1][1]+q[2][1])/3;P.dot(x,y,D.blue,4);
+ Object.keys(L).forEach(function(e){e=e.split(' ');P.line(V[e[0]],V[e[1]],D.orange,5)});
+ out={L:Object.keys(L),Tr:Tr,hole:c.hole,filled:filled,bounds:bounds,patch:Object.keys(c).filter(function(k){return k!='out'&&c[k]}),V:V};
+ var np=out.patch.length;
+ D.say('s',n?'The loop has '+n+' edges. Every point on it has an even number of them, so it is a cycle.':'Nothing is left. The empty loop is a boundary.');
+ D.say('w',!n?'':c.hole&&!filled?'It is not a boundary. No set of triangles has exactly this rim, and adding triangles will never change that.':c.hole?'It is a boundary, because the patch may now use the piece that fills the hole.':'It is a boundary. '+(np==1?'One triangle has':np+' triangles together have')+' exactly this rim.')}
+P.drag({press:function(x,y){var h=-1;Tr.forEach(function(t,k){var a=V[t[0]],b=V[t[1]],c=V[t[2]],f=function(p,q){return(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0])},u=f(a,b),v=f(b,c),w=f(c,a);if((u>=0&&v>=0&&w>=0)||(u<=0&&v<=0&&w<=0))h=k});if(h>=0){add(h);draw()}}});
+rim();[0,5].forEach(function(k){es(Tr[k]).forEach(flip)});window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

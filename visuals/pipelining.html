@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Four instructions in a pipeline</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Four instructions in a pipeline</h1>
+<p>Each row is one instruction, and each column is one clock tick. The five stages are F fetch, R register read, C compute, M memory and W write back. A dashed box is a tick in which an instruction is held where it is. Results are forwarded, and a loaded value exists only after stage M. Drag the triangle to choose a tick.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A chart of four instructions against clock ticks, with the stage of each instruction in each tick and one movable tick marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Move instruction 4 through all four places. Which place saves a tick, and why do the other three not? Then find a tick in which the most instructions are in progress.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var I=[{t:'r1 = load',load:1,d:'r1',s:[]},{t:'r2 = r1 + 1',d:'r2',s:['r1']},{t:'r3 = r2 + 1',d:'r3',s:['r2']},{t:'r4 = r5 + 1',d:'r4',s:['r5']}];
+var N='FRCMW',names=['fetch','register read','compute','memory','write back'],col=['#e4e2d8','#cfe2f7','#f6d3bd','#cde8d6','#e2d3ee'],place=4,over=true,tick=5,out;
+var P=D.plot('cv',{x:[0,20],y:[-.55,4],ratio:.8,pad:[8,8,6,26]});
+// for each instruction in program order: the stage it is in at each tick, counted from 1
+function run(){var o=[0,1,2],ready={},R=[],F0=0,Rp=0,Cp=0,q;o.splice(place-1,0,3);o.forEach(function(k,j){var a=I[k],f,r,c,cells=[],t;
+ if(over){f=j?Rp:0;r=j?Math.max(f+1,Cp):1;c=r+1;a.s.forEach(function(x){c=Math.max(c,ready[x]||0)})}else{f=5*j;r=f+1;c=f+2}
+ ready[a.d]=c+(a.load?2:1);for(t=f;t<c+3;t++){var g=t<r?0:t<c?1:t-c+2;cells.push({t:t+1,g:g,held:(g==0&&t>f)||(g==1&&t>r)})}Rp=r;Cp=c;R.push({k:k+1,cells:cells,end:c+3,c:c})});return R}
+function draw(){var R=run(),total=R[3].end,g=P.g,stall=total-(over?8:20),here=[];P.begin();P.rect(tick-1,-.05,tick,4,'#eceae2');
+ for(var v=0;v<=20;v++)P.line([v,-.05],[v,4],D.grid,1);[1,5,10,15,20].forEach(function(v){P.text(String(v),v-.5,-.55,D.ink2,'center',12,0,2)});P.text('tick',12.5,-.55,D.ink2,'center',12,0,2);
+ R.forEach(function(r,j){var y=3-j;P.text(r.k+'.  '+I[r.k-1].t,r.end>17?20:r.cells[0].t-1,y+.76,D.ink,r.end>17?'right':'left',13,1,0,r.k==4);r.cells.forEach(function(c){if(c.t==tick)here.push({k:r.k,g:c.g,held:c.held});if(c.held){P.rect(c.t-.94,y+.06,c.t-.06,y+.54,'#fff');g.setLineDash([3,3]);P.rect(c.t-.94,y+.06,c.t-.06,y+.54,null,D.ink,1.5);g.setLineDash([])}else P.rect(c.t-.94,y+.06,c.t-.06,y+.54,col[c.g],D.gray,1);P.text(N[c.g],c.t-.5,y+.3,D.ink,'center',12,0,1,c.t==tick)})});
+ P.dot(tick-.5,-.24,D.ink,8,'t');
+ out={place:place,over:over,tick:tick,total:total,stall:stall,here:here,starts:R.map(function(r){return r.c}),order:R.map(function(r){return r.k})};
+ D.say('s',here.length?'In tick '+tick+', '+(here.length==1?'one instruction is':['two','three','four'][here.length-2]+' instructions are')+' in progress: '+here.map(function(h){return'number '+h.k+(h.held?' is held in ':' is in ')+names[h.g]}).join(', ')+'.':'In tick '+tick+', the program has already finished.');
+ D.say('n',over?'The four instructions take '+total+' ticks. One at a time they would take 20.':'The four instructions take 20 ticks, which is 5 for each. Overlapped in this order they would take '+(place==2?8:9)+'.');
+ D.say('w',!over?'Each instruction leaves the last stage before the next one enters the first, so four of the five stages are always empty.':stall?'Instruction 2 comes directly after the load and needs r1 before it exists, so it is held for one tick, and '+(R[3].k==2?'nothing follows it.':'everything behind it waits too.'):'Instruction 4 stands between the load and instruction 2. When instruction 2 reaches stage C, r1 is ready, and nothing is held.')}
+var B=D.buttons('ui',['Overlapped','One at a time'],function(k){over=!k;draw()},{pick:0,label:'How the instructions run'});
+D.slider('ui',{id:'place',label:'Place of 4',min:1,max:4,step:1,value:4,on:function(v){place=v;draw()}});
+var S=D.slider('ui',{id:'tick',label:'Tick',min:1,max:20,step:1,value:5,on:function(v){tick=v;draw()}});
+function to(x){tick=Math.max(1,Math.min(20,Math.floor(x)+1));S.set(tick);draw()}
+P.drag({points:function(){return[[tick-.5,-.24]]},move:function(i,x){to(x)},press:to});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

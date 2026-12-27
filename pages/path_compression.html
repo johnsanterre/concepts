@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Path compression</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Path compression</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Path compression links every item met during a find directly to the root, so that an expensive find makes later finds cheap.</strong></p><p>You ask who is responsible for a form and are sent from person to person until you reach the right one. Afterwards you tell everyone on the way whom to name next time. The long walk happens once.</p>
+<p>In a <a href="union_find.html">Union-find</a> structure, find follows links from an item up to the root. With <strong>path compression</strong>, a second pass walks the same path and links every item on it directly to the root. This about doubles the work of that find.</p>
+<p><strong>Why nothing breaks.</strong> The answer of a find is the root, and the link structure below the root carries no other meaning. Every item on the path has the same root before and after. So all later answers are the same, and only the distances change.</p>
+<p><strong>What it saves.</strong> The statement is about a whole sequence of operations and is therefore <strong>amortized</strong>. It needs no randomness. Let \(m\) be the number of operations on \(n\) items, with \(m\ge n\).</p>
+<ul><li>With compression and any rule for linking the roots, the total is \(O(m\log n)\). One find may still follow \(n-1\) links.</li><li>With compression and <a href="union_by_size.html">Union by size</a>, the total is \(O(m\,\alpha(n))\). Here \(\alpha\) is an inverse of the <a href="ackermann_function.html">Ackermann function</a> and is at most 4 for every practical \(n\). One find follows at most \(\log_2n\) links in the <strong>worst case</strong>.</li></ul>
+<p><strong>Where the saving comes from.</strong> Use both rules. Give each item \(x\) a number \(s(x)\): the size of its group now if \(x\) is a root, and the size at the moment it was linked below another root if it is not. When \(x\) is linked, its new parent has at least twice this number. Compression replaces a parent by a higher ancestor, so along every link</p>
+<div class="math">\[s(\text{parent of } x) \ge 2\,s(x)\]</div>
+<p>stays true. Now let a find pass through an item \(x\) that is not directly below the root. Its new parent, the root, has at least twice the number of its old parent. Since \(s\le n\), this can happen to \(x\) at most \(\log_2n\) times in the whole sequence. A find follows one link for each such item and at most one more. So the total is already \(O(m+n\log n)\), while union by size alone gives \(O(m\log n)\). The bound with \(\alpha\) comes from a finer count of the same improvements.</p>
+<p><strong>A one-pass variant.</strong> In <strong>path halving</strong>, the find links the current item to its grandparent, moves there, and repeats. It needs no second pass and no recursion. With union by size it has the same amortized bound.</p></div><div class="txt"><h4>Example</h4><p>Seven items form a chain, \(7\to6\to5\to4\to3\to2\to1\). Such a chain can arise when the roots are linked without regard to size.</p>
+<ul><li>find(7) follows 6 links. Compression then links 7, 6, 5, 4 and 3 directly to 1. Item 2 was there already.</li><li>find(6), find(5), find(4) and find(3) then follow one link each.</li></ul>
+<p>These five finds follow \(6+4=10\) links. Without compression they would follow \(6+5+4+3+2=20\).</p><h4>Where it goes wrong</h4><p><strong>Claiming that every find is fast.</strong> The bound is on the total. If each request has a deadline, the worst case of a single find matters.</p>
+<p><strong>Compressing by recursion on a long chain.</strong> Without a size rule the recursion can be \(n-1\) calls deep and exhaust the stack. Two loops or path halving avoid this.</p>
+<p><strong>Treating find as a reading operation.</strong> It changes links. Two programs that call find at the same moment on shared data need protection, although neither merges anything.</p>
+<p><strong>Undoing a union.</strong> After compression, items may be linked directly past the root that a union put in place. Removing one link no longer restores the earlier groups.</p><h4>Try it</h4><p>Start from the chain of seven again, and run find(7) once with path halving. Give all links afterwards, and the largest depth.</p><details><summary>Show the solution</summary><ul><li>Item 7 is linked to its grandparent 5. Move to 5.</li><li>Item 5 is linked to its grandparent 3. Move to 3.</li><li>Item 3 is linked to its grandparent 1. Move to 1, which is the root.</li></ul>
+<p>The links are \(7\to5\), \(5\to3\), \(3\to1\), and the unchanged ones \(6\to5\), \(4\to3\), \(2\to1\). Items 7 and 6 have depth 3, so the largest depth fell from 6 to 3. The path is halved, not flattened, but the items beside the path also got closer to the root.</p></details><h4>Check</h4><div class="q"><p>A structure uses union by size and path compression. What does the bound \(O(m\,\alpha(n))\) say?</p><button type="button">Each find follows at most a constant number of links</button><p class="why" role="status" hidden>Not this one. A single find may follow about \(\log_2n\) links.</p><button type="button">The average is small if the finds ask for random items</button><p class="why" role="status" hidden>Not this one. The bound uses no assumption of randomness.</p><button type="button" data-ok=1>The total cost of any \(m\ge n\) operations is at most a constant times \(m\,\alpha(n)\)</button><p class="why" role="status" hidden>Right. It is an amortized bound for every sequence.</p><button type="button">After enough finds all items are linked directly to a root</button><p class="why" role="status" hidden>Not this one. A later union can push a whole group one step down again.</p></div><h4>How it connects</h4><ul><li><a href="union_by_size.html">Union by size</a>: It bounds the depth before any find is made, while compression repairs the paths that finds use.</li><li><a href="potential_method.html">Potential method</a>: One proof of the bound with \(\alpha\) stores a potential at each item, which falls when compression lifts its parent.</li><li><a href="memoization.html">Memoization</a>: Both store the result of a computation where the same question will be asked again.</li><li><a href="kruskal_algorithm.html">Kruskal's algorithm</a>: Once the edges are sorted, its cycle tests take \(O(m\,\alpha(n))\) time in total with both rules, for a connected graph with \(m\) edges.</li><li><a href="percolation.html">Percolation</a>: Adding random bonds one at a time calls find twice per bond, so the near-constant amortized cost allows large grids.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import math, random
+def find(p,x):
+    r=x; c=0
+    while p[r]!=r: r=p[r]; c+=1
+    while p[x]!=r and x!=r: p[x],x=r,p[x]
+    return r,c
+ch={i:max(i-1,1) for i in range(1,8)}
+p=dict(ch); costs=[find(p,x)[1] for x in (7,6,5,4,3)]
+assert costs==[6,1,1,1,1] and sum(costs)==10 and all(v==1 for v in p.values())
+def plain(p,x):
+    c=0
+    while p[x]!=x: x=p[x]; c+=1
+    return c
+assert sum(plain(ch,x) for x in (7,6,5,4,3))==20
+p=dict(ch); x=7
+while p[x]!=x: p[x]=p[p[x]]; x=p[x]
+assert p=={1:1,2:1,3:1,4:3,5:3,6:5,7:5} and max(plain(p,x) for x in p)==3==plain(p,7)==plain(p,6)
+R=random.Random(4)                       # s(parent) &gt;= 2 s(x), improvements &lt;= log2 n
+for _ in range(60):
+    n=R.randint(2,120); p=list(range(n)); s=[1]*n; imp=[0]*n; links=finds=0
+    for _ in range(4*n):
+        ro=[]
+        for x in (R.randrange(n),R.randrange(n)):
+            y=x; r=x
+            while p[r]!=r: r=p[r]; links+=1
+            finds+=1
+            while p[y]!=r and y!=r: imp[y]+=1; assert s[r]&gt;=2*s[p[y]]; p[y],y=r,p[y]
+            ro.append(r)
+        a,b=ro
+        if a!=b:
+            if s[a]&lt;s[b]: a,b=b,a
+            p[b]=a; s[a]+=s[b]
+        assert all(p[x]==x or s[p[x]]&gt;=2*s[x] for x in range(n))
+    assert max(imp)&lt;=math.log2(n) and links&lt;=finds+sum(imp)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="amortized_analysis.html">Amortized analysis</a>, <a href="union_by_size.html">Union by size</a>, <a href="union_find.html">Union-find</a></p><p><b>Inside.</b> <a href="union_find.html">Union-find</a></p><p><b>Also connected.</b> <a href="ackermann_function.html">Ackermann function</a>, <a href="kruskal_algorithm.html">Kruskal's algorithm</a>, <a href="memoization.html">Memoization</a>, <a href="percolation.html">Percolation</a>, <a href="potential_method.html">Potential method</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

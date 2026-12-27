@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Find the floor, then predict the large run</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Find the floor, then predict the large run</h1>
+<p>Five small models of an invented family have been trained, with 1 to 256 million parameters. Their losses follow a law with a floor, a loss that size alone cannot remove. Guess the floor. The picture shows each loss minus your guess, on two logarithmic axes. With the right guess and no measurement error, the points lie on a straight line. The line is the best fit, extended to a model 16 times larger than any of the five.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Loss minus the guessed floor against model size on logarithmic axes, with a fitted line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="p"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the floor with no measurement error, and write down the prediction for the large run. Then allow errors and draw new measurements a few times. How well can five small runs tell you the floor?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[1,4,16,64,256],BIG=4096,g=0,e=0,seed=3,z,show=0,out;function law(n){return 2+1.6*Math.pow(n,-1/3)}
+var P=D.plot('cv',{x:[-.2,3.8],y:[-2,1],ratio:.8,pad:[44,12,12,40]});
+D.slider('ui',{id:'g',label:'Floor guess',min:0,max:2.1,step:.05,value:g,on:function(v){g=v;draw()}});
+D.slider('ui',{id:'e',label:'Error size',min:0,max:.03,step:.005,value:e,show:function(v){return D.fmt(v,3)},on:function(v){e=v;draw()}});
+D.buttons('ui',['New measurements'],function(){seed++;gen();draw()});var R=D.buttons('ui',['Hide the large run','Train the large run'],function(k){show=k;draw()},{pick:0,label:'Large run'});
+function gen(){var r=D.rng(seed);z=X.map(function(){return Math.max(-2.5,Math.min(2.5,r.n()))})}
+function l10(v){return Math.log(v)/Math.LN10}
+function draw(){var L=X.map(function(n,i){return law(n)+e*z[i]}),q=X.map(function(n,i){return[l10(n),l10(L[i]-g)]}),k=5,mx=0,my=0,a=0,b=0;q.forEach(function(p){mx+=p[0]/k;my+=p[1]/k});q.forEach(function(p){a+=(p[0]-mx)*(p[1]-my);b+=(p[0]-mx)*(p[0]-mx)});b=a/b;a=my-b*mx;
+ var s1=(q[1][1]-q[0][1])/(q[1][0]-q[0][0]),s2=(q[4][1]-q[3][1])/(q[4][0]-q[3][0]),pr=g+Math.pow(10,a+b*l10(BIG)),tr=law(BIG);
+ P.begin().axes([0,1,2,3],[-2,-1,0],'million parameters','loss minus guess',function(v){return D.fmt(Math.pow(10,v),0)},function(v){return String(Math.pow(10,v)).slice(0,4)});P.clip();P.line([-.2,a-.2*b],[l10(256),a+b*l10(256)],D.blue,2.5);P.line([l10(256),a+b*l10(256)],[3.8,a+3.8*b],D.blue,2.5,[7,5]);P.g.restore();
+ q.forEach(function(p){P.dot(p[0],p[1],D.ink,6)});P.dot(l10(BIG),a+b*l10(BIG),D.blue,6,'s');if(show&&tr-g>1e-9)P.dot(l10(BIG),l10(tr-g),D.orange,9,'t');
+ out={g:g,s1:s1,s2:s2,slope:b,pred:pr,tr:tr,L:L};
+ D.say('s','The slope is '+D.fmt(s1,3)+' between the two smallest models and '+D.fmt(s2,3)+' between the two largest. '+(Math.abs(s1-s2)<.0005?(q.every(function(p){return Math.abs(p[1]-a-b*p[0])<.0005})?'The points lie on a straight line.':'The two ends are equally steep.'):s2>s1?'The right end is flatter than the left end.':'The right end is steeper than the left end.'));
+ D.say('p','The fitted line predicts a loss of '+D.fmt(pr,3)+' for the model with 4,096 million parameters.');
+ var d=pr-tr;D.say('w',!show?'The large run has not been trained yet.':'The large run has loss '+D.fmt(tr,3)+(Math.abs(d)<.0005?', as predicted.':'. The prediction was too '+(d<0?'low':'high')+' by '+D.fmt(Math.abs(d),3)+'.')+(tr-g>1e-9?' The triangle marks it.':' Your guess of the floor is not below it, so it cannot be drawn.'))}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

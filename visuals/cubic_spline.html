@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pull one point of a cubic spline</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Pull one point of a cubic spline</h1>
+<p>The blue curve is the natural cubic spline through nine points, one cubic per interval. The dashed curve is where it started. The lower picture shows its second derivative, which is a chain of straight segments. Drag any point up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine draggable points with the cubic spline through them and the starting spline dashed"></canvas><canvas id="cw" aria-label="The second derivative of the spline, made of straight segments"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Pull the middle point and watch the second derivative at its neighbors. How do the signs behave as you go away from the point? How far away can you still see the curve change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var B=[[0,1,.2,-.6,0,.8,.3,-.5,0],[0,0,0,0,0,0,0,0,0]],w=0,Y=B[0].slice(),k=4,out;Y[4]=1.6;
+var P=D.plot('cv',{x:[-.3,8.3],y:[-3,3],ratio:.6,pad:[30,10,10,24]}),Q=D.plot('cw',{x:[-.3,8.3],y:[-24,24],ratio:.4,pad:[30,10,24,24]});
+D.buttons('ui',['Wave','Flat'],function(i){w=i;Y=B[w].slice();sync();draw()},{label:'Start again from'});
+var K=D.slider('ui',{id:'k',label:'Point',min:0,max:8,step:1,value:k,on:function(v){k=v;sync();draw()}}),H=D.slider('ui',{id:'h',label:'Height',min:-2.5,max:2.5,step:.1,value:Y[k],on:function(v){Y[k]=v;draw()}});
+function sync(){K.set(k);H.set(Y[k])}
+function mom(y){var n=8,b=[],r=[],i,m,M=[];for(i=1;i<n;i++){b[i]=4;r[i]=6*(y[i-1]-2*y[i]+y[i+1])}for(i=2;i<n;i++){m=1/b[i-1];b[i]-=m;r[i]-=m*r[i-1]}M[0]=M[n]=0;for(i=n-1;i>0;i--)M[i]=(r[i]-(i<n-1?M[i+1]:0))/b[i];return M}
+function curve(y,M){return function(x){var i=Math.max(0,Math.min(7,Math.floor(x))),s=x-i,q=1-s;return q*y[i]+s*y[i+1]+((q*q*q-q)*M[i]+(s*s*s-s)*M[i+1])/6}}
+function pth(f){var a=[],i;for(i=0;i<=320;i++)a.push([i/40,f(i/40)]);return a}
+function z(v,d){return D.fmt(v,d==null?2:d)}
+function draw(){var M=mom(Y),M0=mom(B[w]),dy=Y[k]-B[w][k],moved=[],i,c=M.map(function(m,i){return m-M0[i]});for(i=0;i<9;i++)if(Math.abs(Y[i]-B[w][i])>1e-9)moved.push(i);
+ var L=k>0?Y[k]-Y[k-1]+(M[k-1]+2*M[k])/6:null,R=k<8?Y[k+1]-Y[k]-(2*M[k]+M[k+1])/6:null;
+ out={Y:Y.slice(),M:M,c:c,k:k,moved:moved,L:L,R:R,f:pth(curve(Y,M))};
+ P.begin().axes([0,1,2,3,4,5,6,7,8],[-2,0,2]);P.path(pth(curve(B[w],M0)),D.gray,2,null,[6,5]);P.clip();P.path(out.f,D.blue,3);P.g.restore();Y.forEach(function(y,i){P.dot(i,y,i==k?D.orange:D.ink,i==k?8:6,'o')});
+ var top=Math.max(6,1.15*Math.max.apply(null,M.map(Math.abs)));Q=D.plot('cw',{x:[-.3,8.3],y:[-top,top],ratio:.4,pad:[30,10,24,24]});Q.begin().axes([0,1,2,3,4,5,6,7,8],[-Math.floor(top*.8),0,Math.floor(top*.8)]);Q.text('second derivative',-.3,top,D.ink2,'left',12,0,-11);Q.path(M.map(function(m,i){return[i,m]}),D.blue,2.5);M.forEach(function(m,i){Q.dot(i,m,i==k?D.orange:D.ink,i==k?7:4)});
+ if(k==0||k==8)D.say('s','Point '+k+' is an end of the curve. The natural end condition makes the second derivative 0 there.');
+ else{var a=M[k]-M[k-1],b=M[k+1]-M[k];D.say('s','At point '+k+' the two cubics share the slope '+z(L)+' and the second derivative '+z(M[k])+'. The third derivative is '+z(a)+' on the left and '+z(b)+' on the right'+(Math.abs(a-b)<.005?', so here the two sides are nearly one cubic.':'.'))}
+ if(!moved.length)D.say('t','No point has been moved, so the curve is the starting spline.');
+ else if(moved.length>1||moved[0]!=k)D.say('t','The curve now differs from the start because of '+(moved.length>1?moved.length+' moved points.':'the move of point '+moved[0]+'.'));
+ else{var dir=k<=4?1:-1,l=[];for(i=0;i<4;i++)l.push(z(c[k+dir*i],2));D.say('t','Moving this point by '+z(dy)+' changed the second derivative by '+l[0]+' at the point itself, and by '+l[1]+', '+l[2]+' and '+l[3]+' at the next three points to the '+(dir>0?'right':'left')+'.')}}
+P.drag({points:function(){return Y.map(function(y,i){return[i,y]})},move:function(i,x,y){k=i;Y[i]=Math.max(-2.5,Math.min(2.5,Math.round(y*10)/10));sync();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

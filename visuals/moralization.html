@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Marry the parents, then cut</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Marry the parents, then cut</h1>
+<p>Does fixing some variables separate A from D? Click B, C or E to fix it. Then go through the four steps, which turn the question about arrows into one about plain lines.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph with arrows from A and B to C, from B to D, and from C and D to E, changed step by step into an undirected graph"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>With nothing fixed, compare the two ways of working in the last step. Which one hides an independence, and which line is to blame? Then find every choice of B, C and E for which the two ways disagree.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={A:[1.2,8.4],B:[6.2,8.4],C:[3,4.9],D:[8.8,4.9],E:[5.9,1.3]},par={A:'',B:'',C:'AB',D:'B',E:'CD'},N=['A','B','C','D','E'],F=['B','C','E'],Z={},step=0,mode=0,out;
+var P=D.plot('cv',{x:[0,10],y:[0,9.7],ratio:.84,pad:[6,6,6,6]});
+var FB=D.buttons('ui',['Fix B','Fix C','Fix E'],function(k){flip(F[k])},{label:'Variables held fixed'});
+var MB=D.buttons('ui',['Delete non-ancestors first','Use the whole graph'],function(k){mode=k;draw()},{pick:0,label:'Way of working'});
+var SB=D.buttons('ui',['1. Start','2. Delete','3. Join parents','4. Drop arrows and cut'],function(k){step=k;draw()},{pick:0,label:'Step'});
+function flip(n){Z[n]=!Z[n];draw()}
+function anc(){var S={A:1,D:1},ch=true;F.forEach(function(n){if(Z[n])S[n]=1});while(ch){ch=false;N.forEach(function(v){if(S[v])par[v].split('').forEach(function(p){if(p&&!S[p]){S[p]=1;ch=true}})})}return S}
+function moral(K){var L=[],has={};function add(a,b,m){var k=[a,b].sort().join('');if(!has[k]){has[k]=1;L.push([a,b,m])}}N.forEach(function(v){if(K[v])par[v].split('').forEach(function(p){if(p)add(p,v,0)})});N.forEach(function(v){if(K[v]&&par[v].length>1)add(par[v][0],par[v][1],1)});return L}
+function route(L){var from={A:'-'},q=['A'],r=[];while(q.length){var u=q.shift();L.forEach(function(e){var w=e[0]==u?e[1]:e[1]==u?e[0]:0;if(w&&!from[w]&&!Z[w]){from[w]=u;q.push(w)}})}if(!from.D)return null;for(var v='D';v!='-';v=from[v])r.unshift(v);return r}
+function arrow(a,b,col,w,dash,plain){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),l=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/l,v=(y1-y0)/l,R=20;x0+=u*R;y0+=v*R;x1-=u*R;y1-=v*R;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.lineTo(plain?x1:x1-u*9,plain?y1:y1-v*9);g.stroke();g.setLineDash([]);if(plain)return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-u*13-v*7,y1-v*13+u*7);g.lineTo(x1-u*13+v*7,y1-v*13-u*7);g.closePath();g.fill()}
+function draw(){var all={A:1,B:1,C:1,D:1,E:1},T=anc(),K=mode?all:T,keep=step>0?K:all,L=moral(keep),R=route(moral(K)),truth=!route(moral(T)),sep=!R,on=function(a,b){if(step<3||!R)return false;for(var i=0;i+1<R.length;i++)if((R[i]==a&&R[i+1]==b)||(R[i]==b&&R[i+1]==a))return true;return false};
+ P.begin();L.forEach(function(e){if(e[2]&&step<2)return;var cut=step==3&&(Z[e[0]]||Z[e[1]]),h=on(e[0],e[1]);arrow(V[e[0]],V[e[1]],h?D.orange:cut?D.line:e[2]?D.purple:D.ink2,h?6:e[2]?4:2,cut||(e[2]&&!h)?[7,5]:[],e[2]||step==3)});
+ N.forEach(function(n){var x=V[n][0],y=V[n][1],gone=!keep[n],end=n=='A'||n=='D';if(gone){P.text(n,x,y,D.line,'center',16,0,1,1);return}P.dot(x,y,Z[n]?D.ink:end?D.blue:'#fff',18,Z[n]?'s':'o',D.ink).text(n,x,y,Z[n]||end?'#fff':D.ink,'center',16,0,1,1)});
+ FB.el.forEach(function(e,k){e.setAttribute('aria-pressed',String(!!Z[F[k]]))});
+ var del=N.filter(function(n){return!K[n]}),add=moral(K).filter(function(e){return e[2]}).map(function(e){return e[0]+' and '+e[1]}),fx=F.filter(function(n){return Z[n]});
+ out={sep:sep,truth:truth,route:R,del:del,add:add};
+ D.say('s',step==0?'The question: with '+(fx.length?fx.join(', ')+' fixed':'nothing fixed')+', must A and D be independent?':step==1?(mode?'Nothing is deleted in this way of working.':del.length?'Deleted: '+del.join(', ')+'. What remains is A, D, the fixed variables and all their ancestors.':'Every variable is A, D, a fixed variable or an ancestor of one of them, so nothing is deleted.'):step==2?(add.length?'New dashed lines join the parents '+add.join(', and ')+'.':'No two remaining variables share a remaining child, so no line is added.'):sep?'The fixed variables leave no route from A to D. They are separated.':'A route is still open: '+R.join(' to ')+'.');
+ D.say('w',step<3?'':sep?'So A and D are independent given what is fixed.':truth?'But A and D are independent here all the same. The whole graph hides this, because it keeps a line whose reason should have been deleted.':'So the graph allows A and D to be dependent given what is fixed.');
+ D.say('u',step==3&&mode?'The whole moral graph can miss an independence, but it never claims a false one.':'')}
+P.drag({press:function(x,y){F.forEach(function(n){if(Math.hypot((x-V[n][0])*P.sx,(y-V[n][1])*P.sy)<26)flip(n)})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

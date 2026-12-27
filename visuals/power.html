@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Would this study catch the effect?</title><link rel="stylesheet" href="demo.css"><style>button:disabled{opacity:.4;cursor:default}label{grid-template-columns:7em 1fr 3em}</style></head><body><main>
+<h1>Would this study catch the effect?</h1>
+<p>Two groups of readers try an old and a new lamp, and their average speeds are compared. The gray curve shows the differences that chance alone would give. The blue curve shows the differences you would see if the lamp really helps. A study finds something only when its result lands beyond a dashed line.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two bell curves for the observed difference, one centered at zero and one at the true gain, with the part of the second curve beyond the dashed lines shaded"></canvas><canvas id="c2" aria-label="Power against the number of readers in each group, with a dot at the present number"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the gain to 5 and find the smallest group size that gives a power of 80%. Then set the gain to 2.5. How many times larger must the groups be? What does the power become when the gain is 0, and why is it not 0?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var d=5,s=10,n=20,out,P=D.plot('cv',{x:[-12,18],y:[0,1.12],ratio:.52,pad:[14,14,12,38]}),R=D.plot('c2',{x:[0,300],y:[0,1],ratio:.42,pad:[42,14,14,38]});
+D.$('cv').style.cursor='default';D.$('c2').style.cursor='pointer';
+// area of the normal curve below z, by Simpson's rule from the center
+function Phi(z){var a=Math.min(Math.abs(z),9),N=400,h=a/N,t=0;for(var i=0;i<=N;i++)t+=(i===0||i===N?1:i%2?4:2)*Math.exp(-i*i*h*h/2);t*=h/3/Math.sqrt(2*Math.PI);return z<0?.5-t:.5+t}
+function pow(d,s,n){var z=d/(s*Math.sqrt(2/n));return Phi(z-1.959964)+Phi(-z-1.959964)}
+D.slider('ui',{id:'d',label:'True gain',min:0,max:10,step:.5,value:d,on:function(v){d=v;draw()}});
+D.slider('ui',{id:'sp',label:'Spread',min:5,max:20,step:1,value:s,on:function(v){s=v;draw()}});
+var N=D.slider('ui',{id:'n',label:'Readers in each group',min:5,max:300,step:1,value:n,on:function(v){n=v;draw()}});
+function draw(){var se=s*Math.sqrt(2/n),c=1.959964*se,p=pow(d,s,n),i,need=null;
+ function f(m){return function(x){return Math.exp(-(x-m)*(x-m)/2/se/se)}}
+ function tail(a,b){a=Math.max(-12,a);b=Math.min(18,b);if(b<=a)return;var q=[[a,0]];for(var i=0;i<=120;i++){var x=a+(b-a)*i/120;q.push([x,f(d)(x)])}q.push([b,0]);P.path(q,null,0,'rgba(42,120,214,.32)')}
+ P.begin().axes([-10,-5,0,5,10,15],[],'observed difference, words a minute');tail(c,18);tail(-12,-c);
+ P.fn(f(0),D.gray,2.5).fn(f(d),D.blue,3);
+ if(c<18)P.line([c,0],[c,1.04],D.ink,1.5,[6,4]);if(c<12)P.line([-c,0],[-c,1.04],D.ink,1.5,[6,4]);
+ R.begin().axes([0,100,200,300],[0,.2,.4,.6,.8,1],'readers in each group',null,null,function(v){return D.pct(v)});
+ var q=[];for(i=5;i<=300;i+=5)q.push([i,pow(d,s,i)]);R.line([0,.8],[300,.8],D.gray,1.5,[5,4]).path(q,D.blue,3).dot(n,p,D.orange,8,'o','#fff');
+ for(i=d>0?Math.max(2,Math.floor(2*7.8489*s*s/d/d)-3):0;d>0&&i<1e5;i++)if(pow(d,s,i)>=.8){need=i;break}
+ out={d:d,s:s,n:n,se:se,c:c,p:p,need:need};
+ D.say('s',d===0?'The lamp does nothing, so the two curves are the same. A result still lands beyond a line '+D.pct(p)+' of the time, and every one of those is a false alarm.':'The power is '+D.pct(p)+'. If the lamp really adds '+D.fmt(d,1)+' words a minute, a study of this size misses it '+D.pct(1-p)+' of the time.');
+ D.say('w',d===0?'More readers make both curves narrower and move the lines inward, and the false alarm rate stays the same.':'The lines stand '+D.fmt(c,1)+' from zero'+(c>=18?', outside the picture':'')+'. For 80% power with this gain and spread, each group needs '+D.fmt(need,0)+' readers.')}
+R.drag({press:function(x){N.set(Math.max(5,Math.min(300,Math.round(x))));n=N.get();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

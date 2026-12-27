@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Intermediate representation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Intermediate representation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An intermediate representation is the simplified form in which a compiler holds a program between the source language and the machine's instructions.</strong></p><p>A company supports four programming languages on five kinds of processor. Written directly, that is \(4 \times 5 = 20\) translators. If all four languages are first translated into one common form, and that form into each processor's instructions, then \(4 + 5 = 9\) pieces are enough. The common form is an <strong>intermediate representation</strong>, or IR.</p>
+<p>Saving translators is one reason. The other is that the IR is a comfortable place to <strong>improve</strong> a program. It is an <a href="abstraction.html">Abstraction</a> with languages above it and processors below it. The source text is too rich for this. It has nested expressions, several kinds of loop, and shorthand. Machine instructions are too detailed, with a fixed number of registers and peculiarities of one processor. The IR sits between them. It has few kinds of step, and it assumes as little as possible about a particular machine.</p>
+<p>After semantic analysis the compiler has a checked tree, in which every name is resolved and every <a href="type_system.html">type</a> is known. It then <strong>lowers</strong> the tree: each rich construct is replaced by simpler steps with the same meaning.</p>
+<p>A widespread form is <strong>three-address code</strong>. Each step has at most one operation and stores one result, such as <code>t1 = a + b</code>. Three rules do most of the work.</p>
+<ul><li><strong>Nested expressions.</strong> Compute the parts first, and give each partial result a new temporary name.</li><li><strong>Choices and loops.</strong> Use only labels, <code>goto L</code>, and <code>if condition goto L</code>.</li><li><strong>An unlimited supply of names.</strong> Deciding which values share a register is left for later.</li></ul>
+<p>The steps then fall into <strong>basic blocks</strong>: runs of steps that are always entered at the first step and left after the last. Draw the blocks as vertices and the possible jumps as arrows, and the program becomes a <strong>control flow graph</strong>, a picture of its <a href="control_flow.html">control flow</a>. Most improvements are computed on this graph.</p>
+<p>A real compiler often uses several representations, each lower than the last, because some improvements are easier to see at one level than at another.</p></div><div class="txt"><h4>Example</h4><p>Lower the statement <code>y = (a + b) * (a + b) - 4</code>.</p>
+<p><strong>Step 1. Work from the inside out,</strong> with a new name for each operation.</p>
+<pre>t1 = a + b
+t2 = a + b
+t3 = t1 * t2
+t4 = t3 - 4
+y  = t4
+</pre>
+<p><strong>Step 2. Look for repeated work.</strong> In the source the repetition was spread over a nested expression. Here two lines have the same right-hand side, and neither <code>a</code> nor <code>b</code> changes between them. So <code>t2</code> can be replaced by <code>t1</code>.</p>
+<pre>t1 = a + b
+t3 = t1 * t1
+y  = t3 - 4
+</pre>
+<p>The last two lines of the first version have also been joined, because <code>t4</code> was only copied into <code>y</code>.</p>
+<p><strong>Step 3. Check with numbers.</strong> For \(a = 2\) and \(b = 3\) the first version gives \(t1 = 5\), \(t2 = 5\), \(t3 = 25\), \(t4 = 21\), and so \(y = 21\). The second gives \(5\), \(25\) and \(21\). The results agree, with 3 operations in place of 4.</p>
+<p>Neither step mentioned the source language or the processor. The same improvement serves every pair of them.</p><h4>Where it goes wrong</h4><p><strong>Changing the order of effects.</strong> If <code>a + b</code> were <code>f() + f()</code>, and <code>f</code> prints something, then replacing the second call by the first result changes what the program does. Lowering must keep every effect, and in the order that the source language promises.</p>
+<p><strong>Losing the shortcut in <code>and</code>.</strong> In many languages the second half of <code>i &lt; n and x[i] &gt; 0</code> must not be evaluated when the first half is false. Lowering it to two comparisons and one combining step would read <code>x[n]</code>. It has to become a jump.</p>
+<p><strong>Lowering too early.</strong> Once a loop over an array has become jumps and address arithmetic, it is hard to recognize it as a loop over an array. Improvements that need the larger picture must come first.</p>
+<p><strong>Forgetting where a step came from.</strong> Without a record of the source line, error messages and debuggers cannot point to the programmer's text.</p><h4>Try it</h4><p>Lower this loop, using only assignments with one operation, labels, <code>goto</code> and <code>if ... goto</code>. Then mark the basic blocks.</p>
+<pre>s = 0
+while n &gt; 0:
+    s = s + n * n
+    n = n - 1
+</pre>
+<p>How many steps of your version run in total, not counting labels, when <code>n</code> starts at 3?</p><details><summary>Show the solution</summary><pre>        s = 0
+test:   if n &lt;= 0 goto end
+        t = n * n
+        s = s + t
+        n = n - 1
+        goto test
+end:
+</pre>
+<p>The condition is reversed, because the jump leaves the loop. The basic blocks are</p>
+<ul><li>B1: <code>s = 0</code></li><li>B2: the test</li><li>B3: the four steps from <code>t = n * n</code> to <code>goto test</code></li><li>B4: whatever follows <code>end</code></li></ul>
+<p>The arrows are B1 to B2, B2 to B3, B2 to B4, and B3 to B2. The last one closes the loop.</p>
+<p>For \(n = 3\): one step for <code>s = 0</code>. The test runs 4 times, for \(n = 3, 2, 1, 0\). The block B3 runs 3 times with 4 steps each. The total is \(1 + 4 + 12 = 17\), and \(s\) ends as \(9 + 4 + 1 = 14\).</p></details><h4>Check</h4><div class="q"><p>A compiler team already has one IR with translators from 6 languages and to 3 processors. It wants to support one more processor. How much new translation work is there?</p><button type="button">6 new translators, one for each language</button><p class="why" role="status" hidden>Not this one. This would be needed if every language were translated directly to every processor.</p><button type="button" data-ok=1>1 new translator, from the IR to the new processor</button><p class="why" role="status" hidden>Right. All 6 languages already reach the IR, so they gain the new processor together.</p><button type="button">7 new translators</button><p class="why" role="status" hidden>Not this one. The 6 existing ones into the IR do not change when a processor is added.</p><button type="button">None, because the IR runs on any machine</button><p class="why" role="status" hidden>Not this one. The IR is a form inside the compiler, and each processor still needs its own instructions.</p></div><h4>How it connects</h4><ul><li><a href="abstract_syntax.html">Abstract syntax</a>: Lowering is a recursion over the syntax tree in which each form emits the steps for its parts and then one step that combines their results.</li><li><a href="dataflow_analysis.html">Dataflow analysis</a>: The sets of live variables and other facts are computed on the control flow graph, one equation for each basic block.</li><li><a href="instruction_set.html">Instruction set</a>: The last translation maps each simple step to instructions of one processor and replaces the unlimited names by a fixed number of registers.</li><li><a href="control_flow.html">Control flow</a>: Loops and choices of the source become labels and conditional jumps, so a loop is visible as a cycle in the flow graph.</li><li><a href="protocol_layering.html">Protocol layering</a>: A common middle form turns \(m \times n\) pairs into \(m + n\) pieces, just as one shared network layer lets many applications run over many kinds of link.</li><li><a href="backprop.html">Backpropagation</a>: Splitting a formula into steps with one operation each gives the list that automatic differentiation walks backward, applying the chain rule once for each step.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def execute(code, env):
+    env = dict(env); steps = 0; pc = 0
+    labels = {c[1]: i for i, c in enumerate(code) if c[0] == &quot;label&quot;}
+    ops = {&quot;+&quot;: lambda a, b: a + b, &quot;-&quot;: lambda a, b: a - b, &quot;*&quot;: lambda a, b: a * b, &quot;&lt;=&quot;: lambda a, b: a &lt;= b}
+    v = lambda x: env[x] if isinstance(x, str) else x
+    while pc &lt; len(code):
+        c = code[pc]; pc += 1
+        if c[0] == &quot;label&quot;: continue
+        steps += 1
+        if c[0] == &quot;goto&quot;: pc = labels[c[1]]
+        elif c[0] == &quot;if&quot;:
+            if ops[c[2]](v(c[1]), v(c[3])): pc = labels[c[4]]
+        elif len(c) == 2: env[c[0]] = v(c[1])
+        else: env[c[0]] = ops[c[2]](v(c[1]), v(c[3]))
+    return env, steps
+one = [(&quot;t1&quot;, &quot;a&quot;, &quot;+&quot;, &quot;b&quot;), (&quot;t2&quot;, &quot;a&quot;, &quot;+&quot;, &quot;b&quot;), (&quot;t3&quot;, &quot;t1&quot;, &quot;*&quot;, &quot;t2&quot;), (&quot;t4&quot;, &quot;t3&quot;, &quot;-&quot;, 4), (&quot;y&quot;, &quot;t4&quot;)]
+two = [(&quot;t1&quot;, &quot;a&quot;, &quot;+&quot;, &quot;b&quot;), (&quot;t3&quot;, &quot;t1&quot;, &quot;*&quot;, &quot;t1&quot;), (&quot;y&quot;, &quot;t3&quot;, &quot;-&quot;, 4)]
+e = execute(one, {&quot;a&quot;: 2, &quot;b&quot;: 3})[0]
+assert [e[k] for k in (&quot;t1&quot;, &quot;t2&quot;, &quot;t3&quot;, &quot;t4&quot;, &quot;y&quot;)] == [5, 5, 25, 21, 21]
+for a in range(-5, 6):
+    for b in range(-5, 6):
+        want = (a + b) * (a + b) - 4
+        assert execute(one, {&quot;a&quot;: a, &quot;b&quot;: b})[0][&quot;y&quot;] == want == execute(two, {&quot;a&quot;: a, &quot;b&quot;: b})[0][&quot;y&quot;]
+assert sum(len(c) == 4 for c in one) == 4 and sum(len(c) == 4 for c in two) == 3
+loop = [(&quot;s&quot;, 0), (&quot;label&quot;, &quot;test&quot;), (&quot;if&quot;, &quot;n&quot;, &quot;&lt;=&quot;, 0, &quot;end&quot;), (&quot;t&quot;, &quot;n&quot;, &quot;*&quot;, &quot;n&quot;),
+        (&quot;s&quot;, &quot;s&quot;, &quot;+&quot;, &quot;t&quot;), (&quot;n&quot;, &quot;n&quot;, &quot;-&quot;, 1), (&quot;goto&quot;, &quot;test&quot;), (&quot;label&quot;, &quot;end&quot;)]
+env, steps = execute(loop, {&quot;n&quot;: 3})
+assert env[&quot;s&quot;] == 14 and steps == 17 and execute(loop, {&quot;n&quot;: 0})[0][&quot;s&quot;] == 0
+assert 4 * 5 == 20 and 4 + 5 == 9
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="semantic_analysis.html">Semantic analysis</a></p><p><b>Leads to.</b> <a href="code_generation.html">Code generation</a>, <a href="compiler_optimization.html">Compiler optimization</a>, <a href="flow_graph_of_program.html">Control flow graph</a>, <a href="dataflow_analysis.html">Dataflow analysis</a>, <a href="lowering.html">Lowering</a>, <a href="single_assignment.html">Static single assignment</a>, <a href="three_address_code.html">Three-address code</a></p><p><b>Inside.</b> <span title="">How languages are implemented</span></p><p><b>Holds.</b> <a href="basic_block.html">Basic block</a>, <a href="flow_graph_of_program.html">Control flow graph</a>, <a href="lowering.html">Lowering</a>, <a href="three_address_code.html">Three-address code</a></p><p><b>Also connected.</b> <a href="abstract_syntax.html">Abstract syntax</a>, <a href="abstraction.html">Abstraction</a>, <a href="backprop.html">Backpropagation</a>, <a href="control_flow.html">Control flow</a>, <a href="instruction_set.html">Instruction set</a>, <a href="protocol_layering.html">Protocol layering</a>, <a href="type_system.html">Type system</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

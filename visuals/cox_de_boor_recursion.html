@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A spline value by three averages</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A spline value by three averages</h1>
+<p>The knots are 0, 1, 2, 4, 5 and 7, and the degree is 2. The blue squares are the coefficients c<sub>0</sub>, c<sub>1</sub> and c<sub>2</sub>. Two averages of neighbors give the orange triangles, and one average of those gives the black point S(x). Drag the black triangle at the bottom to change x, or drag a square up and down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three coefficient squares joined by lines, two orange averages on those lines, and one black point on the spline curve between the knots 2 and 4"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Round</th><th scope="col">Average</th><th scope="col">Result</th></tr><tr><th scope="row">1</th><td id="a1"></td><td id="r1"></td></tr><tr><th scope="row">1</th><td id="a2"></td><td id="r2"></td></tr><tr><th scope="row">2</th><td id="a3"></td><td id="r3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move x from 2 to 4 and watch how far each orange triangle travels along its line. Which coefficient has no influence at x = 2, and which has none at x = 4? Can you place the squares so that the curve goes above all of them?</p>
+<p>Each square stands over the mean of two knots: 1.5, 3 and 4.5. With this placing, every average lies on the line that joins the two points it is made from. Numbers are rounded to three decimals.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var t=[0,1,2,4,5,7],G=[1.5,3,4.5],c=[6,0,3],x=3,out,C=[];
+var P=D.plot('cv',{x:[0,7],y:[-5,8.6],ratio:.9,pad:[30,12,10,38]});
+var A=D.slider('ui',{id:'x',label:'Place x',min:2,max:4,step:.05,value:x,on:function(v){x=v;draw()}});
+[0,1,2].forEach(function(i){C.push(D.slider('ui',{id:'c'+i,label:'Value c'+'\u2080\u2081\u2082'[i],min:-2,max:7,step:.5,value:c[i],on:function(v){c[i]=v;draw()}}))});
+function om(i,r,x){return(x-t[i])/(t[i+r]-t[i])}
+function run(x){var a=om(1,2,x),b=om(2,2,x),e=om(2,1,x),p=a*c[1]+(1-a)*c[0],q=b*c[2]+(1-b)*c[1];return{a:a,b:b,e:e,p:p,q:q,px:a*G[1]+(1-a)*G[0],qx:b*G[2]+(1-b)*G[1],S:e*q+(1-e)*p,B:[(1-e)*(1-a),(1-e)*a+e*(1-b),e*b]}}
+function n(v){return D.fmt(v,3).replace('-','\u2212')}function av(w,u,v){return n(w)+' \u00d7 '+(u<0?'('+n(u)+')':n(u))+' + '+n(1-w)+' \u00d7 '+(v<0?'('+n(v)+')':n(v))}
+function draw(){var o=run(x),i,a=[];
+ P.begin();P.rect(2,-5,4,8.6,'#f4f3ee');P.axes(t,[-2,0,2,4,6],'x, with a mark at each knot');
+ for(i=0;i<=80;i++)a.push([2+i/40,run(2+i/40).S]);P.line([x,-4.5],[x,o.S],D.line,1.5,[4,4]);
+ P.path(G.map(function(g,i){return[g,c[i]]}),D.blue,1.5);P.line([o.px,o.p],[o.qx,o.q],D.orange,2);P.path(a,D.ink,3);
+ G.forEach(function(g,i){P.dot(g,c[i],D.blue,8,'s');if(i==1){var up=c[1]>(c[0]+c[2])/2,yy=P.Y(c[1])+(up?-19:20);P.g.fillStyle='#f4f3ee';P.g.fillRect(P.X(g)-11,yy-9,22,18)}P.text('c'+'\u2080\u2081\u2082'[i],g,c[i],D.blue,i==0?'right':i==2?'left':'center',15,i==0?-13:i==2?13:0,i==1?(c[1]>(c[0]+c[2])/2?-19:20):0,1)});
+ P.dot(o.px,o.p,D.orange,7,'t');P.dot(o.qx,o.q,D.orange,7,'t');P.dot(o.px+(o.qx-o.px)*o.e,o.S,D.ink,7,'o','#fff');P.dot(x,-4.5,D.ink,9,'t');
+ o.x=x;o.c=c.slice();out=o;D.say('a1',av(o.a,c[1],c[0]));D.say('r1',n(o.p));D.say('a2',av(o.b,c[2],c[1]));D.say('r2',n(o.q));D.say('a3',av(o.e,o.q,o.p));D.say('r3',n(o.S));
+ D.say('s','S('+D.fmt(x)+') = '+n(o.S)+'. In this value '+[0,1,2].map(function(i){return'c'+'\u2080\u2081\u2082'[i]+' has weight '+n(o.B[i])}).join(', ').replace(/, (c\u2082)/,' and $1')+'. These are the three B-splines at x, and they add to 1.');
+ D.say('w',x<=2?'At the knot 2, the last average keeps only its left triangle, so c\u2082 has no influence.':x>=4?'At the knot 4, where this interval ends, only the right triangle counts, so c\u2080 has no influence.':'All three weights are positive, so all three coefficients influence the value.')}
+P.drag({points:function(){return[[x,-4.5],[G[0],c[0]],[G[1],c[1]],[G[2],c[2]]]},move:function(i,a,b){if(!i){x=Math.max(2,Math.min(4,Math.round(a*20)/20));A.set(x)}else{c[i-1]=Math.max(-2,Math.min(7,Math.round(b*2)/2));C[i-1].set(c[i-1])}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

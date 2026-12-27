@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What the colors know about dominoes</title><link rel="stylesheet" href="demo.css"><style>canvas{touch-action:manipulation}</style></head><body><main>
+<h1>What the colors know about dominoes</h1>
+<p>Dominoes each cover two neighboring cells. Can they cover what is left of this board? Tap a cell to cut it out or put it back, and compare the two colors.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A 6 by 6 board in two colors with some cells cut out and dominoes drawn on it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s1"></p><p id="s2"></p><p id="s3"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a board where the two colors are equal in number and the dominoes still fail. How few cells can you cut out to get one? Then start from the full board, cut out one dark and one light cell anywhere, and see whether you can ever make the dominoes fail.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=6,cut={},show=true,out,start=[[0,0],[5,5]];
+var P=D.plot('cv',{x:[0,6],y:[0,6],ratio:1,equal:true,pad:[8,8,8,8]});
+function key(r,c){return r*n+c}
+function load(L){cut={};L.forEach(function(q){cut[key(q[0],q[1])]=1})}
+function dark(k){return(Math.floor(k/n)+k%n)%2===0}
+function near(k){var r=Math.floor(k/n),c=k%n,a=[];[[0,1],[1,0],[0,-1],[-1,0]].forEach(function(d){var x=r+d[0],y=c+d[1];if(x>=0&&y>=0&&x<n&&y<n&&!cut[key(x,y)])a.push(key(x,y))});return a}
+// largest set of dominoes, found with augmenting paths from the dark cells
+function best(){var m={},k;function go(u,seen){var a=near(u);for(var i=0;i<a.length;i++){var v=a[i];if(seen[v])continue;seen[v]=1;if(m[v]==null||go(m[v],seen)){m[v]=u;return true}}return false}
+ for(k=0;k<n*n;k++)if(!cut[k]&&dark(k))go(k,{});return Object.keys(m).map(function(v){return[m[v],+v]})}
+var row=D.slider('ui',{id:'row',label:'Row',min:1,max:6,step:1,value:1,on:function(){draw()}}),col=D.slider('ui',{id:'col',label:'Column',min:1,max:6,step:1,value:2,on:function(){draw()}});
+D.buttons('ui',['Cut or restore this cell'],function(){flip(row.get()-1,col.get()-1)});
+var sh=D.buttons('ui',['Hide dominoes'],function(){show=!show;sh.el[0].textContent=show?'Hide dominoes':'Show dominoes';draw()});
+D.buttons('ui',['Two opposite corners','Full board'],function(k){load(k?[]:start);draw()});
+function flip(r,c){var k=key(r,c);if(cut[k])delete cut[k];else cut[k]=1;row.set(r+1);col.set(c+1);draw()}
+function center(k){return[k%n+.5,n-Math.floor(k/n)-.5]}
+function draw(){var g=P.begin().g,k,d=0,l=0,M=best(),used={};M.forEach(function(e){used[e[0]]=used[e[1]]=1});
+ for(k=0;k<n*n;k++){var r=Math.floor(k/n),c=k%n;if(cut[k]){P.rect(c,n-r-1,c+1,n-r,'#fff',D.line,1);continue}dark(k)?d++:l++;P.rect(c,n-r-1,c+1,n-r,dark(k)?'#8fa9c9':'#f3ead8',D.line,1)}
+ if(show){M.forEach(function(e){var a=center(e[0]),b=center(e[1]);g.lineCap='round';P.line(a,b,D.ink,P.sx*.34);P.line(a,b,'#fff',P.sx*.34-5);g.lineCap='butt'});for(k=0;k<n*n;k++)if(!cut[k]&&!used[k]){var q=center(k);P.dot(q[0],q[1],D.orange,P.sx*.17,'x')}}
+ r=row.get()-1;c=col.get()-1;P.rect(c+.04,n-r-.96,c+.96,n-r-.04,null,D.ink,2.5);
+ var left=d+l-2*M.length;out={d:d,l:l,m:M.length,left:left};
+ D.say('s1','Dark cells: '+d+'. Light cells: '+l+'. The most dominoes that fit: '+M.length+'.');
+ D.say('s2',d+l===0?'Every cell is cut out, so nothing is left to cover.':d!==l?'Every domino covers one dark and one light cell. The colors are unequal, so no complete covering exists. No search was needed to know this.':left?'The colors are equal, so the coloring forbids nothing. Yet no covering exists, and at least '+left+' cells stay empty. Equal counts do not promise a covering.':'The colors are equal, and here is a complete covering. The dominoes prove that it exists. The colors alone do not.');
+ D.say('s3',show&&left?'Each cross marks a cell left uncovered in the best attempt shown.':'')}
+P.c.addEventListener('pointerdown',function(e){var b=P.c.getBoundingClientRect(),v=P.inv(e.clientX-b.left,e.clientY-b.top),c=Math.floor(v[0]),r=n-1-Math.floor(v[1]);if(r>=0&&c>=0&&r<n&&c<n)flip(r,c)});
+P.c.style.cursor='pointer';load(start);window.T={state:function(){return{cut:Object.keys(cut).map(Number),out:out,M:best()}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

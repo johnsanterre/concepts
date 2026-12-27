@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One point, two sets of numbers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One point, two sets of numbers</h1>
+<p>The green point stays where it is. Its coordinates say how many steps to take along each basis arrow. Drag the tip of either arrow and watch the numbers change. You can drag the point too.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A green point, two basis arrows, and the slanted grid that the arrows make"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the first arrow twice as long without turning it. What happens to its coordinate? Then turn only the second arrow. Does the first coordinate stay the same? Find a basis in which the point has coordinates 1 and 1.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function grid(P,n){for(var i=-n;i<=n;i++)P.line([i,-n],[i,n],i?D.grid:D.line,1).line([-n,i],[n,i],i?D.grid:D.line,1)}
+function arrow(P,a,b,col,w,dash){var x=P.X(b[0])-P.X(a[0]),y=P.Y(b[1])-P.Y(a[1]),l=Math.hypot(x,y),g=P.g;if(l<2)return;P.line(a,b,col,w,dash);var h=Math.min(11,l*.6),t=Math.atan2(y,x),X=P.X(b[0]),Y=P.Y(b[1]);g.fillStyle=col;g.beginPath();g.moveTo(X,Y);g.lineTo(X-h*Math.cos(t-.42),Y-h*Math.sin(t-.42));g.lineTo(X-h*Math.cos(t+.42),Y-h*Math.sin(t+.42));g.closePath();g.fill()}
+function tag(P,s,v,col,side){var l=Math.hypot(v[0],v[1])||1,k=side||1;P.g.save();P.g.lineJoin='round';P.g.lineWidth=5;P.g.strokeStyle='#fff';P.g.font='650 14px system-ui,-apple-system,"Segoe UI",sans-serif';P.g.textAlign='center';P.g.textBaseline='middle';var dx=17*v[0]/l*k,dy=-17*v[1]/l*k;P.g.strokeText(s,P.X(v[0])+dx,P.Y(v[1])+dy);P.g.restore();P.text(s,v[0],v[1],col,'center',14,dx,dy,1)}
+function beside(P,s,v,o,col){var l=Math.hypot(v[0],v[1])||1,n=[-v[1]/l,v[0]/l],k=n[0]*o[0]+n[1]*o[1]>0?-1:1,x=[v[0]+k*n[0]*18/P.sx,v[1]+k*n[1]*18/P.sx];tag(P,s,x,col,0.001)}
+function r5(x){return Math.round(x*2)/2}
+function pt(v){return '('+D.fmt(v[0])+', '+D.fmt(v[1])+')'}
+var b=[[1,1],[-1,2],[1,4]],sel=0,S={},nm=['Arrow 1','Arrow 2','Point'],col=[D.blue,D.orange,D.green];
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:1,equal:true});
+var K=D.buttons('ui',nm,function(k){sel=k;sync();draw()},{pick:0,label:'What the sliders move'});
+var X=D.slider('ui',{id:'x',label:'Across',min:-5,max:5,step:.5,value:1,on:go}),Y=D.slider('ui',{id:'y',label:'Up',min:-5,max:5,step:.5,value:1,on:go});
+D.buttons('ui',['Standard basis','Slanted basis'],function(k){b[0]=k?[1,1]:[1,0];b[1]=k?[-1,2]:[0,1];sync();draw()});
+function go(){b[sel]=[X.get(),Y.get()];draw()}function sync(){X.set(b[sel][0]);Y.set(b[sel][1])}
+function draw(){var p=b[0],q=b[1],v=b[2],det=p[0]*q[1]-p[1]*q[0],ok=Math.abs(det)>1e-9,c=ok?[(v[0]*q[1]-v[1]*q[0])/det,(p[0]*v[1]-p[1]*v[0])/det]:null,i,g=P.begin().g;
+ grid(P,5);P.clip();
+ if(ok){var n=Math.min(60,Math.ceil(8*(Math.hypot(p[0],p[1])+Math.hypot(q[0],q[1]))/Math.abs(det)));for(i=-n;i<=n;i++){P.line([i*p[0]-40*q[0],i*p[1]-40*q[1]],[i*p[0]+40*q[0],i*p[1]+40*q[1]],i?'#f0d3c4':'#d9a78c',1);P.line([i*q[0]-40*p[0],i*q[1]-40*p[1]],[i*q[0]+40*p[0],i*q[1]+40*p[1]],i?'#c9dcf4':'#8fb8ea',1)}
+  var m=[c[0]*p[0],c[0]*p[1]];P.line([0,0],m,D.blue,2.5,[6,4]).line(m,v,D.orange,2.5,[6,4])}
+ arrow(P,[0,0],p,D.blue,4);arrow(P,[0,0],q,D.orange,4);P.dot(v[0],v[1],D.green,9,'s','#fff');g.restore();beside(P,'1',p,v,D.blue);beside(P,'2',q,v,D.orange);
+ S={b:b,c:c,det:det,sel:sel};
+ D.say('s',ok?'In this basis the point has coordinates '+pt(c)+'. On the square grid it is at '+pt(v)+'.':'The two arrows lie on one line or one of them is zero, so they are not a basis and the point has no coordinates here.');
+ D.say('w',ok?'Go '+D.fmt(c[0])+' times arrow 1, then '+D.fmt(c[1])+' times arrow 2, along the dashed path. A negative number means going backward.':'Turn one arrow away from the line of the other.')}
+P.drag({points:function(){return b},move:function(i,x,y){sel=i;K.set(i);b[i]=[r5(x),r5(y)];sync();draw()}});
+window.T={state:function(){return S}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

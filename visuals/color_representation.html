@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two lights, one color</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two lights, one color</h1>
+<p>An invented eye receives light in four bands and reports three numbers, r1, r2 and r3. Each number adds the power of two neighboring bands. The blue bars are a light. The orange bars are what a display must emit to give the same three numbers, using primaries B (band 1), G (band 2) and R (band 4). The lower chart shows the three numbers. Drag the top of a blue bar.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Power in four bands, for the light and for the display that imitates it"></canvas><canvas id="cr" aria-label="The three responses of the eye to the light and to the display"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="c" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a light that the display cannot imitate. Which band causes the trouble, and which band can rescue it? Then add the filter, and look for lights that still match the display behind it.</p>
+<p>The display here has no maximum amount. A real display has one.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[[1,1,0,0],[0,1,1,0],[0,0,1,1]],Q=[[1,0,0],[0,1,0],[0,0,0],[0,0,1]],s=[3,1,3,1],filt=0,out,sl=[];
+var P=D.plot('cv',{x:[.4,4.6],y:[-4.6,8.6],ratio:.62,pad:[30,8,8,24]}),R=D.plot('cr',{x:[.4,3.6],y:[0,8.6],ratio:.42,pad:[30,8,8,24]});
+s.forEach(function(v,i){sl.push(D.slider('ui',{id:'s'+(i+1),label:'Band '+(i+1),min:0,max:4,step:.5,value:v,on:function(q){s[i]=q;draw()}}))});
+var F=D.buttons('ui',['No filter','Filter out band 1'],function(k){filt=k;draw()},{pick:0,label:'Filter'});
+function mul(M,v){return M.map(function(r){return r.reduce(function(a,x,j){return a+x*v[j]},0)})}
+function det(M){return M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])-M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])+M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0])}
+var SP=S.map(function(r){return[0,1,2].map(function(j){return r.reduce(function(a,x,k){return a+x*Q[k][j]},0)})});
+function solve(r){return[0,1,2].map(function(j){return det(SP.map(function(q,i){return q.map(function(x,k){return k==j?r[i]:x})}))/det(SP)})}
+function f(v){return v.map(function(x,i){return filt&&i==0?0:x})}function tr(v){return'('+v.map(function(x){return D.fmt(x)}).join(', ')+')'}
+function bar(p,x0,x1,v,col,dash){if(dash)p.path([[x0,0],[x0,v],[x1,v],[x1,0]],col,2,'#fff',[4,4]);else if(v)p.rect(x0,0,x1,v,col);else p.line([x0,0],[x1,0],col,4)}
+function draw(){var r=mul(S,s),c=solve(r),e=mul(Q,c),can=Math.min.apply(null,c)>-1e-9,r1=mul(S,f(s)),r2=mul(S,f(e)),same=r1.every(function(v,i){return Math.abs(v-r2[i])<1e-9}),i;
+ P.begin().axes([],[-4,0,4,8]);for(i=0;i<4;i++){bar(P,i+.62,i+.98,s[i],D.blue);bar(P,i+1.02,i+1.38,e[i],D.orange,e[i]<0);P.text('band '+(i+1),i+1,-4.6,D.ink2,'center',12,0,11)}P.line([.4,0],[4.6,0],D.ink,1);s.forEach(function(v,i){P.dot(i+.8,v,'#fff',5,'o',D.blue)});
+ R.begin().axes([],[0,4,8]);for(i=0;i<3;i++){bar(R,i+.62,i+.98,r1[i],D.blue);if(can)bar(R,i+1.02,i+1.38,r2[i],D.orange);R.text('r'+(i+1),i+1,0,D.ink2,'center',12,0,11)}
+ out={s:s.slice(),c:c,e:e,can:can,r1:r1,r2:r2,same:same,filt:filt};
+ D.say('c','B = '+D.fmt(c[0])+', G = '+D.fmt(c[1])+', R = '+D.fmt(c[2]));
+ var eq=s.every(function(v,i){return Math.abs(v-e[i])<1e-9});
+ D.say('s',!can?'The equation asks for a negative amount of B, drawn with dashes. No setting of this display makes this color.':eq?'The display emits exactly this light, so the two are equal in every band.':'The two lights differ in their bands, yet both give '+tr(r)+' without a filter. They are metamers.');
+ D.say('w',!can?'There is no display light to compare'+(filt?' behind the filter.':'.'):!filt?'The eye sees no difference between them.':same?'Behind the filter they still match, and both give '+tr(r1)+'.':'Behind the filter they no longer match: the light gives '+tr(r1)+' and the display gives '+tr(r2)+'.')}
+function put(i,y){s[i]=Math.max(0,Math.min(4,Math.round(2*y)/2));sl[i].set(s[i]);draw()}
+P.drag({points:function(){return s.map(function(v,i){return[i+.8,v]})},move:function(i,x,y){put(i,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

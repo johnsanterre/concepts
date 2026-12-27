@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Repair from the interface outward</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Repair from the interface outward</h1>
+<p>The dashed line is a level set function before the repair. Its zero, marked by the square, is the interface. The wide gray line is the goal, the signed distance to that zero, with slope 1. The blue line is the function after the repair has run for the artificial time &tau;. If its zero has moved, a round mark shows where it is now. Drag the triangle to choose &tau;.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A function on a line before and during its repair, with the signed distance and the interface marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Now</th><th scope="col">Goal</th></tr><tr><th scope="row">Place of the zero</th><td id="z1"></td><td id="z2"></td></tr><tr><th scope="row">Value at x = 4</th><td id="v1"></td><td id="v2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press "On a grid" and watch the zero during the first step. Which places of the interface make it move left, and which make it move right? Then set the slope below 1. What changes?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var s=2,z=.3,tau=1,mode=0,out,HX=4.8,HY=5;
+var P=D.plot('cv',{x:[-HX,HX],y:[-HY,HY],ratio:.92,pad:[28,10,10,40]});
+D.buttons('ui',['Exact equation','On a grid','Grid, neighbors fixed'],function(k){mode=k;draw()},{pick:0,label:'Method'});
+var A=D.slider('ui',{id:'tau',label:'Time \u03c4',min:0,max:3.5,step:.5,value:tau,on:function(v){tau=v;draw()}});
+D.slider('ui',{id:'sl',label:'First slope',min:.25,max:3,step:.25,value:s,on:function(v){s=v;draw()}});
+D.slider('ui',{id:'z',label:'Interface at',min:0,max:.9,step:.1,value:z,on:function(v){z=v;draw()}});
+function exact(x){var y=x-z,a=Math.abs(y);return a<=tau?y:(y<0?-1:1)*(s*(a-tau)+tau)}
+// the upwind scheme on whole-number grid points from -8 to 8, with time step 0.5
+function grid(){var n=17,p=[],S=[],i,k,q,a,b,m;for(i=0;i<n;i++){p.push(s*(i-8-z));S.push(Math.abs(p[i])<1e-12?0:p[i]<0?-1:1)}function fix(q){if(mode==2){q[8]=-z;q[9]=1-z}}fix(p);
+ for(k=0;k<Math.round(tau/.5);k++){q=p.slice();for(i=0;i<n;i++){a=i?p[i]-p[i-1]:p[1]-p[0];b=i<n-1?p[i+1]-p[i]:p[i]-p[i-1];/* the larger one-sided slope that points away from the interface */m=S[i]>0?Math.max(a,-b,0):Math.max(b,-a,0);q[i]=p[i]+.5*S[i]*(1-m)}fix(q);p=q}
+ return p}
+function zero(p){for(var i=0;i<p.length-1;i++){if(Math.abs(p[i])<1e-12)return i-8;if(p[i]<0&&p[i+1]>1e-12)return i-8-p[i]/(p[i+1]-p[i])}}
+function draw(){var p=mode?grid():null,zn=mode?zero(p):z,v=mode?p[12]:exact(4),i,q=[],e=0;P.begin().axes([-4,-2,0,2,4],[-4,-2,0,2,4],'x');P.clip();
+ if(!mode)P.rect(z-tau,-HY,z+tau,HY,'rgba(47,125,79,.10)');P.line([-HX,0],[HX,0],D.line,1.5);P.line([-HX,-HX-z],[HX,HX-z],D.line,7);P.line([-HX,s*(-HX-z)],[HX,s*(HX-z)],D.ink,2,[7,5]);
+ if(mode){q=p.map(function(v,i){return[i-8,v]});P.path(q,D.blue,3);q.forEach(function(a){P.dot(a[0],a[1],D.blue,5)})}else P.path([[-9,exact(-9)],[z-tau,-tau],[z+tau,tau],[9,exact(9)]],D.blue,3);
+ P.line([z,0],[z,-1.7],D.ink,2);P.dot(z,-1.7,D.ink,6,'s');if(Math.abs(zn-z)>1e-9){P.line([zn,0],[zn,1.7],D.orange,2);P.dot(zn,1.7,D.orange,6)}P.dot(z+tau,-4.6,D.green,9,'t');P.g.restore();
+ if(mode)for(i=4;i<=12;i++)e=Math.max(e,Math.abs(p[i]-(i-8-z)));out={mode:mode,tau:tau,s:s,z:z,zn:zn,v:v,e:e,p:p};
+ D.$('z1').textContent=D.fmt(zn,3);D.$('z2').textContent=D.fmt(z,3);D.$('v1').textContent=D.fmt(v,3);D.$('v2').textContent=D.fmt(4-z,3);
+ var c=zn-z,mv=Math.abs(c)>1e-9;
+ D.say('s',mode==0?(s==1?'The slope was 1 from the start, so nothing changes.':tau==0?'The repair has not started. Only the zero is right.':'The values are right at every point within '+D.fmt(tau)+' of the interface, which is the shaded band. Farther out the slope is still '+D.fmt(s)+'.'):mode==2?'The two grid points at 0 and 1 were given their distances from the known zero and held there. The zero stays in place.':tau==0?'The repair has not started. The zero is in its place.':mv?'The interface has moved '+(c<0?'left':'right')+' by '+D.fmt(Math.abs(c),3)+' of a cell. The points beside it measured the slope across it, from values that were changing too.':s==1?'The slope was 1 from the start, so nothing changes.':z==0?'The interface is on a grid point, where the value stays 0. So it does not move.':'The interface is halfway between two grid points. Their changes balance, and it does not move.');
+ D.say('w',mode==0?'The interface itself has not moved.':e<5e-7?'All the grid points from \u22124 to 4 now have their right values.':'The largest error at the grid points from \u22124 to 4 is '+D.fmt(e,3)+'.')}
+function mv(x){tau=Math.max(0,Math.min(3.5,Math.round((x-z)*2)/2));A.set(tau);draw()}
+P.drag({points:function(){return[[z+tau,-4.6]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

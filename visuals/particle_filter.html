@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Lost in a ring corridor</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Lost in a ring corridor</h1>
+<p>A robot walks one meter at a time around a ring corridor, drawn here cut open, so 20 joins 0. It has a map with three doors and a sensor that says "door" or "wall" and is wrong one time in ten. The bars show where its particles are. The black line is the belief from Bayes' rule on a fine grid, which is as good as exact here. The triangle is the true place, which the filter never sees.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the particle cloud, a line for the exact belief, door marks and the true robot position"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="e"></p></div></div></div>
+<p class="try"><b>Try this</b>After how many full steps does the black line settle on one place? Now set the wobble to 0 and use few particles. Watch the number of different places as you keep stepping, and explain what can no longer be repaired.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=20,doors=[3,6,14],N=200,z=.2,seed=5,r,X,W,x,stage,read,G,steps,out;
+var P=D.plot('cv',{x:[0,20],y:[-.07,.62],ratio:.72,pad:[40,10,14,34]});
+var bt=D.buttons('ui',['Next stage','Full step'],function(k){k?full():next();draw()});
+D.slider('ui',{id:'N',label:'Particles',min:10,max:1000,step:10,value:N,on:function(v){N=v;reset();draw()}});
+D.slider('ui',{id:'z',label:'Wobble, m',min:0,max:.6,step:.1,value:z,on:function(v){z=v;reset();draw()}});
+D.buttons('ui',['Start again'],function(){seed++;reset();draw()});
+function mod(v){v=v%R;return v<0?v+R:v}
+function isDoor(v){return doors.some(function(d){return Math.abs(v-d)<.6})}
+function lik(v){return isDoor(v)==read?.9:.1}
+function reset(){r=D.rng(seed*7919+N);X=[];W=[];G=[];var i;for(i=0;i<N;i++){X.push(R*r());W.push(1/N)}for(i=0;i<200;i++)G.push(1/200);x=2;stage=0;read=null;steps=0}
+function move(){x=mod(x+1+z*r.n());X=X.map(function(v){return mod(v+1+z*r.n())});var H=[],K=[],i,k,s=0;if(z==0){G=G.map(function(g,i){return G[(i+190)%200]})}else{for(k=-100;k<100;k++){K.push(Math.exp(-k*k*.01/(2*z*z)));s+=K[k+100]}for(i=0;i<200;i++){H.push(0);for(k=-100;k<100;k++)H[i]+=G[(i-10-k+400)%200]*K[k+100]/s}G=H}steps++;stage=1}
+function weigh(){var d=isDoor(x);read=r()<.9?d:!d;var s=0,t=0;W=X.map(function(v,i){var q=W[i]*lik(v);s+=q;return q}).map(function(q){return q/s});G=G.map(function(g,i){g*=lik((i+.5)/10);t+=g;return g}).map(function(g){return g/t});stage=2}
+function resample(){var u=r()/N,c=W[0],j=0,Y=[],i;for(i=0;i<N;i++){while(u+i/N>c&&j<N-1){j++;c+=W[j]}Y.push(X[j])}X=Y;W=W.map(function(){return 1/N});stage=0}
+function next(){stage==0?move():stage==1?weigh():resample()}
+function full(){while(stage)next();next();next();next()}
+function draw(){var B=[],E=[],i;for(i=0;i<40;i++){B.push(0);E.push(0)}X.forEach(function(v,i){B[Math.min(39,Math.floor(v*2))]+=W[i]});G.forEach(function(g,i){E[Math.floor(i/5)]+=g});
+var top=Math.max(.3,Math.max.apply(null,B.concat(E))*1.12);P.o.y=[-.11*top,top];P.begin().axes([0,5,10,15,20],[0,top>.55?.5:.2],'meters');doors.forEach(function(d){P.rect(d-.6,-.1*top,d+.6,-.02*top,'#d9b48f','#8a5a2b',1)});B.forEach(function(b,i){if(b>0)P.rect(i/2+.03,0,i/2+.47,b,'#8db6ea')});
+var pts=[];E.forEach(function(e,i){pts.push([i/2,e],[i/2+.5,e])});P.path(pts,D.ink,2);P.dot(x,-.06*top,D.orange,9,'t',true);
+var ess=1/W.reduce(function(s,w){return s+w*w},0),set={},c=0;X.forEach(function(v){if(!set[v]){set[v]=1;c++}});var near=0;X.forEach(function(v,i){var q=Math.abs(v-x);if(Math.min(q,R-q)<1)near+=W[i]});
+out={N:N,z:z,x:x,X:X.slice(),W:W.slice(),G:G.slice(),stage:stage,read:read,ess:ess,places:c,steps:steps,near:near,tv:B.reduce(function(s,b,i){return s+Math.abs(b-E[i])/2},0)};
+D.say('s',steps==0?'Step 0. The robot knows nothing, so the particles are spread at random.':stage==1?'Step '+steps+', moved. Every particle walked one meter with its own wobble.':stage==2?'Step '+steps+', weighted. The sensor said "'+(read?'door':'wall')+'"'+(read==isDoor(x)?'':', which is wrong this time')+'.':'Step '+steps+', resampled. The last reading was "'+(read?'door':'wall')+'"'+(read==isDoor(x)?'':', which was wrong')+'.');
+D.say('w','Different places held by the '+N+' particles: '+c+'. Effective sample size of the weights: '+D.fmt(ess,0)+'.');
+D.say('e','The particles put '+D.pct(near)+' of their weight within one meter of the true place.')}
+window.T={state:function(){return out}};reset();full();full();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

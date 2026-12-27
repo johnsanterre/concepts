@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many rooms?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many rooms?</h1>
+<p>Seven appointments, one bar each. Drag a bar to another time. Bars that overlap need different rooms, and the number in a bar is its room. The rooms are given out one appointment at a time, always the lowest free number. The small picture joins every two appointments that overlap.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven bars on a time line from 8 to 18 hours, each with a room number, and a vertical line at the busiest moment"></canvas></div>
+<div><canvas id="gr" style="cursor:default" aria-label="Seven vertices A to G in a circle, with an edge between two appointments that overlap"></canvas><div id="ui" style="margin-top:10px"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Alphabetical order wastes rooms here. Move the bars until it wastes none, and then until it wastes some again. Now switch to order of start. Can you find any arrangement in which order of start wastes a room?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L='ABCDEFG',I=[[14,2],[9.5,3],[15,3],[10.5,2.5],[13,2.5],[12,2],[12.5,2]],mode=1,sel=0,out,C=[D.blue,D.orange,D.green,D.purple,'#7a5b00','#8c2f4b','#44546a'];
+var P=D.plot('cv',{x:[8,18],y:[-.6,7],ratio:.85,pad:[24,12,8,30]}),Q=D.plot('gr',{x:[-1.35,1.35],y:[-1.3,1.3],ratio:.62,equal:true});
+D.buttons('ui',['In order of start','In alphabetical order'],function(k){mode=k;draw()},{pick:1,label:'Order in which rooms are given out'});
+var A=D.slider('ui',{id:'a',label:'Appointment',min:0,max:6,step:1,value:0,show:function(v){return L[v]},on:function(v){sel=v;B.set(I[v][0]);draw()}});
+var B=D.slider('ui',{id:'st',label:'Its start',min:8,max:16,step:.25,value:I[0][0],show:clock,on:function(v){put(sel,v);B.set(I[sel][0]);draw()}});
+function clock(v){var h=Math.floor(v),m=Math.round((v-h)*60);return h+':'+(m<10?'0':'')+m}
+function put(i,v){I[i][0]=Math.max(8,Math.min(18-I[i][1],Math.round(v*4)/4))}
+function meet(i,j){return i!==j&&Math.max(I[i][0],I[j][0])<Math.min(I[i][0]+I[i][1],I[j][0]+I[j][1])}
+function rooms(o){var r=[];o.forEach(function(i){var k=1;while(o.some(function(j){return r[j]===k&&meet(i,j)}))k++;r[i]=k});return r}
+function draw(){var o=[0,1,2,3,4,5,6],i,j;if(!mode)o.sort(function(a,b){return I[a][0]-I[b][0]||a-b});var r=rooms(o),used=Math.max.apply(null,r),depth=0,at=8,who=[];
+ I.forEach(function(v){var w=o.filter(function(j){return I[j][0]<=v[0]&&v[0]<I[j][0]+I[j][1]}).sort();if(w.length>depth||w.length===depth&&v[0]<at){depth=w.length;at=v[0];who=w}});
+ P.begin().axes([8,10,12,14,16,18],[],'');P.text('hour',18,7,D.ink2,'right',12,0,2);
+ P.rect(at,-.6,at+.25,6.75,'rgba(11,11,11,.13)');
+ I.forEach(function(v,i){var y=6-i;P.rect(v[0],y-.33,v[0]+v[1],y+.33,C[r[i]-1],i===sel?D.ink:null,3);P.text(String(r[i]),v[0]+v[1]/2,y,'#fff','center',15,0,1,true);P.text(L[i],8,y,D.ink,'right',14,-8,0,true)});
+ Q.begin();var X=function(i){return[Math.sin(2*Math.PI*i/7),Math.cos(2*Math.PI*i/7)]},n=0;
+ for(i=0;i<7;i++)for(j=i+1;j<7;j++)if(meet(i,j)){n++;var c=who.indexOf(i)>=0&&who.indexOf(j)>=0;Q.line(X(i),X(j),c?D.ink:D.line,c?3:2)}
+ for(i=0;i<7;i++){var p=X(i);Q.dot(p[0],p[1],C[r[i]-1],13);Q.text(L[i],p[0],p[1],'#fff','center',13,0,1,true)}
+ out={I:I.map(function(v){return v.slice()}),r:r,used:used,depth:depth,at:at,who:who,edges:n,mode:mode};
+ D.say('s',depth===1?'No two appointments overlap, so one room is enough.':'At '+clock(at)+', the gray strip, '+depth+' appointments run at the same time: '+who.map(function(i){return L[i]}).join(', ')+'. At least '+depth+' rooms are needed.');
+ D.say('w',(mode?'Alphabetical order':'Order of start')+' uses '+used+(used===1?' room. ':' rooms. ')+(used===depth?'No plan can use fewer.':'A better order would need only '+depth+'.'))}
+P.drag({points:function(){return I.map(function(v,i){return[v[0]+v[1]/2,6-i]})},move:function(i,x){sel=i;A.set(i);put(i,x-I[i][1]/2);B.set(I[i][0]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

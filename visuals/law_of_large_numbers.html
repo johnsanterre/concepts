@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Averages settle down</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Averages settle down</h1>
+<p>Each line is one person who tosses the same coin again and again and tracks the share of heads so far. The shaded band holds the shares that are close enough. Move the vertical marker to a later toss and watch how many people are still outside.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Running shares of heads for forty people against the number of tosses, with a band around the true chance and a movable marker"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p>Exact chance of being outside: <span class="k" id="e"></span></p><p>Chebyshev limit: <span class="k" id="c"></span></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the band half as wide. About how many times as many tosses do you need for the same exact chance of being outside? Then switch to the count of heads minus the expected count. Do those lines settle?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=1000,K=40,p=.5,eps=.05,n=100,seed=11,view=0,W=[],out,lf=[0];for(var j=1;j<=N;j++)lf[j]=lf[j-1]+Math.log(j);
+var o={x:[0,N],y:[0,1],ratio:.86,pad:[42,14,12,36]},P=D.plot('cv',o);
+function make(){var r=D.rng(seed),i,t;W=[];for(i=0;i<K;i++){var h=[0];for(t=1;t<=N;t++)h[t]=h[t-1]+(r()<p?1:0);W.push(h)}}
+var M=D.slider('ui',{id:'n',label:'Tosses',min:10,max:N,step:10,value:n,show:function(v){return D.fmt(v,0)},on:function(v){n=v;draw()}});
+D.slider('ui',{id:'eps',label:'Band, + or -',min:.02,max:.2,step:.01,value:eps,on:function(v){eps=v;draw()}});
+D.slider('ui',{id:'p',label:'True chance',min:.1,max:.9,step:.1,value:p,on:function(v){p=v;make();draw()}});
+D.buttons('ui',['Share of heads','Count minus expected'],function(k){view=k;draw()},{pick:0,label:'What to plot'});
+D.buttons('ui',['New people'],function(){seed++;make();draw()});
+function off(k,n){return Math.abs(k-n*p)>=n*eps-1e-9}
+function exact(n){var s=0;for(var k=0;k<=n;k++)if(off(k,n))s+=Math.exp(lf[n]-lf[k]-lf[n-k]+k*Math.log(p)+(n-k)*Math.log(1-p));return Math.min(1,s)}
+function draw(){var i,t,c=0,e=exact(n),b=p*(1-p)/(n*eps*eps);o.y=view?[-80,80]:[0,1];P.begin();
+ P.clip();if(view)P.path([[0,0],[N,N*eps],[N,-N*eps]],null,0,'#bfe0c8');else P.rect(0,p-eps,N,p+eps,'#bfe0c8');P.g.restore();
+ P.axes([0,250,500,750,1000],view?[-80,-40,0,40,80]:[0,.25,.5,.75,1],'number of tosses','');
+ P.clip();for(i=0;i<K;i++){var z=off(W[i][n],n);if(z)c++;var a=[];for(t=1;t<=N;t+=t<60?1:5)a.push([t,view?W[i][t]-t*p:W[i][t]/t]);P.g.globalAlpha=z?.4:.3;P.path(a,z?D.orange:D.blue,1)}P.g.globalAlpha=1;P.g.restore();
+ P.line([n,o.y[0]],[n,o.y[1]],D.ink,2,[6,4]);
+ for(i=0;i<K;i++){z=off(W[i][n],n);P.dot(n,view?W[i][n]-n*p:W[i][n]/n,z?D.orange:D.blue,z?4.5:3,z?'s':'o')}
+ out={n:n,eps:eps,p:p,outside:c,exact:e,bound:b,heads:W.map(function(h){return h[n]}),view:view};
+ D.say('a','After '+D.fmt(n,0)+' tosses, '+c+' of 40 people are outside the band (orange squares).');D.say('e',e<.0001?'below 0.0001':D.fmt(e,4));D.say('c',b>=1?'1 or more (no information)':D.fmt(b,4));
+ D.say('s',view?'The green band for the count widens in proportion to the tosses. The counts spread too, but only like the square root of the tosses, so the band overtakes them.':'More tosses do not cancel early luck. They dilute it, so the shares gather near '+D.fmt(p,1)+'.')}
+P.drag({points:function(){return[[n,o.y[0]+.94*(o.y[1]-o.y[0])],[n,o.y[0]+.06*(o.y[1]-o.y[0])]]},move:function(i,x){n=Math.max(10,Math.round(x/10)*10);M.set(n);draw()}});
+make();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which single number should be reported?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which single number should be reported?</h1>
+<p>The top curve is a posterior for an unknown amount. You must report one number, and the orange line is your report. The lower curve gives the average cost of every possible report, for the kind of cost you choose. Drag the orange line.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A skewed posterior density with a movable report"></canvas><canvas id="c2" aria-label="The expected cost of each possible report, with your report marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Mean</th><td id="t0"></td></tr><tr><th scope="row">Median</th><td id="t1"></td></tr><tr><th scope="row">Peak</th><td id="t2"></td></tr><tr><th scope="row">Your average cost</th><td id="t3"></td></tr><tr><th scope="row">Lowest possible</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For each kind of cost, drag the line to the bottom of the lower curve before you read the sentence. Why does the best report move to the right when a low report costs more? Then make the shape large. What happens to the gap between mean and median, compared with the spread?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=2,L=0,a=4,H=.01,G=[],i,q,md,C,A=[],out,W=.25;for(i=0;i<4000;i++)G.push((i+.5)*H);for(i=0;i<=200;i++)A.push(i*.05);
+var P=D.plot('cv',{x:[0,10],y:[0,1.05],ratio:.42,pad:[14,14,10,26]}),Q=D.plot('c2',{x:[0,10],y:[0,1.08],ratio:.42,pad:[14,14,10,38]});
+D.buttons('ui',['Squared error','Size of error','Too low costs 4 times as much','Miss by over 0.25'],function(v){L=v;solve();draw()},{pick:0,label:'Kind of cost'});
+var S=D.slider('ui',{id:'a',label:'Report',min:0,max:10,step:.05,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'k',label:'Shape',min:1,max:5,step:.5,value:k,on:function(v){k=v;solve();draw()}});
+function loss(t,r){var d=t-r;return L==0?d*d:L==1?Math.abs(d):L==2?(d>0?4*d:-d):(Math.abs(d)>W?1:0)}
+function dens(x){return x<=0?(k==1&&x==0?1:0):Math.pow(x,k-1)*Math.exp(-x)}
+function cost(r){var s=0,i;for(i=0;i<G.length;i++)s+=q[i]*loss(G[i],r);return s}
+function solve(){var s=0,i,c=0,b;q=G.map(dens);q.forEach(function(v){s+=v});q=q.map(function(v){return v/s});for(i=0;c<.5;i++)c+=q[i];md=i*H;C=A.map(cost);b=0;C.forEach(function(v,j){if(v<C[b])b=j});out={best:A[b],low:C[b]}}
+function draw(){var top=dens(Math.max(k-1,0)),m=k-1,me=cost(a),mx=Math.max.apply(null,C),x,p=[[0,0]];for(x=0;x<=10.001;x+=.05)p.push([x,dens(x)/top]);p.push([10,0]);
+ P.begin().axes([0,2,4,6,8,10],[],'');P.path(p,null,0,'rgba(42,120,214,.16)');P.path(p.slice(1,-1),D.blue,3);P.line([a,0],[a,1.05],D.orange,3);P.dot(a,.09,D.orange,9,'t');
+ Q.begin().axes([0,2,4,6,8,10],[],'report');Q.path(A.map(function(v,j){return[v,C[j]/mx]}),D.ink,2.5);Q.line([out.best,0],[out.best,out.low/mx],D.green,2,[5,4]);Q.dot(out.best,out.low/mx,D.green,7,'s');Q.dot(a,me/mx,D.orange,7,'t');
+ out.k=k;out.L=L;out.a=a;out.me=me;out.md=md;D.$('t0').textContent=D.fmt(k);D.$('t1').textContent=D.fmt(md);D.$('t2').textContent=D.fmt(m);D.$('t3').textContent=D.fmt(me,3);D.$('t4').textContent=D.fmt(out.low,3);
+ var B=D.fmt(out.best);D.say('s',L==0?'With squared error the lowest cost is at '+B+', the mean.':L==1?'When cost is the size of the error, the lowest cost is at about '+B+', the median.':L==2?'When a low report costs 4 times as much per unit, the lowest cost is at about '+B+'. That is the value with 80% of the posterior below it.':'When only a miss by more than 0.25 costs anything, the lowest cost is at about '+B+'. The best window always covers the peak.');
+ D.say('w',Math.abs(a-out.best)<.026?'Your report is the best one, to the nearest 0.05.':'Your report is too '+(a<out.best?'low':'high')+' for this kind of cost. The green square marks the best one.')}
+function mv(x){a=Math.max(0,Math.min(10,Math.round(x*20)/20));S.set(a);draw()}
+P.drag({points:function(){return[[a,.09]]},move:function(i,x){mv(x)},press:mv});Q.drag({points:function(){return[[a,Math.min(1,out.me/Math.max.apply(null,C))]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};solve();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How deep does the knowledge go?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How deep does the knowledge go?</h1>
+<p>A number from 1 to 8 is drawn. Ann and Bo each see only which of their own boxes contains it, and both know all the boxes. The black squares are a fact F, the set of numbers for which F is true. Tap a square to change F, and tap a circle to choose the number that was drawn.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight numbers in a row with Ann's boxes above, Bo's boxes below, the set F, and the set of numbers where the chosen level of knowledge holds"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Draw the number 8 with F true for 2 to 8. How many levels hold? Which chain of doubts leads to the number 1? Then let somebody announce F aloud and look again.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[[[[1,2],[3,4],[5,6],[7,8]],[[1],[2,3],[4,5],[6,7],[8]]],[[[1,2],[3],[4,5],[6,7,8]],[[1],[2,3],[4],[5,6],[7],[8]]]];
+var k=0,F=[0,1,1,1,1,1,1,1],at=6,lev=1,told=false,out;
+var P=D.plot('cv',{x:[.4,8.6],y:[0,7.2],ratio:.86,pad:[58,6,6,6]});
+D.buttons('ui',['Chain of boxes','Two separate groups'],function(j){k=j;told=false;draw()},{pick:0,label:'Boxes'});
+var A=D.slider('ui',{id:'at',label:'Number',min:1,max:8,step:1,value:at,on:function(v){at=v;told=false;draw()}});
+D.slider('ui',{id:'lev',label:'Level',min:1,max:8,step:1,value:lev,on:function(v){lev=v;draw()}});
+D.buttons('ui',['Announce F to both','Take it back'],function(j){if(j==0&&F[at-1])told=true;if(j==1)told=false;draw()});
+function cells(){return R[k].map(function(p){return p.map(function(c){return told?c.filter(function(x){return F[x-1]}):c}).filter(function(c){return c.length})})}
+function E(S,C){return S.map(function(z,i){if(told&&!F[i])return 0;return C.every(function(p){var c=p.filter(function(c){return c.indexOf(i+1)>=0})[0];return c.every(function(x){return S[x-1]})})?1:0})}
+function draw(){var C=cells(),L=[F.slice()],i,n,S;for(n=1;n<=12;n++)L.push(E(L[n-1],C));var d=0;while(d<12&&L[d+1][at-1])d++;
+ // component of the drawn number, and a shortest chain to a number outside F
+ var from={},q=[at],end=0;from[at]=0;while(q.length){var x=q.shift();if(!F[x-1]&&!end)end=x;C.forEach(function(p){p.forEach(function(c){if(c.indexOf(x)>=0)c.forEach(function(y){if(!(y in from)){from[y]=x;q.push(y)}})})})}
+ var ch=[];if(end){for(i=end;i;i=from[i])ch.unshift(i)}
+ out={d:d,common:d>=12,L:L,ch:ch,comp:Object.keys(from).map(Number),told:told,F:F.slice(),at:at};
+ P.begin();function lab(t,y){P.text(t,.4,y,D.ink,'right',13,-6)}
+ lab('Ann',6.5);lab('Bo',3.9);lab('F',2.5);lab('Level '+lev,1.1);
+ C[0].forEach(function(c){P.rect(c[0]-.42,6.1,c[c.length-1]+.42,6.9,'#e3eefb',D.blue,2)});C[1].forEach(function(c){P.rect(c[0]-.42,3.5,c[c.length-1]+.42,4.3,'#f8e9df',D.orange,2)});
+ for(i=1;i<ch.length;i++){var a=ch[i-1],b=ch[i],ann=C[0].some(function(c){return c.indexOf(a)>=0&&c.indexOf(b)>=0});P.line([a,5.2],[b,5.2],ann?D.blue:D.orange,5)}
+ for(i=1;i<=8;i++){var gone=told&&!F[i-1];P.dot(i,5.2,gone?'#eee':i==at?D.ink:'#fff',P.W<420?9:13,'o',gone?D.line:D.ink);P.text(String(i),i,5.2,gone?D.gray:i==at?'#fff':D.ink,'center',13);
+  P.rect(i-.32,2.15,i+.32,2.85,F[i-1]?D.ink:'#fff',D.ink,1.5);P.rect(i-.32,.75,i+.32,1.45,L[lev][i-1]?D.green:'#fff',D.ink,1.5)}
+ var t;if(!F[at-1])t='The number is '+at+', so F is false, and nobody can know it.';else if(d>=12)t='F is common knowledge at '+at+'. Every number that can be reached through overlapping boxes makes F true, so every level holds.';else if(d==0)t='F is true at '+at+', but not both of them know it. Level 1 already fails.';else t='Both know F at '+at+(d==1?', but level 2 fails: they do not both know that both know it.':', and this holds '+d+' levels deep. Level '+(d+1)+' fails, so F is not common knowledge.');
+ D.say('s',t);
+ D.say('w',told?'After the public announcement, the numbers where F is false are out for everybody.':F[at-1]&&ch.length?'The chain of doubts is '+ch.join(', ')+'. A blue link is a doubt of Ann, and an orange link is a doubt of Bo.':'Green squares are the numbers at which level '+lev+' holds. Level 1 means that both know F. Level 2 means that both know that both know it.')}
+P.c.addEventListener('click',function(e){var r=P.c.getBoundingClientRect(),v=P.inv(e.clientX-r.left,e.clientY-r.top),i=Math.round(v[0]);if(i<1||i>8)return;if(v[1]>1.8&&v[1]<3.2){F[i-1]=1-F[i-1];told=false;draw()}else if(v[1]>4.5&&v[1]<5.9){at=i;told=false;A.set(i);draw()}});P.c.style.cursor='pointer';P.c.style.touchAction='manipulation';
+window.T={state:function(){return out},px:function(x,y){var r=P.c.getBoundingClientRect();return[r.left+P.X(x),r.top+P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

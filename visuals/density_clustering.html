@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Crowds, borders and noise</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Crowds, borders and noise</h1>
+<p>A point with enough points inside its circle, counting itself, is a core point. Core points inside each other's circles share a group. The point with the dark edge and the circle is yours, and it counts as data. Drag it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A ring of points around a crowd, some stray points, and one movable point with a circle around it"></canvas></div>
+<div><div id="ui"></div><p>Filled: core point. Hollow: border point. Cross: noise. When there are more than five groups, colors repeat.</p><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Get exactly two groups, the ring and the crowd inside it. Then use your one point to join them. Raise the number of points needed. Does your bridge still hold?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=D.rng(5),X=[],i,a,eps=.8,m=3,me=[4,-4],out,cols=[D.blue,D.orange,D.green,D.purple,'#0b7a83'];
+for(i=0;i<40;i++){a=2*Math.PI*i/40;X.push([(3+.16*r.n())*Math.cos(a),(3+.16*r.n())*Math.sin(a)])}
+for(i=0;i<20;i++)X.push([.45*r.n(),.45*r.n()]);[[-4.3,3.9],[4.2,3.8],[-4.1,-4.2],[.2,4.6]].forEach(function(p){X.push(p)});
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],equal:true,ratio:1,pad:[8,8,8,8]});
+D.slider('ui',{id:'e',label:'Radius',min:.1,max:4,step:.05,value:eps,on:function(v){eps=v;draw()}});
+D.slider('ui',{id:'m',label:'Points needed',min:1,max:12,step:1,value:m,on:function(v){m=v;draw()}});
+var sx=D.slider('ui',{id:'px',label:'Yours, across',min:-5,max:5,step:.05,value:me[0],on:function(v){me[0]=v;draw()}}),sy=D.slider('ui',{id:'py',label:'Yours, up',min:-5,max:5,step:.05,value:me[1],on:function(v){me[1]=v;draw()}});
+function solve(){var Z=X.concat([me]),n=Z.length,N=Z.map(function(p){var l=[];Z.forEach(function(q,j){if(Math.hypot(p[0]-q[0],p[1]-q[1])<=eps+1e-12)l.push(j)});return l}),core=N.map(function(l){return l.length>=m}),L=Z.map(function(){return-1}),g=0,i;
+ for(i=0;i<n;i++)if(core[i]&&L[i]<0){var todo=[i];L[i]=g;while(todo.length){var j=todo.pop();N[j].forEach(function(k){if(core[k]&&L[k]<0){L[k]=g;todo.push(k)}})}g++}
+ var touch=N.map(function(l,i){var t=[];if(!core[i])l.forEach(function(k){if(core[k]&&t.indexOf(L[k])<0)t.push(L[k])});return t});touch.forEach(function(t,i){if(t.length)L[i]=t[0]});
+ return{Z:Z,L:L,core:core,touch:touch,g:g,count:N.map(function(l){return l.length}),noise:L.filter(function(v){return v<0}).length,eps:eps,m:m}}
+function draw(){var S=out=solve(),n=S.Z.length-1,g=P.begin().g;P.rect(-5,-5,5,5,null,D.line);P.clip();g.beginPath();g.arc(P.X(me[0]),P.Y(me[1]),eps*P.sx,0,7);g.fillStyle='rgba(120,60,160,.08)';g.fill();g.strokeStyle=D.gray;g.lineWidth=1.5;g.stroke();g.restore();
+ S.Z.forEach(function(p,i){var c=S.L[i]<0?D.gray:cols[S.L[i]%5];if(S.L[i]<0)P.dot(p[0],p[1],c,i===n?6:4,'x');else if(S.core[i])P.dot(p[0],p[1],c,i===n?8:5,'o');else P.dot(p[0],p[1],'#fff',i===n?8:4.5,'o',c);if(i===n){g.beginPath();g.arc(P.X(p[0]),P.Y(p[1]),11,0,7);g.strokeStyle=D.ink;g.lineWidth=2;g.stroke()}});
+ D.say('s',(S.g?S.g+(S.g===1?' group':' groups'):'No groups')+', and '+(S.noise?S.noise+' of the '+(n+1)+' points '+(S.noise===1?'is':'are')+' noise.':'no point is noise.'));
+ var c=S.count[n],h='Your circle holds '+c+(c===1?' point, which is your own. ':' points, counting your own. ');
+ D.say('w',h+(S.core[n]?'That is enough, so your point is core.':S.touch[n].length>1?'Your point is not core. It is a border point that '+S.touch[n].length+' groups could claim, and the rule does not say which wins.':S.touch[n].length?'Your point is not core, but a core point is within reach, so it is a border point.':'Your point is not core and no core point is within reach, so it is noise.'))}
+P.drag({points:function(){return[me]},move:function(i,x,y){me=[x,y];sx.set(x);sy.set(y);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

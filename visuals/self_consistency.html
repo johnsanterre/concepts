@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Asking many times and taking a vote</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Asking many times and taking a vote</h1>
+<p>A model answers the same question many times, independently, and the most common answer wins. A tie is broken at random. The curve is the exact chance that the vote is right. The dashed line is the chance for one answer. Below is one vote, with the right answer as circles and each wrong answer as squares.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Chance that the vote is right against the number of samples"></canvas><canvas id="cw" aria-label="One simulated vote, one row for each possible answer"></canvas></div>
+<div><div id="ui"></div><div id="bt"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the chance of a right answer at 40 percent and change the number of wrong answers from 1 to 5. When does voting help, and when does it hurt? Find a setting in which voting changes nothing at all.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.4,w=3,n=5,seed=2,N=41,F=[1],i,out,C;for(i=1;i<=N;i++)F.push(F[i-1]*i);
+var P=D.plot('cv',{x:[1,41],y:[0,1],ratio:.55,pad:[44,12,12,40]}),V=D.plot('cw',{x:[-6.5,41.5],y:[-.6,6.6],ratio:.4});
+D.slider('ui',{id:'p',label:'One answer is right',min:0,max:1,step:.05,value:p,show:function(v){return D.pct(v)},on:function(v){p=v;calc();draw()}});
+D.slider('ui',{id:'w',label:'Different wrong answers',min:1,max:6,step:1,value:w,on:function(v){w=v;calc();draw()}});
+D.slider('ui',{id:'n',label:'Samples in the vote',min:1,max:41,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('bt',['Take another vote'],function(){seed++;draw()});
+function mul(a,b){var r=[],i,j;for(i=0;i<=N;i++)r.push(0);for(i=0;i<=N;i++)if(a[i])for(j=0;i+j<=N;j++)r[i+j]+=a[i]*b[j];return r}
+function ch(a,b){return F[a]/F[b]/F[a-b]}
+// exact: c right answers, j wrong ones tied at c, the other wrong ones below c
+function calc(){var c,j,m,u=(1-p)/w;C=[];for(m=0;m<=N;m++)C.push(0);for(c=1;c<=N;c++){var low=[],i,one=[];for(i=0;i<=N;i++){low.push(i<c?Math.pow(u,i)/F[i]:0);one.push(i?0:1)}var pw=[one];for(j=1;j<=w;j++)pw.push(mul(pw[j-1],low));
+ for(j=0;j<=w;j++){var k=ch(w,j)*Math.pow(Math.pow(u,c)/F[c],j)/(j+1)*Math.pow(p,c)/F[c],q=pw[w-j];for(m=c*(j+1);m<=N;m++)C[m]+=F[m]*k*q[m-c*(j+1)]}}}
+function draw(){var u=(1-p)/w,r=D.rng(seed*104729),c=[],i,k,x,mx,win,v=C[n],e=p-u;for(i=0;i<=w;i++)c.push(0);for(i=0;i<n;i++){x=r();c[x<p?0:1+Math.min(w-1,Math.floor((x-p)/(1-p)*w))]++}
+ P.begin().axes([1,11,21,31,41],[0,.25,.5,.75,1],'samples in the vote','',null,function(t){return D.pct(t)});P.line([1,p],[41,p],D.gray,2,[6,4]);P.path(C.slice(1).map(function(t,i){return[i+1,t]}),D.blue,3);P.dot(n,v,D.ink,7);
+ V.begin();for(k=0;k<=w;k++){V.text(k?'wrong '+k:'right',-6,6-k,D.ink2,'left',12);for(i=0;i<c[k];i++)V.dot(i+1.5,6-k,k?D.orange:D.blue,3.2,k?'s':'o')}
+ mx=Math.max.apply(null,c);win=c.filter(function(t){return t==mx}).length;out={p:p,w:w,n:n,v:v,u:u,c:c,C:C.slice()};
+ D.say('a','With '+n+(n==1?' sample':' samples')+', the vote is right with probability '+(v>.9995&&p<1?'above 0.999':v<.0005&&p>0?'below 0.001':D.fmt(v,3))+'. '+(w==1?'The wrong answer has':'Each wrong answer has')+' probability '+D.fmt(u,3)+'.');
+ D.say('b',p==0?'The right answer never occurs, so no vote can find it.':p==1?'Every sample is right, so there is nothing to improve.':Math.abs(e)<1e-9?'All answers are equally likely, so the vote is right as often as one sample, however many you take.':e>0?'The right answer is the most probable one, so the chance goes to 1 as the samples grow, '+(p<=.5?'although one sample is not right more than half of the time.':'and one sample was already right more than half of the time.'):'A wrong answer is more probable than the right one, so the chance goes to 0 as the samples grow.');
+ D.say('c','In the vote shown, the right answer has '+c[0]+' of '+n+'. '+(c[0]==mx?(win==1?'It wins.':'It shares first place, and chance decides.'):'It loses.'))}
+window.T={state:function(){return out}};calc();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

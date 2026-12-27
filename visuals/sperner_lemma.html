@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A triangle you cannot avoid</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A triangle you cannot avoid</h1>
+<p>Color 1 is a blue circle, color 2 an orange square and color 3 a purple triangle. Click a vertex to change its color. A vertex on a side may use only the two colors of that side's corners, and a vertex inside may use all three. The corners are fixed. Triangles with all three colors are shaded. Thick black edges are doors: their ends have colors 1 and 2. The green lines walk through the doors.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A large triangle cut into small ones, with a colored shape at each vertex, doors as thick edges and walks through the doors"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="d"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Try to remove every shaded triangle. Watch how the number of shaded triangles changes with each click. Then make a coloring in which two entrances on the bottom side are joined by a walk.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,V,T,C,sel=0,seed=5,out,COL=[0,D.blue,D.orange,D.purple],SH=[0,'o','s','t'],P=D.plot('cv',{x:[-.07,1.07],y:[-.08,.95],ratio:.9,equal:true});
+function key(a,b,c){return a+','+b+','+c}
+function build(){var a,b,c,ix={};V=[];T=[];for(c=0;c<=n;c++)for(b=0;b<=n-c;b++){a=n-b-c;ix[key(a,b,c)]=V.length;V.push({t:[a,b,c],x:(b+c/2)/n,y:c*Math.sqrt(3)/2/n})}
+ for(c=0;c<n;c++)for(b=0;b<n-c;b++){a=n-1-b-c;T.push([ix[key(a+1,b,c)],ix[key(a,b+1,c)],ix[key(a,b,c+1)]]);if(a>0)T.push([ix[key(a-1,b+1,c+1)],ix[key(a,b,c+1)],ix[key(a,b+1,c)]])}
+ V.forEach(function(v){v.ok=[1,2,3].filter(function(i){return v.t[i-1]>0})});var r=D.rng(seed);C=V.map(function(v){return v.ok[r.i(v.ok.length)]});sel=Math.min(V.length-1,n+2)}
+function change(i){var o=V[i].ok;C[i]=o[(o.indexOf(C[i])+1)%o.length]}
+D.slider('ui',{id:'n',label:'Pieces per side',min:2,max:7,step:1,value:n,on:function(v){n=v;build();S.el.max=V.length;S.set(sel+1);draw()}});
+var S=D.slider('ui',{id:'v',label:'Vertex',min:1,max:15,step:1,value:1,on:function(v){sel=v-1;draw()}});
+D.buttons('ui',['Change this vertex','Color at random'],function(k){if(k){seed++;var s=sel;build();sel=s}else change(sel);draw()});
+function door(i,j){return C[i]+C[j]===3}
+function draw(){P.begin();var E={},full=[],mid=function(i,j){return[(V[i].x+V[j].x)/2,(V[i].y+V[j].y)/2]};
+ T.forEach(function(t,k){var s={};t.forEach(function(i){s[C[i]]=1});var f=Object.keys(s).length===3;if(f)full.push(k);P.path(t.concat(t[0]).map(function(i){return[V[i].x,V[i].y]}),D.line,1.2,f?'#f6dc8b':null);[[0,1],[1,2],[0,2]].forEach(function(e){var a=Math.min(t[e[0]],t[e[1]]),b=Math.max(t[e[0]],t[e[1]]);if(door(a,b)){(E[a+'-'+b]=E[a+'-'+b]||{a:a,b:b,r:[]}).r.push(k)}})});
+ var L=Object.keys(E).map(function(k){return E[k]}),R={};L.forEach(function(e){P.line([V[e.a].x,V[e.a].y],[V[e.b].x,V[e.b].y],D.ink,4);e.r.forEach(function(k){(R[k]=R[k]||[]).push(e)})});
+ Object.keys(R).forEach(function(k){var r=R[k],a=mid(r[0].a,r[0].b),t=T[k],b=r.length>1?mid(r[1].a,r[1].b):[(V[t[0]].x+V[t[1]].x+V[t[2]].x)/3,(V[t[0]].y+V[t[1]].y+V[t[2]].y)/3];P.line(a,b,D.green,2.5);if(r.length<2)P.dot(b[0],b[1],D.green,4)});
+ var B=L.filter(function(e){return e.r.length===1}),hit=0;B.forEach(function(e){var m=mid(e.a,e.b),k=e.r[0],q=e,g=0;P.line([m[0],-.045],m,D.green,2.5);while(g++<999){var r=R[k];if(r.length<2){hit++;return}q=r[0]===q?r[1]:r[0];if(q.r.length<2)return;k=q.r[0]===k?q.r[1]:q.r[0]}});
+ V.forEach(function(v,i){P.dot(v.x,v.y,COL[C[i]],i===sel?10:8,SH[C[i]],i===sel)});
+ var f=full.length,b=B.length;out={n:n,C:C.slice(),V:V.map(function(v){return{t:v.t,px:P.X(v.x),py:P.Y(v.y)}}),full:f,doors:b,hit:hit,sel:sel,ok:V.map(function(v){return v.ok})};
+ D.say('s',f===1?'One small triangle has all three colors.':f+' small triangles have all three colors, an odd number.');
+ D.say('d','The bottom side has '+b+(b===1?' door':' doors')+', also an odd number.');
+ D.say('w',(b===1?'The walk from it ends':hit===b?'The walks from them all end':hit===1?'One of the walks from them ends':hit+' of the walks from them end')+' in a shaded triangle'+(hit<b?', and the other '+(b-hit)+' entrances are joined in pairs.':'.')+(f>hit?' '+(f-hit)+' more shaded triangles are not reached from the border.':''))}
+P.drag({press:function(x,y){var j=0,m=9;V.forEach(function(v,i){var d=Math.hypot(v.x-x,v.y-y);if(d<m){m=d;j=i}});if(m*P.sx>30)return;sel=j;S.set(j+1);change(j);draw()}});
+window.T={state:function(){return out}};build();S.set(sel+1);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

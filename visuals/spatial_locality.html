@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A walk through memory with a fixed step</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A walk through memory with a fixed step</h1>
+<p>Each small square is one item of 8 bytes, and each box is one line of memory, which holds B items. A program reads 800 items and moves forward s items each time. A read misses when its line has not been brought in yet, and a miss brings in the whole line. The picture shows the start of the walk. Drag the dot on the curve to change the step.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The first 160 items of memory, grouped into lines, with the items that the walk reads marked as misses or hits"></canvas><canvas id="cu" aria-label="The miss rate plotted against the step, with a movable dot at the present step"></canvas></div>
+<div><div id="ui"></div><p>Orange square: a read that misses. Blue circle: a read that hits. Shaded box: a line that was brought in. White box: a line that was never fetched.</p><div class="say" aria-live="polite"><table><tr><th scope="row">Reads</th><td>800</td></tr><tr><th scope="row">Misses</th><td id="m"></td></tr><tr><th scope="row">Miss rate</th><td id="r"></td></tr><tr><th scope="row">Fetched bytes that are used</th><td id="u"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the step at which longer steps stop adding misses. Then change the length of the line. Where does that step go, and why? Which steps waste none of the fetched bytes?</p>
+<p>The walk starts at the start of a line, and nothing is cached at first. The count assumes hardware that does not fetch ahead.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var s=3,B=8,N=800,C=16,R=10,SM=24,out;
+var P=D.plot('cv',{x:[0,C],y:[0,R],ratio:.63,pad:[4,4,4,4]}),Q=D.plot('cu',{x:[0,SM],y:[0,1.08],ratio:.42,pad:[40,14,24,38]});
+var A=D.slider('ui',{id:'step',label:'Step s',min:1,max:SM,step:1,value:s,on:function(v){s=v;draw()}});
+D.buttons('ui',['Line of 4','Line of 8','Line of 16'],function(k){B=[4,8,16][k];draw()},{pick:1,label:'Length of a line'});
+function draw(){var seen={},kind={},m=0,k,a,l,i,x,y;for(k=0;k<N;k++){a=k*s;l=Math.floor(a/B);if(seen[l])kind[a]='hit';else{seen[l]=1;m++;kind[a]='miss'}}
+ P.begin();var shown=[0,0,0];for(l=0;l<C*R/B;l++){x=l*B%C;y=R-1-Math.floor(l*B/C);P.rect(x+.07,y+.07,x+B-.07,y+.93,seen[l]?'#dce9f8':'#fff',seen[l]?'#8fb4de':D.line,1.2)}
+ for(i=0;i<C*R;i++){x=i%C+.5;y=R-1-Math.floor(i/C)+.5;var w=P.sx;if(kind[i]=='miss'){P.dot(x,y,D.orange,w*.33,'s');shown[0]++}else if(kind[i]=='hit'){P.dot(x,y,D.blue,w*.3);shown[1]++}else P.rect(x-.12,y-.12,x+.12,y+.12,seen[Math.floor(i/B)]?'#a9c4e4':'#e1e0d9')}
+ Q.begin().axes([0,4,8,12,16,20,24],[0,.5,1],'step s');Q.text('misses per read',0,1.08,D.ink2,'left',12,0,-12);Q.line([B,0],[B,1],D.line,1.5,[5,4]);Q.text('s = B',B,.14,D.ink2,'left',12,6,0);var c=[];for(i=0;i<=SM*4;i++)c.push([i/4,Math.min(1,i/4/B)]);Q.path(c,D.blue,2.5);Q.dot(s,m/N,D.orange,8,'o',true);
+ var use=N/(m*B);out={s:s,B:B,m:m,rate:m/N,use:use,shown:shown};D.$('m').textContent=m;D.$('r').textContent=D.fmt(m/N,3);D.$('u').textContent=D.pct(use,1);
+ D.say('s',s<B?'The step is shorter than a line, so the walk skips no line. One miss serves '+(B%s==0?'':'about ')+D.fmt(B/s,2)+' reads'+(B%s==0?'.':' on average.'):s==B?'The step is exactly one line. Every read lands in a new line and misses, and no line is skipped.':'The step is longer than a line. Every read lands in a new line and misses, and the walk jumps over some lines without fetching them.');
+ D.say('t',s==1?'Every fetched byte is used.':s<B?'A step of one more item would add '+(Math.min(N,N*(s+1)/B)-m)+' misses.':'A longer step would add no misses, because all 800 reads miss already.')}
+function mv(x){s=Math.max(1,Math.min(SM,Math.round(x)));A.set(s);draw()}
+Q.drag({points:function(){return[[s,out.rate]]},move:function(i,x){mv(x)},press:mv});P.c.style.cursor='default';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

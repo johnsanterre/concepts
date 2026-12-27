@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where is the largest size?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where is the largest size?</h1>
+<p>Darker blue means a larger size of f(z), and nearly white means close to zero. The size here is the absolute value of f(z). Drag the center of the disk. The triangle marks the largest size on the disk, and the square marks the smallest.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shaded map of the size of a function with a movable disk, its largest point and its smallest point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Size</th><th scope="col">Distance from center</th></tr><tr><th scope="row">Largest (triangle)</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">Smallest (square)</th><td id="k1"></td><td id="k2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the first two functions, try to place the disk so that the triangle leaves the rim. When does the square leave it? Then switch to the third function, which is not holomorphic, and try again.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=0,c=[.2,.3],r=.8,out,img=[],N=160,R=2;
+var FN=[function(x,y){return Math.hypot(x*x-y*y+x-1,2*x*y+y)},function(x,y){return Math.exp(x)},function(x,y){return Math.abs(1-x*x-y*y)}],Z=[[[(-1+Math.sqrt(5))/2,0],[(-1-Math.sqrt(5))/2,0]],[],null];
+var P=D.plot('cv',{x:[-R,R],y:[-R,R],ratio:1,equal:true,pad:[24,6,6,24]});
+var B=D.buttons('ui',['z² + z − 1','eᶻ','1 − x² − y²'],function(i){k=i;draw()},{pick:0,label:'Function'});
+var X=D.slider('ui',{id:'x',label:'Center x',min:-1,max:1,step:.1,value:c[0],on:function(v){c[0]=v;draw()}}),Y=D.slider('ui',{id:'y',label:'Center y',min:-1,max:1,step:.1,value:c[1],on:function(v){c[1]=v;draw()}});
+D.slider('ui',{id:'r',label:'Radius',min:.2,max:1,step:.1,value:r,on:function(v){r=v;draw()}});
+function pic(i){if(img[i])return img[i];var e=document.createElement('canvas');e.width=e.height=N;var g=e.getContext('2d'),d=g.createImageData(N,N),a,b,v,q;for(b=0;b<N;b++)for(a=0;a<N;a++){v=FN[i](-R+2*R*(a+.5)/N,R-2*R*(b+.5)/N);v=Math.floor(12*v/(v+1.6))/12;q=4*(b*N+a);d.data[q]=252-190*v;d.data[q+1]=252-130*v;d.data[q+2]=252-50*v;d.data[q+3]=255}g.putImageData(d,0,0);return img[i]=e}
+function rim(sg){var h=FN[k],best=-1e9,at=0,i,v,w=Math.PI/360,f=function(t){return sg*h(c[0]+r*Math.cos(t),c[1]+r*Math.sin(t))};for(i=0;i<720;i++){v=f(i*w);if(v>best+1e-13){best=v;at=i*w}}for(i=0;i<40;i++){w*=.6;[at-w,at+w].forEach(function(t){v=f(t);if(v>best){best=v;at=t}})}return{v:sg*best,p:[c[0]+r*Math.cos(at),c[1]+r*Math.sin(at)],d:r}}
+function dist(p){return Math.hypot(p[0]-c[0],p[1]-c[1])}
+function draw(){var M=rim(1),m=rim(-1),d0=dist([0,0]),z=null;
+ if(k==2){if(d0<r-1e-9&&1>M.v+1e-9)M={v:1,p:[0,0],d:d0};var n=Math.hypot(c[0],c[1]);if(Math.abs(n-1)<=r+1e-9){z=n<1e-9?[1,0]:[c[0]/n,c[1]/n]}}else Z[k].forEach(function(p){if(dist(p)<=r+1e-9&&(!z||dist(p)<dist(z)))z=p});
+ if(z)m={v:0,p:z,d:dist(z)};
+ P.begin();P.g.imageSmoothingEnabled=false;P.g.drawImage(pic(k),P.X(-R),P.Y(R),2*R*P.sx,2*R*P.sy);[-2,-1,0,1,2].forEach(function(v){P.text(D.fmt(v),v,-R,D.ink2,'center',12,0,12);P.text(D.fmt(v),-R,v,D.ink2,'right',12,-5,0)});
+ var a=[],i;for(i=0;i<=120;i++)a.push([c[0]+r*Math.cos(i*Math.PI/60),c[1]+r*Math.sin(i*Math.PI/60)]);P.path(a,D.ink,2.5);P.dot(c[0],c[1],D.ink,5);P.dot(m.p[0],m.p[1],D.green,8,'s',true);P.dot(M.p[0],M.p[1],D.orange,9,'t',true);
+ var In=M.d<r-1e-9,mi=m.d<r-1e-9;out={k:k,c:c.slice(),r:r,M:M,m:m,In:In,mi:mi};D.$('m1').textContent=D.fmt(M.v,3);D.$('m2').textContent=D.fmt(M.d,3);D.$('k1').textContent=D.fmt(m.v,3);D.$('k2').textContent=D.fmt(m.d,3);
+ D.say('s',In?'The largest size is inside the disk, at the peak above 0. No holomorphic function has such a peak in its size, except a constant.':k==2?'For this position the largest size is on the rim. The function is not holomorphic, so nothing guarantees that.':'The largest size is on the rim. Since f is holomorphic and not constant, no inside point reaches it.');
+ D.say('w',m.v==0?(k==2?'The function is zero at every point of the unit circle, and the disk contains such points. The square marks one of them.':mi?'A zero of f is inside the disk, so the smallest size is 0 and is not on the rim.':'A zero of f lies on the rim, so the smallest size is 0 there.'):k==2?'The disk contains no zero, and the smallest size is on the rim.':'The disk contains no zero of f, so the smallest size is on the rim too.')}
+P.drag({points:function(){return[c]},move:function(i,x,y){c=[x,y].map(function(v){return Math.max(-1,Math.min(1,Math.round(10*v)/10))});X.set(c[0]);Y.set(c[1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

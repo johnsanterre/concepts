@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which waves does the scheme magnify?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which waves does the scheme magnify?</h1>
+<p>A program steps the temperature of a ring forward in time. One step multiplies each wave on the grid by a fixed number, its growth factor. The upper picture shows that factor for every wave. The lower one shows the chosen wave before and after five real steps of the program.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Growth factor of every grid wave, with the safe band from minus one to one shaded"></canvas><canvas id="cw" aria-label="The chosen wave at the start and after five steps"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Growth factor of this wave: <b id="g"></b></p><p>Height after five steps: <b id="h"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise the step size slowly from the left. Which wave leaves the shaded band first, and at what step size? Then switch to the implicit scheme and try to make any wave leave the band.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=24,r=.6,k=12,imp=0,out;
+var P=D.plot('cv',{x:[0,12],y:[-3,2.2],ratio:.55,pad:[36,14,12,36]}),Q=D.plot('cw',{x:[0,23],y:[-6,6],ratio:.42,pad:[36,14,12,36]});
+D.buttons('ui',['Explicit','Implicit'],function(i){imp=i;draw()},{pick:0,label:'Scheme'});
+D.slider('ui',{id:'r',label:'Step size r',min:0,max:1,step:.05,value:.6,on:function(v){r=v;draw()}});
+D.slider('ui',{id:'k',label:'Wave',min:0,max:12,step:1,value:12,show:function(v){return D.fmt(v,0)},on:function(v){k=v;draw()}});
+var p=document.createElement('p');p.textContent='The wave number counts full waves around a ring of 24 points. Wave 12 is the zigzag. The step size is r = D Δt / Δx².';D.$('ui').appendChild(p);
+function G(j){var s=Math.sin(Math.PI*j/N),v=4*r*s*s;return imp?1/(1+v):1-v}
+function step(u){var i,m=N;if(!imp)return u.map(function(v,i){return v+r*(u[(i+N-1)%N]-2*v+u[(i+1)%N])});
+ var A=u.map(function(v,i){var a=[];for(var j=0;j<N;j++)a.push(j==i?1+2*r:j==(i+1)%N||j==(i+N-1)%N?-r:0);a.push(v);return a});
+ for(i=0;i<N;i++)for(var j=0;j<N;j++)if(j!=i){var f=A[j][i]/A[i][i];for(var c=i;c<=N;c++)A[j][c]-=f*A[i][c]}
+ return A.map(function(a,i){return a[m]/a[i]})}
+function draw(){var i,g=G(k),u0=[],u,c=[];
+ P.begin();P.rect(0,-1,12,1,'rgba(47,125,79,.13)');P.axes([0,2,4,6,8,10,12],[-3,-2,-1,0,1],'wave number','growth factor');
+ for(i=0;i<=120;i++)c.push([i/10,G(i/10)]);P.path(c,D.blue,2);
+ var worst=0;for(i=0;i<=12;i++){var o=Math.abs(G(i))>1+1e-9;if(o)worst++;P.dot(i,G(i),o?D.orange:D.blue,i==k?9:5,o?'s':'o',i==k)}
+ for(i=0;i<N;i++)u0.push(Math.cos(2*Math.PI*k*i/N));u=u0;for(i=0;i<5;i++)u=step(u);
+ var h=u[0],lim=Math.max(1.5,Math.abs(h)*1.15);lim=lim>50?Math.ceil(lim/50)*50:lim>5?Math.ceil(lim/5)*5:Math.ceil(lim);Q.o.y=[-lim,lim];Q.begin().axes([0,5,10,15,20],[-lim,0,lim],'grid point','');
+ Q.path(u0.map(function(v,i){return[i,v]}),D.gray,1.5,null,[5,4]).path(u.map(function(v,i){return[i,v]}),D.orange,2.5);u.forEach(function(v,i){Q.dot(i,v,D.orange,3.5)});
+ D.$('g').textContent=D.fmt(g,3);D.$('h').textContent=(Math.abs(h)>0&&Math.abs(h)<.001?'below 0.001':D.fmt(Math.abs(h),3))+' times the start';
+ var a=Math.abs(g);D.say('s',a>1+1e-9?'This wave grows at every step'+(g<0?' and changes sign each time.':'.'):a>1-1e-9?(g<0?'This wave keeps its size and changes sign at every step.':'This wave keeps its size.'):a<1e-9?'This wave is removed in one step.':'This wave shrinks at every step'+(g<0?' and changes sign each time.':'.'));
+ D.say('w',worst?'The scheme is unstable. '+worst+' of the 13 waves '+(worst==1?'lies':'lie')+' outside the band, so rounding errors in '+(worst==1?'it':'them')+' will take over.':'The scheme is stable at this step size. Every wave lies in the band from −1 to 1.');
+ out={g:g,u:u,u0:u0,worst:worst,h:h}}
+window.T={state:function(){return{r:r,k:k,imp:imp,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

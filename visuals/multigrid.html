@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two grids against one error</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two grids against one error</h1>
+<p>The curve is the error of a guess at 31 grid points on a rod whose ends are held at zero. A good solver flattens it. A smoothing sweep lets each point correct itself from its two neighbors. A coarse correction solves for the error on only 15 points and subtracts the result, drawn in between by straight lines.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The error at 31 grid points as a curve, with the starting error behind it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Start</th><th scope="col">Now</th></tr><tr><th scope="row">Size of the smooth part</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Size of the jagged part</th><td id="j1"></td><td id="j2"></td></tr></table><p class="k" id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the smooth error and use sweeps only. Then start again and use one coarse correction. Now do the same with the jagged error. Which order of steps removes the mixed error with the least work?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=31,kind=2,e,e0,sw=0,co=0,last='',ls=0,out,P=D.plot('cv',{x:[0,32],y:[-1.9,1.9],ratio:.72,pad:[34,10,10,34]});
+D.buttons('ui',['Smooth','Jagged','Mixed'],function(k){kind=k;reset();draw()},{pick:2,label:'Starting error'});
+D.buttons('ui',['One smoothing sweep','Ten sweeps','Coarse correction','Start again'],function(k){var b=size(e);if(k==3)reset();else{if(k==2){coarse();co++;last='c'}else{for(var i=0;i<(k?10:1);i++)sweep();sw+=k?10:1;last=k?'t':'s'}ls=b}draw()});
+function reset(){e=[];for(var i=1;i<=n;i++){var t=Math.PI*i/32;e.push((kind!=1?Math.sin(2*t):0)+(kind!=0?.7*Math.sin(27*t):0))}e0=e.slice();sw=co=0;last=''}
+function A(v){return v.map(function(x,i){return 2*x-(v[i-1]||0)-(v[i+1]||0)})}
+function sweep(){var r=A(e);e=e.map(function(x,i){return x-r[i]/3})}
+function coarse(){var r=A(e),m=15,b=[],c=[],i,cp=[],dp=[];for(i=0;i<m;i++)b.push(4*(r[2*i]+2*r[2*i+1]+r[2*i+2])/4);
+ for(i=0;i<m;i++){var q=2+(i?cp[i-1]:0);cp[i]=-1/q;dp[i]=(b[i]+(i?dp[i-1]:0))/q}for(i=m-1;i>=0;i--)c[i]=dp[i]-(i<m-1?cp[i]*c[i+1]:0);
+ e=e.map(function(x,i){return x-(i%2?c[(i-1)/2]:((c[i/2-1]||0)+(c[i/2]||0))/2)})}
+function size(v){var s=0;v.forEach(function(x){s+=x*x});return Math.sqrt(s/32)}
+function parts(v){var a=0,b=0,j,i,s;for(j=1;j<=n;j++){s=0;for(i=0;i<n;i++)s+=v[i]*Math.sin(Math.PI*j*(i+1)/32);s=s*s*2/32/32;j<16?a+=s:b+=s}return[Math.sqrt(a),Math.sqrt(b)]}
+function f(v){return v<5e-4?(v<1e-12?'0':'< 0.001'):D.fmt(v,3)}
+function draw(){var p=parts(e),q=parts(e0),z=size(e),z0=size(e0),pt=function(v){return[[0,0]].concat(v.map(function(y,i){return[i+1,y]}),[[32,0]])};out={e:e.slice(),e0:e0.slice(),p:p,q:q,size:z,sw:sw,co:co};
+ P.begin().axes([0,8,16,24,32],[-1.5,-1,-.5,0,.5,1,1.5],'grid point');P.path(pt(e0),D.line,1.5);P.path(pt(e),D.blue,2.5);e.forEach(function(y,i){i%2?P.dot(i+1,y,D.orange,4.5,'s'):P.dot(i+1,y,D.blue,3)});
+ D.$('a1').textContent=f(q[0]);D.$('a2').textContent=f(p[0]);D.$('j1').textContent=f(q[1]);D.$('j2').textContent=f(p[1]);
+ var ch=ls>0?z/ls:1,what=last=='c'?'The coarse correction':last=='t'?'Ten sweeps':'One sweep';
+ D.say('s',!last?'Nothing has been done yet. Squares mark the 15 points of the coarse grid.':ch>1.005?what+' made the error larger: its size was multiplied by '+D.fmt(ch,2)+'.':ch>.995?what+' left the size of the error almost unchanged.':what+' multiplied the size of the error by '+(ch<.001?'less than 0.001':D.fmt(ch,3))+'.');
+ D.say('w','So far: '+sw+(sw==1?' sweep':' sweeps')+' and '+co+' coarse '+(co==1?'correction':'corrections')+'. The size of the error is '+(z<5e-4?'below 0.001':D.fmt(z,3))+', and it was '+D.fmt(z0,3)+' at the start.')}
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

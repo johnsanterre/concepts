@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>From a shape to its ranges</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>From a shape to its ranges</h1>
+<p>The land lies between the river y = x² and the road y = x + 2. A slice fixes one variable, and the other one runs from an entry point to an exit point. The thick orange bar on the scale is the shadow: every position whose slice is not empty. Drag the triangle to move the slice.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The region between a parabola and a line, one slice through it, and the shadow of the region on the scale"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Length of this slice</th><td id="l"></td></tr><tr><th scope="row" id="an"></th><td id="a"></td></tr><tr><th scope="row">Whole area</th><td>4.5</td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>With vertical slices, move from one end of the shadow to the other and watch which curve each end of the slice touches. Do the same with horizontal slices. Why does one direction need more integrals than the other?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var hz=0,x=.5,y=2,out,F=D.fmt,R=Math.sqrt;
+var P=D.plot('cv',{x:[-2.5,3.5],y:[-1,5],ratio:.95,pad:[34,12,12,38]});
+D.buttons('ui',['Vertical slices','Horizontal slices'],function(k){hz=k;draw()},{pick:0,label:'Direction of the slices'});
+var A=D.slider('ui',{id:'x',label:'Fix x at',min:-2,max:3,step:.1,value:x,on:function(v){x=r(v);draw()}});
+var B=D.slider('ui',{id:'y',label:'Fix y at',min:-1,max:5,step:.1,value:y,on:function(v){y=r(v);draw()}});
+function r(v){return Math.round(v*10)/10}
+// entry and exit of the slice; null when it is empty
+function cut(h,p){var a=h?(p<0?1:Math.max(-R(p),p-2)):p*p,b=h?(p<0?0:R(p)):p+2;return b-a<-1e-9?null:[a,Math.max(a,b)]}
+function area(h,p){if(!h){p=Math.max(-1,Math.min(2,p));return p*p/2+2*p-p*p*p/3+7/6}p=Math.max(0,Math.min(4,p));var q=Math.pow(p,1.5);return p<=1?4/3*q:4/3+2/3*(q-1)-(p*p-1)/2+2*(p-1)}
+function shape(h,a,b){var L=[],U=[],i,p,c;for(i=0;i<=120;i++){p=a+(b-a)*i/120;c=cut(h,p);if(!c)continue;L.push(h?[c[0],p]:[p,c[0]]);U.unshift(h?[c[1],p]:[p,c[1]])}return L.concat(U)}
+function draw(){var p=hz?y:x,c=cut(hz,p),lo=hz?0:-1,hi=hz?4:2,ar=area(hz,p),t,w;A.label.style.display=hz?'none':'';B.label.style.display=hz?'':'none';
+ P.begin().axes([-2,-1,0,1,2,3],[0,1,2,3,4],'x');P.text('y',-2.5,5,D.ink2,'right',12,-6,2);P.path(shape(hz,lo,hi),null,0,'rgba(42,120,214,.13)');if(p>lo)P.path(shape(hz,lo,Math.min(p,hi)),null,0,'rgba(42,120,214,.25)');
+ if(hz)P.line([-1,1],[1,1],D.gray,1.5,[4,4]);
+ P.fn(function(v){return v*v},D.blue,3);P.fn(function(v){return v+2},D.green,3);P.text('river',1.75,2.4,D.blue,'left',13);P.text('road',2.62,4.3,D.green,'left',13);
+ if(hz)P.line([-2.5,0],[-2.5,4],D.orange,7).line([-2.5,y],[3.5,y],D.gray,1,[3,4]);else P.line([-1,-1],[2,-1],D.orange,7).line([x,-1],[x,5],D.gray,1,[3,4]);
+ if(c){if(hz)P.line([c[0],y],[c[1],y],D.orange,4).dot(c[0],y,D.orange,6).dot(c[1],y,D.orange,6,'s');else P.line([x,c[0]],[x,c[1]],D.orange,4).dot(x,c[0],D.orange,6).dot(x,c[1],D.orange,6,'s')}
+ if(hz)P.dot(-2.32,y,D.ink,9,'t');else P.dot(x,-.78,D.ink,9,'t');
+ var one=c&&c[1]-c[0]<1e-9;
+ if(!hz)t=!c?'At x = '+F(x)+' the slice is empty. The river is above the road here, so this x is outside the shadow.':one?'At x = '+F(x)+' the slice is the single point ('+F(x)+', '+F(c[0])+'), where the river and the road meet.':'At x = '+F(x)+' the slice enters at the river, y = x² = '+F(c[0])+', and leaves at the road, y = x + 2 = '+F(c[1])+'.';
+ else t=!c?'At y = '+F(y)+' the slice is empty. '+(y<0?'No point of the river is this low':'The road is to the right of the river here')+', so this y is outside the shadow.':y==0?'At y = 0 the slice is the single point (0, 0), the lowest point of the river.':one?'At y = 4 the slice is the single point (2, 4), where the river and the road meet.':y==1?'At y = 1 the slice enters at x = -1, where the river and the road meet, and leaves at the river, x = √y = 1.':'At y = '+F(y)+' the slice enters at the '+(y<1?'river, x = -√y = ':'road, x = y - 2 = ')+F(c[0])+', and leaves at the river, x = √y = '+F(c[1])+'.';
+ w=!hz?'One integral is enough: x from -1 to 2, and inside it y from x² to x + 2.':'Two integrals are needed: for y from 0 to 1, x from -√y to √y, and for y from 1 to 4, x from y - 2 to √y.';
+ D.say('s',t);D.say('w',w);D.say('l',c?F(c[1]-c[0],3):'empty');D.say('an',hz?'Area below the slice':'Area left of the slice');D.say('a',F(ar,3));out={hz:hz,p:p,c:c,area:ar}}
+function go(a,b){if(hz){y=Math.max(-1,Math.min(5,r(b)));B.set(y)}else{x=Math.max(-2,Math.min(3,r(a)));A.set(x)}draw()}
+P.drag({points:function(){return[hz?[-2.32,y]:[x,-.78]]},move:function(i,a,b){go(a,b)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

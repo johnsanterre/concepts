@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Refine a coarse mesh into a smooth surface</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Refine a coarse mesh into a smooth surface</h1>
+<p>The gray frame is the coarse mesh. Each step cuts every triangle into four and moves all points to weighted averages of nearby old points. The orange dot is the top corner now. Its limit is known before any step is made, and the green line marks that height. Drag the square at the top up or down to pull that corner. Heights are measured from the center of the starting frame, whose corners are at distance 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A coarse wire frame with the refined surface inside it, its top corner, and the point where that corner ends up"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th colspan="2" scope="col">Height of the top corner</th></tr><tr><th scope="row">In the coarse mesh</th><td id="h0"></td></tr><tr><th scope="row" id="hn">After 1 step</th><td id="h1"></td></tr><tr><th scope="row">In the limit</th><td id="h2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Count the steps until the surface looks smooth to you. Then pull the corner to twice its height. Does its limit also double? Compare the two starting meshes.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var s=1,K=1,M=0,yaw=25,out,mesh,q=Math.sqrt,C8=2*q(2)/3;
+var P=D.plot('cv',{x:[-1.3,1.3],y:[-1.15,2.12],ratio:1.1,equal:true});
+D.buttons('ui',['Tetrahedron','Octahedron'],function(k){M=k;make()},{pick:0,label:'Coarse mesh'});
+D.slider('ui',{id:'k',label:'Steps',min:0,max:5,step:1,value:K,on:function(v){K=v;make()}});
+var A=D.slider('ui',{id:'pull',label:'Pull corner',min:.5,max:2,step:.05,value:s,on:function(v){s=v;make()}});
+D.slider('ui',{id:'t',label:'Turn',min:-180,max:180,step:5,value:yaw,show:function(v){return v+'\u00b0'},on:function(v){yaw=v;draw()}});
+function start(){if(M)return{p:[[0,0,s],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]],f:[[0,2,4],[0,4,3],[0,3,5],[0,5,2],[1,4,2],[1,3,4],[1,5,3],[1,2,5]]};
+ var c=[0,1,2].map(function(i){var a=2*Math.PI*i/3;return[C8*Math.cos(a),C8*Math.sin(a),-1/3]});return{p:[[0,0,s]].concat(c),f:[[0,1,2],[0,2,3],[0,3,1],[1,3,2]]}}
+function nb(n){return 5/8-Math.pow(3/8+Math.cos(2*Math.PI/n)/4,2)}
+function step(m){var N=m.p.length,E={},nei=m.p.map(function(){return[]}),L=[];m.f.forEach(function(t){for(var i=0;i<3;i++){var a=t[i],b=t[(i+1)%3],c=t[(i+2)%3],k=Math.min(a,b)*N+Math.max(a,b);nei[a].push(b);if(!E[k]){E[k]={a:a,b:b,o:[],i:N+L.length};L.push(E[k])}E[k].o.push(c)}});
+ var p=m.p.map(function(v,i){var n=nei[i].length,w=nb(n);return v.map(function(x,j){var u=0;nei[i].forEach(function(e){u+=m.p[e][j]/n});return(1-w)*x+w*u})});
+ L.forEach(function(e){p.push([0,1,2].map(function(j){return 3/8*(m.p[e.a][j]+m.p[e.b][j])+(m.p[e.o[0]][j]+m.p[e.o[1]][j])/8}))});
+ function id(a,b){return E[Math.min(a,b)*N+Math.max(a,b)].i}var f=[];m.f.forEach(function(t){var a=t[0],b=t[1],c=t[2],x=id(a,b),y=id(b,c),z=id(c,a);f.push([a,x,z],[b,y,x],[c,z,y],[x,y,z])});return{p:p,f:f}}
+function make(){mesh=start();for(var i=0;i<K;i++)mesh=step(mesh);draw()}
+var tilt=15*Math.PI/180;
+function pr(v){var a=yaw*Math.PI/180,x=v[0]*Math.cos(a)-v[1]*Math.sin(a),y=v[0]*Math.sin(a)+v[1]*Math.cos(a);return[x,v[2]*Math.cos(tilt)+y*Math.sin(tilt),v[2]*Math.sin(tilt)-y*Math.cos(tilt)]}
+function norm(p){var a=p[0],b=p[1],c=p[2],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(n[0],n[1],n[2]);return n.map(function(x){return x/l})}
+function draw(){var C=start(),n=M?4:3,w=nb(n),m=M?0:-1/3,lim=(3/8*s+w*m)/(3/8+w),h=mesh.p[0][2],r=5/8-w,cp=C.p.map(pr),edge={};
+ P.begin();C.f.forEach(function(t){var z=norm(t.map(function(i){return cp[i]}))[2]>0;for(var i=0;i<3;i++){var a=t[i],b=t[(i+1)%3],k=Math.min(a,b)+'-'+Math.max(a,b);edge[k]=edge[k]||{a:a,b:b,v:false};if(z)edge[k].v=true}});
+ function frame(v){Object.keys(edge).forEach(function(k){var e=edge[k];if(e.v===v)P.line(cp[e.a],cp[e.b],v?D.gray:D.line,v?2:1.5,v?null:[4,4])})}
+ frame(false);var p=mesh.p.map(pr),F=[];mesh.f.forEach(function(t){var q=t.map(function(i){return p[i]}),N=norm(q);if(N[2]>0)F.push({q:q,z:q[0][2]+q[1][2]+q[2][2],l:Math.max(0,.35*N[0]*-1+.6*N[1]+.72*N[2])})});F.sort(function(a,b){return a.z-b.z});
+ F.forEach(function(e){var k=.35+.65*Math.min(1,e.l),c='rgb('+Math.round(255-(1-k)*300)+','+Math.round(255-(1-k)*200)+','+Math.round(255-(1-k)*90)+')';P.path(e.q.concat([e.q[0]]),K<4?'rgba(20,70,130,.45)':c,K<4?1:.8,c)});frame(true);
+ var a=pr([0,0,s]),b=pr([0,0,h]),c=pr([0,0,lim]);if(K)P.line(a,b,D.orange,1.5,[3,4]);P.dot(a[0],a[1],'#fff',8,'s',D.ink);P.line([c[0]-.42,c[1]],[c[0]+.42,c[1]],D.green,3);if(K)P.dot(b[0],b[1],D.orange,5);
+ var V=mesh.p.length,f=mesh.f.length,deg={},odd=0;mesh.f.forEach(function(t){t.forEach(function(i){deg[i]=(deg[i]||0)+1})});for(var i=0;i<V;i++)if(deg[i]!==6)odd++;
+ out={s:s,K:K,M:M,h:h,lim:lim,V:V,F:f,E:V+f-2,odd:odd,p:mesh.p.slice(0,30),f:mesh.f.slice(0,3)};
+ D.say('hn',K==1?'After 1 step':'After '+K+' steps');D.say('h0',D.fmt(s,4));D.say('h1',D.fmt(h,4));D.say('h2',D.fmt(lim,4));
+ D.say('s',(K?'The corner has come down from '+D.fmt(s)+' to '+D.fmt(h,4)+'.':'No step has been made, so the corner is where you put it.')+' Each step leaves '+(M?'9/64':'1/16')+' of its distance to the limit.');
+ D.say('w','The mesh has '+D.fmt(V,0)+' points, '+D.fmt(V+f-2,0)+' edges and '+D.fmt(f,0)+' triangles. '+(odd==4?'Four':odd==6?'Six':D.fmt(odd,0))+' points do not have 6 neighbors.')}
+P.drag({points:function(){var a=pr([0,0,s]);return[[a[0],a[1]]]},move:function(i,x,y){s=Math.round(20*Math.max(.5,Math.min(2,y/Math.cos(tilt))))/20;A.set(s);make()}});
+window.T={state:function(){return out}};mesh=step(start());D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

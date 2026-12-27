@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When does a signal leave the noise?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When does a signal leave the noise?</h1>
+<p>Every direction has true variance 1, except one hidden direction, which has 1 plus the extra variance you choose. The shaded shape shows where the sample eigenvalues of the noise spread out in very large tables. The top sample eigenvalue is marked by a circle for the large-table limit and by a triangle for one simulated table with 80 variables.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shaded distribution of noise eigenvalues with marks for the true spike and the top sample eigenvalue"></canvas><canvas id="cw" aria-label="The hidden direction and the direction found, with the angle between them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Limit</th><th scope="col">Simulated</th></tr><tr><th scope="row">Top eigenvalue</th><td id="l1"></td><td id="l2"></td></tr><tr><th scope="row">Squared cosine</th><td id="c1"></td><td id="c2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with no extra variance and raise it slowly. How large must it be before the circle moves? Do the same with four times as many variables per case. Is the circle ever at the true variance, shown by the cross?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var g=.25,t=1,seed=7,p=80,Z,out;
+var P=D.plot('cv',{x:[0,7],y:[0,1.8],ratio:.55,pad:[34,10,12,38]}),Q=D.plot('cw',{x:[-.15,1.25],y:[-.12,1.12],ratio:.6,equal:true});
+D.slider('ui',{id:'t',label:'Extra variance',min:0,max:3,step:.05,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'g',label:'Variables per case',min:.05,max:1,step:.05,value:g,on:function(v){g=v;draw()}});
+D.buttons('ui',['New simulated table'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i,N=p*1600;Z=new Float64Array(N);for(i=0;i<N;i++)Z[i]=r.n()}
+function sim(){var n=Math.round(p/g),S=new Float64Array(p*p),i,j,k,q=Math.sqrt(1+t),x=new Float64Array(p),v=new Float64Array(p),u,l=0,m;
+ for(k=0;k<n;k++){for(i=0;i<p;i++)x[i]=Z[k*p+i]*(i?1:q);for(i=0;i<p;i++)for(j=0;j<=i;j++)S[i*p+j]+=x[i]*x[j]/n}
+ for(i=0;i<p;i++){v[i]=1;for(j=0;j<i;j++)S[j*p+i]=S[i*p+j]}
+ for(k=0;k<1500;k++){u=new Float64Array(p);m=0;for(i=0;i<p;i++){for(j=0;j<p;j++)u[i]+=S[i*p+j]*v[j];m+=u[i]*u[i]}m=Math.sqrt(m);for(i=0;i<p;i++)v[i]=u[i]/m;if(Math.abs(m-l)<1e-13)break;l=m}
+ return{l:m,c:v[0]*v[0],n:n}}
+function draw(){var h=Math.sqrt(g),a=(1-h)*(1-h),b=(1+h)*(1+h),up=t>h+1e-9,lam=up?(1+t)*(1+g/t):b,c=up?(1-g/t/t)/(1+g/t):0,s=sim(),i,x,pts=[[a,0]];
+ for(i=1;i<300;i++){x=a+(b-a)*(1-Math.cos(Math.PI*i/300))/2;pts.push([x,Math.min(5,Math.sqrt(Math.max(0,(b-x)*(x-a)))/(2*Math.PI*g*x))])}pts.push([b,0]);
+ P.begin().axes([0,1,2,3,4,5,6,7],[0,.5,1,1.5],'eigenvalue');P.clip();P.path(pts,D.gray,2,'rgba(138,136,127,.25)');P.g.restore();P.line([b,0],[b,1.55],D.gray,1.5,[5,4]);P.text('noise edge '+D.fmt(b,2),b,1.65,D.ink2,b>4?'right':'left',12,0,0);
+ P.dot(1+t,.09,D.ink,6,'x');P.dot(lam,.3,D.blue,7);P.dot(s.l,.5,D.orange,7,'t');
+ var al=Math.acos(Math.sqrt(c)),as=Math.acos(Math.min(1,Math.sqrt(s.c)));Q.begin();Q.line([0,0],[1,0],D.ink,3);Q.line([0,0],[Math.cos(al),Math.sin(al)],D.blue,3);Q.line([0,0],[.85*Math.cos(as),.85*Math.sin(as)],D.orange,2,[6,5]);
+ Q.dot(1,0,D.ink,6,'x');Q.dot(Math.cos(al),Math.sin(al),D.blue,7);Q.dot(.85*Math.cos(as),.85*Math.sin(as),D.orange,7,'t');Q.text('hidden',1,0,D.ink,'left',13,12,0);
+ out={g:g,t:t,lam:lam,b:b,c:c,up:up,sl:s.l,sc:s.c,n:s.n};D.$('l1').textContent=lam.toFixed(2);D.$('l2').textContent=s.l.toFixed(2);D.$('c1').textContent=c.toFixed(2);D.$('c2').textContent=s.c.toFixed(2);
+ D.say('s',t<1e-9?'There is no hidden direction to find. The top eigenvalue still tends to '+b.toFixed(2)+', not 1.':up?'The extra variance is above the threshold '+h.toFixed(2)+'. As tables grow, the top eigenvalue separates from the noise and tends to '+lam.toFixed(2)+', more than the true '+(1+t).toFixed(2)+'.':'The extra variance is not above the threshold '+h.toFixed(2)+'. In the limit the top eigenvalue sits at the noise edge, as if nothing were hidden.');
+ D.say('w',t<1e-9?'Each simulated table has '+s.n+' cases.':up?'In the limit the direction found is '+D.fmt(al*180/Math.PI,0)+' degrees from the hidden one. This simulated table has '+s.n+' cases.':'In the limit the direction found is perpendicular to the hidden one. This simulated table has '+s.n+' cases, and a table this small need not follow the limit closely.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

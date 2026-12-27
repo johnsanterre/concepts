@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which point holds the line?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which point holds the line?</h1>
+<p>The solid line is fitted to all five points. The dashed line is fitted without the ringed point. Drag any point, or choose a case and use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five points, the line fitted to all of them, and the dashed line fitted without the chosen point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">Case</th><th scope="col">Residual</th><th scope="col">Leverage</th><th scope="col">Cook</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Case 5 starts with a small residual and the largest Cook's distance. How can both be true? Now raise case 2 to a y of 3, so that the first four points no longer lie on one line. Then find a y for case 5 at which its leverage stays high and its Cook's distance is zero.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Q=[[0,1],[1,2],[2,3],[3,4],[9,5]],c=4,out,i;
+var P=D.plot('cv',{x:[-.5,10.5],y:[-.5,10.5],ratio:.9,pad:[30,10,10,36]});
+var C=D.slider('ui',{id:'c',label:'Case',min:1,max:5,step:1,value:5,on:function(v){c=v-1;sync();draw()}});
+var A=D.slider('ui',{id:'x',label:'Its x',min:0,max:10,step:.5,value:9,on:function(v){Q[c][0]=v;draw()}});
+var B=D.slider('ui',{id:'y',label:'Its y',min:0,max:10,step:.5,value:5,on:function(v){Q[c][1]=v;draw()}});
+function sync(){C.set(c+1);A.set(Q[c][0]);B.set(Q[c][1])}
+function fit(q){var n=q.length,mx=0,my=0,a=0,b=0;q.forEach(function(p){mx+=p[0]/n;my+=p[1]/n});q.forEach(function(p){a+=(p[0]-mx)*(p[0]-mx);b+=(p[0]-mx)*(p[1]-my)});if(a<1e-9)return null;return{m:b/a,k:my-b/a*mx,mx:mx,s:a}}
+function at(f,x){return f.k+f.m*x}
+function draw(){var F=fit(Q),R=[],G,s2=0,mx=-1,big=[],br=0,rows='';
+ P.begin().axes([0,2,4,6,8,10],[0,2,4,6,8,10],'x');
+ if(F){Q.forEach(function(p,i){var e=p[1]-at(F,p[0]);if(Math.abs(e)<1e-9)e=0;R.push({e:e,h:.2+Math.pow(p[0]-F.mx,2)/F.s});s2+=e*e/3});
+  R.forEach(function(r){r.d=s2<1e-12||r.h>1-1e-9?NaN:r.e*r.e/(2*s2)*r.h/Math.pow(1-r.h,2);if(r.d>mx)mx=r.d;br=Math.max(br,Math.abs(r.e))});
+  R.forEach(function(r,i){if(r.d>mx-1e-9)big.push(i)});
+  G=fit(Q.filter(function(p,i){return i!==c}));P.fn(function(x){return at(F,x)},D.blue,3);if(G)P.fn(function(x){return at(G,x)},D.orange,3,[8,6])}
+ Q.forEach(function(p,i){P.dot(p[0],p[1],i===c?D.orange:D.ink,i===c?9:7,i===c?'s':'o',i===c)});
+ for(i=0;i<5;i++){var r=R[i]||{e:NaN,h:NaN,d:NaN};rows+='<tr><th scope="row">'+(i+1)+(i===c?', chosen':'')+'</th><td>'+D.fmt(r.e)+'</td><td>'+D.fmt(r.h)+'</td><td>'+D.fmt(r.d)+'</td></tr>'}D.$('tb').innerHTML=rows;
+ out={R:R,s2:s2,F:F,G:G,big:big,c:c,Q:Q};var x=Q[c][0],t,u='';
+ if(!F){t='All five points share one x, so no single line fits best.'}
+ else if(!G)t='Without case '+(c+1)+' the other points share one x, so the second line and the Cook\'s distance of this case do not exist.';
+ else t='At x = '+D.fmt(x)+', the line with case '+(c+1)+' predicts '+D.fmt(at(F,x))+'. Without it, the prediction is '+D.fmt(at(G,x))+'.';
+ if(F&&s2<1e-12)u='All five points lie on one line. The estimated noise is zero, so Cook\'s distance is not defined.';
+ else if(F&&G){if(big.length===1&&big[0]===c)u=(R.some(function(r){return isNaN(r.d)})?'Of the values that are defined, case ':'Case ')+(c+1)+' has the largest Cook\'s distance.'+(Math.abs(R[c].e)<br-1e-9?' Its residual is not the largest in size.':'');else if(R[c].d<1e-12)u='The chosen case agrees with the line through the others, so deleting it moves nothing.';else if(big.indexOf(c)>=0)u='The chosen case ties for the largest Cook\'s distance.';else u='Another case has a larger Cook\'s distance than the chosen one.'}
+ D.say('s',t);D.say('w',u)}
+P.drag({points:function(){return Q},move:function(i,x,y){c=i;Q[i]=[Math.max(0,Math.min(10,Math.round(x*2)/2)),Math.max(0,Math.min(10,Math.round(y*2)/2))];sync();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

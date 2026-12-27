@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can these numbers be true?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can these numbers be true?</h1>
+<p>Six people each say how many of the other five they know. Knowing goes both ways. Drag the top of a bar, or use the sliders, to change an answer. If some group could give these answers, one such group is drawn. If not, the page says what is wrong.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six bars, one for the number of acquaintances that each person reports"></canvas><canvas id="gr" aria-label="A graph with the reported degrees, if there is one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Can everyone give a different answer? Find a list with an even sum that is still impossible. Then set all six answers to 2 and press the button several times. What can change although no answer does?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDEF'.split(''),d=[4,3,3,2,2,2],E=null,out,seed=D.rng(7),note='';
+function build(){// Havel and Hakimi: serve the largest, joining it to the next largest
+ var r=d.map(function(v,i){return{i:i,v:v}}),e=[];while(r.length){r.sort(function(a,b){return b.v-a.v||a.i-b.i});var t=r.shift();if(t.v>r.length)return null;for(var j=0;j<t.v;j++){if(--r[j].v<0)return null;e.push(k(t.i,r[j].i))}}return e.sort()}
+function k(a,b){return Math.min(a,b)+'-'+Math.max(a,b)}
+function gap(){var s=d.slice().sort(function(a,b){return b-a}),i,j;for(i=1;i<=6;i++){var L=0,R=i*(i-1);for(j=0;j<6;j++)if(j<i)L+=s[j];else R+=Math.min(s[j],i);if(L>R)return{k:i,L:L,R:R}}return null}
+function moves(){var a=[];E.forEach(function(x,i){E.forEach(function(y,j){if(j<=i)return;var p=[+x[0],+x[2]],q=[+y[0],+y[2]];[[k(p[0],q[0]),k(p[1],q[1])],[k(p[0],q[1]),k(p[1],q[0])]].forEach(function(z){if(new Set(p.concat(q)).size===4&&E.indexOf(z[0])<0&&E.indexOf(z[1])<0)a.push([x,y,z[0],z[1]])})})});return a}
+var P=D.plot('cv',{x:[0,6],y:[0,5.4],ratio:.46,pad:[26,8,8,24]}),G=D.plot('gr',{x:[-1.7,1.7],y:[-1.3,1.3],ratio:.62,equal:true,pad:[4,4,4,4]});
+var S=N.map(function(n,i){return D.slider('ui',{id:'d'+i,label:'Person '+n,min:0,max:5,step:1,value:d[i],on:function(v){put(i,v)}})});
+var B=D.buttons('ui',['Another group, same answers'],function(){if(!E)return;var m=moves();if(!m.length){note='No single exchange of two friendships is possible here.';draw();return}var z=m[seed.i(m.length)];E=E.filter(function(e){return e!==z[0]&&e!==z[1]}).concat([z[2],z[3]]).sort();function nm(e){return N[+e[0]]+N[+e[2]]}note='The pairs '+nm(z[0])+' and '+nm(z[1])+' were replaced by '+nm(z[2])+' and '+nm(z[3])+'. Every answer stayed the same.';draw()});
+function put(i,v){v=Math.max(0,Math.min(5,Math.round(v)));if(d[i]===v)return;d[i]=v;S[i].set(v);E=build();note='';draw()}
+function draw(){var sum=d.reduce(function(a,b){return a+b},0),g=gap(),i;P.begin().axes([],[0,1,2,3,4,5]);d.forEach(function(v,i){P.rect(i+.2,0,i+.8,v,'#cfe0f5',D.blue,1.5);P.line([i+.2,v],[i+.8,v],D.blue,5);P.text(N[i],i+.5,0,D.ink,'center',14,0,13,1)});
+ G.begin();var q=N.map(function(_,i){var a=Math.PI*(.5-i/3);return[1.35*Math.cos(a),1.02*Math.sin(a)]});if(E)E.forEach(function(e){G.line(q[+e[0]],q[+e[2]],D.ink,2.5)});q.forEach(function(z,i){G.dot(z[0],z[1],E?'#dcebfa':'#fff',15,'o',E?D.blue:D.line);G.text(N[i],z[0],z[1],D.ink,'center',14,0,1,1)});if(!E)G.text('No such group',0,0,D.orange,'center',16,0,0,1);
+ B.el[0].disabled=!E;B.el[0].style.opacity=E?1:.45;var c=N.map(function(_,i){return i});function r(i){return c[i]===i?i:r(c[i])}if(E)E.forEach(function(e){c[r(+e[0])]=r(+e[2])});var pc=c.filter(function(t,i){return t===i}).length;
+ D.say('s',E?'Possible. The answers add up to '+sum+', and the group has '+sum/2+(sum===2?' pair':' pairs')+' of people who know each other. The group drawn is in '+(pc===1?'one piece.':pc+' separate pieces.'):sum%2?'Impossible. The answers add up to '+sum+', which is odd, but every pair is counted twice.':'Impossible, although the answers add up to '+sum+', which is even.');
+ D.say('w',E?note:g?(g.k===1?'The largest answer is '+g.L+', but only '+g.R+(g.R===1?' other person has':' other people have')+' an answer above 0.':'The '+g.k+' largest answers add up to '+g.L+'. Those '+g.k+' people can reach at most '+g.R+': '+g.k*(g.k-1)+' among themselves and '+(g.R-g.k*(g.k-1))+' with the others.'):'Changing one answer by 1 would make the sum even.');
+ out={d:d.slice(),E:E,sum:sum,g:g,pc:pc,bar:d.map(function(v,i){return[P.X(i+.5),P.Y(v)]}),sy:P.sy}}
+P.drag({points:function(){return d.map(function(v,i){return[i+.5,v]})},move:function(i,x,y){put(i,y)},press:function(x,y){if(x>=0&&x<6)put(Math.floor(x),y)}});E=build();
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

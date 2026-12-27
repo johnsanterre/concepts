@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Stretch, fold, and see who stays</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Stretch, fold, and see who stays</h1>
+<p>One step makes the square three times as tall and a third as wide, folds it, and lays it back over itself. Points in the bottom third (symbol 0) and the top third (symbol 1) land in the square again. Points in the middle third land outside. The shaded blocks hold the points that stay for the chosen numbers of steps. Drag the round marker to choose a point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square with shaded blocks of points that stay, and a movable point with its orbit"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="q" style="margin-top:8px"></p><p id="a" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the marker and try to stay in the square for six steps forward. Then use a button to jump to a point that never leaves. What do its symbols do each time you press Next step?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=2,j=0,p=[.4,.28],word=null,out;var P=D.plot('cv',{x:[-.04,1.04],y:[-.04,1.04],ratio:1,equal:true,pad:[20,8,8,20]});
+D.slider('ui',{id:'k',label:'Steps forward',min:0,max:5,step:1,value:k,on:function(v){k=v;draw()}});D.slider('ui',{id:'j',label:'Steps backward',min:0,max:5,step:1,value:j,on:function(v){j=v;draw()}});
+var X=D.slider('ui',{id:'x',label:'Point, across',min:0,max:1,step:.001,value:p[0],show:function(v){return D.fmt(v,3)},on:function(v){p=[v,p[1]];word=null;draw()}}),Y=D.slider('ui',{id:'y',label:'Point, up',min:0,max:1,step:.001,value:p[1],show:function(v){return D.fmt(v,3)},on:function(v){p=[p[0],v];word=null;draw()}});
+D.buttons('ui',['Repeat 01','Repeat 001','Repeat 0111'],function(i){word=['01','001','0111'][i];p=solve(word);sync();draw()},{pick:-1});
+var nx=D.buttons('ui',['Next step'],function(){if(word){word=word.slice(1)+word[0];p=solve(word)}else{var q=f(p);if(q)p=q}sync();draw()});
+function sync(){X.set(p[0]);Y.set(p[1])}
+function f(p){return p[1]<=1/3?[p[0]/3,3*p[1]]:p[1]>=2/3?[1-p[0]/3,3-3*p[1]]:null}
+function b(p){return p[0]<=1/3?[3*p[0],p[1]/3]:p[0]>=2/3?[3-3*p[0],1-p[1]/3]:null}
+function solve(w){var a=1,c=0,e=1,g=0,i;for(i=0;i<w.length;i++)if(w[i]==='0'){a/=3;c/=3;e*=3;g*=3}else{a=-a/3;c=1-c/3;e=-3*e;g=3-3*g}return[c/(1-a),g/(1-e)]}
+function strips(n){var s=[[0,1]],i;for(i=0;i<n;i++){var t=[];s.forEach(function(u){var h=(u[1]-u[0])/3;t.push([u[0],u[0]+h],[u[1]-h,u[1]])});s=t}return s}
+function orbit(g,n){var o=[],q=p,i;for(i=0;i<n;i++){q=g(q);if(!q)break;o.push(q)}return o}
+function draw(){var L=12,o,bk,s='',i,past='',fw,bw;
+ if(word){fw=bw=L;o=[];var u=word;for(i=0;i<L;i++){s+=word[i%word.length];u=u.slice(1)+u[0];o.push(solve(u))}for(i=1;i<=L;i++)past=word[(word.length*L-i)%word.length]+past}
+ else{o=orbit(f,L);bk=orbit(b,L);fw=o.length;bw=bk.length;[p].concat(o).slice(0,L).forEach(function(q){if(q[1]<=1/3)s+='0';else if(q[1]>=2/3)s+='1'});bk.forEach(function(q){past=(q[1]<=1/3?'0':'1')+past})}
+ D.say('s',word?'This point never leaves. It repeats the same '+word.length+' places forever, forward and backward.':fw?fw>=L?'This point is still in the square after '+L+' steps forward.':'This point stays for '+fw+(fw===1?' step':' steps')+' forward, and the next step takes it out.':'This point is in the middle third. The first step takes it out of the square.');
+ D.say('q','Its symbols, with a point before the present one: '+(word?'... ':'')+past.slice(-6)+' . '+(s.slice(0,8)||'none')+(word||s.length>8?' ...':''));
+ var n=k+j;D.say('a',n?'Shaded: '+Math.pow(2,n)+(j&&k?' blocks':' strips')+', '+D.fmt(100*Math.pow(2/3,n),1)+'% of the area. Each extra step keeps two thirds of it.':'Shaded: the whole square, because no steps are asked for.');
+ nx.el[0].disabled=!word&&fw===0;out={p:p,fw:fw,bw:bw,s:s,past:past,area:strips(k).length*strips(j).length*Math.pow(3,-n),word:word,o:o};
+ P.begin();strips(j).forEach(function(u){strips(k).forEach(function(v){P.rect(u[0],v[0],u[1],v[1],'rgba(42,120,214,.30)')})});P.rect(0,0,1,1,null,D.ink,2);P.line([0,1/3],[1,1/3],D.line,1.5,[5,5]);P.line([0,2/3],[1,2/3],D.line,1.5,[5,5]);
+ P.text('0',0,1/6,D.ink2,'right',14,-8,0,true).text('1',0,5/6,D.ink2,'right',14,-8,0,true);
+ var pts=[p].concat(o.slice(0,6));for(i=1;i<pts.length;i++)P.line(pts[i-1],pts[i],'rgba(194,87,26,.45)',1.5);for(i=pts.length-1;i>0;i--)P.dot(pts[i][0],pts[i][1],D.orange,5,'s');P.dot(p[0],p[1],D.ink,9)}
+function mv(x,y){p=[Math.round(Math.max(0,Math.min(1,x))*1000)/1000,Math.round(Math.max(0,Math.min(1,y))*1000)/1000];word=null;sync();draw()}
+P.drag({points:function(){return[p]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

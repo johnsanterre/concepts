@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Half an ellipse at a time</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Half an ellipse at a time</h1>
+<p>The small green triangle is a region that the method cannot see. It can only ask about one point, the center of its ellipse. If the center is outside the triangle, the answer is one side of the triangle that the center is beyond. The gray half of the ellipse is then impossible, and the smallest ellipse around the other half comes next. Drag the green square to move the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shrinking ellipse around a small hidden triangle, with the impossible half shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Cuts made</th><td id="n"></td></tr><tr><th scope="row">Area of the ellipse</th><td id="a"></td></tr><tr><th scope="row">Share of the area before the last cut</th><td id="r"></td></tr><tr><th scope="row">Area of the triangle</th><td id="t"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Watch the share in the third row. Does it depend on the direction of the cut? A cut discards half of the ellipse, so why is the share larger than one half? Then make the triangle small. How many more cuts are needed?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var size=.35,T0=[1.1,.9],hist,out,ang=[90,210,330].map(function(d){return d*Math.PI/180});
+function tri(){return ang.map(function(a){return[T0[0]+size*Math.cos(a),T0[1]+size*Math.sin(a)]})}
+function rules(){return[30,150,270].map(function(d){var a=d*Math.PI/180,g=[Math.cos(a),Math.sin(a)];return{g:g,b:g[0]*T0[0]+g[1]*T0[1]+size/2}})}
+function oracle(c){var w=null,m=1e-12;rules().forEach(function(r){var v=r.g[0]*c[0]+r.g[1]*c[1]-r.b;if(v>m){m=v;w=r}});return w}
+function next(E){var r=oracle(E.c);if(!r)return null;var P=E.P,g=r.g,v=[P[0]*g[0]+P[1]*g[1],P[1]*g[0]+P[2]*g[1]],s=Math.sqrt(g[0]*v[0]+g[1]*v[1]);v=[v[0]/s,v[1]/s];return{c:[E.c[0]-v[0]/3,E.c[1]-v[1]/3],P:[4/3*(P[0]-2/3*v[0]*v[0]),4/3*(P[1]-2/3*v[0]*v[1]),4/3*(P[2]-2/3*v[1]*v[1])]}}
+function area(E){return Math.PI*Math.sqrt(E.P[0]*E.P[2]-E.P[1]*E.P[1])}
+function reset(){hist=[{c:[0,0],P:[4,0,4]}]}
+function chol(P){var a=Math.sqrt(P[0]),b=P[1]/a;return[a,b,Math.sqrt(Math.max(0,P[2]-b*b))]}
+function pts(E,g){var L=chol(E.P),o=[],i,t,t0=0,t1=2*Math.PI;if(g){var u=[L[0]*g[0]+L[1]*g[1],L[2]*g[1]],m=Math.atan2(u[1],u[0]);t0=m-Math.PI/2;t1=m+Math.PI/2}for(i=0;i<=120;i++){t=t0+(t1-t0)*i/120;o.push([E.c[0]+L[0]*Math.cos(t),E.c[1]+L[1]*Math.cos(t)+L[2]*Math.sin(t)])}return o}
+var P=D.plot('cv',{x:[-2.6,2.6],y:[-2.6,2.6],ratio:1,equal:true,pad:[4,4,4,4]});
+D.slider('ui',{id:'size',label:'Triangle',min:.05,max:.6,step:.05,value:size,on:function(v){size=v;reset();draw()}});
+var B=D.buttons('ui',['Make one cut','Cut until found','Start again'],function(i){var e;if(i==0){e=next(last());if(e)hist.push(e)}else if(i==1){for(var j=0;j<200&&(e=next(last()));j++)hist.push(e)}else reset();draw()});
+function last(){return hist[hist.length-1]}
+function draw(){var E=last(),r=oracle(E.c),n=hist.length-1;P.begin();P.clip();hist.slice(Math.max(0,n-3),n).forEach(function(h){P.path(pts(h),D.line,1.2)});if(r)P.path(pts(E,r.g).concat([pts(E,r.g)[0]]),null,0,'rgba(138,136,127,.28)');P.path(pts(E),D.blue,2.5);var q=tri();P.path(q.concat([q[0]]),D.green,2,'rgba(47,125,79,.25)');P.dot(T0[0],T0[1],D.green,5,'s');P.dot(E.c[0],E.c[1],D.orange,6,'o',true);P.g.restore();
+ var a=area(E),ra=n?a/area(hist[n-1]):null,ta=3*Math.sqrt(3)/4*size*size;D.$('n').textContent=n;D.$('a').textContent=D.fmt(a,3);D.$('r').textContent=n?D.fmt(ra,3):'no cut yet';D.$('t').textContent=D.fmt(ta,3);B.el[0].disabled=B.el[1].disabled=!r;
+ D.say('s',r?'The center is outside the triangle. The gray half cannot contain any part of it.':'The center is in the triangle. The search ends after '+n+(n==1?' cut.':' cuts.'));out={n:n,c:E.c.slice(),P:E.P.slice(),area:a,ratio:ra,found:!r,tri:q,size:size,t:T0.slice()}}
+P.drag({points:function(){return[T0]},move:function(i,x,y){var m=1.35/Math.max(1.35,Math.hypot(x,y));T0=[x*m,y*m];reset();draw()}});
+window.T={state:function(){return out},X:function(a,b){return[P.X(a),P.Y(b)]}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When does the timer really run?</title><link rel="stylesheet" href="demo.css"><style>#ui label{grid-template-columns:6.6em 1fr 3.6em}.key{font-size:14px}</style></head><body><main>
+<h1>When does the timer really run?</h1>
+<p>At time 0 the loop starts the handler S. It writes "A", asks for a timer T, puts the task P in the queue, writes "B", and returns. P writes "P" and T writes "T". Drag the round handles to change how long S and P run, and drag the triangle to change when T is due.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A time line with one row each for S, P and T, showing when each is ready and waiting and when it runs"></canvas>
+<p class="key">Solid bar: running. Pale bar: ready to run, but the loop is busy. Dashed line: the time when T is due. Center of the square: T runs, taking 0 ms.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="o"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the timer to 0 ms. What still comes before T, and why? Then find the shortest timer that is not late. What happens to that time when S runs longer?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=8,d=10,b=4,out,XM=36;
+var P=D.plot('cv',{x:[0,XM],y:[0,3],ratio:.62,pad:[30,14,12,38]});
+function ms(v){return v+' ms'}
+var A=D.slider('ui',{id:'a',label:'S runs for',min:1,max:20,step:1,value:a,show:ms,on:function(v){a=v;draw()}}),
+T=D.slider('ui',{id:'d',label:'T is due after',min:0,max:35,step:1,value:d,show:ms,on:function(v){d=v;draw()}}),
+B=D.slider('ui',{id:'b',label:'P runs for',min:1,max:12,step:1,value:b,show:ms,on:function(v){b=v;draw()}});
+D.buttons('ui',['Start again'],function(){a=8;d=10;b=4;A.set(a);T.set(d);B.set(b);draw()});
+// The loop of the page: move due timers into the queue, sleep if it is empty, run the oldest item to its end.
+function loop(){var clock=0,q=['S'],timers=[],run={},text=[],sleep=null;while(q.length||timers.length){if(!q.length&&timers[0].due>clock){sleep=[clock,timers[0].due];clock=timers[0].due}while(timers.length&&timers[0].due<=clock)q.push(timers.shift().name);var n=q.shift(),t=clock;if(n==='S'){text.push('A');timers.push({due:t+d,name:'T'});q.push('P');text.push('B');clock+=a}else{text.push(n);if(n==='P')clock+=b}run[n]=[t,clock]}return{run:run,text:text,sleep:sleep}}
+function bar(x0,x1,y,col,h){if(x1>x0)P.rect(x0,y-h,x1,y+h,col)}
+function draw(){var L=loop(),R=L.run,t=R.T[0],late=t-d;P.begin().axes([0,5,10,15,20,25,30,35],[],'time in ms');
+ P.text('S',0,2.5,D.ink,'right',15,-9,0,true).text('P',0,1.5,D.ink,'right',15,-9,0,true).text('T',0,.5,D.ink,'right',15,-9,0,true);
+ P.line([d,0],[d,3],D.ink,1.5,[5,4]);
+ bar(0,R.S[1],2.5,D.blue,.2);bar(0,R.P[0],1.5,'#f1d9cb',.12);bar(R.P[0],R.P[1],1.5,D.orange,.2);bar(d,t,.5,'#e0d2ea',.12);
+ P.dot(R.S[1],2.5,'#fff',7,'o',D.blue);P.dot(R.P[1],1.5,'#fff',7,'o',D.orange);P.dot(t,.5,D.purple,8,'s');P.dot(d,.12,D.ink,8,'t');
+ D.say('s','T was due at '+d+' ms and ran at '+t+' ms, '+(late?late+' ms late.':'exactly on time.'));
+ var w;if(L.sleep)w='The queue was empty at '+L.sleep[0]+' ms, so the loop slept until T was due at '+L.sleep[1]+' ms.';
+ else if(!late)w='P returned at the very moment when T was due, so the loop could take T at once.';
+ else if(d<a)w='When T became due, S was '+(d?'still running':'just starting')+', and nothing runs in the middle of a handler. P was already in the queue, so it went first too.';
+ else if(d===a)w='S returned just as T became due, but P was already in the queue, so P went first.';
+ else w='When T became due, P was running, and nothing runs in the middle of a handler.';
+ D.say('w',w);D.say('o','Written: '+L.text.join(' ')+'. P was put in the queue at the start of S, and it waited '+R.P[0]+' ms until S returned.');out={a:a,d:d,b:b,run:R,text:L.text,sleep:L.sleep,late:late}}
+function cl(v,lo,hi){return Math.max(lo,Math.min(hi,Math.round(v)))}
+P.drag({points:function(){return[[a,2.5],[a+b,1.5],[d,.12]]},move:function(i,x){if(i===0){a=cl(x,1,20);A.set(a)}else if(i===1){b=cl(x-a,1,12);B.set(b)}else{d=cl(x,0,35);T.set(d)}draw()}});
+window.T={state:function(){return out},at:function(i){var q=[[a,2.5],[a+b,1.5],[d,.12]][i];return[P.X(q[0]),P.Y(q[1])]},dx:function(){return P.sx}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

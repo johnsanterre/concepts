@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One step size, two worlds</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One step size, two worlds</h1>
+<p>The curves enclose where an effect x usually lies for each value of v, the logarithm of its variance. The black circle is a sampler. From there it tries 300 random steps: blue circles would mostly be accepted, orange crosses mostly refused. Drag the sampler up into the mouth and down into the neck.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A funnel shaped region with a sampler and its proposed steps"></canvas><canvas id="c2" aria-label="The share of accepted steps at each height v, for both ways of sampling"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Usual size of x here</th><td id="t0"></td></tr><tr><th scope="row">Steps accepted here</th><td id="t1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Sample x itself and find a step size that works well at v = 6. Then go down to v = -6 with the same step. Next choose to sample z, where x is z times the usual size. What happens to the cloud of steps as you go down, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=-4,h=1,mode=0,Z0=.5,N=3000,Z=[],i,r=D.rng(11),out;for(i=0;i<N;i++)Z.push([r.n(),r.n()]);
+var P=D.plot('cv',{x:[-20,20],y:[-9,9],ratio:.72,pad:[28,12,10,38]}),Q=D.plot('c2',{x:[-7,7],y:[0,1],ratio:.4,pad:[42,12,12,38]});
+D.buttons('ui',['Sample x itself','Sample z, then convert'],function(k){mode=k;draw()},{pick:0,label:'What is sampled'});
+var S=D.slider('ui',{id:'v',label:'Height v',min:-7,max:7,step:.25,value:v,on:function(q){v=q;draw()}});
+D.slider('ui',{id:'h',label:'Step size',min:.1,max:4,step:.1,value:h,on:function(q){h=q;draw()}});
+function acc(m,v,s){var a=v+h*s[0],z,x;if(m){z=Z0+h*s[1];return Math.min(1,Math.exp((v*v-a*a)/18+(Z0*Z0-z*z)/2))}x=Z0*Math.exp(v/2)+h*s[1];return Math.min(1,Math.exp((v*v-a*a)/18+(v-a)/2+Z0*Z0/2-x*x*Math.exp(-a)/2))}
+function rate(m,v,n){var s=0,i;for(i=0;i<n;i++)s+=acc(m,v,Z[i]);return s/n}
+function draw(){var sd=Math.exp(v/2),L=[],R=[],u,i,s,a,x,c,A=[[],[]];for(u=-9;u<=9.01;u+=.2){L.push([-2*Math.exp(u/2),u]);R.push([2*Math.exp(u/2),u])}
+ P.begin().axes([-20,-10,0,10,20],[-8,-4,0,4,8],'effect x','v');P.clip();P.path(L.concat(R.slice().reverse()),null,0,'rgba(138,136,127,.16)');P.path(L,D.ink2,2);P.path(R,D.ink2,2);
+ for(i=0;i<300;i++){s=Z[i];a=v+h*s[0];x=mode?(Z0+h*s[1])*Math.exp(a/2):Z0*sd+h*s[1];c=acc(mode,v,s);if(c>=.5)P.dot(x,a,'rgba(42,120,214,.6)',3);else{P.g.globalAlpha=.55;P.dot(x,a,D.orange,2.6,'x');P.g.globalAlpha=1}}P.g.restore();P.dot(Z0*sd,v,D.ink,8,'o','#fff');
+ for(u=-7;u<=7.01;u+=.5){A[0].push([u,rate(0,u,600)]);A[1].push([u,rate(1,u,600)])}
+ Q.begin().axes([-6,-4,-2,0,2,4,6],[0,.5,1],'height v','share accepted',null,function(q){return D.pct(q)});Q.path(A[mode?0:1],D.line,2.5,null,[6,4]);Q.path(A[mode],D.ink,3);var q=rate(mode,v,N);Q.dot(v,q,D.ink,7);
+ out={v:v,h:h,mode:mode,sd:sd,q:q,other:rate(1-mode,v,N)};D.$('t0').textContent=D.fmt(sd,3);D.$('t1').textContent=D.pct(q,1);
+ var g=h/sd;out.g=g;D.say('s',mode?'A step in z becomes a step in x of about '+D.fmt(h*sd,3)+' when v stays the same, so the steps shrink and grow with the funnel.':g>=3?'The step in x is about '+D.fmt(g,1)+' times the usual size of x here, so most sideways steps leave the region.':g<=.2?'The step in x is only '+D.pct(g,g<.01?1:0)+' of the usual size of x here, so crossing the region takes many steps.':'The step in x is about '+D.fmt(g,2)+' times the usual size of x here.');
+ D.say('w','In the lower picture, the solid line is the way you chose. The dashed line is the other way, which would accept '+D.pct(out.other,1)+' here.')}
+function mv(y){v=Math.max(-7,Math.min(7,Math.round(y*4)/4));S.set(v);draw()}
+P.drag({points:function(){return[[Z0*Math.exp(v/2),v]]},move:function(i,x,y){mv(y)},press:function(x,y){mv(y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

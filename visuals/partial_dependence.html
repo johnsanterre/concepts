@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One curve per row, and their average</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One curve per row, and their average</h1>
+<p>Each thin line is one row of data: the prediction when feature x is moved and everything else in that row stays the same. The thick line is the average of the nine, which is the partial dependence. Each row also has a second feature z, and the interaction setting says how strongly z changes the slope for x. Drag the triangle to choose x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine thin prediction lines, one for each row, and their thick average"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the average line flat while the rows still react to x. Then find the setting where the average describes every row.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=9,s=.6,c=-.3,at=3,out;
+var P=D.plot('cv',{x:[0,4],y:[-6,13],ratio:.85,pad:[34,12,12,38]});
+D.slider('ui',{id:'mix',label:'Interaction',min:0,max:1,step:.1,value:s,on:function(v){s=v;draw()}});
+D.slider('ui',{id:'c',label:'Mean of z',min:-1,max:1,step:.1,value:c,on:function(v){c=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Set x to',min:0,max:4,step:.1,value:at,on:function(v){at=v;draw()}});
+function draw(){var i,sl=[],b=[],up=0,dn=0,ms=0,mb=0;for(i=0;i<K;i++){sl.push(Math.round((.5+s*(c+(i-4)*.3))*1e6)/1e6);b.push(1+((i*4)%9)*.25);ms+=sl[i]/K;mb+=b[i]/K;if(sl[i]>1e-9)up++;else if(sl[i]<-1e-9)dn++}
+ ms=Math.abs(ms)<1e-9?0:ms;P.begin().axes([0,1,2,3,4],[-5,0,5,10],'x','prediction');P.line([at,-6],[at,13],D.line,1.5);
+ for(i=0;i<K;i++)P.line([0,b[i]],[4,b[i]+4*sl[i]],sl[i]<-1e-9?'rgba(194,87,26,.75)':'rgba(42,120,214,.55)',1.6,sl[i]<-1e-9?[6,4]:null);P.line([0,mb],[4,mb+4*ms],D.ink,4.5);for(i=0;i<K;i++)P.dot(at,b[i]+sl[i]*at,sl[i]<-1e-9?D.orange:D.blue,3.5,sl[i]<-1e-9?'s':'o');P.dot(at,mb+ms*at,D.ink,7);P.dot(at,-5.4,D.ink,9,'t');
+ var pd=mb+ms*at;out={sl:sl,b:b,ms:ms,pd:pd,up:up,dn:dn,at:at};
+ D.say('s','With x set to '+D.fmt(at,1)+' in all nine rows, the average prediction is '+D.fmt(pd,2)+'. The average line '+(ms>0?'rises by '+D.fmt(ms,2):ms<0?'falls by '+D.fmt(-ms,2):'is flat: it changes by 0')+' for each unit of x.');
+ D.say('w',(up?'The prediction rises with x in '+up+' of the 9 rows (solid)':'The prediction rises with x in none of the rows')+(dn?', and falls in '+dn+' (dashed).':', and falls in none.')+(up+dn<K?' It stays level in '+(K-up-dn)+'.':''));
+ D.say('u',s==0?'Without interaction all nine lines are parallel, so the average shows the effect of x in every row.':ms==0?'A flat average here does not mean that the model ignores x.':up&&dn?'The average hides that rows move in opposite directions.':'The rows move by different amounts, and the average gives only the middle of them.')}
+P.drag({points:function(){return[[at,-5.4]]},move:function(i,x){at=Math.round(x*10)/10;A.set(at);draw()},press:function(x){at=Math.max(0,Math.min(4,Math.round(x*10)/10));A.set(at);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

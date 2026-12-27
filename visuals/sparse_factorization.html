@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Remove a point, join its neighbors</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Remove a point, join its neighbors</h1>
+<p>Each circle is an unknown, and a line joins two unknowns that share a nonzero entry. Click a circle, or press its number, to eliminate that unknown. Its remaining neighbors all become joined. Each new line is one new nonzero entry in the factor, called fill-in.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The graph of the unknowns that are left, with new lines drawn dashed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div><canvas id="cw" aria-label="The pattern of nonzero entries in the matrix, with fill-in marked by crosses"></canvas></div></div>
+<p class="try"><b>Try this</b>On the star, find an order with no fill-in, and then the worst order. On the grid, try to match the smallest possible total. Which kind of circle is best to remove first? Does the order matter on the ring?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var G=[{n:'Star',p:[[0,0],[0,1],[.95,.31],[.59,-.81],[-.59,-.81],[-.95,.31]],e:[[0,1],[0,2],[0,3],[0,4],[0,5]]},{n:'Ring',p:[0,1,2,3,4,5].map(function(i){return[Math.sin(i*Math.PI/3),Math.cos(i*Math.PI/3)]}),e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]},{n:'Grid',p:[0,1,2,3,4,5,6,7,8].map(function(i){return[(i%3-1)*.9,(1-Math.floor(i/3))*.9]}),e:[[0,1],[1,2],[3,4],[4,5],[6,7],[7,8],[0,3],[3,6],[1,4],[4,7],[2,5],[5,8]]}],k=2,ord=[],out,box;
+var P=D.plot('cv',{x:[-1.25,1.25],y:[-1.2,1.2],ratio:.72,equal:true,pad:[4,4,4,4]}),Q=D.plot('cw',{x:[0,9],y:[0,9],ratio:.62,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',G.map(function(g){return g.n}),function(i){k=i;ord=[];pick();draw()},{pick:2,label:'Pattern'});
+box=document.createElement('div');box.id='nums';D.$('ui').appendChild(box);var B;
+D.buttons('ui',['Remove one with fewest neighbors','Undo','Start again'],function(i){if(i==0){var L=left();if(L.length){var N=run(ord),b=L[0];L.forEach(function(v){if(deg(N.A,v)<deg(N.A,b))b=v});ord.push(b)}}else if(i==1)ord.pop();else ord=[];draw()});
+function pick(){box.textContent='';B=D.buttons('nums',G[k].p.map(function(p,i){return''+(i+1)}),function(i){go(i)},{label:'Unknown to eliminate'})}
+function go(i){if(ord.indexOf(i)<0){ord.push(i);draw()}}
+function left(){return G[k].p.map(function(p,i){return i}).filter(function(i){return ord.indexOf(i)<0})}
+function deg(A,v){return A[v].filter(Boolean).length}
+// eliminate in the given order; M keeps every entry ever nonzero (1 original, 2 fill), A the graph of what is left
+function run(o){var n=G[k].p.length,z=function(){return G[k].p.map(function(){return Array(n).fill(0)})},A=z(),M=z(),f=0,last=0;G[k].e.forEach(function(e){A[e[0]][e[1]]=A[e[1]][e[0]]=M[e[0]][e[1]]=M[e[1]][e[0]]=1});
+ o.forEach(function(v){last=0;var N=[],i,j;for(i=0;i<n;i++)if(A[v][i])N.push(i);for(i=0;i<N.length;i++)for(j=0;j<i;j++)if(!A[N[i]][N[j]]){A[N[i]][N[j]]=A[N[j]][N[i]]=M[N[i]][N[j]]=M[N[j]][N[i]]=2;f++;last++}N.forEach(function(i){A[i][v]=A[v][i]=0})});return{A:A,M:M,f:f,last:last}}
+// smallest total over all orders, by checking every set of removed unknowns
+var memo={};function least(){if(memo[k]!=null)return memo[k];var n=G[k].p.length,c=Array(1<<n).fill(Infinity),s,v,o;c[0]=0;for(s=0;s<c.length;s++){o=[];for(v=0;v<n;v++)if(s>>v&1)o.push(v);var A=run(o).A;for(v=0;v<n;v++)if(!(s>>v&1)){var N=[],m=0,i,j;for(i=0;i<n;i++)if(A[v][i])N.push(i);for(i=0;i<N.length;i++)for(j=0;j<i;j++)if(!A[N[i]][N[j]])m++;c[s|1<<v]=Math.min(c[s|1<<v],c[s]+m)}}return memo[k]=c[c.length-1]}
+function draw(){var R=run(ord),p=G[k].p,n=p.length,i,j,L=left(),m=least();out={k:k,ord:ord.slice(),f:R.f,last:R.last,min:m,left:L.length,e:G[k].e,n:n};
+ P.begin();for(i=0;i<n;i++)for(j=0;j<i;j++)if(R.A[i][j]){var a=p[i],b=p[j],q=R.A[i][j]==2;if(q&&k==2&&(i+j)%2==0&&(Math.abs(a[0]-b[0])>1.7&&a[1]==b[1]||Math.abs(a[1]-b[1])>1.7&&a[0]==b[0]||Math.abs(a[0]-b[0])>1.7&&Math.abs(a[1]-b[1])>1.7)){var g=P.g,dx=b[0]-a[0],dy=b[1]-a[1];g.strokeStyle=D.orange;g.lineWidth=2.5;g.setLineDash([7,5]);g.beginPath();g.moveTo(P.X(a[0]),P.Y(a[1]));g.quadraticCurveTo(P.X((a[0]+b[0])/2-dy*.22),P.Y((a[1]+b[1])/2+dx*.22),P.X(b[0]),P.Y(b[1]));g.stroke();g.setLineDash([])}else P.line(a,b,q?D.orange:D.ink2,2.5,q?[7,5]:null)}
+ for(i=0;i<n;i++){var gone=ord.indexOf(i)>=0;P.dot(p[i][0],p[i][1],gone?'#fff':D.blue,14,'o',gone?D.line:'#fff').text(''+(i+1),p[i][0],p[i][1],gone?D.gray:'#fff','center',14,0,0,1);B.el[i].disabled=gone;B.el[i].style.opacity=gone?.35:1}
+ Q.begin();var w=9/n;for(i=0;i<n;i++)for(j=0;j<n;j++){var x=j*w,y=9-(i+1)*w,v=i==j?1:R.M[i][j];Q.rect(x,y,x+w,y+w,v==1?'#5b86b8':'#fff',D.line,1);if(v==2)Q.dot(x+w/2,y+w/2,D.orange,Math.min(7,Q.sx*w*.28),'x')}
+ D.say('s',!ord.length?'Nothing has been removed yet. The square picture shows the matrix, with a shaded square for each nonzero entry.':'Removing '+(ord[ord.length-1]+1)+' added '+(R.last?R.last+' new line'+(R.last>1?'s':''):'no line')+'. The total fill-in is '+R.f+'. Each new line is a pair of crosses, because the matrix is symmetric.');
+ D.say('t',L.length?'The smallest possible total for this pattern is '+m+'.':R.f==m?'All unknowns are gone, with a total of '+R.f+'. No order does better.':'All unknowns are gone, with a total of '+R.f+'. The best orders reach '+m+'.')}
+Q.c.style.cursor='default';P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;G[k].p.some(function(p,i){if(Math.hypot(P.X(p[0])-x,P.Y(p[1])-y)<24){go(i);return true}})});P.c.style.cursor='pointer';
+pick();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

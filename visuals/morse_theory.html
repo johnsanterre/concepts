@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Flooding a ring</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Flooding a ring</h1>
+<p>A ring stands on its edge, seen a little from the side. The blue part is everything below the chosen height. Drag the triangle to raise or lower the height, and watch when the blue part changes its kind of shape.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A ring-shaped surface standing on its edge, blue below a movable height and gray above it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Separate pieces of the blue part</th><td id="b0"></td></tr><tr><th scope="row">Independent loops in it</th><td id="b1"></td></tr><tr><th scope="row">Closed surfaces in it</th><td id="b2"></td></tr><tr><th scope="row">Pieces minus loops plus closed surfaces</th><td id="ch"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the four heights where a number in the table changes. At each one, count the directions in which the ring goes downhill from the critical point. Which kind of point adds a loop here?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=72,TP=2*Math.PI,lev=-2.05,out,al=.62,F=[],i,j;
+function pt(u,v){var r=2+Math.cos(v),x=r*Math.sin(u),y=Math.sin(v);return[x*Math.cos(al)+y*Math.sin(al),r*Math.cos(u),-x*Math.sin(al)+y*Math.cos(al)]}
+function ang(i){return TP*(i+.5)/N}
+for(i=0;i<N;i++){F.push([]);for(j=0;j<N;j++)F[i].push((2+Math.cos(ang(j)))*Math.cos(ang(i)))}
+// quads for the picture, farthest first; shade by the direction of the surface
+var Q=[];for(i=0;i<N;i++)for(j=0;j<N;j++){var u=TP*i/N,v=TP*j/N,e=TP/N,c=pt(u+e/2,v+e/2),n=[Math.cos(v+e/2)*Math.sin(u+e/2),Math.cos(v+e/2)*Math.cos(u+e/2),Math.sin(v+e/2)],nx=n[0]*Math.cos(al)+n[2]*Math.sin(al),nz=-n[0]*Math.sin(al)+n[2]*Math.cos(al);if(nz<-.12)continue;Q.push({p:[pt(u,v),pt(u+e,v),pt(u+e,v+e),pt(u,v+e)],d:c[2],h:c[1],s:Math.max(0,.35*nx+.45*n[1]+.82*nz)})}Q.sort(function(a,b){return a.d-b.d});
+var P=D.plot('cv',{x:[-3.7,3.3],y:[-3.5,3.5],ratio:1,equal:true,pad:[6,6,6,6]});
+function snap(v){v=Math.max(-3.25,Math.min(3.25,v));return Math.round((v-.05)*10)/10+.05}
+var A=D.slider('ui',{id:'h',label:'Height',min:-3.25,max:3.25,step:.1,value:lev,on:function(v){lev=v;draw()}});
+D.buttons('ui',['Next change','Start again'],function(k){if(k)lev=-3.25;else{var c=[-3,-1,1,3].filter(function(x){return x>lev});lev=c.length?c[0]+.05:lev}A.set(lev);draw()});
+function count(a){var id=[],V=0,E=0,S=0,b0=0,i,j;for(i=0;i<N*N;i++)id.push(i);function r(x){while(id[x]!==x)x=id[x]=id[id[x]];return x}
+ for(i=0;i<N;i++)for(j=0;j<N;j++){var i2=(i+1)%N,j2=(j+1)%N,o=F[i][j]<=a,p=F[i2][j]<=a,q=F[i][j2]<=a;if(o)V++;if(o&&p){E++;id[r(i*N+j)]=r(i2*N+j)}if(o&&q){E++;id[r(i*N+j)]=r(i*N+j2)}if(o&&p&&q&&F[i2][j2]<=a)S++}
+ for(i=0;i<N*N;i++)if(id[i]===i&&F[Math.floor(i/N)][i%N]<=a)b0++;var b2=V===N*N?1:0,chi=V-E+S;return{b0:b0,b2:b2,chi:chi,b1:b0+b2-chi}}
+function mix(c,s){s=.55+.45*Math.min(1,s);return'rgb('+c.map(function(v){return Math.round(v*s)}).join(',')+')'}
+function draw(){P.begin();function all(c){Q.forEach(function(q){var m=mix(c,q.s);P.path(q.p.concat([q.p[0]]),m,1,m)})}all([226,224,214]);
+ // height is the vertical direction of the picture, so the part below the level is the part of the picture below the line
+ var g=P.g;g.save();g.beginPath();g.rect(0,P.Y(lev),P.W,P.H);g.clip();all([70,146,236]);g.restore();
+ P.line([-3.4,lev],[3.3,lev],D.orange,1.5,[6,5]);P.dot(-3.4,lev,D.orange,9,'t');
+ var c=count(lev),np=[-3,-1,1,3].filter(function(x){return x<lev}).length;out={h:lev,b0:c.b0,b1:c.b1,b2:c.b2,chi:c.chi,passed:np};
+ D.$('b0').textContent=c.b0;D.$('b1').textContent=c.b1;D.$('b2').textContent=c.b2;D.$('ch').textContent=D.fmt(c.chi,0);
+ D.say('s',['Nothing is below this height.','The blue part is one cap. It can be shrunk to a point.','The blue part is a bent tube, open at two ends. It can be shrunk to one loop.','The blue part is the ring with a cap missing. It can be shrunk to two loops that share a point.','The whole ring is below this height.'][np]);
+ D.say('w',['No critical point has been passed.','Passed so far: the lowest point, with 0 downward directions.','Passed so far: the lowest point and one saddle, which has 1 downward direction.','Passed so far: the lowest point and two saddles, each with 1 downward direction.','Passed so far: the lowest point, two saddles, and the highest point, which has 2 downward directions.'][np])}
+P.drag({points:function(){return[[-3.4,lev]]},move:function(i,x,y){lev=snap(y);A.set(lev);draw()},press:function(x,y){lev=snap(y);A.set(lev);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

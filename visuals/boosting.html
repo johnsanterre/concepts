@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A curve built from small steps</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A curve built from small steps</h1>
+<p>The dots are 30 noisy measurements, and the dashed curve is the truth. The model starts as a flat line at the mean. Every round adds one small tree with a single cut, fitted to what is still wrong and multiplied by the learning rate.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Thirty measurements, the true curve and the boosted prediction, which is a staircase"></canvas><canvas id="er" aria-label="Training error and error on new cases after each round, with the chosen round marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Mean squared error</th><th></th></tr><tr><th scope="row">On the 30 dots</th><td id="a"></td></tr><tr><th scope="row">On new cases</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the rounds from 0 to 300 and watch the two errors. Where would you stop? Then lower the learning rate to 0.05. What happens to the best number of rounds?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=30,R=300,X=[],i,m=12,nu=.3,seed=2,Y,H,te,tr,out,s2=.36;for(i=0;i<N;i++)X.push((i+.5)/5);var GX=[];for(i=0;i<240;i++)GX.push((i+.5)/40);function f(x){return 1.6*Math.sin(1.25*x)+.25*x}
+var P=D.plot('cv',{x:[0,6],y:[-2.8,4],ratio:.6,pad:[30,18,10,34]}),Q=D.plot('er',{x:[0,R],y:[0,2.4],ratio:.42,pad:[30,18,10,34]});
+var A=D.slider('ui',{id:'m',label:'Rounds',min:0,max:R,step:1,value:m,on:function(v){m=v;draw()}});D.slider('ui',{id:'nu',label:'Learning rate',min:.05,max:1,step:.05,value:nu,on:function(v){nu=v;fit();draw()}});
+D.buttons('ui',['One more round','Lowest new-case error'],function(k){m=k?te.indexOf(Math.min.apply(null,te)):Math.min(R,m+1);A.set(m);draw()});D.buttons('ui',['New sample'],function(){seed++;gen();fit();draw()});
+function gen(){var r=D.rng(seed);Y=X.map(function(x){return f(x)+Math.sqrt(s2)*r.n()})}
+function mean(a){return a.reduce(function(p,q){return p+q},0)/a.length}
+function errs(F){var a=0,b=0;Y.forEach(function(y,i){a+=Math.pow(y-F[i],2)/N});GX.forEach(function(x){b+=Math.pow(f(x)-F[Math.min(N-1,Math.floor(x*5))],2)/GX.length});tr.push(a);te.push(b+s2)}
+function fit(){var F=X.map(function(){return mean(Y)}),t,i,c;H=[F.slice()];tr=[];te=[];errs(F);for(t=0;t<R;t++){var r=Y.map(function(y,i){return y-F[i]}),S=r.reduce(function(a,b){return a+b},0),L=0,b=-1,k=0,l=0,h=0;for(i=0;i<N-1;i++){L+=r[i];var g=L*L/(i+1)+(S-L)*(S-L)/(N-1-i);if(g>b+1e-15){b=g;k=i;l=L/(i+1);h=(S-L)/(N-1-i)}}F=F.map(function(v,i){return v+nu*(i<=k?l:h)});H.push(F);errs(F)}}
+function draw(){var F=H[m],p=[],i;F.forEach(function(v,i){p.push([i/5,v],[(i+1)/5,v])});P.begin().axes([0,1,2,3,4,5,6],[-2,0,2,4],'x');P.fn(f,D.ink,2,[7,5]);X.forEach(function(x,i){P.dot(x,Y[i],D.gray,4.5)});P.path(p,D.blue,3.5);
+ Q.begin().axes([0,100,200,300],[0,1,2],'rounds','mean squared error');Q.clip();Q.path(te.map(function(v,i){return[i,v]}),D.orange,3,null,[8,4]);Q.path(tr.map(function(v,i){return[i,v]}),D.blue,3);Q.line([m,0],[m,2.4],D.line,1.5);Q.g.restore();Q.dot(m,tr[m],D.blue,6,'o','#fff').dot(m,te[m],D.orange,6,'s','#fff');
+ Q.text('on the dots',R,tr[R],D.blue,'right',12,-4,-9,1);Q.text('on new cases',R,te[R],D.orange,'right',12,-4,-12,1);
+ D.$('a').textContent=D.fmt(tr[m],3);D.$('b').textContent=D.fmt(te[m],3);var lo=Math.min.apply(null,te),bm=te.indexOf(lo);out={m:m,nu:nu,tr:tr,te:te,F:F,X:X,Y:Y,best:bm};
+ D.say('s',m==0?'With no rounds the model predicts the mean everywhere.':'After '+m+(m==1?' round':' rounds')+' the model is a sum of the mean and '+m+(m==1?' small step.':' small steps.'));
+ D.say('w',te[m]<=lo*1.02?'The new-case error is within 2 percent of the lowest it reaches in 300 rounds.':m<bm?'Both errors can still fall. There is pattern left in what is wrong.':'The training error is still falling or nearly zero, and the new-case error is above its lowest value. The later steps fit the noise in these 30 dots.')}
+gen();fit();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The most probable history of a hidden gate</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The most probable history of a hidden gate</h1>
+<p>A gate is open or shut, and nobody sees it. A gauge reads high with probability 0.9 when it is open and 0.3 when it is shut. On day 1 both states are equally likely. For each day and state, one line shows where the best path into it comes from. The thick line is the most probable whole history. Click a reading to change it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of days with one circle for open and one for shut, survivor lines between days, a thick best path and a row of clickable readings"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Add one day at a time. When does a new reading rewrite days that seemed settled? Then make the gate more likely to change from day to day. What happens to the influence of a single odd reading?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=['h','l','h','l','l','h','l','l'],n=3,a=.8,out,P=D.plot('cv',{x:[.4,8.6],y:[-1.35,1.6],ratio:.72,pad:[44,4,8,4]});
+D.slider('ui',{id:'n',label:'Days seen',min:1,max:8,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'a',label:'Chance the gate stays',min:.5,max:.95,step:.05,value:a,on:function(v){a=v;draw()}});
+var B=D.buttons('ui',['1','2','3','4','5','6','7','8'].map(function(k){return'Flip day '+k}),function(k){flip(k)});
+function flip(k){if(k<n){R[k]=R[k]=='h'?'l':'h';draw()}}
+function b(z,x){var h=z?.3:.9;return x=='h'?h:1-h}
+function run(T){var d=[[.5*b(0,R[0]),.5*b(1,R[0])]],al=[d[0].slice()],psi=[],tie=false,t,j;for(t=1;t<T;t++){d.push([]);al.push([]);psi.push([]);for(j=0;j<2;j++){var c=[0,1].map(function(i){return d[t-1][i]*(i==j?a:1-a)}),i=c[1]>c[0]*(1+1e-12)?1:0;psi[t-1][j]=i;d[t][j]=c[i]*b(j,R[t]);al[t][j]=(al[t-1][0]*(j==0?a:1-a)+al[t-1][1]*(j==1?a:1-a))*b(j,R[t])}}
+ var L=d[T-1],z=[L[1]>L[0]*(1+1e-12)?1:0];for(t=T-2;t>=0;t--)z.unshift(psi[t][z[0]]);return{d:d,psi:psi,z:z,p:L[z[z.length-1]],px:al[T-1][0]+al[T-1][1]}}
+function count(T,best){var c=0,m,t;for(m=0;m<1<<T;m++){var q=.5*b(m&1,R[0]);for(t=1;t<T;t++)q*=((m>>t&1)==(m>>(t-1)&1)?a:1-a)*b(m>>t&1,R[t]);if(q>best*(1-1e-9))c++}return c}
+function y(j){return j?-.15:1}
+function draw(){var r=run(n),o=n>1?run(n-1):null,t,j,ties=count(n,r.p);P.begin();
+ P.text('open',.4,1,D.ink2,'right',13,-4);P.text('shut',.4,-.15,D.ink2,'right',13,-4);P.text('gauge',.4,-1,D.ink2,'right',13,-2);
+ for(t=1;t<n;t++)for(j=0;j<2;j++)P.line([t,y(r.psi[t-1][j])],[t+1,y(j)],D.line,1.6);
+ for(t=1;t<n;t++)P.line([t,y(r.z[t-1])],[t+1,y(r.z[t])],D.blue,6);
+ for(t=0;t<8;t++){for(j=0;j<2;j++){if(t>=n){P.dot(t+1,y(j),D.grid,5,j?'s':'o');continue}var on=r.z[t]==j,rel=r.d[t][j]/Math.max(r.d[t][0],r.d[t][1]);P.dot(t+1,y(j),on?D.blue:'#fff',9,j?'s':'o',on?D.blue:D.gray);P.text(D.fmt(rel,2),t+1,y(j),D.ink2,'center',12,0,j?21:-21)}
+  P.text(String(t+1),t+1,1.6,D.gray,'center',12,0,4);if(t<n){P.rect(t+.62,-1.25,t+1.38,-.75,R[t]=='h'?'#e8f0fb':'#f7ebe3',D.line,1);P.text(R[t]=='h'?'high':'low',t+1,-1,D.ink,'center',P.W<420?11:13)}}
+ B.el.forEach(function(e,k){e.disabled=k>=n;e.style.display=k<n?'':'none'});
+ out={n:n,a:a,R:R.slice(0,n),z:r.z,p:r.p,px:r.px,ties:ties,d:r.d};
+ function days(l){return l.length==1?'day '+l[0]:'days '+l.slice(0,-1).join(', ')+' and '+l[l.length-1]}
+ D.say('s','Best history: '+r.z.map(function(z){return z?'shut':'open'}).join(', ')+'. Given these readings, its probability is '+D.fmt(100*r.p/r.px,1)+' percent.'+(ties>1?' It is tied with '+(ties-1)+' other'+(ties>2?'s':'')+', and the picture shows one.':''));
+ var ch=o?o.z.map(function(z,i){return z!=r.z[i]?i+1:0}).filter(Boolean):[];out.ch=ch;
+ D.say('t',!o?'There is only one reading so far.':ch.length?'Without the newest reading, the best history shown was different on '+days(ch)+'.':'The newest reading left the best states of the earlier days unchanged.');
+ D.say('u','Numbers beside the circles compare the two best paths of each day: the better one is 1, and a tie gives two. They are rounded.')}
+P.drag({press:function(x,yy){var k=Math.round(x)-1;if(yy<-.6&&k>=0&&k<n)flip(k)}});
+window.T={state:function(){return out},px:function(k){return[P.X(k),P.Y(-1)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

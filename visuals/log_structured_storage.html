@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Write at the end, clean up later</title><link rel="stylesheet" href="demo.css"><style>button:disabled{opacity:.4;cursor:default}td,th{text-align:center}</style></head><body><main>
+<h1>Write at the end, clean up later</h1>
+<p>A new version of a block never replaces the old one. It goes to the end of the log, at the place marked "next". Blue blocks are live. Gray blocks with a stroke are dead, because a newer version exists. Tap a segment to choose it, and clean it when you want its space back.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six segments of four places each, showing live blocks, dead blocks and empty places"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="t"></p><table><tr><th scope="row">Map</th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">D</th></tr><tr><th scope="row">Segment</th><td id="g0"></td><td id="g1"></td><td id="g2"></td><td id="g3"></td></tr><tr><th scope="row">Place</th><td id="p0"></td><td id="p1"></td><td id="p2"></td><td id="p3"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Clean segment 0 and watch where its live block goes. Start again and clean segment 1 instead. Then find an order of writes that leaves a full segment with nothing live in it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NM='ABCD',S=6,K=4,seg,cur,pos,ver,map,pick=0,user,copied,read,out;
+var P=D.plot('cv',{x:[0,4],y:[0,6],ratio:.86,pad:[80,52,26,8]});
+var W=D.buttons('ui',['Write A','Write B','Write C','Write D'],function(k){write(k);draw()},{label:'Write a new version'});
+var A=D.slider('ui',{id:'seg',label:'Segment',min:0,max:5,step:1,value:0,on:function(v){pick=v;draw()}});
+var B=D.buttons('ui',['Clean this segment','Start again'],function(k){k?reset():clean(pick);draw()});
+function empty(i){return seg[i].every(function(b){return!b})}
+function empties(){var n=0,i;for(i=0;i<S;i++)n+=empty(i);return n}
+function next(){if(pos<K)return[cur,pos];for(var i=1;i<=S;i++){var j=(cur+i)%S;if(empty(j))return[j,0]}return null}
+function append(b){var q=next();cur=q[0];pos=q[1]+1;seg[q[0]][q[1]]=b;map[b.n]=q}
+function room(){return pos<K||empties()>1}/* one empty segment is kept for the cleaner */
+function write(k){if(!room())return;ver[k]++;user++;append({n:k,v:ver[k]})}
+function isLive(i,j){var b=seg[i][j];return!!b&&map[b.n][0]===i&&map[b.n][1]===j}
+function live(i){return[0,1,2,3].filter(function(j){return isLive(i,j)})}
+function sealed(i){return!!seg[i][K-1]}
+function can(i){return sealed(i)&&live(i).length<K}
+function clean(i){if(!can(i))return;var l=live(i).map(function(j){return seg[i][j]});if(l.length)read+=K;l.forEach(append);copied+=l.length;seg[i]=[null,null,null,null];}
+function reset(){seg=[];for(var i=0;i<S;i++)seg.push([null,null,null,null]);cur=0;pos=0;ver=[0,0,0,0];map=[];user=copied=read=0;pick=0;A.set(0);[0,1,2,3,0,1,0,2].forEach(write)}
+function cost(x){return x?2/(1-x/K):1}
+function draw(){var i,j,q=next(),g=P.g,small=null;P.begin();
+ for(j=0;j<K;j++)P.text('place '+j,j+.5,6,D.ink2,'center',12,0,-12);
+ for(i=0;i<S;i++){var y=5-i,l=live(i).length;P.text('Segment '+i,0,y+.5,D.ink,'right',13,-9,0,i===pick);if(!empty(i))P.text(l+' live',4,y+.5,D.ink2,'left',12,8,0,i===pick);
+  for(j=0;j<K;j++){var b=seg[i][j],v=isLive(i,j),nx=q&&q[0]===i&&q[1]===j;P.rect(j+.06,y+.14,j+.94,y+.86,b?(v?D.blue:'#e4e2da'):'#fff',b?(v?D.blue:D.gray):D.line,1);
+   if(b){if(!v)P.line([j+.1,y+.2],[j+.32,y+.8],D.gray,2);P.text(NM[b.n]+b.v,j+(v?.5:.62),y+.5,v?'#fff':D.ink2,'center',14,0,0,v)}else if(nx)P.text('next',j+.5,y+.5,D.orange,'center',13,0,0,true)}
+  if(i===pick)P.rect(.0,y+.05,4,y+.95,null,D.ink,2.5);if(can(i)&&(small==null||l<live(small).length))small=i}
+ var x=live(pick).length,c=can(pick),r=room();W.el.forEach(function(e){e.disabled=!r});B.el[0].disabled=!c;
+ out={seg:seg.map(function(s){return s.map(function(b){return b&&NM[b.n]+b.v})}),map:map.map(function(m){return m.slice()}),pick:pick,live:seg.map(function(s,i){return live(i).length}),can:c,room:r,cost:c?cost(x):null,user:user,copied:copied,read:read,ver:ver.slice(),best:small};
+ var bl=function(n){return n+(n===1?' block':' blocks')},nm='Segment '+pick;
+ D.say('s',empty(pick)?nm+' is empty and can take new data.':!sealed(pick)?nm+' is still being filled, so it is not cleaned yet.':x===K?nm+' is entirely live. Cleaning it would gain nothing.':x===0?nm+' is entirely dead. It can be reused without reading or copying anything.':'To clean segment '+pick+', read '+K+' blocks, copy '+x+', and gain '+bl(K-x)+' of space.');
+ D.say('w',!c?(small==null?'No segment is worth cleaning now.':'Segment '+small+' is the cheapest to clean now.'):'The cost is '+D.fmt(cost(x))+(cost(x)===1?' block':' blocks')+' moved for each new block written. '+(live(small).length<x?'Segment '+small+' would be cheaper.':'No other segment is cheaper.'));
+ D.say('t',(r?'':'The last empty segment is kept for the cleaner, so writing must wait for a cleaning. ')+'So far the program wrote '+bl(user)+' and the cleaner copied '+copied+'.');
+ for(i=0;i<4;i++){D.$('g'+i).textContent=map[i][0];D.$('p'+i).textContent=map[i][1]}}
+P.drag({press:function(x,y){if(y<0||y>6)return;pick=Math.max(0,Math.min(5,5-Math.floor(y)));A.set(pick);draw()}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

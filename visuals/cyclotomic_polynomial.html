@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which roots belong together?</title><link rel="stylesheet" href="demo.css"><style>.poly{font-size:16px;overflow-wrap:anywhere}</style></head><body><main>
+<h1>Which roots belong together?</h1>
+<p>The points are the n solutions of xⁿ = 1. Touch points to choose some of them. The page multiplies the factors (x − root) for the points you chose. When n is 5 or more, most choices give coefficients that are not all whole numbers, and a few choices give whole numbers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The nth roots of unity on a circle, each marked with its order, with the chosen ones filled in"></canvas></div>
+<div><div id="ui"></div><div id="ord"></div><div class="say" aria-live="polite"><p id="c"></p><p id="f" class="poly"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Clear the choice, and find a set of points by hand that gives whole numbers. The number beside each point is its order, the first power that brings it to 1. What must be true of a set that works? Then compare n = 7 with n = 8.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=12,pick={1:1,5:1},out,B=null,P=D.plot('cv',{x:[-1.42,1.42],y:[-1.42,1.42],ratio:1,equal:true});
+function gcd(a,b){return b?gcd(b,a%b):a}function ord(k){return n/gcd(k,n)}
+var SUP='⁰¹²³⁴⁵⁶⁷⁸⁹';function sup(k){return String(k).split('').map(function(c){return SUP[+c]}).join('')}
+D.slider('ui',{id:'n',label:'Parts n',min:2,max:24,step:1,value:n,on:function(v){n=v;pick={};var k;for(k=0;k<n;k++)if(ord(k)===n){pick[k]=1;break}orders();draw()}});
+D.buttons('ui',['Clear','Choose all'],function(i){pick={};if(i)for(var k=0;k<n;k++)pick[k]=1;draw()});
+function divs(){var a=[],d;for(d=1;d<=n;d++)if(n%d===0)a.push(d);return a}
+function orders(){D.$('ord').innerHTML='';var p=document.createElement('p');p.textContent='Add or remove all points of one order:';D.$('ord').appendChild(p);var L=divs();B=D.buttons('ord',L.map(function(d){return'Order '+d}),function(i){var d=L[i],k,full=true;for(k=0;k<n;k++)if(ord(k)===d&&!pick[k])full=false;for(k=0;k<n;k++)if(ord(k)===d){if(full)delete pick[k];else pick[k]=1}draw()})}
+function pt(k,r){r=r||1;return[r*Math.cos(2*Math.PI*k/n),r*Math.sin(2*Math.PI*k/n)]}
+function product(){var a=[[1,0]],k,i,b,r;for(k=0;k<n;k++)if(pick[k]){r=pt(k);b=[];for(i=0;i<=a.length;i++){var u=i<a.length?a[i]:[0,0],v=i?a[i-1]:[0,0];b.push([u[0]-(v[0]*r[0]-v[1]*r[1]),u[1]-(v[0]*r[1]+v[1]*r[0])])}a=b}return a}
+function num(z){var re=D.fmt(z[0],2),im=D.fmt(Math.abs(z[1]),2);if(Math.abs(z[1])<.005)return re;if(Math.abs(z[0])<.005)return(z[1]<0?'-':'')+(im==='1'?'':im)+'i';return'('+re+(z[1]<0?' - ':' + ')+(im==='1'?'':im)+'i)'}
+function show(a){var m=a.length-1,s='',i;for(i=0;i<=m;i++){var e=m-i,z=a[i],x=e?(e>1?'x'+sup(e):'x'):'';if(Math.hypot(z[0],z[1])<1e-9)continue;var t=num(z),neg=t[0]==='-';if(neg)t=t.slice(1);if(e&&t==='1')t='';s+=(s?(neg?' - ':' + '):(neg?'-':''))+t+x}return s}
+function draw(){var k,cnt=0,part=[],full=[],L=divs();for(k=0;k<n;k++)if(pick[k])cnt++;L.forEach(function(d){var t=0,h=0;for(k=0;k<n;k++)if(ord(k)===d){t++;if(pick[k])h++}if(h===t)full.push(d);else if(h)part.push(d)});
+ L.forEach(function(d,i){B.el[i].setAttribute('aria-pressed',String(full.indexOf(d)>=0))});
+ var a=product(),whole=a.every(function(z){return Math.abs(z[1])<1e-6&&Math.abs(z[0]-Math.round(z[0]))<1e-6});
+ P.begin();P.g.beginPath();P.g.arc(P.X(0),P.Y(0),P.sx,0,7);P.g.strokeStyle=D.line;P.g.lineWidth=1;P.g.stroke();P.line([-1.15,0],[1.15,0],D.grid,1);P.line([0,-1.15],[0,1.15],D.grid,1);
+ for(k=0;k<n;k++){var p=pt(k),q=pt(k,1.21);if(pick[k])P.dot(p[0],p[1],D.orange,10,'s',D.ink);else P.dot(p[0],p[1],'#fff',8,'o',D.gray);P.text(String(ord(k)),q[0],q[1],pick[k]?D.ink:D.ink2,'center',n>16?12:14,0,0,!!pick[k])}
+ out={n:n,pick:Object.keys(pick).map(Number),a:a,whole:whole,full:full,part:part};
+ D.say('c',cnt?'You chose '+cnt+' of '+n+' points. Their product is':'You chose no points. The empty product is');D.say('f',show(a));
+ D.say('s',!cnt?'Touch a point to begin.':whole?'All coefficients are whole numbers. '+(full.length===1?'You chose exactly the points of order '+full[0]+', so this is the cyclotomic polynomial number '+full[0]+'. It cannot be factored over the rational numbers.':'Your choice joins complete groups, those of order '+full.join(', ')+'. The product factors into one cyclotomic polynomial for each group.'):'Not all coefficients are rational, so decimals are rounded. '+(part.length===1?'The group of order '+part[0]+' is':'The groups of order '+part.join(', ')+' are')+' incomplete.')}
+P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,b=26,j=-1,k;for(k=0;k<n;k++){var p=pt(k),d=Math.hypot(P.X(p[0])-x,P.Y(p[1])-y);if(d<b){b=d;j=k}}if(j>=0){if(pick[j])delete pick[j];else pick[j]=1;draw()}});P.c.style.cursor='pointer';
+window.T={state:function(){return out},at:function(k){var p=pt(k);return[P.X(p[0]),P.Y(p[1])]}};orders();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

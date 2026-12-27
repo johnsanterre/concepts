@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Each tree learns what is still wrong</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Each tree learns what is still wrong</h1>
+<p>Above, the dots are the data and the blue line is the current prediction. Below, each square is the number the next tree is asked to fit at that place, and the orange line is the best tree with one split. Adding the tree moves the blue line by the rate times the orange line. Drag any dot up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Fifteen data points and the current step-shaped prediction"></canvas><canvas id="c2" aria-label="The target of the next tree at each point, and the next tree"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>With no trees, drag the highest dot further up, first with squared error and then with absolute error. For which loss does the lower picture change? Then add trees one at a time and watch where each one splits.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[],Y0=[1.2,.7,1.6,1.1,1.9,5.6,2.3,3.9,4.4,3.7,4.8,4.1,2.9,2.4,2.7],Y=Y0.slice(),n=15,i,M=0,nu=.5,loss=0,out;for(i=0;i<n;i++)X.push(i+1);
+var P=D.plot('cv',{x:[.3,15.7],y:[-.5,8.5],ratio:.52,pad:[34,10,10,24]}),Q=D.plot('c2',{x:[.3,15.7],y:[-4.5,7.5],ratio:.46,pad:[34,10,10,38]});
+D.buttons('ui',['Squared error','Absolute error'],function(k){loss=k;draw()},{pick:0,label:'Loss'});
+var S=D.slider('ui',{id:'m',label:'Trees added',min:0,max:60,step:1,value:0,on:function(v){M=v;draw()}});
+D.slider('ui',{id:'nu',label:'Rate',min:.1,max:1,step:.1,value:nu,on:function(v){nu=v;draw()}});
+D.buttons('ui',['Add one tree','Start again'],function(k){if(k==0)M=Math.min(60,M+1);else{M=0;Y=Y0.slice()}S.set(M);draw()});
+function mean(a){return a.reduce(function(s,v){return s+v},0)/a.length}
+function start(){return loss?Y.slice().sort(function(a,b){return a-b})[7]:mean(Y)}
+function grad(F){return Y.map(function(y,i){var d=y-F[i];return loss?(Math.abs(d)<1e-9?0:d>0?1:-1):d})}
+function tree(r){var b=null,s;for(s=1;s<n;s++){var a=mean(r.slice(0,s)),c=mean(r.slice(s)),e=0;r.forEach(function(v,i){e+=Math.pow(v-(i<s?a:c),2)});if(!b||e<b.e-1e-12)b={e:e,s:s,a:a,c:c}}return b}
+function L(F){return mean(Y.map(function(y,i){return loss?Math.abs(y-F[i]):Math.pow(y-F[i],2)}))}
+function add(F,t){return F.map(function(f,i){return f+nu*(i<t.s?t.a:t.c)})}
+function steps(F){var p=[];F.forEach(function(f,i){p.push([i?X[i]-.5:.3,f],[i<n-1?X[i]+.5:15.7,f])});return p}
+function draw(){var F=X.map(start),m,t;for(m=0;m<M;m++)F=add(F,tree(grad(F)));var r=grad(F);t=tree(r);var now=L(F),nx=L(add(F,t));
+ P.begin().axes([1,5,10,15],[0,2,4,6,8]);P.path(steps(F),D.blue,3);Y.forEach(function(y,i){P.dot(X[i],y,D.ink,5.5)});
+ Q.begin().axes([1,5,10,15],[-4,-2,0,2,4,6],'place x');Q.line([.3,0],[15.7,0],D.line,1.5);Q.path([[.3,t.a],[t.s+.5,t.a],[t.s+.5,t.c],[15.7,t.c]],D.orange,3);r.forEach(function(v,i){Q.dot(X[i],v,D.ink2,5,'s')});
+ out={M:M,nu:nu,loss:loss,F:F,r:r,t:t,now:now,nx:nx,Y:Y.slice()};
+ D.say('s',loss?'With absolute error, each target is 1 if the prediction is too low, -1 if it is too high, and 0 if it is exact. The size of the miss does not matter.':'With squared error, each target is the ordinary miss: outcome minus prediction.');
+ D.say('w','The next tree splits between places '+t.s+' and '+(t.s+1)+'. It would change the prediction by '+D.fmt(nu*t.a,3)+' on the left and by '+D.fmt(nu*t.c,3)+' on the right.');
+ D.say('l','The average training loss after '+M+(M==1?' tree':' trees')+' is '+D.fmt(now,4)+'. One more tree '+(nx<now-1e-9?'would lower it to ':nx>now+1e-9?'would raise it to ':'would leave it at ')+D.fmt(nx,4)+'.')}
+P.drag({points:function(){return Y.map(function(y,i){return[X[i],y]})},move:function(i,x,y){Y[i]=Math.max(0,Math.min(8,Math.round(y*10)/10));draw()}});
+window.T={state:function(){return out},xy:function(i){return[P.X(X[i]),P.Y(Y[i])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Write first, merge later</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Write first, merge later</h1>
+<p>Each time the table in memory is full, it is written to disk as a sorted run of size 1, shown in the bottom row. Whenever the two newest runs have equal size, they are merged into one run of double size, one row higher. Filled blocks are the runs on disk now. Dashed blocks were merged and are gone, but the work of writing them was done. All keys are different.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Blocks for every run ever written, in rows by size, with the present runs filled"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Runs a search may visit</th><td id="r"></td></tr><tr><th scope="row">Tables' worth of writing</th><td id="w"></td></tr><tr><th scope="row">Average writes per entry</th><td id="a"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a moment when the next table sets off four merges in a row. Which numbers of tables leave a single run, and which leave the most? Compare the filled blocks with the number of tables written in base two.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=7,out,N=32;
+var P=D.plot('cv',{x:[0,N],y:[0,6],ratio:.62,pad:[30,10,10,38]});
+var S=D.slider('ui',{id:'q',label:'Memory tables written',min:1,max:N,step:1,value:q,on:function(v){q=v;draw()}});
+D.buttons('ui',['Write one more table','Start again'],function(k){q=k?1:Math.min(N,q+1);S.set(q);draw()});
+function run(n){var now=[],all=[],w=0,last=0,i;for(i=0;i<n;i++){last=0;var b={a:i,n:1};now.push(b);all.push(b);w++;while(now.length>1&&now[now.length-1].n===now[now.length-2].n){var y=now.pop(),x=now.pop();b={a:x.a,n:x.n+y.n};x.gone=y.gone=true;now.push(b);all.push(b);w+=b.n;last++}}return{now:now,all:all,w:w,last:last}}
+function draw(){var R=run(q);P.begin().axes([0,8,16,24,32],[],'memory tables, oldest on the left');
+ [1,2,4,8,16,32].forEach(function(s,j){P.text(String(s),0,j+.5,D.ink2,'right',12,-8,0)});
+ R.all.forEach(function(b){var j=Math.round(Math.log2(b.n)),x0=b.a+.08,x1=b.a+b.n-.08,y0=j+.12,y1=j+.88;if(b.gone)P.path([[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]],D.gray,1,null,[3,3]);else P.rect(x0,y0,x1,y1,D.blue,D.ink,1.5)});
+ out={q:q,runs:R.now.map(function(b){return b.n}),w:R.w,last:R.last};
+ D.$('r').textContent=R.now.length;D.$('w').textContent=R.w;D.$('a').textContent=D.fmt(R.w/q,2);
+ D.say('s',(R.last===0?'The last table set off no merge.':R.last===1?'The last table set off one merge.':'The last table set off '+R.last+' merges, one after another.')+' '+(R.now.length===1?'One run is on disk.':'The runs on disk, from oldest to newest, have sizes '+out.runs.join(', ')+'.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

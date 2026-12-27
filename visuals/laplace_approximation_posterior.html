@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fit a normal curve at the peak</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Fit a normal curve at the peak</h1>
+<p>A reader counts typing errors in some chapters. The black curve is the exact posterior for the error rate per chapter, with a flat prior on the rate. The dashed orange curve is the normal approximation, which knows only the peak and the bend there. The lower picture shows the logarithm of each curve, measured down from its peak.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The exact posterior density and its normal approximation"></canvas><canvas id="cl" aria-label="The logarithms of both densities, measured down from the peak"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Rate</th><th scope="col">Exact</th><th scope="col">Approximate</th></tr><tr><th scope="row">2.5% lies below</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">2.5% lies above</th><td id="b1"></td><td id="b2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with one chapter. Where do the two logarithms separate first? Then add chapters, and compare the two scales. Which scale needs less data, and what in the lower picture explains it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=2,r=3,lg=false,out,o1={x:[0,1],y:[0,1.18],ratio:.55,pad:[30,14,10,30]},o2={x:[0,1],y:[-6,.4],ratio:.5,pad:[30,14,10,40]},P=D.plot('cv',o1),L=D.plot('cl',o2);
+D.buttons('ui',['Rate','Logarithm of the rate'],function(k){lg=k==1;draw()},{pick:0,label:'Scale of the fit'});
+D.slider('ui',{id:'n',label:'Chapters',min:1,max:40,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'r',label:'Errors per chapter',min:1,max:9,step:1,value:r,on:function(v){r=v;draw()}});
+function step(w){var a=Math.pow(10,Math.floor(Math.log(w/4)/Math.LN10)),q=w/4/a;return a*(q>=5?5:q>=2?2:1)}
+function below(z){var s=0,k,K=4000,d=9/K;for(k=0;k<K;k++){var t=z+(k+.5)*d;s+=Math.exp(-t*t/2)*d}return s/Math.sqrt(2*Math.PI)}
+function draw(){var a=n*r+1,m=lg?Math.log(a/n):r,H=lg?a:n/r,sd=1/Math.sqrt(H),z=1.959964;
+ function h(t){return lg?a*(t-m)-n*(Math.exp(t)-Math.exp(m)):t<=0?-Infinity:(a-1)*Math.log(t/m)-n*(t-m)}
+ function q(t){return-H*(t-m)*(t-m)/2}
+ var lo=m-(lg?14:9)*sd,hi=m+14*sd,K=20000,d=(hi-lo)/K,i,t,Z=0,S=[],tv=0,e1=null,e2=null,c=0;for(i=0;i<K;i++){t=lo+(i+.5)*d;S.push(Math.exp(h(t)));Z+=S[i]*d}
+ var G=Math.sqrt(2*Math.PI)*sd;for(i=0;i<K;i++){t=lo+(i+.5)*d;tv+=Math.abs(S[i]/Z-Math.exp(q(t))/G)*d/2;c+=S[i]*d/Z;if(e1==null&&c>=.025)e1=t;if(e2==null&&c>=.975)e2=t}
+ var g=function(t){return lg?Math.exp(t):t},A=[g(m-z*sd),g(m+z*sd)],E=[g(e1),g(e2)],x0=m-4.2*sd,x1=m+4.8*sd,st=step(x1-x0),xs=[];for(i=Math.ceil(x0/st);i*st<=x1;i++)xs.push(+(i*st).toFixed(6));
+ o1.x=o2.x=[x0,x1];var sc=Math.max(1/Z,1/G);
+ P.begin().axes(xs,[]);if(!lg&&x0<0){P.rect(x0,0,0,1.18,'rgba(194,87,26,.08)');P.line([0,0],[0,1.18],D.gray,1.5)}P.fn(function(t){return Math.exp(h(t))/Z/sc},D.ink,3);P.fn(function(t){return Math.exp(q(t))/G/sc},D.orange,3,[7,5]);
+ L.begin().axes(xs,[-6,-4,-2,0],lg?'logarithm of errors per chapter':'errors per chapter');L.fn(h,D.ink,3);L.fn(q,D.orange,3,[7,5]);L.dot(m,0,D.blue,6);
+ out={n:n,r:r,lg:lg,m:m,sd:sd,Z:Z,G:G,tv:tv,A:A,E:E};function T(i,v){D.$(i).textContent=D.fmt(v,2)}T('a1',E[0]);T('a2',A[0]);T('b1',E[1]);T('b2',A[1]);
+ D.say('s','The two curves place about '+D.pct(tv,1)+' of the probability differently.');
+ var neg=below(Math.sqrt(n*r));D.say('w',lg?'On this scale every value is possible, so no probability falls on an impossible rate.':neg>=.0005?'The normal curve gives '+D.pct(neg,1)+' of its probability to rates below zero, which are impossible.':'The normal curve gives less than 0.05% of its probability to rates below zero, which are impossible.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

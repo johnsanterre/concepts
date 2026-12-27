@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two ways to measure a move</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two ways to measure a move</h1>
+<p>Each point of the triangle splits a budget among suppliers A, B and C, with the whole budget at a corner. Both paths start at the black triangle, use the same unit costs and the same step size, and try to make the total cost low. The blue path measures moves by relative entropy. The dashed orange path takes a plain step and then goes to the nearest allowed point. Drag the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A triangle of budget shares with an entropy path and a projected path from a movable start"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th><th scope="col">Cost</th></tr><tr><th scope="row">Entropy</th><td id="m0"></td><td id="m1"></td><td id="m2"></td><td id="m3"></td></tr><tr><th scope="row">Projected</th><td id="q0"></td><td id="q1"></td><td id="q2"></td><td id="q3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start close to corner C with A cheapest, and compare the first few steps of the two paths. Then press the button that gives A nothing. Which path can still find A, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=[1,2,4],e=.2,n=6,st=[.15,.35,.5],out,H=Math.sqrt(3)/2,P=D.plot('cv',{x:[-.12,1.12],y:[-.12,.98],ratio:.89,equal:true});
+D.slider('ui',{id:'a',label:'Cost of A',min:0,max:5,step:.5,value:c[0],on:function(v){c[0]=v;draw()}});
+D.slider('ui',{id:'b',label:'Cost of B',min:0,max:5,step:.5,value:c[1],on:function(v){c[1]=v;draw()}});
+D.slider('ui',{id:'c',label:'Cost of C',min:0,max:5,step:.5,value:c[2],on:function(v){c[2]=v;draw()}});
+D.slider('ui',{id:'e',label:'Step size',min:.05,max:1,step:.05,value:e,on:function(v){e=v;draw()}});
+D.slider('ui',{id:'n',label:'Steps',min:0,max:30,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Equal shares','Near C','Nothing for A'],function(k){st=[[1/3,1/3,1/3],[.02,.03,.95],[0,.4,.6]][k];draw()});
+function ent(x){var w=x.map(function(v,i){return v*Math.exp(-e*c[i])}),t=w[0]+w[1]+w[2];return w.map(function(v){return v/t})}
+function near(v){var u=v.slice().sort(function(a,b){return b-a}),s=0,t=0,i;for(i=0;i<3;i++){s+=u[i];if(u[i]-(s-1)/(i+1)>0)t=(s-1)/(i+1)}return v.map(function(a){return Math.max(a-t,0)})}
+function pro(x){return near(x.map(function(v,i){return v-e*c[i]}))}
+function xy(p){return[p[1]+p[2]/2,p[2]*H]}function cost(p){return p[0]*c[0]+p[1]*c[1]+p[2]*c[2]}
+function draw(){var M=[st],Q=[st],i,m,q;for(i=0;i<n;i++){M.push(ent(M[i]));Q.push(pro(Q[i]))}m=M[n];q=Q[n];
+ out={c:c.slice(),e:e,n:n,st:st.slice(),m:m,q:q,cm:cost(m),cq:cost(q)};
+ P.begin();P.path([[0,0],[1,0],[.5,H],[0,0]],D.ink,1.5,'#fafaf7');P.text('A',0,0,D.ink,'center',15,-13,8,1).text('B',1,0,D.ink,'center',15,13,8,1).text('C',.5,H,D.ink,'center',15,0,-14,1);
+ P.path(Q.map(xy),D.orange,2,null,[6,4]);Q.slice(1).forEach(function(p){p=xy(p);P.dot(p[0],p[1],D.orange,4.5,'s')});P.path(M.map(xy),D.blue,2.4);M.slice(1).forEach(function(p){p=xy(p);P.dot(p[0],p[1],D.blue,3.5)});var a=xy(st);P.dot(a[0],a[1],D.ink,9,'t');
+ [0,1,2].forEach(function(i){D.$('m'+i).textContent=D.fmt(m[i],3);D.$('q'+i).textContent=D.fmt(q[i],3)});D.$('m3').textContent=D.fmt(cost(m),3);D.$('q3').textContent=D.fmt(cost(q),3);
+ var lo=Math.min(c[0],c[1],c[2]),z=q.filter(function(v){return v===0}).length,gone=st[0]===0,d=cost(m)-cost(q);
+ D.say('s',c[0]===c[1]&&c[1]===c[2]?'All costs are equal, so every split has the same cost and neither path moves.':n===0?'No step has been taken yet.':'The lowest possible cost is '+D.fmt(lo)+'. After '+n+(n===1?' step':' steps')+', '+(Math.abs(d)<5e-4?'the two costs agree to about three decimals.':'the '+(d<0?'entropy':'projected')+' path has the lower cost.'));
+ D.say('w',gone?'A started with a share of zero. The entropy step multiplies shares, so A stays at zero on the blue path'+(q[0]>0?', while the projected path has given A a share.':'.'):'The entropy step only multiplies shares, so none of them becomes exactly zero, even if the table shows 0. The projected path has '+(z?z+(z===1?' share':' shares')+' at exactly zero.':'no share at zero now.'))}
+P.drag({points:function(){return[xy(st)]},move:function(i,x,y){var C=y/H,B=x-C/2,A=1-B-C,v=[A,B,C].map(function(t){return Math.max(t,.01)}),s=v[0]+v[1]+v[2];st=v.map(function(t){return t/s});draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How wide should the random wait be?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How wide should the random wait be?</h1>
+<p>Three machines each throw a die with m faces and wake after that many slots. If one machine wakes alone before the others, it can win. If the smallest number was thrown more than once, the attempt fails and all throw again. The upper picture shows one attempt. The bars show the exact mean total wait for every m. Press a bar to choose its m.</p>
+<div class="wrap"><div><canvas id="one" aria-label="Three machines on a line of slots, each marked at the slot where it wakes"></canvas><canvas id="cv" aria-label="Bars of the mean total wait for each number of faces, split into the first attempt and the repeats"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><table><tr><th scope="row">Chance of a clear start p</th><td id="p"></td></tr><tr><th scope="row">Mean attempts 1/p</th><td id="n"></td></tr><tr><th scope="row">Mean smallest number</th><td id="e"></td></tr><tr><th scope="row">Mean total wait, slots</th><td id="t"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the m with the shortest mean total wait when a failure costs nothing extra. Then raise the cost of a failure. Which way does the best m move, and which part of the bars makes it move?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=6,c=0,r=D.rng(5),u,out,M0=2,M1=20;function toss(){u=[r(),r(),r()]}toss();
+var Q=D.plot('one',{x:[0,1],y:[0,1],ratio:.36}),P=D.plot('cv',{x:[1.4,20.6],y:[0,1],ratio:.62,pad:[34,8,30,38]});
+var S=D.slider('ui',{id:'m',label:'Faces m',min:M0,max:M1,step:1,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'c',label:'Extra slots per failure',min:0,max:20,step:1,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['Throw again'],function(){toss();draw()});
+function calc(m){var g=0,e=0,k;for(k=1;k<=m;k++){g+=3*(m-k)*(m-k);e+=Math.pow(m-k+1,3)}var p=g/(m*m*m);e/=m*m*m;return{p:p,e:e,rep:(e+c)*(1/p-1),t:e/p+c*(1/p-1)}}
+function draw(){var A=[],i,best=M0,top=0;for(i=M0;i<=M1;i++){A[i]=calc(i);top=Math.max(top,A[i].t);if(A[i].t<A[best].t-1e-12)best=i}
+ var d=u.map(function(v){return 1+Math.floor(v*m)}),lo=Math.min.apply(0,d),who=[];d.forEach(function(v,i){if(v==lo)who.push(i+1)});
+ // one attempt
+ Q.begin();var L=78,R=Q.W-10,wd=(R-L)/m,g=Q.g,H=Q.H;function tx(s,x,y,col,al,sz,b){Q.text(s,0,0,col,al,sz,x,y-H,b)}
+ g.fillStyle=who.length==1?'#e3f0e8':'#f8e6db';g.fillRect(L+(lo-1)*wd,8,wd,H-34);
+ for(i=0;i<3;i++){var y=8+(H-34)*(i+.5)/3;g.strokeStyle=D.line;g.lineWidth=1;g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();tx('Machine '+(i+1),8,y,D.ink,'left',12);
+  var x=L+(d[i]-.5)*wd,f=d[i]==lo;g.fillStyle=f?(who.length==1?D.green:D.orange):D.gray;g.beginPath();if(f&&who.length>1)g.rect(x-6,y-6,12,12);else g.arc(x,y,6.5,0,7);g.fill()}
+ var st=wd<17?2:1;for(i=1;i<=m;i+=st)tx(String(i),L+(i-.5)*wd,H-15,D.ink2,'center',11);tx('Slot',8,H-15,D.ink2,'left',12);
+ // the bars
+ var step=[1,2,5,10,20].filter(function(s){return top*1.04/s<=6})[0],ys=[];P.o.y=[0,top*1.04];for(i=0;i<=top*1.04;i+=step)ys.push(i);P.begin().axes([],ys);
+ for(i=M0;i<=M1;i++){var a=A[i],s=i==m;P.rect(i-.38,0,i+.38,a.e,s?D.blue:'#a9c8ee');P.rect(i-.38,a.e,i+.38,a.t,s?D.orange:'#ebc3aa');if(s)P.rect(i-.38,0,i+.38,a.t,null,D.ink,2);if(i%2==0)P.text(String(i),i,0,D.ink2,'center',12,0,10)}
+ P.text('Faces m',20.6,0,D.ink2,'right',12,0,26);
+ var yy=P.Y(top*1.04)-15;P.g.fillStyle=D.blue;P.g.fillRect(34,yy-5,10,10);P.text('First attempt',1.4,top*1.04,D.ink,'left',12,15,-15);P.g.fillStyle=D.orange;P.g.fillRect(140,yy-5,10,10);P.text('Repeats after ties',1.4,top*1.04,D.ink,'left',12,121,-15);
+ var q=A[m];out={m:m,c:c,d:d,who:who,p:q.p,e:q.e,t:q.t,rep:q.rep,best:best};
+ D.say('a',who.length==1?'This throw: machine '+who[0]+' wakes alone in slot '+lo+'. The start is clear.':'This throw: '+(who.length==3?'all three machines':'machines '+who.join(' and '))+' wake together in slot '+lo+'. The attempt fails, and all throw again.');
+ D.say('p',D.fmt(q.p,3));D.say('n',D.fmt(1/q.p,2));D.say('e',D.fmt(q.e,2));D.say('t',D.fmt(q.t,2));
+ D.say('s','With m = '+m+', the first attempt takes '+D.fmt(q.e,2)+' slots on average, and repeats after ties add '+D.fmt(q.rep,2)+'.');
+ D.say('w',m==best?'No other m from 2 to 20 has a shorter mean total wait at this cost of a failure.':m<best?'This range is too narrow. A larger m would save more on ties than it adds to the first wait.':'This range is too wide. A smaller m would save more on the first wait than it adds through ties.')}
+P.drag({points:function(){return[]},press:function(x){m=Math.max(M0,Math.min(M1,Math.round(x)));S.set(m);draw()}});P.c.style.cursor='pointer';Q.c.style.cursor='default';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

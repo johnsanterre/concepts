@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two routers believe each other</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two routers believe each other</h1>
+<p>Y used to reach X directly at cost 1, and that link has just failed. Y and Z now take turns, Y first. Each looks at the other's last announced cost, adds the link between them, and takes the cheapest offer. Arrows show the next hops. Move the updates forward.</p>
+<div class="wrap"><div><canvas id="net" aria-label="Routers Y and Z and the destination X, with link costs, current costs and arrows to the next hops"></canvas><canvas id="cv" aria-label="The cost held by each router after every update, with a dashed line at the cost of Z's own link"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p>The dashed line is the cost of Z's own link. With split horizon, a router makes no offer to the neighbor that it uses as its next hop. That ends this echo between two routers. It does not prevent every longer loop.</p>
+<p class="try"><b>Try this</b>Make Z's own link dearer and watch the number of updates. Then make the link between Y and Z dearer. Why does a costly link in the loop shorten the climb? Can you find a setting in which no false route appears at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=3,d=20,k=3,sh=0,INF=Infinity,out,XY={X:[5,5],Y:[2,1.4],Z:[8,1.4]},col={Y:D.orange,Z:D.blue,X:D.ink};
+// each state: costs, next hops, who has just updated
+function run(){var s={Y:1,Z:Math.min(d,c+1),hy:'X',hz:d<=c+1?'X':'Y',who:''},r=[s],same=0,n,o;while(same<2){n={Y:s.Y,Z:s.Z,hy:s.hy,hz:s.hz,who:r.length%2?'Y':'Z'};
+  if(n.who=='Y'){o=sh&&s.hz=='Y'?INF:c+s.Z;n.Y=o;n.hy=o<INF?'Z':''}
+  else{o=sh&&s.hy=='Z'?INF:c+s.Y;n.Z=Math.min(d,o);n.hz=d<=o?'X':'Y'}
+  same=n.Y===s.Y&&n.Z===s.Z&&n.hy==s.hy&&n.hz==s.hz?same+1:0;r.push(n);s=n}return r.slice(0,-2)}
+var A=D.plot('net',{x:[0,10],y:[0,6],ratio:.5}),P=D.plot('cv',{x:[0,8],y:[0,25],ratio:.62,pad:[34,14,14,38]});
+var B=D.buttons('ui',['Next update'],function(){k++;draw()});
+var K=D.slider('ui',{id:'k',label:'Updates',min:0,max:7,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'d',label:'Link Z to X',min:1,max:60,step:1,value:d,on:function(v){d=v;draw()}});
+D.slider('ui',{id:'c',label:'Link Y to Z',min:1,max:10,step:1,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['Plain','Split horizon'],function(i){sh=i;draw()},{pick:0,label:'Rule for offers'});
+function f(v){return v===INF?'\u221e':D.fmt(v)}
+function arrow(u,v){var g=A.g,a=A.X(XY[u][0]),b=A.Y(XY[u][1]),x=A.X(XY[v][0]),y=A.Y(XY[v][1]),l=Math.hypot(x-a,y-b),p=(x-a)/l,q=(y-b)/l,o=5;a+=p*20-q*o;b+=q*20+p*o;x-=p*21+q*o;y-=q*21-p*o;g.strokeStyle=g.fillStyle=col[u];g.lineWidth=3;g.beginPath();g.moveTo(a,b);g.lineTo(x-p*7,y-q*7);g.stroke();g.beginPath();g.moveTo(x,y);g.lineTo(x-p*11-q*6,y-q*11+p*6);g.lineTo(x-p*11+q*6,y-q*11-p*6);g.fill()}
+function draw(){var R=run(),n=R.length-1,s,top,i,step;k=Math.min(k,n);K.el.max=n;K.set(k);B.el[0].disabled=k>=n;s=R[k];var loop=k>0&&s.hy=='Z'&&s.hz=='Y',broken=k==0;
+ A.begin();A.line(XY.X,XY.Y,D.line,2,[4,6]).line(XY.X,XY.Z,D.line,2).line(XY.Y,XY.Z,D.line,2);
+ A.dot(3.5,3.2,D.ink,8,'x');A.text('failed',3.5,3.2,D.ink,'right',14,-16,-4);A.text(f(d),6.5,3.2,D.ink,'left',14,14,-4);A.text(f(c),5,1.4,D.ink,'center',14,0,20);
+ if(s.hy&&s.hy!='X')arrow('Y',s.hy);arrow('Z',s.hz);
+ ['X','Y','Z'].forEach(function(u){A.dot(XY[u][0],XY[u][1],col[u],16);A.text(u,XY[u][0],XY[u][1],'#fff','center',14,0,0,1)});A.text('0',5,5,D.ink,'left',20,23,0,1);A.text(f(s.Y),2,1.4,D.orange,'right',20,-23,0,1);A.text(f(s.Z),8,1.4,D.blue,'left',20,23,0,1);
+ top=0;R.forEach(function(r){[r.Y,r.Z].forEach(function(v){if(v<INF)top=Math.max(top,v)})});top=Math.max(top,d);step=top>40?20:top>16?5:top>8?4:2;var inf=R.some(function(r){return r.Y===INF}),hi=(Math.floor(top/step)+1)*step;if(inf)hi+=step;
+ P.o.x=[0,Math.max(n,3)+.4];P.o.y=[0,hi];var xs=[],ys=[],xt=n>30?10:n>14?5:n>8?2:1;for(i=0;i<=Math.max(n,3);i+=xt)xs.push(i);for(i=0;i<=hi;i+=step)if(!inf||i!=hi-step||hi-step>top)ys.push(i);
+ P.begin().axes(xs,ys,'updates','',null,function(v){return inf&&v==hi?'\u221e':D.fmt(v)});P.line([0,d],[P.o.x[1],d],D.ink,1.5,[6,5]);P.line([k,0],[k,hi],D.line,1.5);
+ ['Y','Z'].forEach(function(u){var a=R.map(function(r,i){return[i,r[u]===INF?hi:r[u]]});P.g.globalAlpha=.28;P.path(a,col[u],2);P.g.globalAlpha=1;P.path(a.slice(0,k+1),col[u],2.5);R.forEach(function(r,i){if(i==0||r.who==u){P.g.globalAlpha=i>k?.28:1;P.dot(i,a[i][1],col[u],n>30?3.5:5.5,u=='Y'?'s':'o');P.g.globalAlpha=1}})});
+ var other=s.who=='Y'?'Z':'Y',m;
+ if(k==0)m='The link has failed, and nobody has updated yet. '+(s.hz=='Y'?'Z still offers '+f(s.Z)+', a cost that relied on the failed link.':'Z uses its own link, so its offer of '+f(s.Z)+' is real.');
+ else if(k==n)m='Both costs are right: Z has '+f(s.Z)+' by its own link, and Y has '+f(s.Y)+' through Z.';
+ else if(loop)m=s.who+' now has '+f(s[s.who])+' through '+other+', but '+other+' goes through '+s.who+'. A packet for X would go back and forth.';
+ else if(s.Y===INF)m=s.hz=='Y'?'Z goes through Y, so it makes no offer to Y. Y knows that it has no route.':'Z has turned to its own link at cost '+f(s.Z)+'. Y has not heard this yet.';
+ else m='Z has turned to its own link at cost '+f(s.Z)+'. Y still has '+f(s.Y)+', which came from an older offer.';
+ D.say('s',m);D.say('w',k==n?'It took '+n+' update'+(n==1?'':'s')+'.':'The costs will be right after '+n+' update'+(n==1?'':'s')+' in all.');
+ D.say('l',R.some(function(r,i){return i&&r.hy=='Z'&&r.hz=='Y'})?'The loop from Y to Z and back costs '+f(c)+' + '+f(c)+' = '+f(2*c)+', so while it lasts each router\'s cost rises by '+f(2*c)+' per trip.':'With these settings no loop forms.');
+ out={k:k,n:n,c:c,d:d,sh:sh,Y:f(s.Y),Z:f(s.Z),hy:s.hy,hz:s.hz,loop:loop,list:R.slice(1).map(function(r){return f(r[r.who])})}}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

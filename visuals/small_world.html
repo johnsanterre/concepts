@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A few shortcuts around the lake</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A few shortcuts around the lake</h1>
+<p>Sixty houses stand around a lake. Each one knows the two nearest houses on each side. Shortcuts join houses at random places. A message goes from the triangle to the square by a shortest route, drawn thick. Drag the triangle or the square to another house.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixty houses on a circle with local links, random shortcuts, and a shortest route between two marked houses"></canvas></div>
+<div><div id="ui"></div><canvas id="cu" aria-label="Mean distance and clustering, each as a share of its value on the plain ring, against the number of shortcuts"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Add shortcuts one at a time. Which of the two curves falls first, and why does the other one hold on? Find two houses that gain nothing from the first shortcut.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=60,M=40,m=3,seed=2,a=0,b=30,S,curve,out;
+var P=D.plot('cv',{x:[-1.22,1.22],y:[-1.22,1.22],ratio:1,equal:true});
+var Q=D.plot('cu',{x:[0,M],y:[0,1.08],ratio:.55,pad:[42,12,12,38]});
+D.slider('ui',{id:'m',label:'Shortcuts',min:0,max:M,step:1,value:m,on:function(v){m=v;draw()}});
+var A=D.slider('ui',{id:'a',label:'Triangle at',min:0,max:n-1,step:1,value:a,on:function(v){a=v;draw()}}),B=D.slider('ui',{id:'b',label:'Square at',min:0,max:n-1,step:1,value:b,on:function(v){b=v;draw()}});
+D.buttons('ui',['New shortcuts'],function(){seed++;gen();draw()});
+function ring(i,j){var d=Math.abs(i-j);return Math.min(d,n-d)}
+function pt(i,r){var t=Math.PI/2-2*Math.PI*i/n;return[(r||1)*Math.cos(t),(r||1)*Math.sin(t)]}
+function nb(k){var N=[],i;for(i=0;i<n;i++)N.push([(i+1)%n,(i+2)%n,(i+n-1)%n,(i+n-2)%n]);S.slice(0,k).forEach(function(e){N[e[0]].push(e[1]);N[e[1]].push(e[0])});return N}
+function bfs(N,s){var d=Array(n).fill(-1),q=[s],h=0,p=[];d[s]=0;while(h<q.length){var u=q[h++];N[u].forEach(function(v){if(d[v]<0){d[v]=d[u]+1;p[v]=u;q.push(v)}})}return{d:d,p:p}}
+function measure(k){var N=nb(k),t=0,big=0,c=0;for(var s=0;s<n;s++){bfs(N,s).d.forEach(function(x){t+=x;big=Math.max(big,x)});var h=0,w=N[s];w.forEach(function(x){w.forEach(function(y){if(x!==y&&N[x].indexOf(y)>=0)h++})});c+=h/(w.length*(w.length-1))/n}return{L:t/n/(n-1),big:big,C:c}}
+function gen(){var r=D.rng(seed),has={};S=[];while(S.length<M){var i=r.i(n),j=r.i(n),k=Math.min(i,j)+'-'+Math.max(i,j);if(ring(i,j)>2&&!has[k]){has[k]=1;S.push([i,j])}}curve=[];for(var q=0;q<=M;q++)curve.push(measure(q))}
+function draw(){var N=nb(m),R=bfs(N,a),w=[b],i,c=curve[m],z=curve[0];while(w[0]!==a)w.unshift(R.p[w[0]]);
+ P.begin();for(i=0;i<n;i++){P.line(pt(i),pt((i+1)%n),D.line,1.5);P.line(pt(i),pt((i+2)%n),D.line,1)}
+ S.slice(0,m).forEach(function(e){P.line(pt(e[0]),pt(e[1]),'rgba(194,87,26,.55)',1.5)});
+ for(i=1;i<w.length;i++)P.line(pt(w[i-1]),pt(w[i]),D.blue,5);
+ for(i=0;i<n;i++)P.dot(pt(i)[0],pt(i)[1],w.indexOf(i)>=0?D.blue:D.gray,w.indexOf(i)>=0?5:3.5);
+ P.dot(pt(a,1.09)[0],pt(a,1.09)[1],D.ink,9,'t');P.dot(pt(b,1.09)[0],pt(b,1.09)[1],D.ink,8,'s');
+ Q.begin().axes([0,10,20,30,40],[0,.5,1],'shortcuts',null,null,function(v){return D.pct(v)});
+ Q.path(curve.map(function(q,i){return[i,q.L/z.L]}),D.blue,3);Q.path(curve.map(function(q,i){return[i,q.C/z.C]}),D.green,3,null,[7,4]);
+ Q.dot(m,c.L/z.L,D.blue,6);Q.dot(m,c.C/z.C,D.green,6,'s');
+ out={m:m,a:a,b:b,d:R.d[b],route:w,L:c.L,C:c.C,big:c.big,L0:z.L,C0:z.C,S:S.slice(0,m)};
+ D.say('s',a===b?'The triangle and the square are at the same house, so no step is needed.':'This route takes '+R.d[b]+(R.d[b]===1?' step':' steps')+'. Along the shore alone it would take '+Math.ceil(ring(a,b)/2)+'.');
+ D.say('t','Solid curve: the mean distance over all pairs is '+D.fmt(c.L,2)+', which is '+D.pct(c.L/z.L)+' of the plain ring. The largest distance is '+c.big+'.');
+ D.say('c','Dashed curve: the clustering is '+D.fmt(c.C,3)+', which is '+D.pct(c.C/z.C)+' of the plain ring.')}
+function near(x,y){return((Math.round((Math.PI/2-Math.atan2(y,x))*n/2/Math.PI)%n)+n)%n}
+P.drag({points:function(){return[pt(a,1.09),pt(b,1.09)]},move:function(i,x,y){var h=near(x,y);if(i){b=h;B.set(b)}else{a=h;A.set(a)}draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two predictors that move together</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two predictors that move together</h1>
+<p>The first picture shows 40 cases with two predictors of equal spread. The second shows the estimated coefficients from 300 repeated studies that use those same 40 cases with fresh random errors. The cross marks the true coefficients, 1 and 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Scatter of the two predictors for 40 cases"></canvas><canvas id="cb" aria-label="Scatter of 300 pairs of estimated coefficients around the true pair"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Variance inflation factor</th><td id="v"></td></tr><tr><th scope="row">Standard error of each coefficient</th><td id="se"></td></tr><tr><th scope="row">The same with correlation 0</th><td id="s0"></td></tr><tr><th scope="row">Standard error of the sum of the two</th><td id="ss"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise the correlation from 0 to 0.7, and then from 0.7 to 0.98. Which change does more harm? In which direction does the cloud of estimates grow, and in which direction does it shrink? Can a smaller error size make up for a high correlation?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=40,r=.9,z=1,U,V,E,seed=3,M=300,out,i,m;
+var P=D.plot('cv',{x:[-3.4,3.4],y:[-3.4,3.4],ratio:.62,equal:true,pad:[30,10,10,38]}),Q=D.plot('cb',{x:[-1,3],y:[-1,3],ratio:.72,equal:true,pad:[30,10,10,38]});
+D.slider('ui',{id:'r',label:'Correlation',min:-.98,max:.98,step:.02,value:r,on:function(v){r=Math.round(v*100)/100;draw()}});
+D.slider('ui',{id:'z',label:'Error size',min:.2,max:2,step:.1,value:z,on:function(v){z=v;draw()}});
+D.buttons('ui',['Repeat all 300 studies'],function(){seed++;gen();draw()});
+function std(a){var k=0,s=0;a.forEach(function(v){k+=v/n});a=a.map(function(v){return v-k});a.forEach(function(v){s+=v*v/n});return a.map(function(v){return v/Math.sqrt(s)})}
+function dot(a,b){var s=0;a.forEach(function(v,i){s+=v*b[i]});return s}
+(function(){var R=D.rng(11),a=[],b=[],c;for(i=0;i<n;i++){a.push(R.n());b.push(R.n())}U=std(a);b=std(b);c=dot(U,b)/n;V=std(b.map(function(v,i){return v-c*U[i]}))})();
+function gen(){var R=D.rng(seed*101),e;E=[];for(m=0;m<M;m++){e=[];for(i=0;i<n;i++)e.push(R.n());E.push([dot(U,e),dot(V,e)])}}
+function draw(){var q=Math.sqrt(1-r*r),B=E.map(function(e){var a=z*e[0]/n,b=z*e[1]/n;return[1+a-r*b/q,1+b/q]}),vif=1/(1-r*r),base=z/Math.sqrt(n),se=base*Math.sqrt(vif),ss=base*Math.sqrt(2/(1+r)),off=0,neg=0,k1=0,v1=0,vs=0;
+ B.forEach(function(b){if(b[0]<Q.o.x[0]||b[0]>Q.o.x[1]||b[1]<Q.o.y[0]||b[1]>Q.o.y[1])off++;if(b[0]<0||b[1]<0)neg++;v1+=Math.pow(b[0]-1,2)/M;vs+=Math.pow(b[0]+b[1]-2,2)/M});
+ P.begin().axes([-3,-2,-1,0,1,2,3],[-3,-2,-1,0,1,2,3],'predictor 1','predictor 2');for(i=0;i<n;i++)P.dot(U[i],r*U[i]+q*V[i],D.blue,4.5);
+ Q.begin().axes([-1,0,1,2,3],[-1,0,1,2,3],'coefficient 1','coefficient 2');Q.clip();B.forEach(function(b){Q.dot(b[0],b[1],'rgba(194,87,26,.45)',3.5,'s')});Q.g.restore();Q.dot(1,1,D.ink,8,'x');
+ function t(a,v){D.$(a).textContent=D.fmt(v,3)}D.$('v').textContent=D.fmt(vif,2);t('se',se);t('s0',base);t('ss',ss);out={r:r,z:z,vif:vif,se:se,base:base,ss:ss,v1:v1,vs:vs,off:off,neg:neg};
+ D.say('s',r==0?'The predictors are uncorrelated here, so nothing is inflated.':'The correlation multiplies the standard error of each coefficient by '+D.fmt(Math.sqrt(vif),2)+', the square root of the factor.');
+ D.say('w','In '+neg+' of the 300 studies at least one coefficient came out negative, although both are truly 1.'+(off?' '+off+(off>1?' studies fall':' study falls')+' outside the second picture.':''))}
+window.T={state:function(){return out},dir:function(){var q=Math.sqrt(1-r*r),x=U.map(function(u,i){return r*u+q*V[i]});return[dot(U,U),dot(U,x),dot(x,x)]}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

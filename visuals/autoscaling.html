@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Chasing a load that cannot be seen</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Chasing a load that cannot be seen</h1>
+<p>One copy serves 100 requests per second. The load has jumped to the dashed line and stays there. Every 2 minutes a rule reads something and sets a new number of copies. Bars show capacity, with the number of copies at the foot of each. Hatched space is load that is refused. Drag the triangle to change the load.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars of capacity at eight steps against a dashed line for the load, with refused load hatched"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>With the used share as the reading, raise the target toward 0.9. What happens to the number of steps, and why? Then find a load for which both readings need only one change.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=1600,u=.7,n0=8,by=0,out,c=100,N=8,hold=0,HI;
+var P=D.plot('cv',{x:[.4,9.1],y:[0,3200],ratio:.8,pad:[44,8,26,38]});
+D.buttons('ui',['Read the used share','Read the request rate'],function(k){by=k;draw()},{pick:0,label:'What the rule reads'});
+var A=D.slider('ui',{id:'L',label:'Load',min:200,max:2400,step:50,value:L,on:function(v){L=v;draw()}});
+D.slider('ui',{id:'u',label:'Target share',min:.5,max:.9,step:.05,value:u,on:function(v){u=v;draw()}});
+D.slider('ui',{id:'n',label:'First copies',min:4,max:20,step:1,value:n0,on:function(v){n0=v;draw()}});
+function up(v){return Math.ceil(v-1e-9)}
+function next(n){return by?up(L/(c*u)):up(n*Math.min(1,L/(n*c))/u)}
+function draw(){var goal=up(L/(c*u)),ns=[n0],i,g=P.g,ref=0,k;while(ns[ns.length-1]!==goal&&ns.length<200)ns.push(next(ns[ns.length-1]));k=ns.length-1;ns.forEach(function(n){ref+=120*Math.max(0,L-n*c)});var show=ns.slice();while(show.length<N)show.push(goal);show=show.slice(0,N);
+ var top=Math.max(L,Math.max.apply(null,show)*c),hi=hold?HI:top<=1500?2000:top<=2700?3200:5400,tk=hi==2000?[0,500,1000,1500]:hi==3200?[0,1000,2000,3000]:[0,1000,2000,3000,4000,5000];HI=hi;P.o.y=[0,hi];
+ P.begin().axes([],tk,'step');P.text('requests per second',P.o.x[0],hi,D.ink2,'left',12,-38,-14);
+ for(i=1;i<=N;i++){var n=show[i-1],cap=n*c;P.text(String(i),i,0,D.ink2,'center',12,0,10);P.rect(i-.38,0,i+.38,Math.min(cap,hi),cap<L?'#e9b999':'#a9c8ef',cap<L?D.orange:D.blue,1.5);
+  if(cap<L){g.save();g.beginPath();var a=P.X(i-.38),b=P.X(i+.38),y0=P.Y(L),y1=P.Y(cap);g.rect(a,y0,b-a,y1-y0);g.clip();g.strokeStyle=D.orange;g.lineWidth=1.2;for(var q=a-(y1-y0);q<b;q+=7){g.beginPath();g.moveTo(q,y1);g.lineTo(q+y1-y0,y0);g.stroke()}g.restore()}}
+ P.line([.4,L],[9.1,L],D.ink,2,[7,5]);
+ for(i=1;i<=N;i++)P.text(String(show[i-1]),i,0,D.ink,'center',13,0,-12,true);
+ P.dot(8.85,L,D.ink,9,'t');
+ var s1=Math.min(1,L/(n0*c)),n1=next(n0);
+ out={L:L,u:u,n0:n0,by:by,goal:goal,ns:ns,changes:k,ref:ref};
+ D.say('s',k===0?'The first number, '+n0+', is already the number that the target asks for.':'The rule reaches '+goal+(goal===1?' copy':' copies')+' after '+k+(k===1?' change.':' changes.')+(k>N-1?' The chart shows only the first '+N+' steps.':''));
+ D.say('w',by?'At step 1 the rule reads the whole load, '+L+', so it can compute the number at once: '+L+' / '+D.fmt(c*u,0)+', rounded up, is '+goal+'.':s1<1?'At step 1 the used share reads '+D.fmt(s1,3)+'. It is below 1, so it shows the true load, and the rule asks for '+n1+'.':L===n0*c?'At step 1 the used share reads 1, and the load happens to equal the capacity. The rule asks for '+n1+'.':'At step 1 the used share reads 1, although the load is '+D.fmt(L/(n0*c),2)+' times the capacity. The rule cannot see by how much it is short, and asks for only '+n1+'.');
+ D.say('r',ref?'Until capacity catches up, '+D.fmt(ref,0)+' requests are refused.':'No request is refused.')}
+function go(y){L=Math.max(200,Math.min(2400,Math.round(y/50)*50));A.set(L);draw()}
+P.drag({points:function(){return[[8.85,L]]},move:function(i,x,y){hold=1;go(y)},done:function(){hold=0;draw()}});/* the scale stays still during a drag */
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

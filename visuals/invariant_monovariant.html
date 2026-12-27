@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A total that can only climb</title><link rel="stylesheet" href="demo.css"><style>canvas{touch-action:manipulation}label{grid-template-columns:5.6em 1fr 3.6em}</style></head><body><main>
+<h1>A total that can only climb</h1>
+<p>Any row or column with a negative sum may have all its signs changed. Fixing one line can spoil another. Tap a negative sum at the edge of the table to change that line, and watch the total of the whole table.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of whole numbers with the sum of each row and column, and below it a graph of the total after each change"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s1"></p><p id="s2"></p><p id="s3"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a change that turns a good line into a bad one. What does the total do at that moment? Then start again and make the changes in another order. Do you always end with the same table?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,seed=7,A,A0,H,cap,sel,out,note='';
+var P=D.plot('cv',{x:[0,5.6],y:[-3.1,5.2],ratio:1.42,equal:false,pad:[6,6,6,6]});
+function fresh(){var r=D.rng(seed),i,j,t=0;do{A=[];for(i=0;i<n;i++){A.push([]);for(j=0;j<n;j++){var v=0;while(!v)v=r.i(19)-9;A[i].push(v)}}t++}while(bad().length<4&&t<500);A0=JSON.stringify(A)}
+function begin(){A=JSON.parse(A0);H=[tot()];cap=0;A.forEach(function(r){r.forEach(function(v){cap+=Math.abs(v)})});note=''}
+function sum(k){var s=0;for(var i=0;i<n;i++)s+=k<n?A[k][i]:A[i][k-n];return s}
+function bad(){var a=[];for(var k=0;k<2*n;k++)if(sum(k)<0)a.push(k);return a}
+function tot(){var s=0;for(var k=0;k<n;k++)s+=sum(k);return s}
+function name(k){return(k<n?'row ':'column ')+(k%n+1)}
+function flip(k){sel=k;line.set(k+1);var s=sum(k);if(s>=0){note='The sum of '+name(k)+' is '+s+', so changing it is not allowed.';draw();return}
+ var b=bad();for(var i=0;i<n;i++){if(k<n)A[k][i]=-A[k][i];else A[i][k-n]=-A[i][k-n]}H.push(tot());var a=bad().filter(function(x){return b.indexOf(x)<0});
+ note='Changing '+name(k)+' turned its sum from '+s+' to '+(-s)+' and raised the total by '+(-2*s)+'.'+(a.length?' It also made '+a.map(name).join(' and ')+' negative.':'');draw()}
+var line=D.slider('ui',{id:'line',label:'Line',min:1,max:8,step:1,value:1,show:function(v){return(v<=n?'row ':'col ')+((v-1)%n+1)},on:function(v){sel=v-1;draw()}});
+D.buttons('ui',['Change this line'],function(){flip(line.get()-1)});
+D.buttons('ui',['Start again','New table'],function(k){if(k){seed++;fresh()}begin();draw()});
+function draw(){var g=P.begin().g,i,j,B=bad(),w=.98;P.o=P.o;
+ var x0=.1,y0=5.1;function box(c,r,f,b,t,col,bold,lw){P.rect(x0+c*w,y0-r-1,x0+c*w+.92,y0-r-.08,f,b,lw||1);P.text(t,x0+c*w+.46,y0-r-.54,col,'center',P.W<380?14:16,0,0,bold)}
+ for(i=0;i<n;i++)for(j=0;j<n;j++){var on=sel===i||sel===j+n;box(j,i,on?'#eef4fc':'#fff',D.line,String(A[i][j]),D.ink)}
+ for(var k=0;k<2*n;k++){var s=sum(k),neg=s<0;box(k<n?n+.35:k-n,k<n?k:n+.2,neg?'#fbe9df':'#eef6f0',neg?D.orange:D.green,String(s),neg?D.orange:D.green,1,sel===k?3:1)}
+ // graph of the total
+ var lo=Math.min(H[0],0),X=function(q){return .75+q*4.6/Math.max(6,H.length-1)},Y=function(v){return -2.75+(v-lo)/(cap-lo||1)*2.1};
+ P.line([.75,-2.75],[5.4,-2.75],D.line,1);P.line([.75,Y(cap)],[5.4,Y(cap)],D.orange,1.5,[6,5]);P.text('ceiling '+cap,5.4,Y(cap),D.orange,'right',12,0,-10);P.text('total',.75,Y(cap),D.ink2,'left',12,0,-10);
+ P.text(String(lo),.62,Y(lo),D.ink2,'right',12);P.path(H.map(function(v,q){return[X(q),Y(v)]}),D.blue,2.5);H.forEach(function(v,q){P.dot(X(q),Y(v),D.blue,q===H.length-1?6:4)});
+ P.text('changes made',5.4,-2.75,D.ink2,'right',12,0,12);
+ var T=tot(),c=H.length-1;out={T:T,cap:cap,bad:B,changes:c,H:H.slice()};
+ D.say('s1','Total: '+T+' after '+c+(c===1?' change.':' changes.')+' Lines with a negative sum: '+B.length+'.');
+ D.say('s2',note||'Changing a line with sum s below zero replaces s by its opposite, so the total rises by twice the size of s.');
+ D.say('s3',B.length?'The total rises by at least 2 with every change and can never pass '+cap+'. So at most '+Math.floor((cap-T)/2)+' more changes are possible, in any order.':'No line has a negative sum, so the process has stopped. It had to stop, because the total could not climb forever.')}
+P.c.addEventListener('pointerdown',function(e){var b=P.c.getBoundingClientRect(),v=P.inv(e.clientX-b.left,e.clientY-b.top),c=(v[0]-.1)/.98,r=5.1-v[1];if(r>=0&&r<4&&c>4.3&&c<5.4)flip(Math.floor(r));else if(r>=4.1&&r<5.3&&c>=0&&c<4)flip(n+Math.floor(c))});
+P.c.style.cursor='pointer';fresh();begin();sel=bad()[0];line.set(sel+1);window.T={state:function(){return{A:A,out:out,cap:cap,sel:sel}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

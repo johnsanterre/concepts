@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two tables, one shelf</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two tables, one shelf</h1>
+<p>Four books must stand in the order ABCD, and a move swaps two neighbors. Each pattern watches two books and turns the others into blanks. Its table holds the exact cheapest cost of bringing its two books home. Press a gap between two books to swap them.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The shelf of four books, the same shelf as each of two patterns sees it, and bars that compare the estimates with the true cost"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With full charges, look for an arrangement other than ABCD where the plain sum is not too high. Which swaps does its cheapest solution use? Then divide the charges and look at the sum again.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var st='DCBA',pk=0,half=0,last='',out,PT=[['AB','CD'],['AC','BD'],['AD','BC']],P=D.plot('cv',{x:[0,10],y:[.3,10],ratio:.94});
+function see(s,g){return s.split('').map(function(c){return g.indexOf(c)<0?'*':c}).join('')}
+function sw(s,i){return s.slice(0,i)+s[i+1]+s[i]+s.slice(i+2)}
+// Dijkstra's algorithm from the goal pattern; a swap undoes itself, so reversed moves are the same moves
+function table(g,h){var G=see('ABCD',g),T={},done={},s,i,t,c;T[G]=0;for(;;){s=null;for(t in T)if(!done[t]&&(s===null||T[t]<T[s]))s=t;if(s===null)return T;done[s]=1;for(i=0;i<3;i++){t=sw(s,i);c=h?((s[i]!='*')+(s[i+1]!='*'))/2:1;if(!(t in T)||T[s]+c<T[t])T[t]=T[s]+c}}}
+var full=table('ABCD',0),TB=PT.map(function(p){return[0,1].map(function(h){return p.map(function(g){return table(g,h)})})});
+D.buttons('ui',['Swap places 1 and 2','Swap places 2 and 3','Swap places 3 and 4'],function(i){mv(i)});
+D.buttons('ui',['Full charge','Divided charge'],function(k){half=k;last='';draw()},{pick:0,label:'How a table charges a swap'});
+D.buttons('ui',['AB and CD','AC and BD','AD and BC'],function(k){pk=k;last='';draw()},{pick:0,label:'Which books each pattern watches'});
+D.buttons('ui',['Start again at DCBA'],function(){st='DCBA';last='';draw()});
+function n(k){return D.fmt(k,1)}
+function mv(i){var a=st[i],b=st[i+1],p=PT[pk],c=p.map(function(g){return(g.indexOf(a)>=0)+(g.indexOf(b)>=0)}).map(function(k){return half?k/2:k?1:0});st=sw(st,i);
+ last='The last swap moved '+a+' and '+b+'. Its real cost is 1. The '+p[0]+' table charges '+n(c[0])+' and the '+p[1]+' table charges '+n(c[1])+', together '+n(c[0]+c[1])+'.';draw()}
+var x0=3.2,bw=1.55;
+function draw(){var p=PT[pk],T=TB[pk][half],v=p.map(function(g,j){return T[j][see(st,g)]}),t=full[st],mx=Math.max(v[0],v[1]),sm=v[0]+v[1],col=[D.blue,D.purple];P.begin();
+ [st,see(st,p[0]),see(st,p[1])].forEach(function(r,j){var y=8.75-j*1.35;P.text(j?'Pattern '+p[j-1]:'Shelf',.2,y+.5,D.ink,'left',13,0,0,true);r.split('').forEach(function(c,i){var x=x0+i*bw;P.rect(x,y,x+bw-.15,y+1,c=='*'?'#efeee9':j?(j==1?'#cfe0f6':'#e2d3ec'):'#fff',c=='*'?D.line:j?col[j-1]:D.ink,c=='*'?1:2);if(c!='*')P.text(c,x+bw/2-.075,y+.5,D.ink,'center',17,0,1,true)})});
+ var u=.55,B=[['True cost',[[t,D.ink]]],['Larger entry',[[mx,v[0]>=v[1]?D.blue:D.purple]]],['Sum of both',[[v[0],D.blue],[v[1],D.purple]]]];
+ P.line([x0+t*u,.55],[x0+t*u,5.15],D.ink,1.5,[5,4]);
+ B.forEach(function(b,j){var y=4.05-j*1.4,x=x0,q=0;P.text(b[0],.2,y+.42,D.ink,'left',13,0,0,true);b[1].forEach(function(e){if(e[0])P.rect(x,y,x+e[0]*u,y+.85,e[1]);x+=e[0]*u;q+=e[0]});if(b[1].length>1&&v[0]&&v[1])P.line([x0+v[0]*u,y],[x0+v[0]*u,y+.85],'#fff',2);P.text(n(q),9.75,y+.42,D.ink,'right',15,0,0,true)});
+ out={st:st,t:t,v:v,mx:mx,sm:sm,half:half,p:p};
+ D.say('m',st=='ABCD'?'The books are in order. The true cost and both table entries are 0.':'The true cost of '+st+' is '+t+'. The table for '+p[0]+' says '+n(v[0])+', and the table for '+p[1]+' says '+n(v[1])+'.');
+ D.say('s',sm>t+1e-9?'The sum is '+n(sm)+', which is too high. Some swaps are charged in full by both tables. The larger entry, '+n(mx)+', is still safe.':half?'The sum is '+n(sm)+', '+(t?sm>t-1e-9?'exactly the true cost. ':'below the true cost. ':'as it should be. ')+'The two charges for a swap never add up to more than 1, so this sum is safe at every arrangement.':t?'The sum is '+n(sm)+', which is not too high here. With full charges that is not guaranteed, because other arrangements give a sum above the true cost.':'The sum is 0 as well. With full charges, other arrangements give a sum above the true cost.');
+ D.say('w',last)}
+P.drag({press:function(x,y){if(y<8.4)return;var i=Math.round((x-x0)/bw)-1;if(i>=0&&i<3)mv(i)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

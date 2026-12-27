@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far can you trust the matrix?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far can you trust the matrix?</h1>
+<p>A pendulum with friction rests in two positions, hanging and upright. Near each one, a matrix predicts how a push will develop. Drag the start away from the resting state at the center. The solid curve is the true motion, and the dashed curve is the prediction of the matrix. Each short gray line leaves its dot in the direction of the true motion.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Phase plane around a resting state, with the true motion and the linear prediction from the same start"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="e"></p><p id="g"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the hanging position, make the push half as large and compare the gap as a share of the push. Does it halve, or fall faster? Then choose the upright position and look for a start that heads toward the center.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var P=D.plot('cv',{x:[-3,3],y:[-3,3],ratio:.92,equal:true,pad:[36,10,12,36]}),up=0,c=.5,u0=[1.6,0],T=6,dt=.01,out;
+D.buttons('ui',['Hanging','Upright'],function(k){up=k;draw()},{pick:0,label:'Resting state'});
+var C=D.slider('ui',{id:'c',label:'Friction',min:0,max:3,step:.1,value:c,on:function(v){c=v;draw()}}),
+Z=D.slider('ui',{id:'size',label:'Push size',min:.1,max:2.8,step:.1,value:1.6,show:function(v){return D.fmt(v,1)},on:function(v){var l=Math.hypot(u0[0],u0[1]);u0=[u0[0]*v/l,u0[1]*v/l];draw()}}),
+A=D.slider('ui',{id:'dir',label:'Direction',min:-180,max:180,step:1,value:0,show:function(v){return D.fmt(v,0)+'°'},on:function(v){var l=Math.hypot(u0[0],u0[1]);u0=[l*Math.cos(v*Math.PI/180),l*Math.sin(v*Math.PI/180)];draw()}}),
+Q=D.slider('ui',{id:'t',label:'Time',min:0,max:12,step:.1,value:T,show:function(v){return D.fmt(v,1)},on:function(v){T=v;draw()}});
+function k(){return up?1:-1}
+function run(F){var p=[u0.slice()],u=u0.slice(),n=Math.round(T/dt),i;function a(u,d,h){return[u[0]+h*d[0],u[1]+h*d[1]]}
+ for(i=0;i<n;i++){var a1=F(u),a2=F(a(u,a1,dt/2)),a3=F(a(u,a2,dt/2)),a4=F(a(u,a3,dt));u=[u[0]+dt/6*(a1[0]+2*a2[0]+2*a3[0]+a4[0]),u[1]+dt/6*(a1[1]+2*a2[1]+2*a3[1]+a4[1])];p.push(u)}return p}
+function draw(){var g=P.begin().g,s=k(),i,j;P.axes([-2,-1,0,1,2],[-2,-1,0,1,2],'angle from rest','speed');
+ for(i=-2.7;i<=2.71;i+=.6)for(j=-2.7;j<=2.71;j+=.6){var q=[j,s*Math.sin(i)-c*j],l=Math.hypot(q[0],q[1])||1;P.line([i,j],[i+.22*q[0]/l,j+.22*q[1]/l],D.line,1.3).dot(i,j,D.line,2)}
+ var N=run(function(u){return[u[1],s*Math.sin(u[0])-c*u[1]]}),L=run(function(u){return[u[1],s*u[0]-c*u[1]]}),a=N[N.length-1],b=L[L.length-1];
+ P.rect(-3,2.35,-1.75,3,'#fff').text('speed',-3,3,D.ink2,'left',12,6,8);P.clip();P.path(L,D.orange,2.5,null,[7,5]).path(N,D.blue,3).dot(b[0],b[1],D.orange,7,'s','#fff').dot(a[0],a[1],D.blue,7,'t','#fff');g.restore();
+ P.dot(0,0,'#fff',6,'o',D.ink).dot(u0[0],u0[1],D.ink,9,'o','#fff');
+ var disc=c*c+4*s,r=Math.sqrt(Math.abs(disc))/2,size=Math.hypot(u0[0],u0[1]),gap=Math.hypot(a[0]-b[0],a[1]-b[1])/size,ev=disc>1e-9?[-c/2+r,-c/2-r]:null;
+ D.say('e',disc>1e-9?'Eigenvalues: '+D.fmt(ev[0],2)+' and '+D.fmt(ev[1],2)+'. '+(up?'One is positive, so the resting state is a saddle and is unstable.':'Both are negative, so the resting state is stable.'):Math.abs(disc)<=1e-9?'The two eigenvalues are both '+D.fmt(-c/2,2)+', so the resting state is stable.':'Eigenvalues: '+(c?D.fmt(-c/2,2)+' ± '+D.fmt(r,2)+'i. The real part is negative, so the resting state is stable and motions spiral in.':'± '+D.fmt(r,2)+'i. The real part is zero, so the matrix alone cannot decide about stability.'));
+ D.say('g','The push has size '+D.fmt(size,2)+'. At time '+D.fmt(T,1)+' the prediction misses the true state by '+D.pct(gap,gap<.1?1:0)+' of the push.');
+ D.say('w',T<.05?'At the start the two agree by definition.':gap<.05?'This close to rest, the matrix is a good guide over this time.':Math.hypot(b[0],b[1])>3.5&&up?'The prediction has left the neighborhood where the matrix means anything.':'The push is too large, or the time too long, for the matrix to give the state accurately.');
+ out={N:a,L:b,gap:gap,ev:ev,disc:disc}}
+P.drag({points:function(){return[u0]},move:function(i,x,y){var l=Math.hypot(x,y);if(l<.1)return;var f=l>2.8?2.8/l:1;u0=[x*f,y*f];Z.set(l*f);A.set(Math.atan2(y,x)*180/Math.PI);draw()}});
+window.T={state:function(){return{u0:u0,c:c,up:up,T:T,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

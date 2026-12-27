@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Bayes' rule on a list of candidates</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Bayes' rule on a list of candidates</h1>
+<p>What is the chance p that a seed sprouts? Each bar is one candidate value of p. Its height is prior times likelihood, divided by the total for all candidates and by the spacing, so that it can be compared with the exact curve. The prior is flat. In the table, the bar at one half is counted half on each side. Plant seeds with the buttons and change the number of candidates.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars of grid posterior probability with the exact posterior curve over them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Grid</th><th scope="col">Exact</th></tr><tr><th scope="row">Posterior mean</th><td id="g"></td><td id="e"></td></tr><tr><th scope="row">Chance that p is above one half</th><td id="g2"></td><td id="e2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With 5 candidates, plant many seeds. Does the grid's answer settle on the exact one? Now add candidates until the two agree. Does a sharper posterior need more candidates or fewer?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=5,a=3,b=1,MAX=200,out,P=D.plot('cv',{x:[-.06,1.06],y:[0,1.1],ratio:.72,pad:[14,14,14,38]});
+D.slider('ui',{id:'K',label:'Candidates',min:3,max:101,step:2,value:K,on:function(v){K=v;draw()}});
+D.buttons('ui',['1 sprouts','1 fails','30 sprout, 10 fail','Start over'],function(k){if(k===3){a=3;b=1}else{var s=[1,0,30][k],f=[0,1,10][k];if(a+b+s+f<=MAX){a+=s;b+=f}}draw()});
+function ll(q){return(a?a*Math.log(q):0)+(b?b*Math.log(1-q):0)}
+function norm(L){var m=Math.max.apply(null,L),W=L.map(function(l){return Math.exp(l-m)}),s=W.reduce(function(x,y){return x+y},0);return W.map(function(w){return w/s})}
+function half(q,W){return W.reduce(function(s,w,i){return s+(q[i]>.5+1e-9?w:Math.abs(q[i]-.5)<1e-9?w/2:0)},0)}
+function draw(){var q=[],i,d=1/(K-1),W,N=2000,lf=0,mx=0,f=[],top,x;for(i=0;i<K;i++)q.push(i/(K-1));W=norm(q.map(ll));
+ for(i=1;i<=a+b+1;i++)lf+=Math.log(i);for(i=1;i<=a;i++)lf-=Math.log(i);for(i=1;i<=b;i++)lf-=Math.log(i);
+ for(i=0;i<=N;i++){x=i/N;var y=Math.exp(lf+ll(x));f.push([x,y]);mx=Math.max(mx,y)}
+ var ex=0,wt=0;f.forEach(function(c,i){var w=(i===0||i===N?1:i%2?4:2)/(3*N);if(i>N/2)ex+=w*c[1];else if(i===N/2)ex+=c[1]/(3*N)});
+ var hi=W.map(function(w){return w/d});top=Math.max(mx,Math.max.apply(null,hi));
+ P.begin().axes([0,.25,.5,.75,1],[],'chance p that a seed sprouts');q.forEach(function(v,i){var h=hi[i]/top;if(h>1e-4)P.rect(v-.42*d<-.06?-.06:v-.42*d,0,v+.42*d>1.06?1.06:v+.42*d,h,'rgba(42,120,214,.45)',D.blue,1);if(K<=41)P.line([v,0],[v,-.012],D.ink2,1.5)});P.path(f.map(function(c){return[c[0],c[1]/top]}),D.orange,3);
+ var gm=W.reduce(function(s,w,i){return s+w*q[i]},0),em=(a+1)/(a+b+2),gh=half(q,W),diff=Math.abs(gm-em),big=0;W.forEach(function(w){big=Math.max(big,w)});
+ function t(k,v){D.$(k).textContent=D.fmt(v,3)}t('g',gm);t('e',em);t('g2',gh);t('e2',ex);
+ out={K:K,a:a,b:b,W:W,q:q,gm:gm,em:em,gh:gh,ex:ex,big:big};
+ D.say('s',a+' of '+(a+b)+' seeds sprouted'+(a+b+40>MAX?'. This page stops at '+MAX+' seeds':'')+'. The candidates are '+D.fmt(d,3)+' apart, and the most probable one holds '+(big>.995?'more than 99%':D.pct(big))+' of the probability.');
+ D.say('w',(diff<.0005?'The two means differ by less than 0.0005.':'The grid mean is off by '+D.fmt(diff,3)+'.')+(big>.9?' Nearly all the probability sits on one candidate, so the grid says almost nothing about how uncertain p is.':''))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

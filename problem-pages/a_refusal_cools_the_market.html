@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T07:19:17-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>When a refusal cools the market</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>When a refusal cools the market</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>This problem is a changed version of <a href="offers_for_the_piano.html">Offers for the piano</a>. A refusal can turn the market cold, so what the seller does today changes the offers of tomorrow, and the seller is now a dealer with many pianos to learn from.</p><p>A piano dealer receives one offer per day and decides immediately whether to accept. A refusal costs 12 dollars in rent for another day. The buyer does not return, and there is no deadline.</p>
+<p>Each piano starts in a warm market, with offers uniformly distributed between 400 and 1000 dollars. After a refusal in a warm market, it becomes cold with probability 0.3. Cold offers are uniformly distributed between 400 and 700 dollars. A cold market stays cold until sale. The dealer sees the market state and the offer. Given the market, the offers and transitions are drawn independently of earlier days.</p>
+<p>Which offers should the dealer accept to maximize expected receipts after rent?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Solve for the two refusal values</summary><p>In this <a href="../pages/markov_decision_process.html">Markov decision process</a>, accepting an offer ends the sale. Refusing pays rent and changes the state according to the stated transition probabilities. Let \(c_w,c_c\) be the expected values of refusing in a warm and cold market. Let \(V_w,V_c\) be the values before the next offer is heard. Accept when the current offer is at least the refusal value.</p>
+<p>In a cold market, for offer \(Y\), the <a href="../pages/bellman_optimality.html">Bellman equation</a> gives \(c_c=E[\max(Y,c_c)]-12\). Thus the average surplus \(E[\max(Y-c_c,0)]\) must equal 12. With a uniform offer, the probability of exceeding \(c_c\) is \((700-c_c)/300\), and the mean excess conditional on that event is \((700-c_c)/2\).</p>
+<div class="math">\[\frac{(700-c_c)^2}{600}=12,\qquad c_c=700-\sqrt{7200}\approx615.15.\]</div>
+<p>So \(V_c=c_c+12\approx627.15\). In a warm market a refusal leads to warm with probability 0.7 and cold with probability 0.3:</p>
+<div class="math">\[c_w=0.7V_w+0.3V_c-12,\qquad V_w=c_w+\frac{(1000-c_w)^2}{1200}.\]</div>
+<p>Solving the quadratic in the offer range gives <strong>\(c_w\approx729.46\)</strong>, and <strong>\(V_w\approx790.45\) dollars</strong>. Use about 729.46 as the warm threshold and 615.15 as the cold threshold.</p>
+<p>For any policy, the expected value of the next decision minus accumulated rent is at most the current better of accepting and refusing, after subtracting the same rent. Applying this inequality through the eventual sale bounds expected net receipts by \(V_w\). The threshold rule takes the maximizing action every day and attains that bound. Policies whose waiting time has infinite mean have unbounded expected rent and bounded receipts. They cannot improve on the thresholds.</p>
+<p>If cooling has probability \(g\), the expected surplus of a warm offer above its threshold must cover \(12+g(V_w-V_c)\). With \(g=0\) the warm threshold is 880 dollars. With \(g=0.05\) it falls to about 832 because the chance of cooling adds about 11.40 dollars to the effective cost of refusal. If cooling is certain, the two thresholds coincide because the next offer is always cold after a refusal.</p></details><details><summary>Solution 2: Learn from new sales</summary><p>Suppose the dealer knows neither the offer distributions nor the cooling probability. Accepting a price pays that price, so the only unknown action values are the two values of refusing. Keep estimates \(C_w\) and \(C_c\). After refusing in state \(s\), observe the new state \(s'\) and new offer \(x'\). The <a href="../pages/q_learning.html">Q-learning</a> update is</p>
+<div class="math">\[C_s\leftarrow C_s+\alpha[\max(x',C_{s'})-12-C_s].\]</div>
+<p>The target uses the actual new offer and the estimated value of refusing it. In the simulation, the step size at refusal \(n\) in a state is \(20/(20+n)\).</p>
+<p>Start the estimates at no more than 988 for warm and 688 for cold. Every update stays within these upper bounds because no offer exceeds 1000 or 700 and 12 dollars are paid after refusal. For two estimates in those ranges, changing the estimated threshold can change the maximum only for an offer below the larger threshold. That has probability at most 0.98 when warm and 0.96 when cold. The average update is therefore a <a href="../pages/contraction_mapping.html">contraction</a> with factor at most 0.98 in maximum norm. Its only fixed point is the pair in Solution 1.</p>
+<p>If refusals occur infinitely often in both states, the bounded sampling noise and shrinking step sizes give convergence with probability one. Pure greed can stop learning: an estimate below 400 leads to accepting every offer in that state. Starting high helped in these simulations. Refusing a small fixed share at random can guarantee continued sampling in both states across repeated sales under the stated transition model.</p>
+<p>Across 200 simulated careers the warm estimate averaged 723 dollars after 100 pianos, with a standard deviation of 45 dollars. After 2,000 pianos it averaged 729, with a standard deviation of 11. During the first 100 sales, mean net receipts were already about 783 dollars per piano, compared with the known-model value of 790.45.</p></details><details><summary>Solution 3: Estimate a proposed rule from old sales records</summary><p>Suppose 10,000 recorded sales came from an assistant who accepted every offer with probability \(1/5\), independently of market and price. They earned 570 dollars per piano on average. To evaluate the optimal threshold rule from Solution 1, reweight each record for the chance that the assistant happened to follow it. This is <a href="../pages/off_policy_evaluation.html">off-policy evaluation</a>.</p>
+<p>For each decision, multiply the weight by 5 if both rules accept, by \(1.25\) if both refuse, and by zero if they disagree. The full sale's weight is the product. The offer and transition probabilities cancel because they are the same under both policies for the actions in that record. By <a href="../pages/importance_sampling.html">importance sampling</a>, the mean of weight times net receipts estimates the threshold rule's expected net receipts, 790.45 dollars. About 16 percent of the recorded sales receive a nonzero weight.</p>
+<p>The weights have mean one, so subtracting 700 dollars from each receipt before weighting and adding it back to the estimate preserves the mean. In this example the standard deviation of one term falls from about 2,040 to 590 dollars. The resulting estimate from 10,000 sales has a standard error of about 6 dollars.</p>
+<p>The squared weights can have infinite expectation for some target rules. A refusal multiplies the second-moment contribution by 1.25 times the chance that the target refuses. For the warm state also include the chance 0.7 of staying warm; a move to cold cannot return. The multipliers for this rule are about 0.48 in warm states and 0.90 in cold states, both below one. In a permanently warm market with threshold 880, the multiplier is \(1.25(0.8)=1\). Then the importance-weighted estimate is still unbiased, but its variance is infinite.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> computes optimal thresholds from the known offer distributions and cooling rate.</li><li><strong>Solution 2</strong> estimates the thresholds through refusals during new sales.</li><li><strong>Solution 3</strong> estimates the expected proceeds of a proposed rule from records of another rule's actions.</li></ul></details><h4>Try a variation</h4><p>After refusing a cold offer, the dealer can pay an agency to make the next day's market warm again. The dealer still pays the next day's rent. What is the largest fee for which this option helps?</p><details><summary>Show the answer to the variation</summary><p>Without the agency, refusing a cold offer is worth about 615.15 dollars. With the agency, it is worth \(790.45-12\) dollars before the fee, evaluated under the original thresholds. The largest fee that improves the original decision is</p>
+<div class="math">\[790.45-12-615.15=163.30\text{ dollars}.\]</div>
+<p>At this fee the dealer is indifferent and the original values still solve the equations. A lower fee gives a strictly higher value for returning to a warm market.</p></details><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+from scipy.optimize import brentq
+def best(a, b, c): return (a + b)/2 if c &lt;= a else c if c &gt;= b else c + (b - c)**2/(2*(b - a))        # mean of max(offer, c)
+cc = 700 - 7200**.5; Vc = cc + 12
+warm = lambda g, Vc=Vc: brentq(lambda c: (1 - g)*best(400, 1000, c) + g*Vc - 12 - c, 400, 1000)
+cw = warm(.3); Vw = best(400, 1000, cw)
+assert abs(best(400, 700, cc) - 12 - cc) &lt; 1e-9 and round(cc, 2) == 615.15 and round(cw, 2) == 729.46 and round(Vw, 2) == 790.45
+assert [round(warm(g)) for g in (0, .01, .05, .1, .3, 1)] == [880, 868, 832, 802, 729, 615] and abs(best(400, 1000, warm(0)) - 892) &lt; 1e-6
+def value(tw, tc, g=.3):
+    p, q = (1000 - tw)/600, (700 - tc)/300; v = (q*(700 + tc)/2 - (1 - q)*12)/q
+    return (p*(1000 + tw)/2 + (1 - p)*(g*v - 12))/(1 - (1 - p)*(1 - g))
+assert abs(value(cw, cc) - Vw) &lt; 1e-6 and round(value(880, cc), 2) == 747.53
+V5 = best(400, 1000, warm(.05)); assert round(V5) == 856 and round(.05*(V5 - Vc), 1) == 11.4 and abs((1000 - warm(.05))**2/1200 - 12 - .05*(V5 - Vc)) &lt; 1e-6
+assert max(value(a, b) for a in range(400, 1000, 5) for b in range(400, 700, 5)) &lt;= Vw
+rng = np.random.default_rng(0)                                                                        # solution 2: 200 careers side by side
+def careers(n, pianos, start=(988., 688.)):
+    C = np.tile(start, (n, 1)).astype(float); k = np.zeros((n, 2)); I = np.arange(n); money = np.zeros(n); seen = {}
+    for i in range(1, pianos + 1):
+        s = np.zeros(n, int); x = rng.uniform(400, 1000, n); on = x &lt; C[I, s]
+        while on.any():
+            j = I[on]; s2 = np.where((s[j] == 1) | (rng.random(len(j)) &lt; .3), 1, 0); y = rng.uniform(400, np.where(s2, 700, 1000))
+            k[j, s[j]] += 1; al = 20/(20 + k[j, s[j]])
+            C[j, s[j]] += al*(np.maximum(y, C[j, s2]) - 12 - C[j, s[j]]); money[j] -= 12; s[j] = s2; x[j] = y; on = x &lt; C[I, s]
+            on &amp;= np.isin(I, j)
+        money += x; seen[i] = (C.mean(0), C.std(0), money.mean()/i, C.min())
+    return seen
+S = careers(200, 2000); assert min(v[3] for v in S.values()) &gt; 400                                   # no guess got stuck
+assert abs(S[100][0][0] - 723) &lt; 12 and abs(S[100][1][0] - 45) &lt; 12 and abs(S[100][2] - 783) &lt; 5
+assert abs(S[2000][0][0] - 729) &lt; 3 and abs(S[2000][0][1] - 615.5) &lt; 2 and abs(S[2000][1][0] - 11) &lt; 3
+assert (careers(3, 50, (390., 390.))[50][0] == 390).all()                                            # never refuses, never learns
+def F(c): return np.array([.7*best(400, 1000, c[0]) + .3*best(400, 700, c[1]) - 12, best(400, 700, c[1]) - 12])
+for _ in range(300):
+    a, b = (np.array([rng.uniform(0, 988), rng.uniform(0, 688)]) for _ in &#x27;ab&#x27;); assert abs(F(a) - F(b)).max() &lt;= .98*abs(a - b).max() + 1e-9
+def book(n):                                                                                          # solution 3
+    G, W, s = np.zeros(n), np.ones(n), np.zeros(n, int); x = rng.uniform(400, 1000, n); on = np.arange(n)
+    while len(on):
+        yes = rng.random(len(on)) &lt; .2; want = x[on] &gt;= np.where(s[on] == 1, cc, cw)
+        W[on] *= np.where(yes, 5*want, 1.25*~want); G[on] += np.where(yes, x[on], -12); on = on[~yes]
+        s[on] = np.where((s[on] == 1) | (rng.random(len(on)) &lt; .3), 1, 0); x[on] = rng.uniform(400, np.where(s[on] == 1, 700, 1000))
+    return G, W
+G, W = book(2000000)
+assert abs(G.mean() - 570) &lt; 1 and abs((W*G).mean() - Vw) &lt; 6 and abs(W.mean() - 1) &lt; .01 and abs((W &gt; 0).mean() - .155) &lt; .003
+def pair(n, other):                                                                                   # two rules judged from the same book
+    G, W, s = np.zeros(n), np.ones((2, n)), np.zeros(n, int); x = rng.uniform(400, 1000, n); on = np.arange(n)
+    while len(on):
+        yes = rng.random(len(on)) &lt; .2
+        for r, t in enumerate((cw, other)): want = x[on] &gt;= np.where(s[on] == 1, cc, t); W[r, on] *= np.where(yes, 5*want, 1.25*~want)
+        G[on] += np.where(yes, x[on], -12); on = on[~yes]
+        s[on] = np.where((s[on] == 1) | (rng.random(len(on)) &lt; .3), 1, 0); x[on] = rng.uniform(400, np.where(s[on] == 1, 700, 1000))
+    return ((W[0] - W[1])*(G - 700)).std()/100
+assert abs(value(665.1, cc) - Vw + 5) &lt; .01 and 2.3 &lt; pair(1000000, 665.1) &lt; 3.1
+def spread(c, g=.3):                                                                                  # exact spread of W*(G - c): moments of W^2 * (1, G, G^2)
+    end = lambda t, top, w: 5*np.array([(top**k - t**k)/(k*w) for k in (1, 2, 3)]); M = 1.25*np.array([[1, 0, 0], [-12, 1, 0], [144, -24, 1.]])
+    q, p = 1 - (700 - cc)/300, 1 - (1000 - cw)/600; cold = np.linalg.solve(np.eye(3) - q*M, end(cc, 700, 300))
+    A, B, D = np.linalg.solve(np.eye(3) - p*(1 - g)*M, end(cw, 1000, 600) + p*g*M @ cold); return (D - 2*c*B + c*c*A - (Vw - c)**2)**.5
+assert abs(spread(0) - 2040) &lt; 5 and abs(spread(700) - 590) &lt; 5
+def square(tw, tc, g=.3):
+    p, q = (1000 - tw)/600, (700 - tc)/300; u, v = 1.25*(1 - g)*(1 - p), 1.25*(1 - q)
+    if u &gt;= 1 - 1e-12: return np.inf
+    return (5*p + 1.25*(1 - p)*g*5*q/(1 - v))/(1 - u)
+p, q = (1000 - cw)/600, (700 - cc)/300
+assert round(square(cw, cc), 1) == 9.8 and square(880, 600, 0) == np.inf and round(1.25*.7*(1 - p), 2) == .48 and round(1.25*(1 - q), 2) == .90
+fee = Vw - 12 - cc; assert round(fee) == 163                                                    # variation
+def with_agency(f):
+    v = Vw
+    for _ in range(3000): d = max(cc, v - 12 - f); v = best(400, 1000, .7*v + .3*best(400, 700, d) - 12)
+    return v
+assert with_agency(150) &gt; Vw + .1 and abs(with_agency(170) - Vw) &lt; 1e-6
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/contraction_mapping.html">Contraction mapping theorem</a>, <a href="../pages/importance_sampling.html">Importance sampling</a>, <a href="../pages/markov_decision_process.html">Markov decision process</a>, <a href="../pages/off_policy_evaluation.html">Off-policy evaluation</a>, <a href="../pages/bellman_optimality.html">Optimality equation</a>, <a href="../pages/q_learning.html">Q-learning</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

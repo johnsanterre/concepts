@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every place you can reach</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every place you can reach</h1>
+<p>Blue arrows are direct flights between five cities. The second button looks at all arrows in the picture and adds a dashed one wherever two arrows in a row have no direct arrow. Click one city and then another to add or remove a flight, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five numbered cities in a circle with direct flights as solid arrows and added arrows as dashed ones"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>How many rounds does the row of flights need before nothing is missing? Then add one flight that makes every city reachable from every city, and see which arrows from a city to itself appear, and why.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=5,PATH=[[0,1],[1,2],[2,3],[3,4]],R=mat(PATH),T=copy(R),rounds=0,from=4,to=0,pend=null,out;
+function mat(l){var m=[],i;for(i=0;i<n;i++)m.push([0,0,0,0,0]);l.forEach(function(e){m[e[0]][e[1]]=1});return m}
+function copy(m){return m.map(function(r){return r.slice()})}
+function count(m){return m.reduce(function(s,r){return s+r.reduce(function(a,b){return a+b},0)},0)}
+function miss(m){var o=[],i,j,k;for(i=0;i<n;i++)for(j=0;j<n;j++)if(!m[i][j])for(k=0;k<n;k++)if(m[i][k]&&m[k][j]){o.push([i,k,j]);break}return o}
+function round(m){var q=copy(m);miss(m).forEach(function(e){q[e[0]][e[2]]=1});return q}
+function full(m){while(miss(m).length)m=round(m);return m}
+var P=D.plot('cv',{x:[-1.55,1.55],y:[-1.5,1.5],ratio:.96,equal:true});
+var pos=[0,1,2,3,4].map(function(i){var t=Math.PI/2-i*2*Math.PI/5;return[Math.cos(t),Math.sin(t)]});
+var F=D.slider('ui',{id:'from',label:'From city',min:1,max:5,step:1,value:from+1,on:function(v){from=v-1;pend=null;draw()}}),G=D.slider('ui',{id:'to',label:'To city',min:1,max:5,step:1,value:to+1,on:function(v){to=v-1;pend=null;draw()}});
+D.buttons('ui',['Add or remove this flight','Add the missing arrows once'],function(k){if(k===0)toggle();else{if(miss(T).length){T=round(T);rounds++}draw()}});
+D.buttons('ui',['Keep only the flights','Start again'],function(k){if(k)R=mat(PATH);T=copy(R);rounds=0;pend=null;draw()});
+function toggle(){R[from][to]=1-R[from][to];T=copy(R);rounds=0;pend=null;draw()}
+function arrow(i,j,col,w,dash){var g=P.g,a=pos[i],b=pos[j],r=17,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),ex,ey,dx,dy;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash?[6,4]:[]);g.beginPath();
+ if(i===j){var ux=a[0],uy=-a[1],q=13,cx=x0+ux*(r+q-5),cy=y0+uy*(r+q-5);g.arc(cx,cy,q,0,7);g.stroke();g.setLineDash([]);return}
+ var mx=(x0+x1)/2,my=(y0+y1)/2,L=Math.hypot(x1-x0,y1-y0),px=-(y1-y0)/L,py=(x1-x0)/L,c=.13*L,qx=mx+px*c,qy=my+py*c,d0=Math.hypot(qx-x0,qy-y0),d1=Math.hypot(x1-qx,y1-qy);
+ dx=(x1-qx)/d1;dy=(y1-qy)/d1;ex=x1-dx*(r+2);ey=y1-dy*(r+2);g.moveTo(x0+(qx-x0)/d0*r,y0+(qy-y0)/d0*r);g.quadraticCurveTo(qx,qy,ex-dx*7,ey-dy*7);g.stroke();g.setLineDash([]);
+ g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-dx*11-dy*5.5,ey-dy*11+dx*5.5);g.lineTo(ex-dx*11+dy*5.5,ey-dy*11-dx*5.5);g.closePath();g.fill()}
+function draw(){P.begin();var i,j,z=miss(T),C=full(T),c=count(T),all=count(C);
+ for(i=0;i<n;i++)for(j=0;j<n;j++)if(T[i][j]&&!R[i][j])arrow(i,j,D.orange,1.8,1);
+ for(i=0;i<n;i++)for(j=0;j<n;j++)if(R[i][j])arrow(i,j,D.blue,3);
+ for(i=0;i<n;i++){var hot=i===from||i===to;P.dot(pos[i][0],pos[i][1],hot?'#e9e7df':'#fff',16,'o',i===pend?D.orange:D.ink).text(String(i+1),pos[i][0],pos[i][1],D.ink,'center',15,0,0,1)}
+ out={R:copy(R),T:copy(T),C:C,rounds:rounds,missing:z.length,count:c,all:all};
+ D.say('s',pend!==null?'City '+(pend+1)+' is chosen. Click the city where the flight should land.':'The picture has '+c+' arrow'+(c===1?'':'s')+' after '+rounds+' round'+(rounds===1?'':'s')+' of adding. The transitive closure has '+all+'.');
+ var e=z[0];D.say('w',e?'Not finished: '+(e[0]+1)+' to '+(e[1]+1)+' and '+(e[1]+1)+' to '+(e[2]+1)+' are there, and '+(e[0]+1)+' to '+(e[2]+1)+' is missing.':c?'Finished. Wherever two arrows can be followed in a row, the direct arrow is there too.':'There are no arrows, so nothing is missing. The empty relation is transitive.');
+ D.say('m',C[from][to]?(R[from][to]?'There is a direct flight from '+(from+1)+' to '+(to+1)+'.':from===to?'City '+(from+1)+' lies on a round trip, so it can be reached from itself.':'City '+(to+1)+' can be reached from city '+(from+1)+' with changes.'):from===to?'No round trip leads from city '+(from+1)+' back to itself.':'City '+(to+1)+' cannot be reached from city '+(from+1)+'.')}
+P.drag({press:function(x,y){var k=-1,b=.35;pos.forEach(function(q,i){var d=Math.hypot(q[0]-x,q[1]-y);if(d<b){b=d;k=i}});if(k<0){pend=null;return draw()}if(pend===null){pend=k;from=k;F.set(k+1);draw()}else{from=pend;to=k;G.set(k+1);toggle()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

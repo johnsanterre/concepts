@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where should the question cut?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where should the question cut?</h1>
+<p>Six trays of seeds stood at six temperatures. Green circles sprouted and orange crosses did not. A decision tree asks one question, "is it colder than the cut?", and wants each side to hold only one kind. Drag the cut. Press a temperature to change what that tray did.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six trays along a temperature axis with a movable cut line"></canvas><canvas id="cg" aria-label="The gain of every possible cut, with the current cut marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="r"></p><p>Gain of this cut: <b id="g"></b></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the best cut. Then change the trays, keeping three of each kind, so that even the best cut has as little gain as possible. How many questions would a tree need to separate the kinds then?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=[8,12,15,18,21,25],y=[0,0,1,1,1,0],cut=19.5,out;
+var P=D.plot('cv',{x:[5,28],y:[0,1],ratio:.36,pad:[40,12,10,40]}),Q=D.plot('cg',{x:[5,28],y:[0,.55],ratio:.42,pad:[40,12,12,40]});
+var S=D.slider('ui',{id:'cut',label:'Cut at',min:5.5,max:27.5,step:.5,value:cut,show:function(v){return D.fmt(v,1)+'°'},on:function(v){cut=v;draw()}});
+var B=D.buttons('ui',T.map(function(t){return t+'°'}),function(k){y[k]=1-y[k];draw()},{label:'Change a tray'});
+function G(a){if(!a.length)return 0;var p=a.reduce(function(s,v){return s+v},0)/a.length;return 2*p*(1-p)}
+function gain(c){var a=y.filter(function(v,i){return T[i]<c}),b=y.filter(function(v,i){return T[i]>=c});return{a:a,b:b,g:G(y)-(a.length*G(a)+b.length*G(b))/6}}
+function side(n,a){if(!a.length)return n+': no trays.';var k=a.filter(Boolean).length;return n+': '+k+' sprouted, '+(a.length-k)+' did not. Impurity '+D.fmt(G(a),2)+'.'}
+function draw(){var i,q=gain(cut),mids=[10,13.5,16.5,19.5,23],best=Math.max.apply(null,mids.map(function(m){return gain(m).g}));
+ P.begin();P.rect(5,0,cut,1,'#eef4fc').rect(cut,0,28,1,'#f6f5f0');P.axes([10,15,20,25],[],'temperature','');P.line([cut,0],[cut,1],D.ink,3);
+ for(i=0;i<6;i++)P.dot(T[i],.42,y[i]?D.green:D.orange,8,y[i]?'o':'x');P.dot(cut,.86,D.ink,8,'s');
+ Q.begin();Q.axes([10,15,20,25],[0,.25,.5],'place of the cut','');Q.text('gain',5,.55,D.ink2,'left',12,6,6);var pts=[],e=[5].concat(T,[28]);for(i=0;i<7;i++){var g=gain((e[i]+e[i+1])/2).g;pts.push([e[i],g],[e[i+1],g])}Q.path(pts,D.blue,2.5);Q.dot(cut,q.g,D.ink,7,'o','#fff');
+ D.say('l',side('Colder side',q.a));D.say('r',side('Warmer side',q.b));D.say('g',D.fmt(q.g,3));
+ D.say('s',G(y)===0?'All trays did the same, so there is nothing left to ask.':!q.a.length||!q.b.length?'All trays are on one side, so the question tells nothing.':q.g>best-1e-9?(G(q.a)+G(q.b)===0?'This is the best cut, and both sides hold only one kind.':'No other cut has a larger gain. A side that is still mixed needs another question.'):'Another cut has a larger gain: the best one reaches '+D.fmt(best,3)+'.');
+ out={cut:cut,y:y.slice(),g:q.g,best:best}}
+P.drag({points:function(){return[[cut,.86]]},move:function(i,x){cut=Math.max(5.5,Math.min(27.5,Math.round(2*x)/2));S.set(cut);draw()},press:function(x){cut=Math.max(5.5,Math.min(27.5,Math.round(2*x)/2));S.set(cut);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

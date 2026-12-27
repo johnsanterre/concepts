@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Why a busy server is a slow server</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Why a busy server is a slow server</h1>
+<p>One server works on one request at a time, and each needs 10 ms on average. Requests come at random moments. Move the load and watch the line. The upper picture shows a stretch of 6 seconds, and the lower one shows the average time from arrival to answer.</p>
+<div class="wrap"><div><canvas id="q" aria-label="The number of requests present at the server over six seconds"></canvas><canvas id="cv" aria-label="Average time in the system against load, a curve that rises steeply near full use"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Value</th></tr><tr><th scope="row">Load</th><td id="a1"></td></tr><tr><th scope="row">Spare capacity</th><td id="a2"></td></tr><tr><th scope="row">Time by the formula</th><td id="a3"></td></tr><tr><th scope="row">Time measured in one run</th><td id="a4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Go from 50% to 60% busy, and then from 85% to 95%. Both pairs differ by ten points. How much time does each add? Then make every job take exactly 10 ms. Which part of the delay is left, and what causes it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=200000,S=10,rho=.8,eq=0,out={},r=D.rng(7),EA=new Float64Array(N),ES=new Float64Array(N),i;for(i=0;i<N;i++){EA[i]=-Math.log(1-r());ES[i]=-Math.log(1-r())}
+var Q=D.plot('q',{x:[0,6],y:[0,20],ratio:.42,pad:[34,12,12,40]}),P=D.plot('cv',{x:[0,1],y:[0,220],ratio:.55,pad:[40,22,12,40]});
+var L=D.slider('ui',{id:'rho',label:'Load',min:5,max:95,step:1,value:80,show:function(v){return D.fmt(v,0)+'%'},on:function(v){rho=v/100;draw()}});
+D.buttons('ui',['Random jobs','Equal jobs'],function(k){eq=k;draw()},{pick:0,label:'Job sizes'});
+function form(p){return S+S*p/(1-p)*(eq?.5:1)}
+function run(){var t=0,free=0,sum=0,ev=[];for(var i=0;i<N;i++){t+=EA[i]*S/rho;var s=eq?S:ES[i]*S;free=Math.max(free,t)+s;sum+=free-t;if(t<6000){ev.push([t,1]);ev.push([free,-1])}}ev.sort(function(a,b){return a[0]-b[0]});return{mean:sum/N,ev:ev}}
+function draw(){var o=run(),n=0,x=0,max=0,busy=0,pts=[[0,0]];
+ o.ev.forEach(function(e){if(e[0]>6000)return;if(n>0)busy+=e[0]-x;pts.push([e[0]/1000,n]);n+=e[1];x=e[0];pts.push([e[0]/1000,n]);max=Math.max(max,n)});if(n>0)busy+=6000-x;pts.push([6,n]);
+ Q.o.y[1]=Math.max(8,Math.ceil(max/4)*4+2);Q.begin();var st=Q.o.y[1]>26?10:Q.o.y[1]>13?5:2,ys=[];for(var k=0;k<=Q.o.y[1]-1;k+=st)ys.push(k);Q.axes([0,1,2,3,4,5,6],ys,'seconds','');
+ var area=pts.concat([[6,0]]);Q.path(area,null,0,'#cfe1f7');Q.path(pts,D.blue,1.5);Q.text('requests present',6,Q.o.y[1],D.ink2,'right',12,-4,8);
+ P.begin().axes([0,.25,.5,.75,1],[0,50,100,150,200],'load','',function(v){return D.fmt(100*v,0)+'%'});P.text('average time, ms',0,220,D.ink2,'left',12,8,8);
+ P.clip();var c=[];for(k=0;k<=190;k++)c.push([k/200,form(k/200)]);P.path(c,D.blue,3);P.g.restore();P.line([0,S],[1,S],D.gray,1.5,[5,5]);P.text('dashed: the work itself, 10 ms',0,85,D.ink2,'left',12,8,0);
+ var T=form(rho);P.line([rho,0],[rho,T],D.orange,1.5,[4,4]).dot(rho,T,D.orange,8,'o',true);
+ out={rho:rho,eq:eq,T:T,mean:o.mean,max:max,busy:busy/6000,end:n};
+ D.$('a1').textContent=D.pct(rho);D.$('a2').textContent=D.pct(1-rho);D.$('a3').textContent=D.fmt(T,1)+' ms';D.$('a4').textContent=D.fmt(o.mean,1)+' ms';
+ D.say('s','A request spends '+D.fmt(T,1)+' ms on average, and '+D.fmt(T-S,1)+' ms of that is waiting in line.');
+ D.say('w',(eq?'With equal jobs, half of the wait is gone. The rest comes from requests that arrive close together.':'The average is 10 ms divided by the spare capacity. Halving what is spare doubles the time.')+' The measured value comes from one run of 200,000 requests, so it differs a little, most of all under heavy load.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

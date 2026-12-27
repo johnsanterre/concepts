@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Designing an estimate from an easier problem</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Designing an estimate from an easier problem</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Removing some rules of a search problem gives an easier problem whose cheapest cost is a safe estimate of the remaining cost in the original one.</strong></p><p>A\* and similar kinds of <a href="heuristic_search.html">Heuristic search</a> need an estimate \(h(n)\) of the cost still to come, and the estimate must not be too high. Guessing such numbers and hoping is unsafe. There is a systematic way: <strong>make the problem easier, and solve the easier one exactly.</strong></p>
+<p>In a sliding puzzle, a tile may move from square \(x\) to square \(y\) if</p>
+<ol><li>\(x\) and \(y\) are neighbors, and</li><li>\(y\) is empty.</li></ol>
+<p>Drop rule 2, and tiles may slide over each other. Each tile then needs its number of horizontal and vertical steps to its place, and the total \(h_2\) is the cheapest cost. Drop both rules, and any tile can jump home in one move. The cheapest cost \(h_1\) is the number of misplaced tiles. Each removal of rules gives an estimate.</p>
+<p><strong>Why it is safe.</strong> A <strong>relaxed problem</strong> has the same states, every move of the original at the same cost or less, perhaps extra moves, and at least the same goals. Let \(h(n)\) be its cheapest cost from \(n\) to a goal.</p>
+<ul><li><em>Admissible.</em> Every solution of the original is also a solution of the relaxed problem and costs no more there. So \(h(n)\) is at most the true cost.</li><li><em>Consistent.</em> If the original has a move from \(n\) to \(m\) of cost \(c\), the relaxed problem can make that move for at most \(c\) and then continue for \(h(m)\). So \(h(n)\le c+h(m)\).</li></ul>
+<p>Both hold without any special check. This is the same reasoning by which an <a href="lp_relaxation.html">Linear relaxation</a> bounds an integer program.</p>
+<p><strong>Combining estimates.</strong> The larger of two admissible estimates is admissible, and the larger of two consistent ones is consistent. A <em>sum</em> is safe only when no cost is counted twice. In a sliding puzzle, split the tiles into two groups. For each group, find the cheapest cost when only moves of that group's tiles are charged. The two numbers may be added, because each move slides one tile. Tables of such costs, computed once and looked up during search, are called <strong>pattern databases</strong>.</p>
+<p><strong>Closer is better, at a price.</strong> Suppose \(h_1\le h_2\) are both consistent, and the cheapest solution costs \(C^*\). A\* must expand each state with \(g+h&lt;C^*\), where \(g\) is the cheapest cost to reach it. Every state that \(h_2\) forces is therefore forced by \(h_1\) too. But a sharper estimate may take longer to compute at each state, and total time is what counts.</p></div><div class="txt"><h4>Example</h4><p>A small sliding puzzle has five tiles on a board of 2 rows and 3 columns. The dot is the empty square.</p>
+<div class="math">\[\text{start: }\begin{matrix}2&amp;3&amp;1\\4&amp;5&amp;\cdot\end{matrix}\qquad\qquad\text{goal: }\begin{matrix}1&amp;2&amp;3\\4&amp;5&amp;\cdot\end{matrix}\]</div>
+<ul><li><strong>Misplaced tiles.</strong> Tiles 1, 2 and 3 are not at home, so \(h_1=3\).</li><li><strong>Steps per tile.</strong> Tile 2 needs 1 step, tile 3 needs 1, and tile 1 needs 2. So \(h_2=1+1+2=4\).</li><li><strong>True cost.</strong> A complete search gives 14 moves.</li></ul>
+<p>Both estimates are far below 14, yet they help. One implementation of A\* expanded 192 states with \(h=0\), 83 with \(h_1\), and 36 with \(h_2\). The exact counts depend on how ties are broken. All three found 14.</p><h4>Where it goes wrong</h4><p><strong>Adding estimates that share a cost.</strong> For the start above, \(h_1+h_2=7\), which happens to be below 14. In a position one move from the goal, both estimates are 1, and the sum 2 is too high.</p>
+<p><strong>An easier problem that is still hard.</strong> If the relaxed problem must itself be solved by a long search at every state, the saving can disappear. Look for relaxations with a formula, a fast method or a stored table.</p>
+<p><strong>Counting the empty square.</strong> If the empty square counts as a misplaced tile, a position one move from the goal has 2 misplaced items and true cost 1. The estimate is no longer admissible.</p><h4>Try it</h4><p>A robot on a square grid moves one cell up, down, left or right at cost 1, and some cells are walls. It must go from \((0,0)\) to \((3,4)\). Give the estimates that come from two relaxations: ignoring walls, and ignoring walls while also allowing diagonal steps at cost 1. Which should be used? Is their sum safe?</p><details><summary>Show the solution</summary><p>Without walls, the robot needs 3 steps in one direction and 4 in the other, so the estimate is \(3+4=7\). With diagonal steps as well, each step can reduce both differences, so the estimate is \(\max(3,4)=4\).</p>
+<p>Both are admissible, and the first is never smaller than the second, because \(|a|+|b|\ge\max(|a|,|b|)\). Use the first. The sum 11 is not safe: with no walls in the way, the true cost is 7.</p></details><h4>Check</h4><div class="q"><p>Two consistent estimates \(h_a\) and \(h_b\) are available, and neither is always larger. Which combination is sure to be admissible and at least as large as each of them?</p><button type="button">\(h_a+h_b\)</button><p class="why" role="status" hidden>Not this one. Both may charge for the same moves, and the sum can exceed the true cost.</p><button type="button" data-ok=1>\(\max(h_a,h_b)\)</button><p class="why" role="status" hidden>Right. At each state it equals one of the two, so it cannot exceed the true cost.</p><button type="button">\(\frac12(h_a+h_b)\)</button><p class="why" role="status" hidden>Not this one. It is admissible, but at a state where the two differ it is smaller than the larger one.</p></div><h4>How it connects</h4><ul><li><a href="lp_relaxation.html">Linear relaxation</a>: Dropping the whole-number rule enlarges the set of allowed answers, so for a minimum the relaxed value is a lower bound, by the same argument.</li><li><a href="lagrangian_relaxation.html">Lagrangian relaxation</a>: A hard limit is removed and its violation is charged a price, which also bounds the original optimum from below for a minimum.</li><li><a href="classical_planning.html">Classical planning</a>: If actions never make a fact false, the cheapest plan of this relaxed task never costs more than the cheapest real plan.</li><li><a href="minimum_spanning_tree.html">Minimum spanning tree</a>: Every tour of the cities contains a spanning path, so with nonnegative distances the cheapest spanning tree is a lower bound for a travelling salesman tour.</li><li><a href="branch_and_bound.html">Branch and bound</a>: The optimistic bound that discards a whole branch is the optimum of a relaxed problem in many applications.</li><li><a href="triangle_inequality.html">Triangle inequality</a>: The number of steps per tile is a distance on the grid, and the triangle inequality is what makes it consistent.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import heapq
+from collections import deque
+G = (1,2,3,4,5,0)
+def nb(s):
+    z = s.index(0); r, c = divmod(z, 3)
+    for a, b in ((r-1,c),(r+1,c),(r,c-1),(r,c+1)):
+        if 0 &lt;= a &lt; 2 and 0 &lt;= b &lt; 3:
+            t = list(s); t[z], t[3*a+b] = t[3*a+b], 0; yield tuple(t)
+D, q = {G: 0}, deque([G])
+while q:
+    s = q.popleft()
+    for t in nb(s):
+        if t not in D: D[t] = D[s]+1; q.append(t)
+h1 = lambda s: sum(v != 0 and v != G[i] for i, v in enumerate(s))
+h2 = lambda s: sum(abs(i//3-(v-1)//3)+abs(i%3-(v-1)%3) for i, v in enumerate(s) if v)
+assert all(h1(s) &lt;= h2(s) &lt;= D[s] for s in D)
+assert all(h(s) &lt;= 1+h(t) for h in (h1, h2) for s in D for t in nb(s))
+def cost(group):                      # charge only the moves of the tiles in group
+    C, q = {G: 0}, deque([G])
+    while q:
+        s = q.popleft()
+        for t in nb(s):
+            c = C[s] + (t[s.index(0)] in group)
+            if c &lt; C.get(t, 1e9): C[t] = c; q.append(t)
+    return C
+P, Q = cost({1,2,3}), cost({4,5}); assert all(P[s]+Q[s] &lt;= D[s] for s in D)
+def astar(s, h):
+    g, H, done = {s: 0}, [(h(s), h(s), s)], set()
+    while H:
+        _, _, x = heapq.heappop(H)
+        if x in done: continue
+        if x == G: return g[x], len(done)
+        done.add(x)
+        for t in nb(x):
+            if g[x]+1 &lt; g.get(t, 99): g[t] = g[x]+1; heapq.heappush(H, (g[t]+h(t), h(t), t))
+S = (2,3,1,4,5,0)
+assert (h1(S), h2(S), D[S]) == (3, 4, 14)
+assert [astar(S, h) for h in (lambda s: 0, h1, h2)] == [(14,192), (14,83), (14,36)]
+one = next(nb(G)); assert h1(one) == h2(one) == D[one] == 1 and sum(a != b for a, b in zip(one, G)) == 2
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="heuristic_search.html">Heuristic search</a></p><p><b>Inside.</b> <span title="">Search, games and planning</span></p><p><b>Holds.</b> <a href="pattern_database.html">Pattern database</a>, <a href="relaxed_problem.html">Relaxed problem</a></p><p><b>Also connected.</b> <a href="branch_and_bound.html">Branch and bound</a>, <a href="classical_planning.html">Classical planning</a>, <a href="heuristic_search.html">Heuristic search</a>, <a href="lagrangian_relaxation.html">Lagrangian relaxation</a>, <a href="lp_relaxation.html">Linear relaxation</a>, <a href="minimum_spanning_tree.html">Minimum spanning tree</a>, <a href="pattern_database.html">Pattern database</a>, <a href="relaxed_problem.html">Relaxed problem</a>, <a href="triangle_inequality.html">Triangle inequality</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

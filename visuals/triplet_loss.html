@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Closer than the other, by a margin</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Closer than the other, by a margin</h1>
+<p>The square is the anchor a, the round point p shows the same person, and the cross n shows somebody else. The inner circle passes through p. The dashed circle is one margin farther out. The loss is the distance that n still has to go to reach the dashed circle, or zero if it is there or beyond. Drag any of the three.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square anchor with two circles around it, a round matching point and a cross for the non-matching point, all movable"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">From a to p</th><td id="d1"></td></tr><tr><th scope="row">From a to n</th><td id="d2"></td></tr><tr><th scope="row">Loss</th><td id="l"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move n through the two circles from the center outward and watch when the arrows vanish. Then place all three on one spot. What is the loss there, and what would it be with no margin?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Q=[[0,0],[1.8,2.4],[3.6,0]],m=1.2,out,ST=.3;
+var P=D.plot('cv',{x:[-7,7],y:[-6,6],ratio:12/14,equal:true,pad:[4,4,4,4]});
+D.slider('ui',{id:'m',label:'Margin',min:.2,max:3,step:.2,value:m,on:function(v){m=v;draw()}});
+var N=D.slider('ui',{id:'n',label:'a to n',min:0,max:5,step:.1,value:3.6,on:function(v){var d=dist(0,2),q=d>1e-9?[(Q[2][0]-Q[0][0])/d,(Q[2][1]-Q[0][1])/d]:[1,0];Q[2]=[Q[0][0]+v*q[0],Q[0][1]+v*q[1]];draw(1)}});
+D.buttons('ui',['One step','Start again'],function(k){if(k){Q=[[0,0],[1.8,2.4],[3.6,0]]}else{var F=force();Q=Q.map(function(q,i){return[Math.max(-6.6,Math.min(6.6,q[0]+ST*F[i][0])),Math.max(-5.6,Math.min(5.6,q[1]+ST*F[i][1]))]})}draw()});
+function dist(i,j){return Math.hypot(Q[i][0]-Q[j][0],Q[i][1]-Q[j][1])}
+function force(){var p=dist(0,1),n=dist(0,2),L=p-n+m,z=[[0,0],[0,0],[0,0]];if(L<=1e-9)return z;var a=p>1e-9?[(Q[1][0]-Q[0][0])/p,(Q[1][1]-Q[0][1])/p]:[0,0],b=n>1e-9?[(Q[2][0]-Q[0][0])/n,(Q[2][1]-Q[0][1])/n]:[0,0];return[[a[0]-b[0],a[1]-b[1]],[-a[0],-a[1]],b]}
+function ring(r,c,w,ds){var g=P.g;g.beginPath();g.arc(P.X(Q[0][0]),P.Y(Q[0][1]),r*P.sx,0,7);g.strokeStyle=c;g.lineWidth=w;g.setLineDash(ds);g.stroke();g.setLineDash([])}
+function arrow(q,f){var h=Math.hypot(f[0],f[1]);if(h<.02)return;var x=q[0]+1.3*f[0],y=q[1]+1.3*f[1],t=Math.atan2(f[1],f[0]);P.line(q,[x,y],D.ink2,2.5);P.path([[x+.25*Math.cos(t),y+.25*Math.sin(t)],[x+.22*Math.cos(t+2.3),y+.22*Math.sin(t+2.3)],[x+.22*Math.cos(t-2.3),y+.22*Math.sin(t-2.3)]],null,0,D.ink2)}
+function draw(keep){var p=dist(0,1),n=dist(0,2),L=Math.max(0,p-n+m);if(L<1e-9)L=0;var F=force(),kind=n<=p+1e-9?'hard':L>0?'semi-hard':'easy';if(!keep)N.set(Math.min(5,n));
+ P.begin();P.clip();ring(p,D.blue,2,[]);ring(p+m,D.blue,2,[7,6]);Q.forEach(function(q,i){arrow(q,F[i])});P.dot(Q[2][0],Q[2][1],D.orange,8,'x');P.dot(Q[1][0],Q[1][1],D.blue,8);P.dot(Q[0][0],Q[0][1],D.ink,8,'s');P.g.restore();
+ P.text('a',Q[0][0],Q[0][1],D.ink,'right',15,-13,12,true);P.text('p',Q[1][0],Q[1][1],D.blue,'left',15,12,-12,true);P.text('n',Q[2][0],Q[2][1],D.orange,'center',15,0,-19,true);
+ out={p:p,n:n,m:m,L:L,kind:kind,Q:Q.map(function(q){return q.slice()}),F:F};D.$('d1').textContent=D.fmt(p,3);D.$('d2').textContent=D.fmt(n,3);D.$('l').textContent=D.fmt(L,3);
+ D.say('s',kind=='hard'?'This is a hard negative: n is no farther from a than p is.':kind=='semi-hard'?'This is a semi-hard negative: n is farther than p, but by less than the margin.':'This is an easy negative: n is farther than p by at least the margin, and nothing moves.');
+ D.say('w',L==0?'':p<=1e-9&&n<=1e-9?'All three points coincide. The loss equals the margin, and no direction is defined, so no arrow can be drawn.':p<=1e-9?'The anchor and p coincide, so p has no direction to move in.':n<=1e-9?'The anchor and n coincide, so n has no direction to move in.':'The arrows show the direction of one step of gradient descent on the points: p toward a, n away from a'+(Math.hypot(F[0][0],F[0][1])<.02?'. The two pulls on a nearly cancel.':', and a by the sum of its two pulls.'))}
+P.drag({points:function(){return[Q[2],Q[1],Q[0]]},move:function(i,x,y){Q[2-i]=[Math.max(-6.6,Math.min(6.6,x)),Math.max(-5.6,Math.min(5.6,y))];draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

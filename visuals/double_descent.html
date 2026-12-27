@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Error that falls, peaks and falls again</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Error that falls, peaks and falls again</h1>
+<p>The truth depends on 60 features plus noise. A model uses the first p of them and is fitted to n cases by least squares. When many fits are perfect, it takes the one with the shortest weights. The curve is the exact expected squared error on new cases, for independent normal features. Drag the triangle to choose p.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Expected test error against the number of features used, with a peak where features equal cases"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Error from features left out or not seen</th><td id="b"></td></tr><tr><th scope="row">Error from the fit's instability</th><td id="v"></td></tr><tr><th scope="row">Noise in the new case</th><td id="zz"></td></tr><tr><th scope="row">Sum</th><td id="t"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Hold p at 20 and raise the number of cases slowly from 5 to 40. Can more data make the prediction worse? Then compare the two kinds of truth. For which one does the largest model win?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=60,n=20,p=40,z=.3,kind=0,out,TOP=5;
+var P=D.plot('cv',{x:[0,60],y:[0,TOP],ratio:.78,pad:[30,12,10,38]});
+D.buttons('ui',['All features matter equally','The first features matter most'],function(k){kind=k;draw()},{pick:0,label:'Kind of truth'});
+var A=D.slider('ui',{id:'p',label:'Features p',min:0,max:60,step:1,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'n',label:'Cases n',min:5,max:40,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'z',label:'Noise variance',min:.1,max:1,step:.1,value:z,on:function(v){z=v;draw()}});
+function b2(){var a=[],s=0,j;for(j=1;j<=M;j++){a.push(kind?1/(j*j):1);s+=a[j-1]}return a.map(function(v){return v/s})}
+function risk(B,p){var a=0,j;for(j=0;j<p;j++)a+=B[j];var rest=p==M?0:1-a,r=rest+z,bias,v;if(p<=n-2){bias=rest;v=r*p/(n-p-1)}else if(p>=n+2){bias=rest+a*(1-n/p);v=r*n/(p-n-1)}else{bias=rest+(p>n?a*(1-n/p):0);v=Infinity}return{b:bias,v:v,t:bias+v+z}}
+function draw(){var B=b2(),R=[],i,best=0,left=0,right=null;for(i=0;i<=M;i++){R.push(risk(B,i));if(R[i].t<R[best].t-1e-12)best=i;if(i<=n-2&&R[i].t<R[left].t-1e-12)left=i;if(i>=n+2&&(right==null||R[i].t<R[right].t-1e-12))right=i}
+ var E=R[p];out={p:p,n:n,z:z,kind:kind,E:{b:E.b,v:isFinite(E.v)?E.v:null,t:isFinite(E.t)?E.t:null},best:best,left:left,right:right,bt:R[best].t};
+ P.begin().axes([0,10,20,30,40,50,60],[0,1,2,3,4,5],'features used, p');P.rect(n-1,0,n+1,TOP,'rgba(194,87,26,.18)');P.clip();
+ P.path(R.slice(0,n-1).map(function(r,i){return[i,r.t]}),D.blue,3);P.path(R.slice(n+2).map(function(r,i){return[i+n+2,r.t]}),D.blue,3);P.line([0,z],[60,z],D.gray,1.5,[6,5]);P.g.restore();
+ P.line([p,0],[p,TOP],D.line,1.5);var hi=E.t>TOP;P.dot(p,hi?TOP-.15:E.t,D.orange,8,hi?'x':'o');P.dot(p,.12,D.ink,9,'t');
+ function f(i,v){D.$(i).textContent=isFinite(v)?D.fmt(v,2):'no limit'}f('b',E.b);f('v',E.v);f('zz',z);f('t',E.t);
+ D.say('s',Math.abs(p-n)<=1?'The model is at the threshold, in the shaded strip. The fit is so unstable that the expected error is infinite.':(p<n?'There are fewer features than cases, so the model cannot fit every case exactly.':'There are more features than cases. Every case is fitted exactly, noise included, and training error is zero.')+(hi?' The expected error is above the top of the picture.':''));
+ D.say('w',p==best?'No other p has a smaller expected error with these settings.':'With these settings the smallest expected error is at p = '+best+', on the '+(best<n?'left':'right')+' of the peak.')}
+function to(x){p=Math.max(0,Math.min(M,Math.round(x)));A.set(p);draw()}
+P.drag({points:function(){return[[p,.12]]},move:function(i,x){to(x)},press:to});window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

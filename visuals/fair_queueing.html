@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Whole packets that follow an ideal</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Whole packets that follow an ideal</h1>
+<p>A link sends 1000 bytes per ms. Flow A has six packets of 1000 bytes waiting at time 0. Flow B is silent and then brings three packets at once, whose size you can set. The upper row is the ideal link, which serves waiting flows bit by bit in equal shares. The lower row is the real link, which sends whole packets, always the waiting one with the smallest finish number F. Drag the triangle to change when B arrives. The table gives the times at which B's packets finish.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two time lines of packets, the ideal shared link above and the real link below, with a movable arrival time for flow B"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Packet</th><th scope="col">F</th><th scope="col">Ideal, ms</th><th scope="col">Real, ms</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Let B stay silent for a long time and switch between the two ways of counting. Who pays for B's silence? Then make B's packets small and look for the arrival time at which B1 finishes latest compared with the ideal.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var at=2,L=1000,zero=0,out;
+var P=D.plot('cv',{x:[0,9],y:[0,10],ratio:.72,pad:[14,14,8,38]});
+var S=D.slider('ui',{id:'at',label:'Arrival, ms',min:0,max:6,step:.1,value:at,on:function(v){at=v;draw()}});
+D.slider('ui',{id:'L',label:'B bytes',min:100,max:1000,step:100,value:L,on:function(v){L=v;draw()}});
+D.buttons('ui',['F uses the clock V','F counted from zero'],function(k){zero=k;draw()},{pick:0,label:'How B\'s finish numbers are counted'});
+// times in microseconds: the link then sends one byte per microsecond, so all event times are whole or half numbers
+function run(ta,L,zero){var pk=[],i,t=0,V=0,seg=[],e=1e-6;for(i=0;i<6;i++)pk.push({f:'A',n:i+1,a:0,L:1000,I:1000*(i+1)});for(i=0;i<3;i++)pk.push({f:'B',n:i+1,a:ta,L:L,I:null});
+ var came=false,left,fl,m,dt;function come(){came=true;for(var j=6;j<9;j++)pk[j].I=Math.max(V,j>6?pk[j-1].I:0)+L}
+ if(ta<=e)come();
+ for(;;){left=pk.filter(function(p){return p.I!=null&&p.ideal==null});if(!left.length){if(came)break;t=ta;come();continue}
+  fl=['A','B'].map(function(c){return left.filter(function(p){return p.f==c})[0]}).filter(Boolean);m=Math.min.apply(0,fl.map(function(p){return p.I}));dt=(m-V)*fl.length;
+  if(!came&&t+dt>=ta-e)dt=ta-t;fl.forEach(function(p,k){if(dt<=e)return;var u=seg.filter(function(z){return z.p==p&&z.n==fl.length&&z.k==k&&Math.abs(z.x1-t)<e})[0];if(u)u.x1=t+dt;else seg.push({p:p,x0:t,x1:t+dt,k:k,n:fl.length})});V+=dt/fl.length;t+=dt;left.forEach(function(p){if(p.I<=V+e)p.ideal=t});if(!came&&t>=ta-e)come()}
+ pk.forEach(function(p){p.F=zero?p.L*p.n:p.I});
+ var now=0,order=[],q=pk.slice();while(q.length){now=Math.max(now,Math.min.apply(0,q.map(function(p){return p.a})));var c=q.filter(function(p){return p.a<=now+e}).sort(function(a,b){return Math.abs(a.F-b.F)>e?a.F-b.F:a.f<b.f?-1:a.f>b.f?1:a.n-b.n})[0];c.start=now;now+=c.L;c.real=now;order.push(c);q.splice(q.indexOf(c),1)}
+ return{pk:pk,seg:seg,order:order}}
+function name(p){return p.f+p.n}
+function box(x0,x1,y0,y1,p){P.rect(x0/1000,y0,x1/1000,y1,p.f=='A'?'#d5e4f7':'#c2571a')}
+function lab(x0,x1,y,p){if((x1-x0)/1000*P.sx>21)P.text(name(p),(x0+x1)/2000,y,p.f=='A'?D.ink:'#fff','center',12,0,0,1)}
+function draw(){var r=run(at*1000,L,zero),o=run(at*1000,L,1-zero),i,ln={};
+ P.begin();for(i=0;i<=9;i++){P.line([i,.9],[i,9],D.grid,1);P.text(String(i),i,0,D.ink2,'center',12,0,10)}P.text('time in ms',9,0,D.ink2,'right',12,0,26);P.line([0,0],[9,0],D.line,1);
+ P.text('Ideal link, shared bit by bit',0,9.5,D.ink,'left',13);P.text('Real link, whole packets',0,5.1,D.ink,'left',13);
+ r.seg.forEach(function(s){var h=3/s.n,y1=9-s.k*h;box(s.x0,s.x1,y1-h,y1,s.p);var w=s.x1-s.x0,k=name(s.p);if(!ln[k]||w>ln[k].w+1e-6)ln[k]={w:w,s:s,y:y1-h/2}});
+ r.seg.forEach(function(s){var h=3/s.n,y1=9-s.k*h;if(Math.abs(s.x1-s.p.ideal)<1e-6)P.line([s.x1/1000,y1-h],[s.x1/1000,y1],'#fff',2)});
+ for(var k in ln)lab(ln[k].s.x0,ln[k].s.x1,ln[k].y,ln[k].s.p);
+ r.order.forEach(function(p){box(p.start,p.real,1.6,4.6,p);P.line([p.real/1000,1.6],[p.real/1000,4.6],'#fff',2);lab(p.start,p.real,3.1,p)});
+ P.dot(at,.62,D.ink,9,'t');P.text('B arrives',at,.62,D.ink,at>7?'right':'left',12,at>7?-14:14,0);
+ var late=r.pk.map(function(p){return p.real-p.ideal}),w=Math.max.apply(0,late),bound=1000,ord=r.order.map(name).join(' '),
+  nextA=r.order.filter(function(p){return p.f=='A'&&p.start>=at*1000-1e-6})[0],ahead=r.order.filter(function(p){return p.f=='B'&&(!nextA||p.start<nextA.start)}).length;
+ out={order:ord,F:r.pk.map(function(p){return p.F}),ideal:r.pk.map(function(p){return p.ideal/1000}),real:r.pk.map(function(p){return p.real/1000}),worst:w/1000,ahead:nextA?ahead:null,same:ord==o.order.map(name).join(' ')};
+ D.$('tb').innerHTML=r.pk.slice(6).map(function(p){return'<tr><th scope="row">'+name(p)+'</th><td>'+D.fmt(p.F,0)+'</td><td>'+D.fmt(p.ideal/1000,2)+'</td><td>'+D.fmt(p.real/1000,2)+'</td></tr>'}).join('');
+ D.say('s',!nextA?'No packet of A is left to start when B arrives, so B has the link to itself once it is free.':(ahead==0?'After B arrives, the next packet to start is one of A\'s.':'After B arrives, '+(ahead==3?'all three':ahead==2?'two':'one')+' of B\'s packets go'.replace(/go$/,ahead==1?'goes':'go')+' before A\'s next one.')+(out.same?' Both ways of counting give this same order.':zero?' B is being paid for its silence, and A waits longer than with the clock.':' B gets no credit for its silence.'));
+ var iw=late.indexOf(w);D.say('w',w<1e-6?'No packet finishes later than on the ideal link.':'Compared with the ideal link, the latest packet is '+name(r.pk[iw])+', by '+D.fmt(w/1000,2)+' ms. '+(!zero?'The clock keeps this within one largest packet, 1\u00a0ms.':w>bound+1e-6?'That is more than one largest packet, 1\u00a0ms, the limit that the clock guarantees.':'Here that is still within one largest packet, 1\u00a0ms, but this way of counting does not guarantee it.'))}
+function mv(x){at=Math.max(0,Math.min(6,Math.round(x*10)/10));S.set(at);draw()}
+P.drag({points:function(){return[[at,.62]]},move:function(i,x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What one name can do</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:pointer}#pairs .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}</style></head><body><main>
+<h1>What one name can do</h1>
+<p>The only fact recorded is which points are joined. Click a point to give it a name. Points with the same letter cannot be told apart by any formula that uses only the names you have given. Square points are named.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph whose points carry letters, where equal letters mark points that no formula can separate"></canvas></div>
+<div><div id="ui"></div><div id="pt"></div><div id="act"></div><div class="say" aria-live="polite"><p class="k" id="v"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the hexagon, find a second name that adds nothing and one that separates every point. What is the smallest number of names that separates all points of the two triangles? Of the cube?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function circ(m,r,cx,off){var a=[],i;for(i=0;i<m;i++)a.push([(cx||0)+r*Math.cos(Math.PI/2+(off||0)-i*2*Math.PI/m),r*Math.sin(Math.PI/2+(off||0)-i*2*Math.PI/m)]);return a}
+function ring(a){return a.map(function(v,i){return[v,a[(i+1)%a.length]]})}
+var CU=[[-1.7,-1.7],[.7,-1.7],[-1.7,.7],[.7,.7],[-.7,-.7],[1.7,-.7],[-.7,1.7],[1.7,1.7]],CE=[];(function(){for(var i=0;i<8;i++)for(var b=1;b<8;b*=2)if(!(i&b))CE.push([i,i|b])})();
+function autos(m,E){var A=[],i;for(i=0;i<m;i++)A.push(new Array(m).fill(0));E.forEach(function(e){A[e[0]][e[1]]=A[e[1]][e[0]]=1});var out=[];(function go(h){var i=h.length;if(i==m){out.push(h.slice());return}for(var v=0;v<m;v++){if(h.indexOf(v)>=0)continue;var ok=true;for(var j=0;j<i&&ok;j++)ok=A[i][j]==A[v][h[j]];if(ok){h.push(v);go(h);h.pop()}}})([]);return out}
+function blocks(m,H){var b=new Array(m).fill(-1),c=0,i;for(i=0;i<m;i++)if(b[i]<0){H.forEach(function(h){b[h[i]]=c});c++}return{b:b,c:c}}
+var tt=circ(3,.95,-1.4).concat(circ(3,.95,1.4)),st=[[0,0]].concat(circ(5,1.8));
+var Gs=[{p:circ(6,1.8),e:ring([0,1,2,3,4,5])},{p:tt,e:ring([0,1,2]).concat(ring([3,4,5]))},{p:CU,e:CE},{p:st,e:[[0,1],[0,2],[0,3],[0,4],[0,5]]}];Gs.forEach(function(g){g.H=autos(g.p.length,g.e)});
+var g=Gs[0],N=[0],out,last=null,P=D.plot('cv',{x:[-2.6,2.6],y:[-2.5,2.5],ratio:.96,equal:true}),CO=['#2a78d6','#c2571a','#2f7d4f','#783ca0','#0b0b0b','#8f6a00','#a3315b','#5f5d57'];
+D.buttons('ui',['Hexagon','Two triangles','Cube','Star'],function(i){g=Gs[i];N=[];last=null;mk();draw()},{pick:0,label:'Drawing'});
+var PB;function mk(){D.$('pt').textContent='';PB=D.buttons('pt',g.p.map(function(x,i){return'Name '+(i+1)}),function(i){tog(i)},{label:'Named points'})}
+D.buttons('act',['Remove all names'],function(){N=[];last=null;draw()});
+// the number goes on the side of the point that is farthest from its lines
+function side(i){var L=[],b=0,ba=-1,k,a;g.e.forEach(function(e){if(e[0]==i||e[1]==i){var o=g.p[e[0]==i?e[1]:e[0]];L.push(Math.atan2(o[1]-g.p[i][1],o[0]-g.p[i][0]))}});for(k=0;k<20;k++){a=Math.PI/2-k*Math.PI/10;var m=9;L.forEach(function(l){m=Math.min(m,Math.acos(Math.cos(l-a)))});if(m>ba+1e-6){ba=m;b=a}}return b}
+function info(N){var H=g.H.filter(function(h){return N.every(function(i){return h[i]==i})}),b=blocks(g.p.length,H);return{sym:H.length,b:b.b,c:b.c}}
+function tog(i){var a=info(N).c,k=N.indexOf(i);if(k<0){N.push(i);last=info(N).c-a}else{N.splice(k,1);last=null}draw()}
+function draw(){var m=g.p.length,F=info(N);out={m:m,edges:g.e,N:N.slice(),sym:F.sym,b:F.b,c:F.c,last:last};
+ P.begin();g.e.forEach(function(e){P.line(g.p[e[0]],g.p[e[1]],D.gray,2)});g.p.forEach(function(q,i){var nm=N.indexOf(i)>=0,u=Math.hypot(q[0],q[1]);P.dot(q[0],q[1],CO[F.b[i]],15,nm?'s':'o',nm);P.text(String.fromCharCode(65+F.b[i]),q[0],q[1],'#fff','center',14,0,0,true);var a=side(i);P.text(String(i+1),q[0],q[1],D.ink2,'center',12,25*Math.cos(a),-25*Math.sin(a))});
+ PB.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(N.indexOf(i)>=0))});
+ D.say('v',F.c==1?'All points look alike.':F.c==m?'Every point can be described.':'The points fall into '+F.c+' blocks.');
+ D.say('s',(N.length?(F.sym==1?'Only one symmetry, the one that moves nothing, keeps the named '+(N.length==1?'point':'points')+' in place. ':F.sym+' symmetries keep the named '+(N.length==1?'point':'points')+' in place. '):'With no names, all '+F.sym+' symmetries count. ')+'A set is definable when it is made of whole blocks, so '+D.fmt(Math.pow(2,F.c),0)+' of the '+Math.pow(2,m)+' sets are definable.');
+ D.say('w',last==null?'':last==0?'The last name added nothing. That point could already be described.':'The last name raised the number of blocks by '+last+'.')}
+P.drag({press:function(x,y){var b=-1,bd=.4;g.p.forEach(function(q,i){var d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;b=i}});if(b>=0)tog(b)}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};mk();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

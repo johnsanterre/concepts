@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every simple loop becomes round</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every simple loop becomes round</h1>
+<p>Each point of the loop moves toward the side where the loop bends, with speed equal to the curvature. The arrows show this motion. Choose a shape and move the time forward. The thin gray line is the loop at the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A closed curve moving by its curvature, with arrows for the motion and the starting curve in gray"></canvas><canvas id="g" aria-label="Graph of the enclosed area and of the length against time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Area</th><td id="a"></td></tr><tr><th scope="row">Length</th><td id="l"></td></tr><tr><th scope="row">Length&sup2; / (4&pi; &times; area)</th><td id="q"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>All four loops enclose the same area at the start. Compare how their areas fall, and compare how their lengths fall. Then watch a bay in the star or the horseshoe. Which way do its points move, and when does that stop?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=160,A0=4,T=A0/(2*Math.PI),K=600,dt=.95*T/K,runs=[],k=0,j=0,out;
+var P=D.plot('cv',{x:[-2.6,2.6],y:[-2,2],ratio:.77,equal:true,pad:[3,3,3,3]}),G=D.plot('g',{x:[0,.7],y:[0,18],ratio:.42,pad:[34,12,10,36]});
+function area(p){var s=0,i,q;for(i=0;i<p.length;i++){q=p[(i+1)%p.length];s+=p[i][0]*q[1]-p[i][1]*q[0]}return s/2}
+function leng(p){var s=0,i,q;for(i=0;i<p.length;i++){q=p[(i+1)%p.length];s+=Math.hypot(q[0]-p[i][0],q[1]-p[i][1])}return s}
+function even(p){var n=p.length,L=leng(p),o=[],i=0,a=0,l,m,q,t;for(m=0;m<N;m++){t=L*m/N;for(;;){q=p[(i+1)%n];l=Math.hypot(q[0]-p[i%n][0],q[1]-p[i%n][1]);if(a+l>=t-1e-12||i>=n-1)break;a+=l;i++}var u=l?(t-a)/l:0;o.push([p[i][0]+u*(q[0]-p[i][0]),p[i][1]+u*(q[1]-p[i][1])])}return o}
+// one step of (I - dt d/ds d/ds) new = old, a cyclic system with three bands, solved exactly
+function step(p){var n=p.length,l=[],i,a=[],b=[],c=[];for(i=0;i<n;i++){var q=p[(i+1)%n];l[i]=Math.hypot(q[0]-p[i][0],q[1]-p[i][1])}
+ for(i=0;i<n;i++){var e=l[(i+n-1)%n],m=(e+l[i])/2;a[i]=-dt/(e*m);c[i]=-dt/(l[i]*m);b[i]=1-a[i]-c[i]}
+ function tri(B,d){var x=[],g=[],i,m;g[0]=c[0]/B[0];x[0]=d[0]/B[0];for(i=1;i<n;i++){m=B[i]-a[i]*g[i-1];g[i]=c[i]/m;x[i]=(d[i]-a[i]*x[i-1])/m}for(i=n-2;i>=0;i--)x[i]-=g[i]*x[i+1];return x}
+ var ga=-b[0],B=b.slice();B[0]-=ga;B[n-1]-=c[n-1]*a[0]/ga;var u=b.map(function(){return 0});u[0]=ga;u[n-1]=c[n-1];var z=tri(B,u),r=[0,1].map(function(h){var x=tri(B,p.map(function(q){return q[h]})),f=(x[0]+a[0]*x[n-1]/ga)/(1+z[0]+a[0]*z[n-1]/ga);return x.map(function(v,i){return v-f*z[i]})});
+ return p.map(function(_,i){return[r[0][i],r[1][i]]})}
+var F=[function(t){return[3*Math.cos(t),Math.sin(t)]},function(t){var r=1+.45*Math.cos(5*t);return[r*Math.cos(t),r*Math.sin(t)]},null,function(t){return[Math.cos(t),Math.sin(t)]}];
+function horseshoe(){var p=[],i,m=200,a=-.75*Math.PI,b=.75*Math.PI,R=1.2,w=.32,t;for(i=0;i<=m;i++){t=a+(b-a)*i/m;p.push([(R+w)*Math.cos(t),(R+w)*Math.sin(t)])}for(i=1;i<30;i++){t=Math.PI*i/30;p.push([R*Math.cos(b)+w*Math.cos(b+t),R*Math.sin(b)+w*Math.sin(b+t)])}for(i=m;i>=0;i--){t=a+(b-a)*i/m;p.push([(R-w)*Math.cos(t),(R-w)*Math.sin(t)])}for(i=1;i<30;i++){t=Math.PI+Math.PI*i/30;p.push([R*Math.cos(a)+w*Math.cos(a+t),R*Math.sin(a)+w*Math.sin(a+t)])}return p}
+function run(h){if(runs[h])return runs[h];var p=[],i,s;if(F[h])for(i=0;i<2000;i++)p.push(F[h](i/2000*2*Math.PI));else p=horseshoe();p=even(p);s=Math.sqrt(A0/area(p));var x=0,y=0;p.forEach(function(q){x+=q[0]/N;y+=q[1]/N});p=p.map(function(q){return[(q[0]-x)*s,(q[1]-y)*s]});var o=[p];for(i=1;i<=K;i++){p=step(p);if(i%10===0)p=even(p);o.push(p)}return runs[h]=o}
+D.buttons('ui',['Ellipse','Star','Horseshoe','Circle'],function(i){j=i;A.stop();draw()},{pick:0,label:'Shape'});
+var sl=D.slider('ui',{id:'k',label:'Time',min:0,max:K,step:5,value:0,show:function(v){return D.fmt(v*dt,2)},on:function(v){k=v;A.stop();draw()}}),A=D.play(function(){k=Math.min(K,k+5);sl.set(k);draw();return k<K},40);
+D.buttons('ui',['Play','Back to the start'],function(i){if(i){A.stop();k=0;sl.set(0);draw()}else{if(k>=K)k=0;A.start()}});
+function draw(){var o=run(j),p=o[k],i,a=area(p),L=leng(p),q=L*L/(4*Math.PI*a),t=k*dt;P.begin();P.path(o[0].concat([o[0][0]]),D.line,1.5);P.path(p.concat([p[0]]),D.blue,3,'rgba(42,120,214,.12)');
+ var bay=0;for(i=0;i<N;i++){var u=p[(i+N-1)%N],v=p[(i+1)%N],e=Math.hypot(p[i][0]-u[0],p[i][1]-u[1]),f=Math.hypot(v[0]-p[i][0],v[1]-p[i][1]),m=(e+f)/2,x=((v[0]-p[i][0])/f-(p[i][0]-u[0])/e)/m,y=((v[1]-p[i][1])/f-(p[i][1]-u[1])/e)/m,cr=(p[i][0]-u[0])*(v[1]-p[i][1])-(p[i][1]-u[1])*(v[0]-p[i][0]);if(cr/(e*f*m)<-.02)bay++;
+  if(i%8===0){var z=Math.hypot(x,y),g=.12*Math.min(z,6)/Math.max(z,1e-9),h=[p[i][0]+g*x,p[i][1]+g*y];P.line(p[i],h,D.orange,2);if(g*z>.03)P.dot(h[0],h[1],D.orange,2.5)}}
+ G.begin().axes([0,.2,.4,.6],[0,5,10,15],'time');var s1=[],s2=[];for(i=0;i<=K;i+=10){s1.push([i*dt,area(o[i])]);s2.push([i*dt,leng(o[i])])}G.path(s1,D.blue,2.5);G.path(s2,D.purple,2.5,null,[7,4]);G.dot(t,a,D.blue,5);G.dot(t,L,D.purple,5,'s');G.text('length (dashed)',.7,16.4,D.purple,'right',12,-4,0);G.text('area (solid)',.7,12.6,D.blue,'right',12,-4,0);
+ out={k:k,j:j,t:t,a:a,L:L,q:q,bay:bay,T:T,p:p};
+ D.say('s','The area has fallen by '+D.fmt(A0-a)+' in the time '+D.fmt(t)+'. Every simple loop loses 2\u03c0 per unit of time, so this one vanishes at about '+D.fmt(T)+'.');
+ D.say('w',j===3?'A circle stays a circle. Every point moves inward at the same speed.':bay?'The loop still has parts that bend outward. Points there move away from the inside.':q<1.02?'The loop is now close to a circle.':'The loop has no bays now, and it is becoming rounder.');
+ D.$('a').textContent=D.fmt(a);D.$('l').textContent=D.fmt(L);D.$('q').textContent=D.fmt(q,3)}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

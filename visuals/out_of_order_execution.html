@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Start when ready, commit in order</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Start when ready, commit in order</h1>
+<p>Six instructions run on a processor that starts each one as soon as its inputs are ready. A dark blue bar shows when an instruction runs. The pale band shows how long it holds a place in the window, from the cycle it enters to the black mark, where it commits. The thin gray bar shows when it would run if every instruction had to start in order. Registers are renamed, and one instruction can enter per cycle. Drag the dot to change how long the load takes.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A chart of six instructions against clock cycles, with the time each one runs out of order, the time it holds a place in the window, and the time it would run in order"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>With a load of 10 cycles, find the smallest window that loses no time. Then make the load as short as possible. How much does reordering still save, and what sets the finish now?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var W=6,L=10,out,I=[['r1 = load','r1',[],10],['r2 = r1 + 1','r2',['r1'],1],['r3 = r4 \u00d7 r5','r3',['r4','r5'],3],['r6 = r3 + 1','r6',['r3'],1],['r2 = r7 + 1','r2',['r7'],1],['r8 = r2 + r6','r8',['r2','r6'],1]];
+var P=D.plot('cv',{x:[0,22],y:[0,6],ratio:.92,pad:[10,10,6,38]});
+function run(w,inorder){var rd={},st=[],en=[],dn=[],cm=[];I.forEach(function(a,i){var e=i,t,l=i?a[3]:L;if(!inorder&&i>=w)e=Math.max(e,cm[i-w]);if(!inorder&&i)e=Math.max(e,en[i-1]+1);t=e;a[2].forEach(function(r){t=Math.max(t,rd[r]||0)});if(inorder&&i)t=Math.max(t,st[i-1]+1);st.push(t);en.push(e);dn.push(t+l);rd[a[1]]=t+l;cm.push(Math.max(i?cm[i-1]:0,t+l))});return{start:st,enter:en,done:dn,commit:cm,end:cm[5]}}
+function path(){var rd={},m=0;I.forEach(function(a,i){var t=0;a[2].forEach(function(r){t=Math.max(t,rd[r]||0)});rd[a[1]]=t+(i?a[3]:L);m=Math.max(m,rd[a[1]])});return m}
+function draw(){var o=run(W),q=run(6,true),full=run(6),m=path(),late=0,i;
+ P.begin();[0,5,10,15,20].forEach(function(v){P.line([v,0],[v,6],D.grid,1);P.text(String(v),v,0,D.ink2,'center',12,0,11)});P.line([0,0],[22,0],D.line,1);P.text('cycle',22,0,D.ink2,'right',12,0,27);
+ I.forEach(function(a,i){var y=5-i;P.g.font='13px system-ui,-apple-system,"Segoe UI",sans-serif';var tw=P.g.measureText((i+1)+'.  '+a[0]).width/P.sx;P.rect(.1,y+.66,tw+.2,y+.94,'#fff');P.text((i+1)+'.  '+a[0],0,y+.79,D.ink,'left',13,0,0);P.rect(o.enter[i],y+.28,o.commit[i],y+.6,'#d5e5f8');P.rect(o.start[i],y+.28,o.done[i],y+.6,D.blue);P.rect(q.start[i],y+.1,q.done[i],y+.2,D.gray);P.line([o.commit[i],y+.24],[o.commit[i],y+.64],D.ink,2.5)});
+ P.dot(o.done[0],5.44,'#fff',7,'o',D.ink);
+ for(i=1;i<6;i++)if(o.commit[i]-o.done[i]>=o.commit[late]-o.done[late])late=i;
+ out={W:W,L:L,start:o.start,enter:o.enter,done:o.done,commit:o.commit,end:o.end,inorder:q.end,instart:q.start,full:full.end,path:m,late:late};
+ D.say('s','Out of order, the last result is done at cycle '+o.end+'. In order, it would be done at cycle '+q.end+'.');
+ D.say('w',o.end>full.end?'The window is what costs time here. With all six places, the last result would be done at cycle '+full.end+'.':o.end==m?'The longest chain of instructions that need each other takes '+m+' cycles, so no processor could finish sooner without a faster instruction.':'The longest chain of instructions that need each other takes only '+m+' cycles. The rest is lost because one instruction enters per cycle.');
+ var g=o.commit[late]-o.done[late];D.say('c',g?'Instruction '+(late+1)+' is done at cycle '+o.done[late]+', but it cannot commit until cycle '+o.commit[late]+', because an earlier instruction is unfinished.':'Every instruction commits as soon as it is done.')}
+D.slider('ui',{id:'win',label:'Window',min:1,max:6,step:1,value:6,on:function(v){W=v;draw()}});
+var S=D.slider('ui',{id:'load',label:'Load cycles',min:1,max:14,step:1,value:10,on:function(v){L=v;draw()}});
+P.drag({points:function(){return[[L,5.44]]},move:function(i,x){L=Math.max(1,Math.min(14,Math.round(x)));S.set(L);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Climbing from zero to the whole module</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Climbing from zero to the whole module</h1>
+<p>Each circle is one submodule of the remainders modulo n, labeled by its number of elements. A line joins two submodules when the lower one lies inside the upper one with nothing in between. Tap circles to build a chain from the bottom to the top. Tap one again to take it out.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The submodules of the remainders modulo n, arranged by inclusion, with the chosen chain marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="q"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Complete two chains that share only the bottom and the top. Compare the sizes of their steps. What stays the same, and what changes? Then predict the number of steps for the other two values of n.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=60,at=5,chain,note='',P=null,N,c=D.$('cv');
+function pr(k){var o=[],p=2;while(k>1){while(k%p==0){o.push(p);k/=p}p++}return o}
+function build(){N=[];var lv={},i;for(i=1;i<=n;i++)if(n%i==0){var l=pr(i).length;(lv[l]=lv[l]||[]).push(i);N.push({s:i,l:l})}N.forEach(function(d){var r=lv[d.l];d.x=r.indexOf(d.s)-(r.length-1)/2});chain=[1,n];note=''}
+P=D.plot('cv',{x:[-2,2],y:[-.5,6.5],ratio:1.02,pad:[6,6,6,6]});
+var S=D.slider('ui',{id:'at',label:'Submodule',min:0,max:11,step:1,value:at,show:function(v){return String(N?N[v].s:6)},on:function(v){at=v;draw()}});
+D.buttons('ui',['Add or remove it'],function(){tap(at)});
+D.buttons('ui',['Fill the gaps','Start again'],function(k){if(k){chain=[1,n];note=''}else{for(var i=0;i<chain.length-1;i++){var q=pr(chain[i+1]/chain[i]);if(q.length>1){chain.splice(i+1,0,chain[i]*q[q.length-1])}}note=''}draw()});
+D.buttons('ui',['n = 60','n = 72','n = 96'],function(k){n=[60,72,96][k];build();S.set(at);draw()},{pick:0,label:'Choose n'});
+function tap(i){at=i;S.set(i);var s=N[i].s,j=chain.indexOf(s);note='';if(s==1||s==n)note='The bottom and the top belong to every chain.';else if(j>=0)chain.splice(j,1);else{var bad=chain.filter(function(t){return t%s&&s%t})[0];if(bad)note='The submodules with '+s+' and '+bad+' elements do not lie one inside the other, so they cannot be in one chain.';else{chain.push(s);chain.sort(function(a,b){return a-b})}}draw()}
+// a long step is drawn as an arc that passes no other circle
+function arc(a,b){var best=null,top=-1,h,i;for(h=0;h<=60;h++){var w=(h%2?-1:1)*Math.ceil(h/2)*.1,pts=[],m=1e9;for(i=0;i<=40;i++){var t=i/40,x=a.x+(b.x-a.x)*t+w*4*t*(1-t),y=a.l+(b.l-a.l)*t;pts.push([x,y]);if(Math.abs(x)>1.95)m=-1;N.forEach(function(d){if(d!=a&&d!=b)m=Math.min(m,Math.hypot(P.X(x)-P.X(d.x),P.Y(y)-P.Y(d.l)))})}if(m>top){top=m;best=pts}if(m>=22)break}clear=Math.min(clear,top);return best}
+var clear=99;
+function steps(){return chain.slice(1).map(function(t,i){return t/chain[i]})}
+function draw(){var L=pr(n).length;P.o.y=[-.5,L+.5];P.begin();clear=99;var g=P.g;
+ N.forEach(function(a){N.forEach(function(b){if(b.l==a.l+1&&b.s%a.s==0)P.line([a.x,a.l],[b.x,b.l],D.line,1.2)})});
+ function by(s){return N.filter(function(d){return d.s==s})[0]}
+ chain.slice(1).forEach(function(t,i){var a=by(chain[i]),b=by(t),ok=b.l==a.l+1;if(ok)P.line([a.x,a.l],[b.x,b.l],D.blue,5);else P.path(arc(a,b),D.orange,5,null,[8,7])});
+ N.forEach(function(d,i){var on=chain.indexOf(d.s)>=0,r=on?17:15;g.beginPath();g.arc(P.X(d.x),P.Y(d.l),r,0,7);g.fillStyle=on?D.blue:'#fff';g.fill();g.strokeStyle=i==at?D.ink:on?D.blue:D.gray;g.lineWidth=i==at?3:1.3;g.stroke();P.text(String(d.s),d.x,d.l,on?'#fff':D.ink,'center',14,0,1,true)});
+ var q=steps(),full=q.every(function(k){return pr(k).length==1});
+ D.say('m',note||'The chain has '+q.length+(q.length==1?' step.':' steps.'));
+ D.say('q',q.length==1?'Its quotient is the whole module, with '+n+' elements.':'From bottom to top, the quotients have '+q.join(', ')+' elements. Multiplied together: '+n+'.');
+ D.say('s',full?'Every quotient has a prime number of elements, so it is simple and nothing more fits in. This is a composition series, and the length of the module is '+q.length+'.':'A dashed step has a quotient that is not simple. At least one more submodule fits inside it.')}
+P.drag({press:function(x,y){var best=26,k=-1;N.forEach(function(d,i){var e=Math.hypot(P.X(d.x)-P.X(x),P.Y(d.l)-P.Y(y));if(e<best){best=e;k=i}});if(k>=0)tap(k)}});
+window.T={state:function(){return{n:n,chain:chain.slice(),clear:clear,q:steps(),nodes:N.map(function(d){return{s:d.s,x:P.X(d.x),y:P.Y(d.l)}})}}};
+build();c.style.cursor='pointer';D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

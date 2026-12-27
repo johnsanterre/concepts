@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One number per wall</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One number per wall</h1>
+<p>Each bar is the average amount in one cell. The law is Burgers' equation, where the flow through a point is u²/2. The first method gives each wall one flow, taken out of one cell and put into the next. The second uses u times the slope of u in each cell, with no shared flow. The dashed line is the exact shock.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Cell averages as bars, with the exact shock as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Time</th><td id="t"></td></tr><tr><th scope="row">Amount in the cells</th><td id="m"></td></tr><tr><th scope="row">Start, plus in, minus out</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the right side to 0 and run both methods for the same number of steps. Then raise the right side. Does the second method now get the shock right? Use the two amounts in the table to explain where its shock ends up.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=40,h=.1,P=D.plot('cv',{x:[0,4],y:[0,1.15],ratio:.7,pad:[34,12,12,34]}),mode=0,U,n,b=0,flow,start,dt=.05;
+D.buttons('ui',['One flow per wall','No shared flow'],function(k){mode=k;reset()},{pick:0,label:'Method'});
+var R=D.slider('ui',{id:'right',label:'Right side',min:0,max:.8,step:.1,value:0,on:function(v){b=v;reset()}});
+var A=D.play(function(){return step()},80);
+D.buttons('ui',['One step','Run','Start again'],function(k){A.stop();if(k==0)step();else if(k==1)A.start();else reset()});
+function total(){return h*U.reduce(function(a,c){return a+c},0)}
+function reset(){A.stop();n=0;flow=0;U=[];for(var i=0;i<N;i++)U.push(i<10?1:b);start=total();draw()}
+function step(){if(n>=40)return false;var V=U.slice(),l=dt/h;for(var i=0;i<N;i++){var L=i?U[i-1]:1;V[i]=mode?U[i]-l*U[i]*(U[i]-L):U[i]-l*(U[i]*U[i]-L*L)/2}flow+=dt*(1-U[N-1]*U[N-1])/2;U=V;n++;draw();return n<40}
+function draw(){var t=n*dt,x=1+(1+b)/2*t,m=total(),e=start+flow,ok=Math.abs(m-e)<.0005;P.begin().axes([0,1,2,3,4],[0,.5,1],'position','');
+ for(var i=0;i<N;i++)P.rect(i*h,0,(i+1)*h,U[i],mode?'rgba(194,87,26,.35)':'rgba(42,120,214,.35)',mode?D.orange:D.blue,1);
+ P.path([[0,1],[x,1],[x,b],[4,b]],D.ink,2,null,[6,5]);
+ D.$('t').textContent=D.fmt(t,2);D.$('m').textContent=D.fmt(m,3);D.$('e').textContent=D.fmt(e,3);
+ D.say('s',n==0?'Nothing has moved yet. Take a step or press Run.':ok?'The amount in the cells equals what the flows through the two ends allow.'+(mode?'':' The computed front is spread over a few cells, but it travels with the exact shock.'):b==0?'The bars have not moved at all. In an empty cell the update is multiplied by zero, so the amount that flowed in is lost.':'An amount of '+D.fmt(e-m,3)+' is missing, so the computed front is behind the exact shock.')}
+window.T={state:function(){return{U:U,n:n,m:total(),e:start+flow,b:b,mode:mode,x:1+(1+b)/2*n*dt}}};U=[];reset();for(var i=0;i<16;i++)step();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much can you take forever?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How much can you take forever?</h1>
+<p>A toy lake can feed 5,000 tons of fish in the long run. The blue curve is the natural growth in tons a year for each size of the stock. The orange line is the catch. Where the curve is above the line, the stock grows. Drag the round marker to choose the stock today. The lower picture follows it for 60 years.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Natural growth and catch against the size of the stock, with a movable marker for the stock today"></canvas><canvas id="tm" aria-label="The stock over the next 60 years"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>With a fixed quota, find the largest catch that a full lake can support. Then lower the stock today by a little. Do the same with a fixed effort. Which rule forgives a bad year?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=.4,K=5000,mode=0,H=480,E=.2,N0=4000,out,hs,es;
+var P=D.plot('cv',{x:[0,6000],y:[-120,720],ratio:.62,pad:[44,12,12,38]}),Q=D.plot('tm',{x:[0,60],y:[0,6000],ratio:.42,pad:[44,12,12,38]});
+D.buttons('ui',['Fixed quota','Fixed effort'],function(k){mode=k;vis();draw()},{pick:0,label:'Harvest rule'});
+hs=D.slider('ui',{id:'h',label:'Quota, tons a year',min:0,max:700,step:10,value:H,on:function(v){H=v;draw()}});
+es=D.slider('ui',{id:'e',label:'Share taken a year',min:0,max:.5,step:.01,value:E,on:function(v){E=v;draw()}});
+var ns=D.slider('ui',{id:'n',label:'Stock today, tons',min:0,max:6000,step:100,value:N0,show:function(v){return D.fmt(v,0)},on:function(v){N0=v;draw()}});
+function vis(){hs.label.style.display=mode?'none':'';es.label.style.display=mode?'':'none'}
+function G(n){return r*n*(1-n/K)}function C(n){return mode?E*n:H}
+// time for a fixed quota to empty the lake, from the exact integral of dN/(H-G(N))
+function T(n){var m=K/2,q=H*K/r-m*m,w;if(Math.abs(q)<1e-6)return K/r*(1/(m-n)-1/m);if(q>0){w=Math.sqrt(q);return K/(r*w)*(Math.atan((n-m)/w)+Math.atan(m/w))}
+ w=Math.sqrt(-q);function A(x){return K/(2*r*w)*Math.log(Math.abs((x-m-w)/(x-m+w)))}return A(n)-A(0)}
+function path(){var a=[[0,N0]],n=N0,h=.05,i,f=function(x){return x<=0?(mode?0:-H):G(x)-C(x)};for(i=1;i<=1200;i++){if(n>0){var a1=f(n),a2=f(n+h/2*a1),a3=f(n+h/2*a2),a4=f(n+h*a3);n=Math.max(0,n+h/6*(a1+2*a2+2*a3+a4))}a.push([i*h,n])}return a}
+function t(v){return D.fmt(v,0)+' tons'}
+function draw(){var lo=null,hi=null,end,tt=null,s,d=K*K/4-H*K/r,e=1e-6;
+ if(!mode){if(d>-e){d=Math.sqrt(Math.max(0,d));lo=K/2-d;hi=K/2+d}
+  if(N0===0){end=0;s='The lake is empty, and it stays empty.'}
+  else if(H===0){end=K;s=N0===K?'With no catch, the full lake stays at 5,000 tons.':'With no catch, the stock approaches 5,000 tons.'}
+  else if(lo===null){end=0;tt=T(N0);s='The quota is above the peak of the curve, so no steady stock exists. The lake is empty after about '+D.fmt(tt,1)+' years.'}
+  else if(N0<lo-e){end=0;tt=T(N0);s='Today\'s stock is below the '+(hi-lo<e?'only steady stock, ':'lower steady stock, ')+t(lo)+'. It grows by less than the quota, and the lake is empty after about '+D.fmt(tt,1)+' years.'}
+  else if(Math.abs(N0-lo)<e||Math.abs(N0-hi)<e){end=N0;s='The stock is exactly at a steady state. '+(Math.abs(N0-lo)<e?'It is balanced on an edge: one ton less, and it runs down to zero.':'A small push up or down fades away.')}
+  else{end=hi;s='The stock settles toward '+t(hi)+'. '+(hi-lo<e?'This is the largest quota that can last, and a stock below 2,500 tons would run out.':'It would run out from any start below '+t(lo)+'.')}
+ }else{hi=E<r-e?K*(1-E/r):0;end=N0===0?0:hi;
+  if(N0===0)s='The lake is empty, and it stays empty.';else if(E>=r-e)s='The share taken is at least as large as the fastest growth per ton, 0.4 a year. The stock declines toward zero.';
+  else s=Math.abs(N0-hi)<e?'The stock is at its steady state, '+t(hi)+'.':'The stock settles toward '+t(hi)+'. The same happens from every start above zero.'}
+ var y=mode?E*end:(end>0?H:0);D.say('s',s);D.say('c','Catch that lasts: '+D.fmt(y,0)+' tons a year. The most that any rule can sustain is 500.');
+ var pt=path();out={mode:mode,H:H,E:E,N0:N0,lo:lo,hi:hi,end:end,T:tt,yield:y,last:pt[1200][1],mid:pt[200][1]};
+ P.begin().axes([0,1000,2000,3000,4000,5000,6000],[0,200,400,600],'stock (tons)','tons a year',function(v){return v/1000+(v?'k':'')});P.line([0,0],[6000,0],D.line,1);P.fn(G,D.blue,3);P.fn(C,D.orange,3,[8,5]);
+ if(!(N0===0))P.line([N0,G(N0)],[N0,C(N0)],D.gray,2,[3,3]);if(hi)P.dot(hi,C(hi),D.green,7,'s');if(!mode&&lo!==null&&lo<hi-e&&H>0)P.dot(lo,H,D.purple,7,'t');P.dot(N0,0,D.ink,9);
+ Q.begin().axes([0,10,20,30,40,50,60],[0,2000,4000,6000],'years','stock (tons)',null,function(v){return v/1000+(v?'k':'')});if(hi)Q.line([0,hi],[60,hi],D.green,1.5,[6,5]);if(!mode&&lo!==null&&lo<hi-e&&H>0)Q.line([0,lo],[60,lo],D.purple,1.5,[2,4]);Q.path(pt,D.ink,3)}
+function mv(x){N0=Math.max(0,Math.min(6000,Math.round(x/100)*100));ns.set(N0);draw()}
+P.drag({points:function(){return[[N0,0]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};vis();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

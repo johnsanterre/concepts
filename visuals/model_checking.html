@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two processes, one printer</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two processes, one printer</h1>
+<p>Each shape is a joint state: the position of process 1, then the position of process 2. The square is the state where both print. A process prints at position 2. Arrows are the steps that the protocol allows. Move the system by pressing a button or an arrow's target, or let the search spread from the start one step at a time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine joint states in a three by three grid, joined by arrows for the allowed steps, with the current state ringed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With "Look, then set", steer the system into the state where both print. How few steps do you need? Then switch to "Set, then look". Which state can the search not reach, and where can the system get caught?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kind=0,cur=[0,0],steps=0,layer=0,dist,maxd;
+var P=D.plot('cv',{x:[-.55,2.6],y:[-.55,2.6],ratio:1,pad:[40,10,10,38]});
+function next(s,i){var p=s[i],o=s[1-i],ok=kind==0?(p!=0||o!=2):(p!=1||o==0),t;if(!ok)return null;t=s.slice();t[i]=(p+1)%3;return t}
+function bfs(){dist={'0,0':0};var q=[[0,0]],s,i,t;while(q.length){s=q.shift();for(i=0;i<2;i++){t=next(s,i);if(t&&!(t in dist)){dist[t]=dist[s]+1;q.push(t)}}}maxd=Math.max.apply(null,Object.keys(dist).map(function(k){return dist[k]}))}
+D.buttons('ui',['Look, then set','Set, then look'],function(k){kind=k;bfs();reset()},{pick:0,label:'Protocol'});
+var mv=D.buttons('ui',['Process 1 steps','Process 2 steps'],function(i){go(i)});
+var se=D.buttons('ui',['Search one step further','Start again'],function(k){if(k)reset();else{layer=Math.min(maxd,layer+1);draw()}});
+function reset(){cur=[0,0];steps=0;layer=0;draw()}
+function go(i){var t=next(cur,i);if(t){cur=t;steps++;draw()}}
+function arrow(a,b,i,col,w){var g=P.g,r=23,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy),back=a[i]==2,k=back?.42*P.sx:0,cx=(x0+x1)/2+(i?-k:0)*1,cy=(y0+y1)/2+(i?0:k),u,l,ex,ey,ux,uy;
+ u=[cx-x0,cy-y0];l=Math.hypot(u[0],u[1]);x0+=u[0]/l*r;y0+=u[1]/l*r;ux=x1-cx;uy=y1-cy;l=Math.hypot(ux,uy);ux/=l;uy/=l;ex=x1-ux*r;ey=y1-uy*r;
+ g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(cx,cy,ex-ux*6,ey-uy*6);g.stroke();g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-ux*9-uy*5,ey-uy*9+ux*5);g.lineTo(ex-ux*9+uy*5,ey-uy*9-ux*5);g.closePath();g.fill()}
+var W=['is at the start','is between its two checks','is printing'];
+function draw(){var a,b,i,t,s,n=0,bad=false,g,c;W[1]=kind?'has set its flag and is waiting':'has looked and not yet set its flag';P.begin();
+ [0,1,2].forEach(function(v){P.text(String(v),v,-.55,D.ink2,'center',13,0,14);P.text(String(v),-.55,v,D.ink2,'right',13,-8,0)});P.text('position of process 1',1,-.55,D.ink2,'center',12,0,29);g=P.g;g.save();g.translate(P.X(-.55)-29,P.Y(1));g.rotate(-Math.PI/2);g.font='12px system-ui,sans-serif';g.textAlign='center';g.fillStyle=D.ink2;g.fillText('position of process 2',0,0);g.restore();
+ for(a=0;a<3;a++)for(b=0;b<3;b++)for(i=0;i<2;i++){s=[a,b];t=next(s,i);if(t){c=a==cur[0]&&b==cur[1];arrow(s,t,i,c?D.ink:D.line,c?2.5:1.3)}}
+ for(a=0;a<3;a++)for(b=0;b<3;b++){s=[a,b];var got=s in dist&&dist[s]<=layer,x=a==2&&b==2;if(got){n++;if(x)bad=true}
+  P.dot(a,b,got?(x?'#f6d3c0':'#d5e5f8'):'#fff',21,x?'s':'o',(a==cur[0]&&b==cur[1])?D.ink:(got?(x?D.orange:D.blue):D.line));P.text(a+','+b,a,b,D.ink,'center',14,0,0,a==cur[0]&&b==cur[1])}
+ var m0=next(cur,0),m1=next(cur,1);mv.el[0].disabled=!m0;mv.el[1].disabled=!m1;mv.el.forEach(function(e){e.style.opacity=e.disabled?.45:1});
+ var last=layer>=maxd;se.el[0].disabled=last;se.el[0].style.opacity=last?.45:1;
+ var both=cur[0]==2&&cur[1]==2,stuck=!m0&&!m1;
+ D.say('s','After '+steps+(steps==1?' step':' steps')+', process 1 '+W[cur[0]]+' and process 2 '+W[cur[1]]+'.'+(both?' Both print at once, which must not happen.':stuck?' Each waits for the other, so no step is possible.':(!m0||!m1)?' Process '+(m0?2:1)+' has to wait.':''));
+ D.say('w','The search has found '+n+(n==1?' state':' states')+' within '+layer+(layer==1?' step':' steps')+' of the start. '+(bad?'The state where both print is among them, so the protocol fails.':last?'There are no more to find, and the state where both print is not among them. No run, however long, reaches it.':'The state where both print is not among them so far.'));
+ window.T={state:function(){return{kind:kind,cur:cur.slice(),steps:steps,layer:layer,found:n,bad:bad,stuck:stuck,last:last}}}}
+P.drag({press:function(x,y){for(var i=0;i<2;i++){var t=next(cur,i);if(t&&Math.hypot(x-t[0],y-t[1])<.3){go(i);return}}}});
+bfs();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Doubly linked list</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Doubly linked list</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A doubly linked list is a chain of nodes in which each node stores the addresses of both neighbors, so any node whose address is known can be removed in a fixed number of steps.</strong></p><p>In a list of songs, you click on one in the middle and press "remove". The program has the address of that <a href="node_pointer.html">node</a>. In a <a href="singly_linked_list.html">Singly linked list</a> it would have to walk from the start to find the node before it.</p>
+<p>A <strong>doubly linked list</strong> gives each node two pointers, <code>prev</code> and <code>next</code>. Null marks the missing neighbors at the two ends. Two variables hold the first and the last address.</p>
+<p><strong>The rule that must always hold.</strong> For any two nodes \(x\) and \(y\) of the list,</p>
+<div class="math">\[x.\text{next} = y \quad\text{exactly when}\quad y.\text{prev} = x.\]</div>
+<p>Every operation must restore this before it ends.</p>
+<p><strong>Removing \(x\) between two neighbors</strong> takes two writes:</p>
+<p>    x.prev.next = x.next     x.next.prev = x.prev</p>
+<p><strong>Inserting \(x\) after a node \(y\) that has a successor \(z\)</strong> takes four writes: both fields of \(x\), then <code>y.next</code> and <code>z.prev</code>.</p>
+<p><strong>Cost.</strong> Count pointer reads and writes. Insertion beside a known node and removal of a known node take \(O(1)\) steps in the <strong>worst case</strong>. Finding a node by its content still takes \(O(n)\) in the worst case. The price is one more address in each node.</p></div><div class="txt"><h4>Example</h4><p><strong>Remembering what was used last.</strong> A small store holds 3 pages. When it is full, the page used least recently leaves. Keep the pages in a doubly linked list with the latest in front. A <a href="hash_table.html">Hash table</a> gives the address of each page's node.</p>
+<p>The requests are A, B, C, A, D, B.</p>
+<table><tr><th>Request</th><th>Action</th><th>List, latest first</th></tr><tr><td>A, B, C</td><td>load each</td><td>C, B, A</td></tr><tr><td>A</td><td>found: unlink A, put it in front</td><td>A, C, B</td></tr><tr><td>D</td><td>full: unlink the last node, B, and load D</td><td>D, A, C</td></tr><tr><td>B</td><td>full: unlink C, and load B</td><td>B, D, A</td></tr></table>
+<p>The fourth request removes a known node. The list work is \(O(1)\) per request in the worst case. Finding the node takes constant <strong>expected</strong> time if the hash function is drawn at random from a suitable family.</p><h4>Where it goes wrong</h4><p><strong>Repairing one direction only.</strong> If <code>x.next.prev</code> is not updated, the list still reads correctly forward, and a backward walk visits the removed node. Test by walking both ways.</p>
+<p><strong>Forgetting the ends.</strong> The two lines above follow null when \(x\) is first or last. Test for it, or use a <a href="sentinel_node.html">Sentinel node</a>.</p><h4>Try it</h4><p>The list is A, B, C, D, E. Remove C with the two lines above, and leave C's own fields as they are. Now run</p>
+<p>    x.next.prev = x     x.prev.next = x</p>
+<p>with \(x\) = C. What happens, and why? If several nodes were removed one after another, in which order can the removals safely be undone?</p><details><summary>Show the solution</summary><p>After the removal, B links to D and D links back to B. The node C still remembers B and D. The two lines make both of them point to C. The list is A, B, C, D, E again, without a search.</p>
+<p>This works because B and D are still neighbors, just as the removal left them. Undoing in <strong>reverse order</strong> guarantees this: each removal is undone from exactly the state that it produced.</p>
+<p>Out of order there is no such guarantee. Remove C and then D, and restore C alone. C still points to D, so a forward walk visits D, although D was meant to stay out.</p></details><h4>Check</h4><div class="q"><p>You hold the address of a node in the middle of a list of \(n\) nodes. Which task takes \(O(1)\) steps in a doubly linked list, but in the worst case order \(n\) steps in a singly linked one?</p><button type="button">Reading the item of the following node</button><p class="why" role="status" hidden>Not this one. One pointer leads there in both lists.</p><button type="button">Inserting a new node just after it</button><p class="why" role="status" hidden>Not this one. Both lists need a fixed number of writes.</p><button type="button" data-ok=1>Inserting a new node just before it while other pointers to nodes must stay valid</button><p class="why" role="status" hidden>Right. The predecessor must be changed, and only the doubly linked list stores its address.</p><button type="button">Finding whether some item occurs in the list</button><p class="why" role="status" hidden>Not this one. Both may have to visit all \(n\) nodes.</p></div><h4>How it connects</h4><ul><li><a href="paging_problem.html">Online paging</a>: The rule "evict the least recently used page" is what the example carries out.</li><li><a href="inverse_function.html">Inverse function</a>: Between the nodes that have a successor and those that have a predecessor, <code>prev</code> is the inverse of <code>next</code>.</li><li><a href="backtracking.html">Backtracking</a>: A search that removes choices and later puts them back does so in reverse order, so the trick of the exercise restores its lists cheaply.</li><li><a href="tree_deletion.html">Deletion by successor</a>: Removing a key from a search tree also makes the keys just before and after it neighbors in sorted order, but the pointers to change are others, because subtrees must stay attached.</li><li><a href="persistent_structure.html">Persistent structure</a>: Copying one node forces new links in both neighbors, then in theirs, so old versions cannot be kept cheaply by copying a path.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>class N:
+    def __init__(s,v): s.v=v; s.prev=s.next=None
+def make(a):
+    L=[N(v) for v in a]
+    for x,y in zip(L,L[1:]): x.next=y; y.prev=x
+    return L
+def fw(x):
+    r=&#x27;&#x27;
+    while x: r+=x.v; x=x.next
+    return r
+def bw(x):
+    r=&#x27;&#x27;
+    while x: r+=x.v; x=x.prev
+    return r
+def rem(x): x.prev.next=x.next; x.next.prev=x.prev
+def res(x): x.next.prev=x; x.prev.next=x
+L=make(&#x27;ABCDE&#x27;); a,b,c,d,e=L
+rem(c); assert fw(a)==&#x27;ABDE&#x27; and bw(e)==&#x27;EDBA&#x27;; res(c); assert fw(a)==&#x27;ABCDE&#x27; and bw(e)==&#x27;EDCBA&#x27;
+rem(c); rem(d); assert fw(a)==&#x27;ABE&#x27; and b.next is e; res(c); assert fw(a)==&#x27;ABCDE&#x27;
+import itertools
+for p in itertools.permutations(range(1,6)):
+    L=make(&#x27;ABCDEFG&#x27;); S=[]
+    for i in p: S.append((fw(L[0]),bw(L[-1]))); rem(L[i])
+    for i in reversed(p): res(L[i]); assert (fw(L[0]),bw(L[-1]))==S.pop()
+L=make(&#x27;ABC&#x27;); L[0].next=L[2]; assert fw(L[0])==&#x27;AC&#x27; and bw(L[2])==&#x27;CBA&#x27;   # one direction only
+from collections import OrderedDict
+O=OrderedDict(); log=[]
+for r in &#x27;ABCADB&#x27;:
+    if r in O: O.move_to_end(r)
+    else:
+        if len(O)==3: O.popitem(last=False)
+        O[r]=1
+    log.append(&#x27;&#x27;.join(reversed(O)))
+assert log[2:]==[&#x27;CBA&#x27;,&#x27;ACB&#x27;,&#x27;DAC&#x27;,&#x27;BDA&#x27;]
+</pre></details></div><section class="net"><h4>Problems that use this idea</h4><p><a href="../problem-pages/three_jars_beside_the_stove.html">Three jars beside the stove</a></p></section><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="singly_linked_list.html">Singly linked list</a></p><p><b>Leads to.</b> <a href="sentinel_node.html">Sentinel node</a></p><p><b>Inside.</b> <a href="linked_structure.html">Linked structure</a></p><p><b>Also connected.</b> <a href="backtracking.html">Backtracking</a>, <a href="circular_buffer.html">Circular buffer</a>, <a href="tree_deletion.html">Deletion by successor</a>, <a href="hash_table.html">Hash table</a>, <a href="inverse_function.html">Inverse function</a>, <a href="node_pointer.html">Node and pointer</a>, <a href="paging_problem.html">Online paging</a>, <a href="page_replacement.html">Page replacement</a>, <a href="persistent_structure.html">Persistent structure</a>, <a href="process_control_block.html">Process control block</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

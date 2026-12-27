@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Slice, then rescale</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Slice, then rescale</h1>
+<p>Darker places are more likely pairs. Drag the orange line to say what X turned out to be. The lower picture shows what is left for Y.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Shaded map of a joint density with a vertical line at the known value of X"></canvas><canvas id="cw" aria-label="The slice of the joint density along the line, before and after rescaling to area 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With two groups, find a place where the slice has two equal humps. Then find a place where the dashed slice is almost flat but the solid curve is still tall. Which of the three patterns gives the same solid curve for every X?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=0.2,kind=0,out,S=.55,R=.75;
+function n(z,s){return Math.exp(-z*z/(2*s*s))/(s*Math.sqrt(2*Math.PI))}
+var F=[function(x,y){return .5*n(x+1,S)*n(y+1,S)+.5*n(x-1,S)*n(y-1,S)},function(x,y){return n(x,1)*n(y-R*x,Math.sqrt(1-R*R))},function(x,y){return n(x,1)*n(y,.8)}];
+var P=D.plot('cv',{x:[-3,3],y:[-3,3],ratio:.8,pad:[34,12,12,36]}),Q=D.plot('cw',{x:[-3,3],y:[0,.85],ratio:.46,pad:[34,12,12,36]});
+D.buttons('ui',['Two groups','Tilted','Independent'],function(k){kind=k;draw()},{pick:0,label:'Joint density'});
+var L=D.slider('ui',{id:'x',label:'X is',min:-2.5,max:2.5,step:.1,value:x,on:function(v){x=v;draw()}});
+function area(g){var a=-8,b=8,N=1600,h=(b-a)/N,t=0;for(var i=0;i<=N;i++)t+=(i&&i<N?1:.5)*g(a+i*h);return t*h}
+function draw(){var f=F[kind],i,j,q=60,h=6/q,top=0,v=[];
+ for(i=0;i<q;i++)for(j=0;j<q;j++){var z=f(-3+(i+.5)*h,-3+(j+.5)*h);v.push(z);top=Math.max(top,z)}
+ var g=P.begin().g;for(i=0;i<q;i++)for(j=0;j<q;j++){g.fillStyle='rgba(42,120,214,'+(.85*v[i*q+j]/top).toFixed(3)+')';var a=P.X(-3+i*h),b=P.Y(-3+(j+1)*h);g.fillRect(a,b,P.X(-3+(i+1)*h)-a,P.Y(-3+j*h)-b)}
+ P.axes([],[],'value of X','value of Y');[-2,0,2].forEach(function(t){P.text(D.fmt(t),t,-3,D.ink2,'center',12,0,10).text(D.fmt(t),-3,t,D.ink2,'right',12,-5,0)});
+ P.line([x,-3],[x,3],D.orange,3).dot(x,-2.6,D.orange,9,'s','#fff');
+ var A=area(function(y){return f(x,y)}),m=area(function(y){return y*f(x,y)})/A,sd=Math.sqrt(area(function(y){return(y-m)*(y-m)*f(x,y)})/A);
+ Q.begin().axes([-2,0,2],[0,.4,.8],'value of Y','');Q.fn(function(y){return f(x,y)},D.gray,2,[5,4]).fn(function(y){return f(x,y)/A},D.orange,3);
+ out={x:x,kind:kind,A:A,m:m,sd:sd,tot:area(function(y){return f(x,y)/A})};
+ D.say('s','The dashed slice has area '+D.fmt(A,3)+', which is the marginal density of X at '+D.fmt(x,1)+'. Dividing every height by it gives the solid curve, with area 1.');
+ D.say('m','Given X = '+D.fmt(x,1)+', Y has mean '+D.fmt(m,2)+' and standard deviation '+D.fmt(sd,2)+'.');
+ D.say('w',kind==2?'The solid curve is the same for every X. Knowing X tells nothing about Y.':kind==1?'Here the solid curve slides as X changes, and its width stays the same.':'Here the solid curve changes its shape. The group is hidden, and X is a clue to it.')}
+P.drag({points:function(){var a=[];for(var y=-3;y<=3;y+=.25)a.push([x,y]);return a},press:to,move:function(i,v){to(v)}});
+function to(v){x=Math.max(-2.5,Math.min(2.5,Math.round(v*10)/10));L.set(x);draw()}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

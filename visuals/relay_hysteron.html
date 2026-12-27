@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two thresholds and one bit of memory</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two thresholds and one bit of memory</h1>
+<p>The path is the input u over time. The relay turns on when u reaches the upper line &alpha; and off when u reaches the lower line &beta;. In between it keeps its state. The path is thick and orange while the relay is on, and thin and blue while it is off. The two bars below show the relay and a simple switch with one level, halfway between the lines. A change at time 0 counts as a switch. Drag either triangle to move a line, or the round point to choose a time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The input over time with two threshold lines, and two bars that show when the relay and a one-level switch are on"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Switches</th></tr><tr><th scope="row">Relay</th><td id="n1"></td></tr><tr><th scope="row">Upper bound for it</th><td id="n3"></td></tr><tr><th scope="row" id="ln"></th><td id="n2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two times with the same input and different relay states. What happened between them? Then bring the lines close together. When does the relay lose its advantage over the single level?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var U0=[1,3,4,3,4,3,5,4,3,4,3,2,3],U=U0,b=2,a=5,t=5,s0=-1,seed=0,out,E=1e-9;
+var P=D.plot('cv',{x:[0,12.9],y:[-3.1,7],ratio:.95,pad:[44,10,22,38]});
+var SA=D.slider('ui',{id:'a',label:'Upper \u03b1',min:.5,max:6.5,step:.5,value:a,on:function(v){setA(v)}}),SB=D.slider('ui',{id:'b',label:'Lower \u03b2',min:.5,max:6.5,step:.5,value:b,on:function(v){setB(v)}}),ST=D.slider('ui',{id:'t',label:'Time t',min:0,max:12,step:.5,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['Starts off','Starts on'],function(k){s0=k?1:-1;draw()},{pick:0,label:'Starting state'});
+D.buttons('ui',['New input','First input'],function(k){if(k)U=U0;else{seed++;var r=D.rng(seed),i,v=r.i(7);U=[v];for(i=0;i<12;i++){v=U[i]+(r()<.5?-1:1)*(1+r.i(2));U.push(v<0?-v:v>6?12-v:v)}}draw()});
+function setA(v){a=Math.max(1,v);if(b>a-.5)b=a-.5;put()}function setB(v){b=Math.min(6,v);if(a<b+.5)a=b+.5;put()}function put(){SA.set(a);SB.set(b);draw()}
+function u(t){var i=Math.min(11,Math.floor(t));return U[i]+(t-i)*(U[i+1]-U[i])}
+// times at which the relay switches, exact on each straight piece
+function relay(){var s=s0,w=[],i;function go(at){s=-s;w.push(at)}if(s<0&&U[0]>=a||s>0&&U[0]<=b)go(0);for(i=0;i<12;i++){var p=U[i],q=U[i+1];if(s<0&&q>=a)go(i+(a-p)/(q-p));else if(s>0&&q<=b)go(i+(b-p)/(q-p))}return w}
+// one level m: on above it, off below it; touching it without crossing changes nothing
+function single(m){var s=s0,w=[],i,at=0;function go(at){s=-s;w.push(at)}if((U[0]-m)*s<0)go(0);for(i=0;i<12;i++){var p=U[i],q=U[i+1];if((q-m)*s<0)go((p-m)*s<=0?i:i+(m-p)/(q-p))}return w}
+function at(w,t){var s=s0;w.forEach(function(x){if(x<=t+E)s=-s});return s}
+// the last time up to t at which the input was at or beyond a threshold
+function last(t){var i,p,q,e;for(i=Math.min(11,Math.ceil(t)-1);i>=0;i--){p=U[i];e=Math.min(t,i+1);q=u(e);if(q>=a-E)return[e,1];if(q<=b+E)return[e,-1];if(p>=a)return[i+(a-p)/(U[i+1]-p),1];if(p<=b)return[i+(b-p)/(U[i+1]-p),-1]}p=U[0];return p>=a?[0,1]:p<=b?[0,-1]:null}
+function bar(w,y,name){var c=[0].concat(w,[12]),s=s0,i;for(i=0;i+1<c.length;i++){if(c[i+1]>c[i])P.rect(c[i],y,c[i+1],s>0?y+.75:y+.12,s>0?D.orange:D.blue);s=-s}P.text(name,0,y+.38,D.ink2,'right',12,-5,0)}
+function draw(){var m=(a+b)/2,w=relay(),z=single(m),V=0,i,g=u(t),st=at(w,t),L=last(t),B;for(i=0;i<12;i++)V+=Math.abs(U[i+1]-U[i]);B=Math.floor(1+V/(a-b)+E);
+ P.begin();[0,2,4,6,8,10,12].forEach(function(v){P.line([v,-3.1],[v,7],D.grid,1);P.text(D.fmt(v),v,-3.1,D.ink2,'center',12,0,10)});[0,2,4,6].forEach(function(v){P.line([0,v],[12,v],D.grid,1);P.text(D.fmt(v),0,v,D.ink2,'right',12,-5,0)});P.text('time',12,-3.1,D.ink2,'right',12,0,26);
+ P.rect(0,b,12,a,'rgba(47,125,79,.10)');P.line([0,m],[12,m],D.gray,1.5,[3,5]);P.line([0,a],[12.5,a],D.green,2).line([0,b],[12.5,b],D.green,2);P.line([t,-3.1],[t,7],D.line,1.5);
+ var c=[0].concat(w,[12]),s=s0;for(i=0;i+1<c.length;i++){var q=[[c[i],u(c[i])]];for(var k=Math.floor(c[i])+1;k<c[i+1]-E;k++)q.push([k,U[k]]);q.push([c[i+1],u(c[i+1])]);if(c[i+1]>c[i])P.path(q,s>0?D.orange:D.blue,s>0?5:2.5);s=-s}
+ bar(w,-1.6,'relay');bar(z,-2.8,'single');P.dot(12.5,a,D.green,8,'t');P.dot(12.5,b,D.green,8,'t');P.text('\u03b1',12.5,a,D.ink,'center',14,0,-17,1);P.text('\u03b2',12.5,b,D.ink,'center',14,0,18,1);P.dot(t,g,D.ink,8,'o','#fff');
+ out={U:U,a:a,b:b,t:t,u:g,s:st,s0:s0,n:w.length,m:z.length,B:B,V:V,last:L};D.$('n1').textContent=w.length;D.$('n2').textContent=z.length;D.$('n3').textContent=B;D.say('ln','Single level at '+D.fmt(m));
+ var h='At time '+D.fmt(t)+' the input is '+D.fmt(g)+' and the relay is '+(st>0?'on':'off')+'. ';
+ D.say('s',h+(g>=a?'The input is at or above \u03b1.':g<=b?'The input is at or below \u03b2.':L?'It last touched a line at time '+D.fmt(L[0])+', and that was '+(L[1]>0?'\u03b1.':'\u03b2.'):'The input has touched neither line yet, so the relay still has its starting state.'));
+ D.say('w',w.length<z.length?'The gap saves '+(z.length-w.length)+' of the '+z.length+' switches that the single level makes.':w.length==z.length?'With this input and these lines, the gap saves no switches.':'With this input and these lines, the relay switches more often than the single level.')}
+P.drag({points:function(){return[[12.5,a],[12.5,b],[t,u(t)]]},move:function(i,x,y){if(i==2){t=Math.max(0,Math.min(12,Math.round(x*2)/2));ST.set(t);draw();return}y=Math.max(.5,Math.min(6.5,Math.round(y*2)/2));i?setB(y):setA(y)},press:function(x){t=Math.max(0,Math.min(12,Math.round(x*2)/2));ST.set(t);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

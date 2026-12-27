@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>From rest to rhythm</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>From rest to rhythm</h1>
+<p>Each motion turns around the center at a steady rate, while its distance r changes by the rule shown. Drag the start and move μ through 0. Closed curves are the motions that repeat: solid if they attract, dashed if they repel.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A motion in the plane, spiraling from a movable start, with the closed orbits drawn"></canvas></div>
+<div><div id="ui"></div><canvas id="cw" aria-label="Radius of the closed orbits against the setting mu"></canvas><div class="say" aria-live="polite"><p id="e"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Put the start close to the center and raise μ from −0.1 to 0.1, once for each type. How large is the rhythm that takes over? In the abrupt type, find a μ below 0 at which two starts end differently.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var P=D.plot('cv',{x:[-1.5,1.5],y:[-1.5,1.5],ratio:.96,equal:true,pad:[30,8,10,34]}),Q=D.plot('cw',{x:[-.5,.5],y:[0,1.3],ratio:.52,pad:[30,8,10,34]}),mu=-.1,sub=0,X=[.9,.4];
+function g(r){return sub?mu*r+r*r*r-Math.pow(r,5):mu*r-r*r*r}
+// closed orbits: [radius, kind], kind -1 attracts, 1 repels, 0 attracts from outside only
+function cyc(m){if(!sub)return m>0?[[Math.sqrt(m),-1]]:[];var d=1+4*m;if(d<-1e-9)return[];if(d<1e-9)return[[Math.SQRT1_2,0]];d=Math.sqrt(d);var R=[];if(m<0)R.push([Math.sqrt((1-d)/2),1]);R.push([Math.sqrt((1+d)/2),-1]);return R}
+var M=D.slider('ui',{id:'mu',label:'Setting μ',min:-.5,max:.5,step:.05,value:mu,on:function(v){mu=Math.round(v*100)/100+0;draw()}});
+D.slider('ui',{id:'r0',label:'Start r',min:.05,max:1.4,step:.01,value:Math.hypot(X[0],X[1]),show:function(v){return D.fmt(v,2)},on:function(v){var a=Math.atan2(X[1],X[0]);X=[v*Math.cos(a),v*Math.sin(a)];draw()}});
+D.buttons('ui',['Gentle: μr − r³','Abrupt: μr + r³ − r⁵'],function(k){sub=k;draw()},{pick:0,label:'Type'});
+function draw(){var r0=Math.hypot(X[0],X[1]),a=Math.atan2(X[1],X[0]),r=r0,pts=[[X[0],X[1]]],i,j,h=.02,C=cyc(mu);
+ for(i=0;i<3000;i++){var k1=g(r),k2=g(r+h*k1/2),k3=g(r+h*k2/2),k4=g(r+h*k3);r+=h*(k1+2*k2+2*k3+k4)/6;a+=h;if(i%3===2)pts.push([r*Math.cos(a),r*Math.sin(a)])}
+ P.begin().axes([-1,0,1],[-1,0,1],'x','y');P.path(pts,D.gray,1.5);C.forEach(function(c){var q=[];for(j=0;j<=120;j++)q.push([c[0]*Math.cos(j*Math.PI/60),c[0]*Math.sin(j*Math.PI/60)]);P.path(q,c[1]>0?D.orange:D.blue,3.5,null,c[1]>0?[8,6]:null)});
+ var cs=mu<0||(mu===0&&!sub);P.dot(0,0,cs?D.blue:'#fff',6,'s',cs?'#fff':D.orange);P.dot(X[0],X[1],D.ink,9,'o','#fff');
+ Q.begin().axes([-.5,-.25,0,.25,.5],[0,.5,1],'setting μ','radius');Q.line([mu,0],[mu,1.3],D.line,1.5);Q.line([-.5,0],[0,0],D.blue,4);Q.line([0,0],[.5,0],D.orange,3,[7,5]);
+ var A=[],B=[],u;if(sub){for(j=0;j<=200;j++){u=j/200*.5;B.push([u*u-u,Math.sqrt(u)])}for(j=0;j<=200;j++){u=.5+j/200*.87;if(u*u-u<=.5)A.push([u*u-u,Math.sqrt(u)])}Q.path(B,D.orange,2.5,null,[7,5])}else for(j=0;j<=200;j++){u=j/400;A.push([u,Math.sqrt(u)])}Q.path(A,D.blue,3);C.forEach(function(c){Q.dot(mu,c[0],c[1]>0?'#fff':D.blue,5,'o',c[1]>0?D.orange:'#fff')});
+ // the fate follows from the sign of r' between closed orbits
+ var to=null,on=C.filter(function(c){return Math.abs(c[0]-r0)<1e-3})[0];if(!on){if(g(r0)>0)to=C.filter(function(c){return c[0]>r0})[0][0];else{var L=C.filter(function(c){return c[0]<r0});to=L.length?L[L.length-1][0]:0}}
+ D.say('e',mu===0?'The eigenvalues at the center are ±i. Their real part is 0, so they do not decide.':'The eigenvalues at the center are '+D.fmt(mu,2)+' ± i. The center '+(mu<0?'attracts motions that start near it.':'repels motions that start near it.'));
+ D.say('s',on?'This start is within 0.001 of a closed orbit.':to===0?'This motion spirals in toward the center'+(mu===0?', more and more slowly.':'.'):'This motion spirals '+(to>r0?'out':'in')+' toward a rhythm of radius '+D.fmt(to,2)+'.');
+ D.say('w',C.length===2?'Two attracting outcomes exist at this μ, rest and rhythm. The dashed orbit is the border between them.':C.length&&C[0][1]===0?'The two closed orbits have just merged. What is left attracts from outside only.':C.length?'There is one closed orbit, and every start except the center leads to it.':'There is no closed orbit at this μ.');
+ window.T={state:function(){return{mu:mu,sub:sub,r0:r0,end:r,to:to,C:C,X:X}}}}
+P.drag({points:function(){return[X]},move:function(i,x,y){var r=Math.hypot(x,y);if(r<.05||r>1.4){var k=(r<.05?.05:1.4)/(r||1);if(!r){x=.05;y=0}else{x*=k;y*=k}}X=[x,y];S(Math.hypot(x,y));draw()}});
+function S(v){var e=D.$('r0');e.value=v;e.parentNode.querySelector('output').textContent=D.fmt(v,2)}
+D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

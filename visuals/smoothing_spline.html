@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What does a bend cost?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What does a bend cost?</h1>
+<p>The curve minimizes the squared misses at the points plus &lambda; times the total bending, which is the integral of the squared second derivative. The dashed line is the least-squares line. Drag a point up or down, or change &lambda;.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven movable points, a smooth curve among them and a dashed straight line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Curve</th><th scope="col">Misses</th><th scope="col">Bending</th><th scope="col">Total cost</th></tr><tr><th scope="row">Through every point</th><td id="a1"></td><td id="a2"></td><td id="a3"></td></tr><tr><th scope="row">This curve</th><td id="b1"></td><td id="b2"></td><td id="b3"></td></tr><tr><th scope="row">Straight line</th><td id="c1"></td><td id="c2"></td><td id="c3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a &lambda; at which the curve through every point and the straight line cost about the same. How much cheaper is the smoothing spline there? Then pull one point far away. Which other parts of the curve move?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[0,1,1.8,3,4.2,5,6.5],Y0=[1,2.6,2.2,3.9,1.6,1.4,3],Y=Y0.slice(),n=7,L=-1,P=D.plot('cv',{x:[-.4,6.9],y:[-1,6],ratio:.78,pad:[30,10,10,36]}),out,at=0;
+D.slider('ui',{id:'l',label:'\u03bb',min:-4,max:4,step:.1,value:L,show:function(v){var q=Math.pow(10,v);return q>=100?D.fmt(q,0):q<.01?D.fmt(q,4):D.fmt(q,2)},on:function(v){L=v;draw()}});
+var A=D.slider('ui',{id:'who',label:'Point',min:1,max:7,step:1,value:1,on:function(v){at=v-1;M.set(Y[at]);draw()}}),M=D.slider('ui',{id:'ht',label:'Its height',min:0,max:5.5,step:.1,value:Y[0],on:function(v){Y[at]=v;draw()}});
+D.buttons('ui',['Put them on a line','Start again'],function(k){Y=k?Y0.slice():X.map(function(x){return 1+.5*x});M.set(Y[at]);draw()});
+function solve(A,B){var a=A.map(function(r,i){return r.concat(B[i])}),m=a.length,i,j,k,p,t;for(i=0;i<m;i++){p=i;for(j=i+1;j<m;j++)if(Math.abs(a[j][i])>Math.abs(a[p][i]))p=j;t=a[i];a[i]=a[p];a[p]=t;for(j=0;j<m;j++)if(j!==i){t=a[j][i]/a[i][i];for(k=i;k<a[j].length;k++)a[j][k]-=t*a[i][k]}}return a.map(function(r,i){return r.slice(m).map(function(v){return v/r[i]})})}
+// second derivatives at the inner knots of the natural spline with values g: R c = Q'g
+var hh=X.slice(1).map(function(x,i){return x-X[i]}),R=[],Q=[],i,j;for(i=0;i<5;i++){R.push([0,0,0,0,0]);Q.push([0,0,0,0,0,0,0]);R[i][i]=(hh[i]+hh[i+1])/3;if(i)R[i][i-1]=hh[i]/6;if(i<4)R[i][i+1]=hh[i+1]/6;Q[i][i]=1/hh[i];Q[i][i+1]=-1/hh[i]-1/hh[i+1];Q[i][i+2]=1/hh[i+1]}
+var K=solve(R,Q),O=X.map(function(_,a){return X.map(function(_,b){var s=0;for(i=0;i<5;i++)s+=Q[i][a]*K[i][b];return s})});
+function curv(g){return[0].concat(K.map(function(r){return r.reduce(function(s,v,j){return s+v*g[j]},0)}),[0])}
+function bend(g){var s=0;g.forEach(function(a,i){g.forEach(function(b,j){s+=a*b*O[i][j]})});return Math.max(0,s)}
+function val(g,c,x){if(x<=X[0])return g[0]+(x-X[0])*((g[1]-g[0])/hh[0]-hh[0]*c[1]/6);if(x>=X[6])return g[6]+(x-X[6])*((g[6]-g[5])/hh[5]+hh[5]*c[5]/6);for(var i=0;x>X[i+1];)i++;var h=hh[i],a=(X[i+1]-x)/h,b=1-a;return a*g[i]+b*g[i+1]+((a*a*a-a)*c[i]+(b*b*b-b)*c[i+1])*h*h/6}
+function miss(g){return g.reduce(function(s,v,i){return s+(v-Y[i])*(v-Y[i])},0)}
+function draw(){var l=Math.pow(10,L),S=solve(X.map(function(_,a){return X.map(function(_,b){return(a===b?1:0)+l*O[a][b]})}),X.map(function(_,a){return X.map(function(_,b){return a===b?1:0})})),g=S.map(function(r){return r.reduce(function(s,v,j){return s+v*Y[j]},0)}),df=S.reduce(function(s,r,i){return s+r[i]},0),c=curv(g),mx=0,my=0,sx=0,sy=0;
+ X.forEach(function(x,i){mx+=x/n;my+=Y[i]/n});X.forEach(function(x,i){sx+=(x-mx)*(x-mx);sy+=(x-mx)*(Y[i]-my)});var b=sy/sx,ln=X.map(function(x){return my+b*(x-mx)});
+ P.begin().axes([0,1,2,3,4,5,6],[0,2,4,6],'x','y');P.fn(function(x){return my+b*(x-mx)},D.gray,2,[7,5]);X.forEach(function(x,i){P.line([x,Y[i]],[x,g[i]],D.orange,2)});P.fn(function(x){return val(g,c,x)},D.blue,3.5);X.forEach(function(x,i){P.dot(x,Y[i],i===at?D.orange:D.ink,7)});
+ var a=[miss(Y),bend(Y)],q=[miss(g),bend(g)],e=[miss(ln),0];[['a',a],['b',q],['c',e]].forEach(function(r){r[1].push(r[1][0]+l*r[1][1]);r[1].forEach(function(v,i){D.$(r[0]+(i+1)).textContent=D.fmt(v,2)})});
+ out={l:l,X:X,Y:Y.slice(),g:g,c:c,df:df,a:a,q:q,e:e};
+ D.say('s',e[0]<1e-9?'The points lie on a line, so the line passes through every point without bending. It is the best curve at every \u03bb.':'No smooth curve has a smaller total cost than this one at this \u03bb.');
+ D.say('w','The effective degrees of freedom are '+D.fmt(df,2)+'. They lie between 2, for a straight line, and 7, for a curve through all seven points.')}
+P.drag({points:function(){return X.map(function(x,i){return[x,Y[i]]})},move:function(i,x,y){at=i;Y[i]=Math.round(10*Math.max(0,Math.min(5.5,y)))/10;A.set(i+1);M.set(Y[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T12:41:50-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The bird app asked again</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>The bird app asked again</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>One bird in a recording belongs to one of seven species, initially equally likely. A bird app names the correct species with probability \(0.4\) and each of the six wrong ones with probability \(0.1\). For this model, assume that repeated answers on the same recording are independent given the true species.</p>
+<p>A single answer is wrong more often than it is right. Can repeated answers still settle the question? How many should we ask for?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Take the most frequent answer</summary><p>The true species does not need half the votes. It only needs more votes than each rival separately. The mistakes are spread over six rivals, and the true species is four times as likely as any one of them to be named.</p>
+<p>After \(n\) answers choose the most frequent species, breaking ties uniformly. For one wrong species let \(L\) be true votes minus that rival's votes. One answer adds \(+1\) with probability 0.4, \(-1\) with probability 0.1, and zero with probability 0.5. The rival catches up when \(L\le0\).</p>
+<p>For \(0&lt;z&lt;1\), \(z^L\ge1\) on that event. Independence and the <a href="../pages/chernoff_bound.html">Chernoff bound</a> give</p>
+<div class="math">\[
+P(L\le0)\le E[z^L]=(0.4z+0.1/z+0.5)^n .
+\]</div>
+<p>The first two terms have fixed product \(0.04\), so their sum is smallest when both are 0.2, at \(z=1/2\). The bound is then \(0.9^n\). A <a href="../pages/self_consistency.html">vote</a> can err only if at least one of the six wrong species gets as many votes as the true one. Adding their risks gives</p>
+<div class="math">\[
+P(\text{wrong result})\le6(0.9)^n.
+\]</div>
+<p>At <strong>61 answers</strong> the bound is below 1%. An exact calculation using multinomial vote counts and uniform tie breaking, shown in the code, already gives at least 99% accuracy at <strong>40 answers</strong>.</p>
+<p>For a correct answer with probability \(p\) and one rival with probability \(q&lt;p\), the same calculation takes \(z=\sqrt{q/p}\) and gives exponential base \(1-(\sqrt p-\sqrt q)^2\). The strongest wrong rival gives the largest base and slows the improvement most. If one wrong species instead received all the \(0.6\) error probability, the most frequent answer would converge to the wrong species.</p></details><details><summary>Solution 2: Stop when the accumulated votes settle the question</summary><p>If the first five answers agree, they provide stronger evidence than five scattered answers. With an equal prior, a vote for species \(j\) multiplies its odds against any other species by four. Multiply these contributions from all the votes and normalize.</p>
+<p>By <a href="../pages/bayes.html">Bayes' rule</a>, the posterior probability for species \(j\) with \(n_j\) votes is</p>
+<div class="math">\[
+P(j\mid\text{answers})=\frac{4^{n_j}}{\sum_{i=1}^7 4^{n_i}}.
+\]</div>
+<p>Four agreeing answers give \(256/(256+6)\approx97.7\%\). Five give \(1024/(1024+6)\approx99.4\%\). Stop the first time a species reaches 99%. This is a <a href="../pages/stopping_time.html">stopping time</a> because the decision uses only the answers already received. Under the model, the posterior error at stopping is at most 1%, so its average is at most 1% as well. The rule ends with probability one because the true species' lead over every wrong species grows in the long run.</p>
+<p>The simulation in the code averages about <strong>19.7 answers</strong>, with a median of about 17. Roughly one in a hundred recordings needs at least 52 answers. The rule uses fewer calls on clear cases and allows more calls when the evidence is close.</p>
+<p>The two-species version can be solved exactly. Suppose only two species remain possible, while names of the other five cause no change in the odds. A lead of \(k\) gives probability \(4^k/(4^k+1)\), reaching 99% for the first time at \(k=4\). This is a <a href="../pages/sequential_probability_ratio.html">sequential likelihood ratio test</a> with walls at \(\pm4\). The wrong wall has probability \(1/257\). The lead increases by \(0.4-0.1=0.3\) per call on average, including calls that change nothing. By <a href="../pages/wald_identity.html">Wald's identity</a>, the mean number of calls is the expected stopped lead divided by \(0.3\), or \(4(255/257)/0.3\approx13.2\).</p></details><details><summary>Solution 3: Distinguish scattered errors from a shared blind spot</summary><p>Looking repeatedly at a watch helps if the trouble is reading the face. The same readings cannot fix a watch that is set wrong. For this app, an echo might make one wrong species the favorite reply on that entire recording.</p>
+<p>Suppose this happens on 10% of recordings. The echo makes one of the six wrong species, chosen uniformly, the preferred label with probability 0.4 on each call. Every other label then has reply probability 0.1. On the other 90% of recordings the true species is preferred. Conditional on the recording's preferred label, repeated answers remain independent.</p>
+<p>More calls reveal the preferred label, which need not be the bird. With the given symmetric prior, if the preferred label is \(j\) then the bird is \(j\) with probability 0.9 and each other species with probability \(0.1/6\). Knowing the preferred label is the <a href="../pages/improvement_ceiling.html">ceiling</a> for what <a href="../pages/test_time_compute.html">additional calls</a> can reveal. In fact if the votes give posterior \(u\) to a label as the preferred one, the probability it is the true species is</p>
+<div class="math">\[
+0.9u+\frac{0.1}{6}(1-u).
+\]</div>
+<p>Even at \(u=0.99\), this is only about 89.1%. The vote pattern cannot expose the echo because both kinds of recordings have one favored label and six unfavored labels. The echo is a <a href="../pages/common_cause.html">hidden common cause</a> shared across all calls on that recording.</p>
+<p>A second app can help if, conditional on the true bird, its preferred label is independent of the first app's. With two apps in the limit of enough calls to learn both preferred labels, they agree correctly with probability \(0.9^2=0.81\). They both give the same wrong label with probability \(0.1^2/6=1/600\). If we <a href="../pages/abstention.html">abstain</a> when they disagree, about 81.2% of recordings are named, and the accuracy among those names is</p>
+<div class="math">\[
+\frac{0.81}{0.81+1/600}\approx99.8\%.
+\]</div>
+<p>The gain relies on independence between the apps' blind spots. If both make the same systematic error, agreement gives less new information.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> gives accuracy bounds for a fixed number of independent calls.</li><li><strong>Solution 2</strong> uses the current evidence to stop sooner on clear recordings.</li><li><strong>Solution 3</strong> gives a ceiling when repeated calls share a blind spot and finds the accuracy–coverage trade-off of a second independent app.</li></ul></details><h4>Try a variation</h4><p>Another app is correct with probability 0.36, and each of eight wrong species gets probability 0.08. Does voting work, and how does its error bound compare?</p><details><summary>Show the answer to the variation</summary><p>The correct species still has a larger probability than any rival. The Chernoff base for each rival is \(1-(\sqrt{0.36}-\sqrt{0.08})^2\approx0.8994\), almost the same as 0.9. There are eight rivals to include, so \(8(0.8994)^n&lt;0.01\) first holds at 64 calls, compared with 61 for the first app.</p></details><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+from math import factorial, comb, log, sqrt
+def right(n, p=.4, q=.1, k=6):                                        # exact chance that the vote is right, ties by lot
+    tot = 0.
+    for m in range(n + 1):
+        lo = np.array([q**j/factorial(j) if j &lt; m else 0. for j in range(n - m + 1)])
+        for t in range(k + 1):
+            if m*t &gt; n - m: break
+            v = np.zeros(n - m + 1); v[m*t] = (q**m/factorial(m))**t
+            for _ in range(k - t): v = np.convolve(v, lo)[:n - m + 1]
+            tot += comb(k, t)/(t + 1)*v[n - m]*p**m/factorial(m)*factorial(n)
+    return tot
+base = lambda p, q: 1 - (sqrt(p) - sqrt(q))**2
+assert np.isclose(base(.4, .1), .9) and next(n for n in range(1, 99) if 6*.9**n &lt; .01) == 61 and next(n for n in range(1, 99) if right(n) &gt;= .99) == 40 and all(right(n) &gt;= .99 for n in range(40, 75))
+assert np.allclose([right(n) for n in (1, 2, 5, 10, 20)], [.4, .4, .6, .76, .92], atol=.006) and all(1 - right(n) &lt;= 6*.9**n for n in range(1, 70))
+def upset(n):                                                         # exact chance that one rival catches up
+    v = np.array([1.]);
+    for _ in range(n): v = np.convolve(v, [.1, .5, .4])
+    return v[:n + 1].sum()
+assert abs(upset(800)/upset(799) - .9) &lt; .002 and all(upset(n) &lt;= .9**n for n in range(1, 200))
+assert base(.2, .8/100) &lt; base(.45, .4) and right(30, .0, .1, 4) &lt; 1e-6 and sum(comb(41, j)*.4**j*.6**(41-j) for j in range(21, 42)) &lt; sum(comb(5, j)*.4**j*.6**(5-j) for j in range(3, 6)) &lt; .4
+rng = np.random.default_rng(7)                                        # solution 2
+def ask(T, P, thr=.99):
+    c = np.zeros((T, len(P))); N = np.zeros(T); on = np.arange(T)
+    while len(on):
+        c[on, rng.choice(len(P), size=len(on), p=P)] += 1; N[on] += 1
+        top = c[on].max(1); on = on[1/(4.**(c[on] - top[:, None])).sum(1) &lt; thr]
+    return N, c.argmax(1)
+N, who = ask(100000, [.4] + [.1]*6)
+assert abs(N.mean() - 19.7) &lt; .15 and abs((who != 0).mean() - 1/170) &lt; .001 and N.min() == 5 and abs(np.median(N) - 17) &lt;= 1 and abs(np.quantile(N, .99) - 52) &lt;= 1.5
+assert np.allclose([4**k/(4**k + 6) for k in (4, 5)], [.977, .994], atol=.0006) and 4**3/(4**3 + 1) &lt; .99 &lt; 4**4/(4**4 + 1)
+A = np.eye(7)                                                         # lead between -4 and 4: exact mean number of questions
+for i in range(7):
+    A[i, i] -= .5
+    if i &lt; 6: A[i, i+1] -= .4
+    if i &gt; 0: A[i, i-1] -= .1
+hit = np.linalg.solve(A, np.eye(7)[0]*.1)[3]; assert np.isclose(hit, 1/257)                      # chance of the wrong wall
+assert np.isclose(np.linalg.solve(A, np.ones(7))[3], 4*255/257/.3) and round(4*255/257/.3, 1) == 13.2
+_, w = ask(40000, [.1, .4] + [.1]*5); mix = .9*(who == 0).mean() + .1*(w == 0).mean(); assert abs(mix - .9) &lt; .01      # solution 3
+agree = .81/(.81 + 1/600); assert round(agree, 3) == .998 and round(1 - .81 - 1/600, 2) == .19
+assert np.isclose(.9*.4 + .1*.1, .37)
+c0 = .09/(.1 - 1/600); assert round(c0, 2) == .92 and np.isclose(.9 - .1*c0, .81 - c0/600) and np.isclose(.9*.4**2 + .1*.1**2 - .37**2, .0081)
+b = base(.36, .08); assert round(b, 4) == .8994 and next(n for n in range(1, 99) if 8*b**n &lt; .01) == 64                 # variation
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/abstention.html">Abstention</a>, <a href="../pages/bayes.html">Bayes' rule</a>, <a href="../pages/chernoff_bound.html">Chernoff bound</a>, <a href="../pages/common_cause.html">Common cause</a>, <a href="../pages/improvement_ceiling.html">Improvement ceiling</a>, <a href="../pages/self_consistency.html">Self-consistency</a>, <a href="../pages/sequential_probability_ratio.html">Sequential probability ratio test</a>, <a href="../pages/stopping_time.html">Stopping time</a>, <a href="../pages/test_time_compute.html">Test-time compute</a>, <a href="../pages/wald_identity.html">Wald's identity</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

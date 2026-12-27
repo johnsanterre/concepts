@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Find a partner for each courier</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Find a partner for each courier</h1>
+<p>Triangles are couriers who took a course, and circles are couriers who did not. Each output follows an invented rule: 5 parcels, plus 2 for each year of experience, plus 5 if the course was taken, plus a little luck. So the true effect is always 5. Drag any courier left or right to change their experience.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Couriers plotted by years of experience and parcels per hour, with a line from each trained courier to the matched untrained one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="k" style="color:var(--ink2)"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the trained couriers to the right, far from every circle. What happens to the matched estimate, and why? Then lower the largest allowed distance. Who is still being described by the answer?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=D.rng(5),T=[2.4,4.5,6.2,7.6,9.1,11],C=[.6,1.6,3,3.9,5.2,6.6,8.2],nT=T.map(function(){return .5*r.n()}),nC=C.map(function(){return .5*r.n()}),fix=0,out;
+var P=D.plot('cv',{x:[0,14],y:[0,42],ratio:.84,pad:[36,12,12,40]});
+var cal=D.slider('ui',{id:'cal',label:'Largest distance',min:.2,max:14,step:.2,value:14,show:function(v){return D.fmt(v,1)+' y'},on:draw}),sh=D.slider('ui',{id:'sh',label:'Shift all trained',min:-2,max:3,step:.1,value:0,show:function(v){return D.fmt(v,1)+' y'},on:draw});
+D.buttons('ui',['Matched pairs only','Repair leftover gaps'],function(k){fix=k;draw()},{pick:0,label:'Correction'});
+function tx(i){return Math.max(0,Math.min(14,T[i]+sh.get()))}function ty(i){return 10+2*tx(i)+nT[i]}function cy(j){return 5+2*C[j]+nC[j]}
+function mean(a){return a.reduce(function(s,v){return s+v},0)/a.length}
+function draw(){var g=P.begin().g,X=T.map(function(v,i){return tx(i)}),Yt=T.map(function(v,i){return ty(i)}),Yc=C.map(function(v,j){return cy(j)}),mx=mean(C),my=mean(Yc),sxx=0,sxy=0;C.forEach(function(x,j){sxx+=(x-mx)*(x-mx);sxy+=(x-mx)*(Yc[j]-my)});var sl=sxx>1e-9?sxy/sxx:0,pr=[],d=[];
+ P.axes([0,2,4,6,8,10,12,14],[0,10,20,30,40],'years of experience','parcels per hour');
+ X.forEach(function(x,i){var b=0;C.forEach(function(c,j){if(Math.abs(c-x)<Math.abs(C[b]-x))b=j});if(Math.abs(C[b]-x)<=cal.get()+1e-9){pr.push([i,b]);d.push(Yt[i]-Yc[b]-(fix?sl*(x-C[b]):0));P.line([x,Yt[i]],[C[b],Yc[b]],D.gray,2,[5,4])}});
+ C.forEach(function(x,j){P.dot(x,Yc[j],D.blue,7,'o','#fff')});var used=pr.map(function(p){return p[0]});X.forEach(function(x,i){var u=used.indexOf(i)>=0;P.dot(x,Yt[i],u?D.orange:'#fff',8,'t',u?'#fff':D.orange)});
+ var est=d.length?mean(d):null,raw=mean(Yt)-my,far=pr.length?Math.max.apply(null,pr.map(function(p){return Math.abs(X[p[0]]-C[p[1]])})):0;out={X:X,Yt:Yt,C:C.slice(),Yc:Yc,pairs:pr,est:est,raw:raw,fix:fix,cal:cal.get(),sl:sl,far:far};
+ D.say('s','The raw difference of means is '+D.fmt(raw,1)+'. '+(est==null?'No trained courier has a partner within the allowed distance, so matching gives no answer.':'The matched estimate is '+D.fmt(est,1)+'. The true effect is 5.'));
+ D.say('w',est==null?'':(pr.length<T.length?pr.length+' of '+T.length+' trained couriers are used. The hollow ones have no partner, and the answer does not describe them.':'Every trained courier has a partner. The longest gap in a pair is '+D.fmt(far,1)+' years.')+(fix?' Each leftover gap was corrected with the slope of the untrained couriers, '+D.fmt(sl,2)+' parcels per year.':''));
+ D.say('k','A dashed line joins each trained courier to the nearest untrained one. One circle may serve several triangles.')}
+P.drag({points:function(){return T.map(function(v,i){return[tx(i),ty(i)]}).concat(C.map(function(c,j){return[c,cy(j)]}))},move:function(i,x){if(i<T.length)T[i]=x-sh.get();else C[i-T.length]=x;draw()}});
+window.T={state:function(){return out}};
+D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

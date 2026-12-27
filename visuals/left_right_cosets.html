@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two ways to slice a group</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two ways to slice a group</h1>
+<p>Every element of the group is written once, as a permutation of corners. Elements in the same row lie in the same left coset gH. Elements in the same column lie in the same right coset Hg. In a product, the right factor acts first. Choose an element g in the picture, or change the subgroup H.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid with the elements of a group, rows for left cosets and columns for right cosets"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="h"></p><p id="l"></p><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a subgroup for which every row is also a column. What does the picture look like then? Is there a subgroup with half of the elements for which this fails?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var GR=[{n:3,g:[[1,2,0],[0,2,1]]},{n:4,g:[[1,2,3,0],[0,3,2,1]]},{n:4,g:[[1,2,0,3],[0,2,3,1]]}],gi=0,hi=0,ei=1,G,SU,out,pos,SH,SE;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1,pad:[22,4,24,4]});
+function mul(a,b){return b.map(function(x){return a[x]})}function key(p){return p.join('')}
+function gen(L,n){var e=[];for(var i=0;i<n;i++)e.push(i);var H=[e],s={};s[key(e)]=1;for(i=0;i<H.length;i++)L.forEach(function(q){var y=mul(H[i],q);if(!s[key(y)]){s[key(y)]=1;H.push(y)}});return H}
+function nm(p){var s=[],t='';p.forEach(function(_,i){var c=[];while(!s[i]){s[i]=1;c.push(i+1);i=p[i]}if(c.length>1)t+='('+c.join('')+')'});return t||'e'}
+function has(L,x){return L.some(function(y){return key(y)==key(x)})}
+function load(){var q=GR[gi],seen={};G=gen(q.g,q.n).sort(function(a,b){return nm(a).length-nm(b).length||(nm(a)<nm(b)?-1:1)});SU=[];G.forEach(function(a){G.forEach(function(b){var H=gen([a,b],q.n),k=H.map(key).sort().join();if(!seen[k]&&H.length>1&&H.length<G.length){seen[k]=1;SU.push(G.filter(function(x){return has(H,x)}))}})});SU.sort(function(a,b){return a.length-b.length});
+ hi=0;ei=G.length-1;SH.el.max=SU.length;SE.el.max=G.length;SH.set(1);SE.set(ei+1);draw()}
+D.buttons('ui',['Triangle, 6','Square, 8','Even on 4, 12'],function(k){gi=k;load()},{pick:0,label:'Group'});
+SH=D.slider('ui',{id:'hi',label:'Subgroup',min:1,max:4,step:1,value:1,on:function(v){hi=v-1;draw()}});
+SE=D.slider('ui',{id:'ei',label:'Element g',min:1,max:6,step:1,value:6,on:function(v){ei=v-1;draw()}});
+function cos(H,left){var seen={},L=[];[H[0]].concat(G).forEach(function(g){if(seen[key(g)])return;var C=G.filter(function(x){return has(H.map(function(h){return left?mul(g,h):mul(h,g)}),x)});C.forEach(function(x){seen[key(x)]=1});L.push(C)});return L}
+function same(A,B){return A.length==B.length&&A.every(function(x){return has(B,x)})}
+function names(L){return'{'+L.map(nm).join(', ')+'}'}
+function draw(){var H=SU[hi],Lc=cos(H,true),Rc=cos(H,false),i,j,m=Lc.length,g=G[ei];
+ // put a right coset that equals a left coset on the diagonal
+ var O=[];Lc.forEach(function(A,i){Rc.forEach(function(B){if(same(A,B))O[i]=B})});var rest=Rc.filter(function(B){return O.indexOf(B)<0});for(i=0;i<m;i++)if(!O[i])O[i]=rest.shift();Rc=O;
+ var a=Lc.findIndex(function(A){return has(A,g)}),b=Rc.findIndex(function(B){return has(B,g)}),w=1/m;
+ P.begin();P.rect(0,1-a*w,1,1-(a+1)*w,'rgba(42,120,214,.16)');P.rect(b*w,0,(b+1)*w,1,'rgba(194,87,26,.16)');
+ for(i=0;i<=m;i++){P.line([0,i*w],[1,i*w],D.line,1);P.line([i*w,0],[i*w,1],D.line,1)}
+ P.rect(0,1-a*w,1,1-(a+1)*w,null,D.blue,3);P.g.setLineDash([7,5]);P.rect(b*w,0,(b+1)*w,1,null,D.orange,3);P.g.setLineDash([]);
+ pos=[];for(i=0;i<m;i++)for(j=0;j<m;j++){var C=Lc[i].filter(function(x){return has(Rc[j],x)});C.forEach(function(x,k){var X=(j+.5)*w,Y=1-(i+.5)*w,dy=(k-(C.length-1)/2)*Math.min(20,w*P.H/(C.length+.6)),on=key(x)==key(g);P.text(nm(x),X,Y,on?D.ink:D.ink2,'center',Math.min(15,w*P.W/4.6),0,dy,on);if(on){var t=P.g.measureText(nm(x)).width;P.g.fillStyle=D.ink;P.g.fillRect(P.X(X)-t/2,P.Y(Y)+dy+7,t,2)}pos.push([P.X(X),P.Y(Y)+dy,x])})}
+ P.text('columns: right cosets Hg',.5,1,D.orange,'center',13,0,-13,true);P.g.save();P.g.translate(11,P.Y(.5));P.g.rotate(-Math.PI/2);P.g.textAlign='center';P.g.fillStyle=D.blue;P.g.font='650 13px system-ui,-apple-system,"Segoe UI",sans-serif';P.g.fillText('rows: left cosets gH',0,0);P.g.restore();
+ var ok=Lc.every(function(A,i){return same(A,Rc[i])}),eq=same(Lc[a],Rc[b]),inH=has(H,g);
+ out={G:G,H:H,g:g,L:Lc[a],R:Rc[b],m:m,mr:Rc.length,normal:ok,eq:eq,subs:SU.length};
+ D.say('h','H = '+names(H)+', '+H.length+' of '+G.length+' elements.');D.say('l','gH = '+names(Lc[a])+' for g = '+nm(g)+'.');D.say('r','Hg = '+names(Rc[b])+'.');
+ D.say('s',inH?'Here g is in H, so both cosets are H itself.':eq?'For this g the two cosets are the same set.':'For this g the two cosets are different sets. They share '+Lc[a].filter(function(x){return has(Rc[b],x)}).length+' of their '+H.length+' elements.');
+ D.say('w',ok?'Every row is also a column, so H is normal.':'Some row is not a column, so H is not normal.')}
+P.drag({press:function(x,y){var X=P.X(x),Y=P.Y(y),b=40,k=null;pos.forEach(function(q){var d=Math.hypot(q[0]-X,q[1]-Y);if(d<b){b=d;k=q[2]}});if(k){ei=G.indexOf(k);SE.set(ei+1);draw()}}});
+window.T={state:function(){return out},px:function(i){var q=pos.filter(function(q){return q[2]==G[i]})[0];return[q[0],q[1]]}};load();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

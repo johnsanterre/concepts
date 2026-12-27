@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How one long step silences a unit</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How one long step silences a unit</h1>
+<p>The blue line is the output of one rectified unit, h = max(0, wx + b). It should pass through the three squares, and it can. Each press takes one step of gradient descent on the mean of half the squared errors. The leaky unit gives 0.01 times wx + b where the plain unit gives 0.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three target points and the bent output line of one unit"></canvas></div>
+<div><div id="ui"></div><div id="ui2"></div><div class="say" aria-live="polite"><table><tr><th scope="row">w and b</th><td id="a1"></td></tr><tr><th scope="row">Slopes for w and b</th><td id="a2"></td></tr><tr><th scope="row">Loss</th><td id="a3"></td></tr><tr><th scope="row">Cases that switch it on</th><td id="a4"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Take one step at rate 1 and then several more. Start again and find a rate that reaches the targets. Then silence the unit once more, switch to the leaky unit without starting again, set the rate to 0.2, and take many steps.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[1,2,3],Y=[0,1,2],w=1,b=0,e=1,al=0,n=0,out,P=D.plot('cv',{x:[-.5,4],y:[-1.5,4.5],ratio:.85,pad:[34,12,12,38]});
+D.slider('ui',{id:'e',label:'Learning rate',min:.05,max:1,step:.05,value:e,on:function(v){e=v;draw()}});
+D.buttons('ui',['Plain unit','Leaky unit'],function(k){al=k?.01:0;draw()},{pick:0,label:'Kind of unit'});
+D.buttons('ui2',['One step','Fifty steps','Start again'],function(k){if(k===2){w=1;b=0;n=0}else for(var i=0;i<(k?50:1);i++){var g=S();w-=e*g.w;b-=e*g.b;n++}draw()});
+function h(x){var z=w*x+b;return z>0?z:al*z}
+function S(){var g={w:0,b:0,L:0,on:0};X.forEach(function(x,i){var z=w*x+b,s=z>0?1:al,r=h(x)-Y[i];g.w+=r*s*x/3;g.b+=r*s/3;g.L+=r*r/6;g.on+=z>0?1:0});return g}
+function f(v){return Math.abs(v)>0&&Math.abs(v)<.0005?(v<0?'above -0.001':'below 0.001'):D.fmt(v,3)}
+function draw(){var g=S(),c=-b/w,p=[[-.5,h(-.5)],[4,h(4)]];if(c>-.5&&c<4)p.splice(1,0,[c,0]);
+ P.begin().axes([0,1,2,3,4],[-1,0,1,2,3,4],'x');P.clip();P.path(p,D.blue,4);X.forEach(function(x,i){P.line([x,Y[i]],[x,h(x)],D.orange,2,[4,4]);P.dot(x,Y[i],D.ink,7,'s');P.dot(x,h(x),w*x+b>0?D.blue:'#fff',6,'o',D.blue)});P.g.restore();
+ var dead=g.on===0;out={w:w,b:b,g:g,n:n,e:e,al:al,dead:dead};D.say('a1',D.fmt(w,3)+' and '+D.fmt(b,3));D.say('a2',f(g.w)+' and '+f(g.b));D.say('a3',f(g.L));D.say('a4',g.on+' of 3');
+ D.say('s',(n===1?'After 1 step: ':'After '+n+' steps: ')+(dead?(al?'the unit is off on all three cases, and the leak still lets a small slope through.':'the unit is dead. It is off on all three cases, both slopes are exactly zero, and further steps change nothing.'):g.L<1e-4?'the line passes very close to all three targets.':Math.max(Math.abs(g.w),Math.abs(g.b))<1e-5?'both slopes are zero or nearly so, although the loss is not. The cases that switch the unit on are already fitted, and the others send almost nothing back.':'the unit is on for '+g.on+' of the three cases, and the slopes are not zero, so it can still learn.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

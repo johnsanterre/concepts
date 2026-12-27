@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Function call</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Function call</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A function call pauses the current line, runs the body of a function with given arguments, and then continues the paused line with the result.</strong></p><p>While you are cooking, the recipe says "make the sauce, see page 40". You keep a finger on the current line, turn to page 40, follow it to the end, and come back to your finger. The sauce recipe does not say where to return. It cannot, because many recipes send readers to it. The place to return to belongs to the visit, not to the page.</p>
+<p>A <strong>function call</strong> works in the same way.</p>
+<ol><li>Work out the <a href="parameter_and_argument.html">arguments</a>.</li><li>Remember the exact point in the current line, together with the caller's local values.</li><li>Give the parameters their values and run the body from its first line.</li><li>At <code>return</code>, forget the parameters and local names of this call.</li><li>Continue at the remembered point, with the <a href="return_value.html">returned value</a> in place of the call.</li></ol>
+<p>This is one more form of <a href="control_flow.html">control flow</a>. A loop jumps to a place fixed in the text. A return jumps to a place that depends on who called.</p>
+<p><strong>Why the last call returns first.</strong> If the body makes a call of its own, that call must finish before the body can go on. So of all unfinished calls, the newest finishes first. The remembered points can therefore be kept in a pile, adding and removing only at the top. That pile is the <a href="call_stack.html">call stack</a>.</p>
+<p>This describes ordinary calls, in which the caller waits. Some languages also offer calls that let the caller continue at once, and they need other rules.</p></div><div class="txt"><h4>Example</h4><pre>def double(x):
+    return 2 * x
+
+def f(x):
+    y = double(x + 1)
+    return y + x
+</pre>
+<p>Follow <code>f(3)</code>, and write down how many calls are unfinished at each moment.</p>
+<table><tr><th>Event</th><th>Unfinished calls</th></tr><tr><td><code>f</code> starts with <code>x</code> equal to 3</td><td>1</td></tr><tr><td><code>double</code> starts with <code>x</code> equal to 4</td><td>2</td></tr><tr><td><code>double</code> returns 8</td><td>1</td></tr><tr><td><code>f</code> sets <code>y</code> to 8 and returns \(8 + 3\)</td><td>0</td></tr></table>
+<p>The result is 11. While <code>double</code> was running, two different values named <code>x</code> existed, 4 and 3. When <code>f</code> continued, its own <code>x</code> was still 3.</p>
+<p><strong>Nested in the text, one after the other in time.</strong> Now follow <code>double(double(3))</code>. The inner call is an argument, so it is finished in step 1, before the outer call starts. The events are: start with 3, return 6, start with 6, return 12. There are again two calls, and at no moment are more than 1 of them unfinished.</p>
+<p>So the number of brackets in a line does not tell you how deep the calls go. A call goes one level deeper only when it starts while the body of another call is still running.</p><h4>Where it goes wrong</h4><p><strong>Naming without calling.</strong> In Python, <code>double</code> is the function itself and <code>double(3)</code> is a call. A line such as <code>y = double</code> runs no body. It gives the function a second name.</p>
+<p><strong>Expecting local values to survive.</strong> The next call of <code>f</code> starts with fresh local names. If something must be remembered between calls, it has to be returned and passed in again, or kept in <a href="mutable_state.html">state</a> outside the call.</p>
+<p><strong>Treating equal calls as one call.</strong> The line <code>f(3) + f(3)</code> runs the body of <code>f</code> twice. If the body prints, two lines appear. If it is slow, you pay twice.</p><h4>Try it</h4><p>Use the two functions above.</p>
+<ol><li>How many calls does <code>f(double(1))</code> make in total, and what is its value?</li><li>What is the largest number of unfinished calls at one moment?</li><li>Answer both questions for <code>f(f(0))</code>.</li></ol><details><summary>Show the solution</summary><ol><li>The argument is worked out first: <code>double(1)</code> is 2. Then <code>f(2)</code> calls <code>double(3)</code>, which is 6, and returns \(6 + 2 = 8\). There are 3 calls: <code>double</code>, <code>f</code>, <code>double</code>.</li><li>The first <code>double</code> runs alone, so the count reaches 1. During <code>f(2)</code> it reaches 2. The largest number is 2.</li><li>The inner <code>f(0)</code> calls <code>double(1)</code>, which is 2, and returns \(2 + 0 = 2\). Then <code>f(2)</code> gives 8 as before. There are 4 calls. The inner <code>f</code> is finished before the outer <code>f</code> starts, so the largest number is still 2.</li></ol></details><h4>Check</h4><div class="q"><p>Function <code>p</code> calls <code>q</code>, and the body of <code>q</code> calls <code>r</code>. In which order do the three calls finish?</p><button type="button"><code>p</code>, <code>q</code>, <code>r</code></button><p class="why" role="status" hidden>Not this one. This is the order in which they start.</p><button type="button" data-ok=1><code>r</code>, <code>q</code>, <code>p</code></button><p class="why" role="status" hidden>Right. Each caller waits for the call it made, so the newest unfinished call ends first.</p><button type="button">All at the same moment</button><p class="why" role="status" hidden>Not this one. <code>q</code> still has to continue after <code>r</code> returns, and <code>p</code> after <code>q</code>.</p><button type="button">It depends on which is defined first in the file</button><p class="why" role="status" hidden>Not this one. The order of definitions does not decide the order in which calls finish.</p></div><h4>How it connects</h4><ul><li><a href="call_stack.html">Call stack</a>: Each unfinished call has one frame there, holding its return point and local values, and the newest frame is removed first.</li><li><a href="recursion.html">Recursion</a>: A function may be called while an earlier call of it is unfinished, because the local values belong to the call and not to the function.</li><li><a href="call_tree.html">Call tree</a>: Drawing an arrow from each call to the calls made in its body gives a tree, and its longest downward path is the greatest depth.</li><li><a href="memoization.html">Memoization</a>: Storing the result for each argument lets a repeated call skip the body, which is safe when the result depends only on the argument and the body has no needed effects.</li><li><a href="interrupt.html">Interrupt</a>: The processor also saves its place, runs other instructions and comes back, but the program did not ask for it at that point.</li><li><a href="lazy_evaluation.html">Lazy evaluation</a>: If arguments are worked out only when needed, the inner call of <code>double(double(3))</code> starts inside the outer one, and the depth becomes 2.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>depth = calls = deepest = 0; order = []; levels = []
+def traced(g):
+    def run(x):
+        global depth, calls, deepest
+        depth += 1; calls += 1; deepest = max(deepest, depth); order.append((g.__name__, x)); levels.append(depth)
+        r = g(x); depth -= 1; return r
+    return run
+@traced
+def double(x): return 2 * x
+@traced
+def f(x):
+    y = double(x + 1)
+    return y + x
+def measure(job):
+    global calls, deepest
+    calls = deepest = 0; order.clear(); levels.clear()
+    return job(), calls, deepest
+assert measure(lambda: f(3)) == (11, 2, 2) and order == [(&quot;f&quot;, 3), (&quot;double&quot;, 4)]
+assert measure(lambda: double(double(3))) == (12, 2, 1) and order == [(&quot;double&quot;, 3), (&quot;double&quot;, 6)]
+assert measure(lambda: f(double(1))) == (8, 3, 2) and levels == [1, 1, 2]
+assert measure(lambda: f(f(0))) == (8, 4, 2)
+assert measure(lambda: f(3) + f(3))[1] == 4
+ends = []
+def r(): ends.append(&quot;r&quot;)
+def q(): r(); ends.append(&quot;q&quot;)
+def p(): q(); ends.append(&quot;p&quot;)
+p(); assert ends == [&quot;r&quot;, &quot;q&quot;, &quot;p&quot;]
+def lazy_double(thunk):          # the argument is worked out inside the body
+    global depth, deepest
+    depth += 1; deepest = max(deepest, depth); v = 2 * thunk(); depth -= 1; return v
+deepest = 0
+assert lazy_double(lambda: lazy_double(lambda: 3)) == 12 and deepest == 2
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="function_definition.html">Function definition</a>, <a href="parameter_and_argument.html">Parameters and arguments</a>, <a href="return_value.html">Return value</a></p><p><b>Inside.</b> <a href="function_definition.html">Function definition</a></p><p><b>Also connected.</b> <a href="call_stack.html">Call stack</a>, <a href="call_tree.html">Call tree</a>, <a href="control_flow.html">Control flow</a>, <a href="interrupt.html">Interrupt</a>, <a href="lazy_evaluation.html">Lazy evaluation</a>, <a href="memoization.html">Memoization</a>, <a href="mutable_state.html">Mutable state</a>, <a href="recursion.html">Recursion</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which page goes back?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which page goes back?</h1>
+<p>The memory holds three pages, and there are four. A request for a page that is missing is a fault. To bring it in, you must put one page back. Your opponent sees your choice and asks next for the page you have just put back. Below, the same requests are served by someone who knew them all in advance.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three pages in memory, the page now requested, and a record of all requests with your faults and the faults of the best plan in hindsight"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Play about twenty rounds and try to keep your number of faults close to that of the best plan. Can any way of choosing avoid a fault here? Then let the rule choose the least recently used page. Does it do better or worse than you?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=['A','B','C','D'],MAX=48,seq,mem,used,out;
+var P=D.plot('cv',{x:[0,16],y:[0,12],ratio:.8,pad:[6,6,6,6]});
+var B=D.buttons('ui',L.map(function(l){return'Put back '+l}),function(i){play(i)});
+var R=D.buttons('ui',['Least recently used','Start again'],function(i){if(i)reset();else play(lru());draw()});
+function reset(){seq=[0,1,2];mem=[0,1,2];used=[0,1,2,-1];draw()}
+function want(){return[0,1,2,3].filter(function(i){return mem.indexOf(i)<0})[0]}
+function lru(){return mem.slice().sort(function(a,b){return used[a]-used[b]})[0]}
+function play(i){if(seq.length>=MAX||mem.indexOf(i)<0)return;var q=want();used[q]=seq.length;seq.push(q);mem[mem.indexOf(i)]=q;draw()}
+// farthest next use, on the requests served so far
+function hind(){var M=[],F=[];seq.forEach(function(q,t){if(M.indexOf(q)>=0){F.push(0);return}F.push(1);if(M.length<3){M.push(q);return}var far=-1,w=0;M.forEach(function(x,j){var u=seq.indexOf(x,t);if(u<0)u=1e6;if(u>far){far=u;w=j}});M[w]=q});return F}
+function draw(){var q=want(),F=hind(),h=F.reduce(function(a,b){return a+b},0),n=seq.length,full=n>=MAX,i,x,y;
+ P.begin();P.text('In memory',.3,11.3,D.ink2,'left',13);
+ for(i=0;i<3;i++){P.rect(.4+2.6*i,8,2.6+2.6*i,10.6,'#eaf2fc',D.blue,2);P.text(L[mem[i]],1.5+2.6*i,9.3,D.ink,'center',24,0,0,1)}
+ if(!full){P.text('Requested now',10.3,11.3,D.ink2,'left',13);P.rect(11,8,13.2,10.6,'#fdf1ea',D.orange,2);P.text(L[q],12.1,9.3,D.ink,'center',24,0,0,1)}
+ P.text('Requests so far. Round: your fault. Square: fault of the best plan.',.3,7.1,D.ink2,'left',P.W<400?10:12);
+ for(i=0;i<n;i++){x=.6+(i%16)*.98;y=6-2.1*Math.floor(i/16);P.text(L[seq[i]],x,y,D.ink,'center',13);P.dot(x,y-.65,D.blue,4);if(F[i])P.dot(x,y-1.15,D.orange,4,'s')}
+ B.el.forEach(function(e,i){e.disabled=full||i===q;e.style.opacity=e.disabled?.4:1});R.el[0].disabled=full;R.el[0].style.opacity=full?.4:1;
+ out={seq:seq.slice(),mem:mem.slice(),want:q,you:n,best:h,lru:lru(),F:F};
+ D.say('s','You have had a fault on every one of the '+n+' requests, counting the three that filled the memory.');
+ D.say('w','For the same requests, the best plan in hindsight has '+h+' faults. The ratio is '+D.fmt(n/h,2)+'.');
+ D.say('b',full?'The record is full. Start again to play another round.':n===3?'Page D is requested. Which page do you put back?':'Page '+L[q]+' is requested, because you have just put it back.')}
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

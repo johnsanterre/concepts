@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Four kinds of edge</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Four kinds of edge</h1>
+<p>A depth-first search visits every place, taking places and neighbors in alphabetical order after the first start. Each arrow carries a letter: T for tree, B for back, F for forward, C for cross. Tap the letter on an arrow to turn the arrow around, and the search is run again.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six places joined by arrows, each arrow marked with its kind, and a bar for each place from its start time to its finish time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn one arrow around so that no back edge is left. Then change the first start. Do the letters change? Does a B ever appear?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='abcdef'.split(''),V=[[1,9.2],[4.6,9.6],[8.4,9.2],[1,5.9],[4.8,5.6],[8.6,5.9]],E0=[[0,1],[1,2],[0,3],[3,4],[4,0],[1,4],[2,5],[5,4]],E=E0.map(function(e){return e.slice()}),st=0,sel=4,out;
+var C={tree:D.blue,back:D.orange,forward:D.green,cross:D.purple},L={tree:'T',back:'B',forward:'F',cross:'C'},DS={tree:[],back:[],forward:[8,4],cross:[2,4]};
+var P=D.plot('cv',{x:[0,12.6],y:[-.9,10.6],ratio:1,pad:[20,6,6,8]});
+D.buttons('ui',N,function(k){st=k;draw()},{pick:0,label:'First start'});
+D.$('ui').insertBefore(Object.assign(document.createElement('p'),{textContent:'Start the search at:'}),D.$('ui').firstChild);
+D.slider('ui',{id:'e',label:'Arrow',min:1,max:8,step:1,value:sel+1,show:function(v){var e=E[v-1];return N[e[0]]+' to '+N[e[1]]},on:function(v){sel=v-1;draw()}});
+var sl=D.$('e');
+D.buttons('ui',['Turn this arrow around','Start again'],function(k){if(k){E=E0.map(function(e){return e.slice()})}else E[sel].reverse();draw()});
+function dfs(){var d=[],f=[],t=0,K=[],par=[],cyc=null,nb=N.map(function(x,u){return E.map(function(e,i){return[e,i]}).filter(function(q){return q[0][0]===u}).sort(function(a,b){return a[0][1]-b[0][1]})});function go(u){d[u]=++t;nb[u].forEach(function(q){var v=q[0][1];if(!d[v]){K[q[1]]='tree';par[v]=u;go(v)}else if(!f[v]){K[q[1]]='back';if(!cyc){cyc=[v];for(var x=u,s=[];x!==v;x=par[x])s.push(x);cyc=cyc.concat(s.reverse(),[v])}}else K[q[1]]=d[v]>d[u]?'forward':'cross'});f[u]=++t}
+ [st].concat([0,1,2,3,4,5]).forEach(function(u){if(!d[u])go(u)});return{d:d,f:f,K:K,cyc:cyc}}
+function mid(e){var a=V[e[0]],b=V[e[1]];return[(a[0]+b[0])/2,(a[1]+b[1])/2]}
+function draw(){var o=dfs(),r=Math.max(12,Math.min(17,(P.W||400)/26));P.begin();
+ E.forEach(function(e,i){var a=V[e[0]],b=V[e[1]],x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),l=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/l,v=(y1-y0)/l,c=P.g,k=o.K[i];x1-=u*(r+2);y1-=v*(r+2);c.strokeStyle=c.fillStyle=C[k];c.lineWidth=k==='tree'?4:2.5;c.setLineDash(DS[k]);c.beginPath();c.moveTo(x0+u*r,y0+v*r);c.lineTo(x1-8*u,y1-8*v);c.stroke();c.setLineDash([]);c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-12*u+6*v,y1-12*v-6*u);c.lineTo(x1-12*u-6*v,y1-12*v+6*u);c.fill();
+  var q=mid(e);P.dot(q[0],q[1],'#fff',12,'o',C[k]);if(i===sel){c.strokeStyle=D.ink;c.lineWidth=1.5;c.beginPath();c.arc(P.X(q[0]),P.Y(q[1]),16,0,7);c.stroke()}P.text(L[k],q[0],q[1],C[k],'center',14,0,1,1)});
+ V.forEach(function(q,i){P.dot(q[0],q[1],'#fff',r,'o',D.ink);P.text(N[i],q[0],q[1],D.ink,'center',15,0,0,1)});
+ for(var t=1;t<=12;t++){P.line([t,.2],[t,4.2],D.grid,1);if(t%2||t===12)P.text(String(t),t,-.25,D.ink2,'center',11)}
+ N.forEach(function(n,i){var y=3.9-i*.66;P.rect(o.d[i],y-.2,o.f[i],y+.2,'#c9d6e6',D.ink2,1);P.text(n,0,y,D.ink,'center',13,-8,0,1)});
+ var c={tree:0,back:0,forward:0,cross:0};o.K.forEach(function(k){c[k]++});var u=sl.parentNode.querySelector('output'),e=E[sel];u.textContent=N[e[0]]+' to '+N[e[1]];sl.setAttribute('aria-valuetext',u.textContent);
+ out={E:E.map(function(e){return e.slice()}),d:o.d,f:o.f,K:o.K,cyc:o.cyc,st:st,px:E.map(function(e){var q=mid(e);return[P.X(q[0]),P.Y(q[1])]})};
+ function pl(n,w){return n+' '+w}D.say('s','There are '+pl(c.tree,'tree')+', '+pl(c.back,'back')+', '+pl(c.forward,'forward')+' and '+pl(c.cross,'cross')+' edges. The bars show when each place is open, from its start time to its finish time.');
+ D.say('w',o.cyc?'A back edge leads to a place that is still open, so there is a cycle: '+o.cyc.map(function(i){return N[i]}).join(' to ')+'.':'No back edge, so there is no directed cycle. By falling finish time the order is '+[0,1,2,3,4,5].sort(function(a,b){return o.f[b]-o.f[a]}).map(function(i){return N[i]}).join(', ')+', and every arrow leads from an earlier place to a later one.')}
+P.drag({points:function(){return E.map(mid)},move:function(){},done:function(i){sel=i;sl.value=i+1;E[i].reverse();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

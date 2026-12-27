@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where should the alarm go off?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where should the alarm go off?</h1>
+<p>A machine fills bottles with 500 ml on average, and single bottles have a standard deviation of 4 ml. Each plotted point is the average of n bottles. The blue curve shows how such averages vary when nothing is wrong, and the dashed orange curve shows them after a fault. The filled parts lie outside the limits. Drag a limit or the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two bell curves of sample averages, before and after a fault, with two movable control limits"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chance outside</th><th scope="col">Average wait</th></tr><tr><th scope="row">Nothing wrong</th><td id="p0"></td><td id="w0"></td></tr><tr><th scope="row">After the fault</th><td id="p1"></td><td id="w1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the limits inward until the fault is found in about 2 points. What happens to the false alarms? Then put k back to 3 and find another way to a wait of about 2 points. What does that way cost?</p>
+<p>The waits assume independent, normally distributed volumes and a known mean and standard deviation.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var k=3,n=4,m=504,out;
+var P=D.plot('cv',{x:[488,512],y:[-.05,.51],ratio:.78,pad:[12,12,10,38]});
+var K=D.slider('ui',{id:'k',label:'Limits k',min:1,max:3.5,step:.1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'n',label:'Bottles n',min:2,max:16,step:1,value:n,on:function(v){n=v;draw()}});
+var M=D.slider('ui',{id:'m',label:'New mean',min:500,max:508,step:.5,value:m,on:function(v){m=v;draw()}});
+function phi(z){return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)}
+// chance that a standard normal value is above z, by Simpson's rule
+function Q(z){if(z<0)return 1-Q(-z);var s=0,h=.02,i;for(i=0;i<=500;i++)s+=phi(z+i*h)*(i===0||i===500?1:i%2?4:2);return s*h/3}
+function wait(p){var v=1/p;return v<100?v.toFixed(1):D.fmt(v,0)}
+function chance(p){return p>.9999?'over 99.99%':D.pct(p,2)}
+function draw(){var t=4/Math.sqrt(n),lo=500-k*t,hi=500+k*t,p0=2*Q(k),p1=Q((hi-m)/t)+Q((m-lo)/t);
+ P.begin().axes([490,495,500,505,510],[],'average of n bottles, ml');P.clip();
+ [[500,'rgba(42,120,214,.55)'],[m,'rgba(194,87,26,.5)']].forEach(function(q){function area(a,b){if(b<=a)return;var A=[[a,0]],i,x;for(i=0;i<=80;i++){x=a+(b-a)*i/80;A.push([x,phi((x-q[0])/t)/t])}A.push([b,0]);P.path(A,null,0,q[1])}area(488,Math.max(488,lo));area(Math.min(512,hi),512)});P.g.restore();
+ P.line([488,0],[512,0],D.line,1.2);P.fn(function(x){return phi((x-500)/t)/t},D.blue,2.5);P.fn(function(x){return phi((x-m)/t)/t},D.orange,2.5,[7,5]);
+ [lo,hi].forEach(function(x){P.line([x,0],[x,.445],D.ink,2);P.dot(x,.445,D.ink,8,'s');P.text(x.toFixed(1),x,.445,D.ink,'center',12,0,-16,true)});
+ P.dot(m,-.024,D.orange,9,'t');
+ out={k:k,n:n,m:m,t:t,lo:lo,hi:hi,p0:p0,p1:p1};
+ D.say('p0',chance(p0));D.say('p1',chance(p1));D.say('w0',wait(p0)+' points');D.say('w1',wait(p1)+' points');
+ D.say('s','The averages have a standard deviation of '+D.fmt(t,2)+' ml, so the limits are '+D.fmt(lo,1)+' and '+D.fmt(hi,1)+' ml.');
+ D.say('w',m===500?'The mean has not moved, so every alarm is a false alarm, and the two waits are equal.':p1<.48?'After the fault, most single points still lie inside the limits. A point inside does not show that all is well.':p1>.52?'After the fault, most single points lie outside the limits, so the fault is found at the first point more often than not.':'After the fault, about half of the points lie outside the limits.')}
+function clampK(x){k=Math.max(1,Math.min(3.5,Math.round(Math.abs(x-500)/(4/Math.sqrt(n))*10)/10));K.set(k)}
+P.drag({points:function(){return[[out.lo,.445],[out.hi,.445],[m,-.024]]},move:function(i,x){if(i===2){m=Math.max(500,Math.min(508,Math.round(x*2)/2));M.set(m)}else clampK(i?Math.max(500,x):Math.min(500,x));draw()}});
+window.T={state:function(){return out},px:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

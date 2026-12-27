@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Turn until it looks least normal</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Turn until it looks least normal</h1>
+<p>Two independent sources of the same kind were mixed. The mixture has been whitened, so the cloud has variance 1 in every direction and only a turn is unknown. Turn the line. The lower picture shows the shadows of the points on the line, with the normal curve for comparison. Very tall bars are cut off.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cloud of whitened points with a line that can be turned"></canvas><canvas id="hi" aria-label="A histogram of the points measured along the line, with the normal curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">These 600</th></tr><tr><th scope="row">Variance</th><td>1</td><td id="v"></td></tr><tr><th scope="row">Excess kurtosis</th><td id="k1"></td><td id="k2"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Find both source directions with flat sources, and then with spiky ones. What does the variance tell you on the way? Then choose normal sources and explain what has been lost.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=600,hid=35,kind=0,deg=80,K=[-1.2,-2,3,0],Z,out;
+function make(){var r=D.rng(21+kind),S=[[],[]],i,j,u;for(j=0;j<2;j++)for(i=0;i<N;i++){u=r();S[j].push(kind===0?(2*u-1)*Math.sqrt(3):kind===1?(u<.5?-1:1)+.0001*r.n():kind===2?(u<.5?1:-1)*Math.log(1-r())/Math.SQRT2:r.n())}
+ function cen(a){var m=a.reduce(function(x,y){return x+y},0)/N;return a.map(function(v){return v-m})}function dot(a,b){var s=0;a.forEach(function(v,i){s+=v*b[i]});return s/N}
+ // make the sample itself uncorrelated with variance 1, treating both sources alike (inverse square root of the 2 by 2 covariance)
+ var a=cen(S[0]),b=cen(S[1]),p=dot(a,a),q=dot(b,b),c=dot(a,b),s=Math.sqrt(p*q-c*c),t=Math.sqrt(p+q+2*s),d=s*t,h=hid*Math.PI/180;
+ Z=a.map(function(v,i){var x=((q+s)*v-c*b[i])/d,y=((p+s)*b[i]-c*v)/d;return[x*Math.cos(h)-y*Math.sin(h),x*Math.sin(h)+y*Math.cos(h)]})}
+var P=D.plot('cv',{x:[-4,4],y:[-3.4,3.4],equal:true,ratio:.8,pad:[4,4,4,4]}),H=D.plot('hi',{x:[-4,4],y:[0,1.1],ratio:.36,pad:[10,10,10,22]});
+D.buttons('ui',['Flat','Two values','Spiky','Normal'],function(k){kind=k;make();draw()},{pick:0,label:'Kind of source'});
+var A=D.slider('ui',{id:'t',label:'Direction',min:0,max:179,step:1,value:deg,show:function(v){return v+'°'},on:function(v){deg=v;draw()}});
+function draw(){var a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),Y=Z.map(function(z){return z[0]*c+z[1]*s}),m2=0,m4=0,B=[],i,w=.25;Y.forEach(function(y){m2+=y*y/N;m4+=y*y*y*y/N});for(i=0;i<32;i++)B.push(0);Y.forEach(function(y){var j=Math.floor((y+4)/w);if(j>=0&&j<32)B[j]++});
+ P.begin();P.rect(-4,-3.4,4,3.4,null,D.line);P.clip();Z.forEach(function(z){P.dot(z[0],z[1],'rgba(42,120,214,.45)',2.6)});P.line([-6*c,-6*s],[6*c,6*s],D.orange,3);P.g.restore();P.dot(2.9*c,2.9*s,D.orange,9,'o',true);
+ H.begin().axes([-4,-2,0,2,4],[]);H.clip();B.forEach(function(b,i){H.rect(-4+i*w,0,-4+(i+1)*w,Math.min(1.1,b/N/w),'rgba(194,87,26,.45)','#fff')});H.g.restore();H.fn(function(x){return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)},D.ink,2,[6,5]);
+ var o=(deg-hid)*Math.PI/180,e=K[kind]*(Math.pow(Math.cos(o),4)+Math.pow(Math.sin(o),4)),off=((deg-hid)%90+90)%90,sh=Math.round(100*Math.pow(Math.cos(o),2));out={deg:deg,kind:kind,exact:e,sample:m4/m2/m2-3,v:m2,off:off,Z:Z};
+ D.$('v').textContent=D.fmt(m2,3);D.$('k1').textContent=D.fmt(e,2);D.$('k2').textContent=D.fmt(out.sample,2);
+ D.say('s',kind===3?'With normal sources, every direction has exactly the same distribution. Nothing marks the true sources, however many points there are. The small changes in the sample are chance.':off===0?'This direction picks out one source alone. The size of the exact excess kurtosis, '+D.fmt(Math.abs(e),2)+', is the largest that any direction gives.':off===45?'This is an equal blend of the two sources. The exact excess kurtosis is as close to 0, the normal value, as any direction gives.':'This is a blend. One source supplies about '+Math.max(sh,100-sh)+' percent of its variance and the other supplies the rest.')}
+function turn(x,y){if(Math.hypot(x,y)<.2)return;deg=((Math.round(Math.atan2(y,x)*180/Math.PI)%180)+180)%180;A.set(deg);draw()}
+P.drag({points:function(){var a=deg*Math.PI/180;return[[2.9*Math.cos(a),2.9*Math.sin(a)]]},move:function(i,x,y){turn(x,y)},press:turn});
+window.T={state:function(){return out}};make();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

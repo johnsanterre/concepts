@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A machine whose fixed point is the solution</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A machine whose fixed point is the solution</h1>
+<p>The dashed curve solves y′ = k(t − y) with y(0) = 1. The operator T takes a whole curve y and returns a new curve, 1 plus the area under k(s − y(s)) from 0 to t, where area below the axis counts as negative. Drag the two ends of the straight starting guess, then apply T again and again. The thick curve is the newest one, and the thin curves are the earlier ones.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed solution curve, a starting guess with two movable ends, and the curves made by applying the operator"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the worst guess you can make and count how many applications bring the curve within 0.01 of the solution. Then make both k and h large. Does the first application still help? Do the later ones?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=1600,k=1,h=1,a=-1,b=3,n=0,out,Q=[],P=D.plot('cv',{x:[0,3.1],y:[-3,4],ratio:.8,pad:[30,12,10,34]});
+D.buttons('ui',['Apply T once','Back to the guess'],function(i){n=i?0:Math.min(20,n+1);draw()});
+var K=D.slider('ui',{id:'k',label:'Rate k',min:.2,max:1.5,step:.1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'h',label:'Length h',min:.5,max:3,step:.1,value:h,on:function(v){h=v;draw()}});
+var A=D.slider('ui',{id:'a',label:'Left end',min:-2.5,max:3.5,step:.1,value:a,on:function(v){a=v;draw()}}),B=D.slider('ui',{id:'b',label:'Right end',min:-2.5,max:3.5,step:.1,value:b,on:function(v){b=v;draw()}});
+function sol(t){return t-1/k+(1+1/k)*Math.exp(-k*t)}
+// one application of the operator, with the area found by the trapezoid rule on 1600 strips
+function T(y){var z=[1],i,d=h/N;for(i=1;i<=N;i++)z.push(z[i-1]+d/2*k*((i-1)*d-y[i-1]+i*d-y[i]));return z}
+function gap(y){return y.reduce(function(m,v,i){return Math.max(m,Math.abs(v-sol(i*h/N)))},0)}
+function num(v){return v<.0001?'less than 0.0001':D.fmt(v,4)}
+function draw(){var i,y=[],G,q=k*h;for(i=0;i<=N;i++)y.push(a+(b-a)*i/N);Q=[y];for(i=0;i<n;i++)Q.push(T(Q[i]));G=Q.map(gap);
+ var g=P.begin().g;P.axes([0,1,2,3],[-2,0,2,4],'t');P.clip();P.line([h,-3],[h,4],D.line,1.5);
+ function pts(y){return y.filter(function(v,i){return i%8==0}).map(function(v,i){return[i*8*h/N,v]})}
+ Q.forEach(function(y,i){if(i<n)P.path(pts(y),i?'rgba(42,120,214,.35)':D.gray,i?1.5:2)});P.path(pts(Q[n]),n?D.blue:D.gray,4);P.path(pts(Q[0].map(function(v,i){return sol(i*h/N)})),D.ink,2,null,[7,5]);g.restore();
+ P.dot(0,a,D.orange,8,'s');P.dot(h,b,D.orange,8,'s');
+ out={n:n,q:q,G:G,end:Q[n][N],k:k,h:h};var c=G[n],p=G[n-1];
+ D.say('s',n?'After '+n+(n>1?' applications':' application')+' the largest gap to the solution is '+num(c)+'. Before the last application it was '+num(p)+(c>p*1.0001&&p>.0001?', so this application made it larger.':'.'):'The largest gap between the guess and the solution is '+num(c)+'. T has not been applied yet.');
+ D.say('w',q<.9999?'Here k times h is '+D.fmt(q)+', which is below 1. Each application multiplies the largest gap by at most '+D.fmt(q)+'.':q<1.0001?'Here k times h is 1. An application cannot make the largest gap larger, but this simple estimate does not promise that it gets smaller.':'Here k times h is '+D.fmt(q)+', which is not below 1, so a single application may enlarge the gap. After n applications the gap is still at most '+D.fmt(q)+'ⁿ/n! times the first one, and that tends to 0.')}
+P.drag({points:function(){return[[0,a],[h,b]]},move:function(i,x,y){y=Math.max(-2.5,Math.min(3.5,Math.round(y*10)/10));if(i){b=y;B.set(y)}else{a=y;A.set(y)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which mixtures are harmless?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which mixtures are harmless?</h1>
+<p>Accounts x and y start at 100 each. Transaction 1 moves 50 from x to y. Transaction 2 adds 10 percent to both. Time runs from left to right. A line joins two steps that conflict: they touch the same account, and at least one writes. Tap a step to choose it and the step after it, and then swap the two.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight steps in time order, in one row for each transaction, with lines between conflicting steps"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">x</th><th scope="col">y</th><th scope="col">Sum</th></tr><tr><th scope="row">This mixture</th><td id="x"></td><td id="y"></td><td id="t"></td></tr><tr><th scope="row">1, then 2</th><td>55</td><td>165</td><td>220</td></tr><tr><th scope="row">2, then 1</th><td>60</td><td>160</td><td>220</td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the harmful mixture and make it harmless with as few swaps as you can. Then find a mixture that is not serial and still gives the result of a serial order. What do its lines have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a step is [transaction, 'r' or 'w', account]
+var N={};['r','w'].forEach(function(k){['x','y'].forEach(function(o){[1,2].forEach(function(t){N[t+k+o]=[t,k,o]})})});
+var START='1rx 1wx 2rx 2wx 2ry 2wy 1ry 1wy',S,pos=2,out;
+function load(z){S=z.split(' ').map(function(q){return N[q]})}
+var P=D.plot('cv',{x:[-.6,7.6],y:[0,3],ratio:.62,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'pos',label:'First step of the pair',min:1,max:7,step:1,value:pos,on:function(v){pos=v;draw()}});
+D.buttons('ui',['Swap these two steps'],function(){var a=S[pos-1],b=S[pos];if(a[0]!==b[0]){S[pos-1]=b;S[pos]=a}draw()});
+D.buttons('ui',['Harmful mixture','Serial: 1, then 2'],function(k){load(k?'1rx 1wx 1ry 1wy 2rx 2wx 2ry 2wy':START);draw()});
+function conf(a,b){return a[0]!==b[0]&&a[2]===b[2]&&(a[1]==='w'||b[1]==='w')}
+function run(){var v={x:100,y:100},l={};S.forEach(function(s){var k=s[0]+s[2];if(s[1]==='r')l[k]=v[s[2]];else v[s[2]]=s[0]===2?l[k]*11/10:l[k]+(s[2]==='x'?-50:50)});return v}
+function draw(){var i,j,f=0,b=0,L=[],v=run();for(i=0;i<8;i++)for(j=i+1;j<8;j++)if(conf(S[i],S[j])){L.push([i,j]);S[i][0]===1?f++:b++}
+ var yy=function(s){return s[0]===1?2.35:.65},h=.38;P.begin();
+ P.text('Transaction 1',-.5,2.35+h,D.ink,'left',13,0,-12,true);P.text('Transaction 2',-.5,.65-h,D.ink,'left',13,0,12,true);
+ L.forEach(function(q){var a=S[q[0]],c=S[q[1]],one=a[0]===1,y0=yy(a)+(one?-h:h),y1=yy(c)+(one?h:-h),col=one?D.blue:D.orange;P.line([q[0],y0],[q[1],y1],col,2.5,one?[]:[7,4]);
+  var X=P.X(q[1]),Y=P.Y(y1),t=Math.atan2(Y-P.Y(y0),X-P.X(q[0])),g=P.g;g.fillStyle=col;g.beginPath();g.moveTo(X,Y);g.lineTo(X-10*Math.cos(t-.4),Y-10*Math.sin(t-.4));g.lineTo(X-10*Math.cos(t+.4),Y-10*Math.sin(t+.4));g.fill()});
+ S.forEach(function(s,i){var y=yy(s),on=i===pos-1||i===pos;P.rect(i-.44,y-h,i+.44,y+h,on?'#fff3cf':'#f6f5f1',on?D.ink:D.line,on?2.5:1.2);P.text(s[1]==='r'?'read':'write',i,y,D.ink,'center',12,0,-8);P.text(s[2],i,y,D.ink,'center',14,0,9,true)});
+ var cyc=f>0&&b>0,p=S[pos-1],q=S[pos];out={order:S.map(function(s){return s.join('')}).join(' '),x:v.x,y:v.y,f:f,b:b,cyc:cyc,pos:pos,conf:conf(p,q)};
+ D.$('x').textContent=D.fmt(v.x,1);D.$('y').textContent=D.fmt(v.y,1);D.$('t').textContent=D.fmt(v.x+v.y,1);
+ D.say('s',cyc?'Some lines run from 1 to 2 (solid) and some from 2 to 1 (dashed). Neither serial order respects all of them, and the result matches neither.':f?'Every line runs from 1 to 2. The result is that of running 1 and then 2.':'Every line runs from 2 to 1. The result is that of running 2 and then 1.');
+ D.say('w',p[0]===q[0]?'The two chosen steps belong to one transaction, so their order is fixed.':conf(p,q)?'The two chosen steps conflict. Swapping them turns the line between them around.':'The two chosen steps do not conflict. Swapping them changes no line and no result.')}
+P.drag({press:function(x){pos=Math.max(1,Math.min(7,Math.round(x)+1));A.set(pos);draw()}});
+window.T={state:function(){return out}};load(START);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

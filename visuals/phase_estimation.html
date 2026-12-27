@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Reading a hidden turn</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Reading a hidden turn</h1>
+<p>An operation multiplies its eigenvector by a phase, a hidden part of a full turn. The bars show the chance of each result m, and the estimate is m divided by T. Below, T small arrows are added end to end for one result. They are the paths that lead to it. The squared length of their average is the chance. Click a bar to choose another result.</p>
+<div class="wrap"><div><canvas id="bars" aria-label="Chance of each result, with the true phase marked"></canvas><canvas id="arr" aria-label="Arrows for the chosen result, added end to end"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p><span class="k" id="h"></span></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find phases that are read with certainty. Then put the phase halfway between two results. What do the arrows do for the likely results and for the others? What does one more counting qubit change, and what does it cost?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var phi=.3,t=3,m=2,out,B=D.plot('bars',{x:[0,1],y:[0,1.05],ratio:.6,pad:[38,10,10,38]}),A=D.plot('arr',{x:[-1,1],y:[-1,1],ratio:.62,equal:true});
+D.slider('ui',{id:'phi',label:'True phase',min:0,max:.995,step:.005,value:phi,show:function(v){return D.fmt(v,3)},on:function(v){phi=v;m=best();sm.set(m);draw()}});
+D.slider('ui',{id:'t',label:'Counting qubits',min:1,max:6,step:1,value:t,on:function(v){t=v;sm.el.max=Math.pow(2,t)-1;m=best();sm.set(m);draw()}});
+var sm=D.slider('ui',{id:'m',label:'Result m',min:0,max:7,step:1,value:m,on:function(v){m=v;draw()}});
+function best(){var T=Math.pow(2,t);return Math.round(phi*T+1e-9)%T}
+function sum(k){var T=Math.pow(2,t),x=0,y=0,P=[[0,0]],i;for(i=0;i<T;i++){x+=Math.cos(2*Math.PI*i*(phi-k/T))/T;y+=Math.sin(2*Math.PI*i*(phi-k/T))/T;P.push([x,y])}return{p:x*x+y*y,P:P}}
+function draw(){var T=Math.pow(2,t),p=[],i,S=sum(m),near=0;for(i=0;i<T;i++)p.push(sum(i).p);
+ B.o.x=[-.6/T,1-.4/T];B.begin();B.axes([0,.25,.5,.75].filter(function(v){return v<=1-.4/T}),[0,.25,.5,.75,1],'estimate m/T',null,null,function(v){return D.pct(v)});for(i=0;i<T;i++)B.rect((i-.4)/T,0,(i+.4)/T,p[i],i===m?D.orange:D.blue);
+ var fx=phi>1-.4/T?phi-1:phi;fx=Math.max(-.6/T,fx);B.line([fx,0],[fx,1.05],D.ink,2,[6,4]);
+ var R=.12;S.P.forEach(function(q){R=Math.max(R,Math.abs(q[0]),Math.abs(q[1]))});R*=1.12;A.o.x=[-R*1.5,R*1.5];A.o.y=[-R,R];A.begin();A.line([-R*1.5,0],[R*1.5,0],D.grid,1).line([0,-R],[0,R],D.grid,1);A.path(S.P,D.blue,2);S.P.forEach(function(q,i){if(i)A.dot(q[0],q[1],D.blue,T>16?2:3)});A.line([0,0],S.P[T],D.orange,4);A.dot(S.P[T][0],S.P[T][1],D.orange,6,'s');A.dot(0,0,D.ink,4);
+ var b=best(),ex=Math.abs(phi*T-Math.round(phi*T))<1e-9;out={phi:phi,t:t,m:m,p:p,best:b,exact:ex};
+ D.say('h','Result '+m+', estimate '+D.fmt(m/T,4)+': chance '+(S.p<1e-12?'0%':S.p<.0005?'below 0.1%':D.pct(S.p,1)));
+ D.say('s',ex?'The true phase is exactly '+b+'/'+T+', so result '+b+' is certain.'+(m!==b?' For the chosen result the arrows close up and cancel.':' All its arrows point the same way.'):'The true phase is not a multiple of 1/'+T+', so every result has some chance. '+(Math.abs(phi*T-Math.floor(phi*T)-.5)<1e-9?'Two results, '+Math.floor(phi*T)%T+' and '+b+', are equally near, and each has '+D.pct(p[b],1)+'.':'The nearest result, '+b+', has '+D.pct(p[b],1)+'.'));
+ D.say('w','This uses the operation '+(T-1)+(T===2?' time':' times')+' in each run. Neighboring estimates differ by '+D.fmt(1/T,6)+'.')}
+B.drag({press:function(x){var T=Math.pow(2,t),k=Math.round(x*T);if(k>=0&&k<T){m=k;sm.set(m);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

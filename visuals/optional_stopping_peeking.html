@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Looking early, looking often</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Looking early, looking often</h1>
+<p>Each thin line is one test of two identical versions, so there is nothing to find. The test statistic z is checked after every batch of data. A test that touches a dashed line at a look is stopped there and called a success. Every success is a false alarm. Drag the triangle to move the lines.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two hundred paths of a test statistic over the looks, with a dashed line above and below and a dot where a path first crosses"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>False alarms</th><th scope="col">Exact</th><th scope="col">These 200</th></tr><tr><th scope="row">Stop at any look</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Last look only</th><td id="l1"></td><td id="l2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Go from 1 look to 20 with the line at 1.96, and watch the first row. Then, with 5 looks, find the lowest line that brings the first row down to 5 percent. What happens to the last-look rate when you do that, and what would that cost if the versions really differed?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=5,c=1.96,seed=3,M=200,E=[],out,P=D.plot('cv',{x:[.5,20.5],y:[-4.4,4.4],ratio:.82,pad:[30,10,10,38]});
+var A=D.slider('ui',{id:'K',label:'Looks',min:1,max:20,step:1,value:K,on:function(v){K=v;draw()}});
+var B=D.slider('ui',{id:'c',label:'Line at z',min:1,max:4,step:.01,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['200 new tests'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),m,k,s;E=[];for(m=0;m<M;m++){s=0;E.push([]);for(k=1;k<=20;k++){s+=r.n();E[m].push(s/Math.sqrt(k))}}}
+// exact chance of a crossing for normal batches: carry the density of the running sum forward, dropping what has crossed
+function pdf(x){return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)}
+function exact(K,c){var h=.04,N=Math.ceil(c*Math.sqrt(K)/h)+2,q=Math.round(6/h),g=[],f=[],i,j,k,n,s,t=0;function w(i,k){var e=c*Math.sqrt(k)/h-Math.abs(i)+.5;return e>=1?1:e<=0?0:e}
+ for(j=-q;j<=q;j++)g.push(pdf(j*h)*h);for(i=-N;i<=N;i++)f.push(pdf(i*h)*w(i,1));
+ for(k=2;k<=K;k++){n=[];for(i=0;i<=2*N;i++){s=0;if(w(i-N,k)>0)for(j=Math.max(0,i-q);j<=Math.min(2*N,i+q);j++)s+=f[j]*g[i-j+q];n.push(s*w(i-N,k))}f=n}
+ f.forEach(function(v){t+=v*h});return Math.max(0,1-t)}
+function draw(){var hit=0,last=0,X=[],first=E.map(function(z){for(var k=0;k<K;k++)if(Math.abs(z[k])>c)return k;return-1});
+ P.o.x=[.5,K+.5];P.begin();for(var i=1;i<=K;i+=K>10?3:1)X.push(i);P.axes(X,[-4,-2,0,2,4],'look');P.clip();
+ function path(m,e,col,w){var a=[];for(var k=0;k<=e;k++)a.push([k+1,E[m][k]]);if(a.length>1)P.path(a,col,w)}
+ first.forEach(function(f,m){if(f<0){path(m,K-1,'rgba(82,81,78,.20)',1);if(K==1)P.dot(1,E[m][0],'rgba(82,81,78,.35)',2.5)}});
+ first.forEach(function(f,m){if(f>=0){hit++;path(m,f,'rgba(194,87,26,.55)',1.3)}if(Math.abs(E[m][K-1])>c)last++});
+ first.forEach(function(f,m){if(f>=0)P.dot(f+1,E[m][f],D.orange,4)});P.g.restore();
+ P.line([.5,c],[K+.5,c],D.ink,2,[7,5]).line([.5,-c],[K+.5,-c],D.ink,2,[7,5]);P.dot(.5+.04*K,c,D.ink,9,'t');
+ var e=exact(K,c),o=exact(1,c);out={K:K,c:c,e:e,o:o,hit:hit/M,last:last/M,z:E};
+ D.$('a1').textContent=D.pct(e,1);D.$('a2').textContent=D.pct(hit/M,1);D.$('l1').textContent=D.pct(o,1);D.$('l2').textContent=D.pct(last/M,1);
+ var r=Math.round(1000*e)/10;
+ D.say('s',K==1?'With a single look the two rows are the same rule.':'With '+K+' looks, the chance of at least one false crossing is '+D.fmt(e/o,1)+' times the chance at one look alone.');
+ D.say('w',r==5?'This line holds the whole plan at about 5 percent.':r>5?'The whole plan raises a false alarm in more than 5 percent of tests.':'The whole plan stays under 5 percent.')}
+function mv(y){c=Math.max(1,Math.min(4,Math.round(100*Math.abs(y))/100));B.set(c);draw()}
+P.drag({points:function(){return[[.5+.04*K,c]]},move:function(i,x,y){mv(Math.max(1,y))}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Straight, but is it shortest?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Straight, but is it shortest?</h1>
+<p>Two points lie on a cylinder of radius 1. The lower picture is the same surface unrolled, where the square point appears again after every full turn. Choose which copy the straight path goes to, and move the square point by dragging it or with the sliders.</p>
+<div class="wrap"><div><canvas id="cy" aria-label="A cylinder with a round and a square point and a path wound between them"></canvas><canvas id="cv" aria-label="The cylinder unrolled, with one round point, three copies of the square point and straight segments to them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><table><tr><th scope="row">Turn around the axis</th><td id="t"></td></tr><tr><th scope="row">Length of this path</th><td id="l"></td></tr><tr><th scope="row">Shortest of all</th><td id="m"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Choose the direct path and move the square point slowly around the cylinder. At which turn does the path stop being the shortest? What happens at exactly that point? Does the height matter?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var tu=120,h=2,k=0,out,R=Math.PI/180,TI=.3,F0=-2.1,V=2*Math.PI,HM=3;
+var C=D.plot('cy',{x:[-2.6,2.6],y:[-.55,3.5],ratio:.62,equal:true}),P=D.plot('cv',{x:[-7.2,13.4],y:[-.7,3.7],ratio:.27,equal:true});
+D.buttons('ui',['One turn less','Direct','One turn more'],function(i){k=i-1;draw()},{pick:1,label:'Path'});
+var st=D.slider('ui',{id:'a',label:'Around',min:0,max:360,step:1,value:tu,show:function(v){return v+'\u00b0'},on:function(v){tu=v;draw()}});
+var sh=D.slider('ui',{id:'h',label:'Height',min:.5,max:3,step:.1,value:h,show:function(v){return D.fmt(v,1)},on:function(v){h=v;draw()}});
+function pt(f,z){return[Math.cos(F0+f),z*Math.cos(TI)+Math.sin(F0+f)*Math.sin(TI)]}
+function fr(f){return Math.sin(F0+f)<=0}
+function wind(T,col,b,w){var n=240,i,s=[],o=null;function put(){if(s.length>1)C.path(s,o?col:b,o?w:w-1,null,o?[]:[4,4])}for(i=0;i<=n;i++){var f=T*i/n,v=fr(f),p=pt(f,h*i/n);if(o===null)o=v;if(v!==o){s.push(p);put();s=[];o=v}s.push(p)}put()}
+function ring(z,all){var a=[],b=[],i;for(i=0;i<=60;i++){a.push([Math.cos(-Math.PI*i/60),z*Math.cos(TI)+Math.sin(-Math.PI*i/60)*Math.sin(TI)]);b.push([Math.cos(Math.PI*i/60),z*Math.cos(TI)+Math.sin(Math.PI*i/60)*Math.sin(TI)])}C.path(b,all?D.line:'#dddbd2',1.3);C.path(a,D.line,1.3)}
+function draw(){var T=tu+360*k,L=Math.hypot(h,T*R),best=1e9,cnt=0,i,j;for(i=-6;i<=6;i++)best=Math.min(best,Math.hypot(h,(tu+360*i)*R));for(i=-6;i<=6;i++)if(Math.hypot(h,(tu+360*i)*R)<best+1e-9)cnt++;var min=L<best+1e-9,col=min?D.green:D.orange,q;
+ C.begin();ring(HM+.15,true);ring(0,false);C.line([-1,0],[-1,(HM+.15)*Math.cos(TI)],D.line,1.3);C.line([1,0],[1,(HM+.15)*Math.cos(TI)],D.line,1.3);
+ wind(T*R,col,min?'#93bfa3':'#dfae94',4);q=pt(0,0);C.dot(q[0],q[1],D.ink,7,'o','#fff');q=pt(tu*R,h);C.dot(q[0],q[1],fr(tu*R)?D.blue:'#8db7e8',8,'s','#fff');
+ P.begin();for(j=-1;j<=2;j++)P.line([V*j,0],[V*j,HM],D.grid,1.5);P.line([-7.2,0],[13.4,0],D.line,1).line([-7.2,HM],[13.4,HM],D.line,1);
+ for(j=-1;j<=1;j++)if(j!=k)P.line([0,0],[tu*R+V*j,h],D.line,1.5,[4,4]);P.line([0,0],[T*R,h],col,3.5);P.dot(0,0,D.ink,6,'o','#fff');for(j=-1;j<=1;j++)P.dot(tu*R+V*j,h,j==k?D.blue:'#8db7e8',j==k?8:6,'s','#fff');
+ out={tu:tu,h:h,k:k,T:T,L:L,best:best,cnt:cnt,min:min};D.$('t').textContent=T+'\u00b0';D.$('l').textContent=D.fmt(L,3);D.$('m').textContent=D.fmt(best,3);
+ D.say('s',min?(cnt==1?'Minimizing: this is the shortest path.':'Minimizing, but in a tie: another path has the same length.'):'Not minimizing: a shorter path exists.');
+ D.say('w',min?(cnt==1?'It turns by less than half a turn around the axis.':'It turns by exactly half a turn, and so does its partner on the other side.'):'It is straight within the surface at every point, yet it turns by more than half a turn. Going around the other way or with fewer turns is shorter.')}
+P.drag({points:function(){return[-1,0,1].map(function(j){return[tu*R+V*j,h]})},move:function(i,x,y){tu=Math.max(0,Math.min(360,Math.round((x-V*(i-1))/R)));h=Math.max(.5,Math.min(3,Math.round(10*y)/10));st.set(tu);sh.set(h);draw()}});
+window.T={state:function(){return out},X:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

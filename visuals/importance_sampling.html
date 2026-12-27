@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Aim at the rare event</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Aim at the rare event</h1>
+<p>How often does a standard normal value exceed the line? The solid curve is that law. The draws come from the dashed curve instead, and each draw past the line counts with a weight. The bars below the axis show the weights of the first 200 draws, relative to the largest one shown. Drag the triangle to move the center of the dashed curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A solid normal curve with its right tail shaded, a dashed proposal curve with a movable center, and bars for the weights of the draws beyond the line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">True chance</th><td id="ta"></td></tr><tr><th scope="row">Estimate, 1,000 draws</th><td id="tb"></td></tr><tr><th scope="row">Usual error, weighted</th><td id="tc"></td></tr><tr><th scope="row">Usual error, direct</th><td id="td"></td></tr></table><p style="margin-top:8px">Usual error means the standard error for 1,000 draws, as a percentage of the true chance.</p><p id="say"></p></div></div></div>
+<p class="try"><b>Try this</b>With the line at 3, find the center that makes the weighted error smallest. Is it left of the line, on it, or beyond it? Then put the center at 0 and make the dashed curve narrower. What happens to the error, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=3,m=0,s=1,seed=2,out,Z=[];
+var P=D.plot('cv',{x:[-4,8],y:[-.3,.7],ratio:.74,pad:[34,10,10,34]});
+D.slider('ui',{id:'c',label:'Line at',min:0,max:5,step:.1,value:c,on:function(v){c=v;draw()}});
+var A=D.slider('ui',{id:'m',label:'Center',min:-1,max:7,step:.1,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'s',label:'Spread',min:.6,max:2.5,step:.1,value:s,on:function(v){s=v;draw()}});
+D.buttons('ui',['New draws'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i;Z=[];for(i=0;i<1000;i++)Z.push(r.n())}
+function phi(x){return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)}
+function q(x){return phi((x-m)/s)/s}
+function simpson(g){var a=0,n=6000,h=20/n,i;for(i=0;i<=n;i++)a+=g(c+i*h)*(i==0||i==n?1:i%2?4:2);return a*h/3}
+function pc(v){return v<9.995?v.toFixed(1)+'%':v<99999?D.fmt(v,0)+'%':'over 99,999%'}
+function sci(v){return v===0?'0':v>=.001?v.toFixed(4):v.toExponential(2)}
+function draw(){var T=simpson(phi),fin=2*s*s>1+1e-9,M=fin?simpson(function(x){return s/Math.sqrt(2*Math.PI)*Math.exp(-x*x+(x-m)*(x-m)/(2*s*s))}):null,V=fin?Math.max(0,M-T*T):null,W=T*(1-T),est=0,top=0,hits=0,w=Z.map(function(z){var x=m+s*z,v=x>c?phi(x)/q(x):0;est+=v/1000;if(v)hits++;return[x,v]});w=w.slice(0,200);w.forEach(function(a){top=Math.max(top,a[1])});
+ P.begin();P.clip();var a=[[c,0]],x;for(x=c;x<8;x+=.05)a.push([x,phi(x)]);a.push([8,0]);P.path(a,null,0,'rgba(42,120,214,.45)');P.g.restore();P.axes([-4,-2,0,2,4,6,8],[0,.2,.4,.6],'value');P.line([-4,0],[8,0],D.line,1);P.fn(phi,D.blue,2.5);P.fn(q,D.orange,2.5,[7,5]);P.line([c,-.3],[c,.7],D.ink,1.5);
+ P.clip();w.forEach(function(a){if(a[1])P.line([a[0],-.27],[a[0],-.27+.2*a[1]/top],D.purple,2)});P.g.restore();P.dot(m,.03,D.orange,9,'t',true);
+ var k=fin?W/V:null;out={c:c,m:m,s:s,T:T,V:V,W:W,est:est,k:k,hits:hits};D.$('ta').textContent=sci(T);D.$('tb').textContent=sci(est);D.$('tc').textContent=fin?pc(100*Math.sqrt(V/1000)/T):'infinite';D.$('td').textContent=pc(100*Math.sqrt(W/1000)/T);
+ D.say('say',(!fin?'The dashed curve has tails so thin that the variance of the weighted draws is infinite.':k>1.05?'For the same precision, direct counting needs about '+(k<100?k.toFixed(1):D.fmt(k,0))+' times as many draws.':k<.95?'This proposal is worse than direct counting. It needs about '+(1/k<100?(1/k).toFixed(1):1/k<1e6?D.fmt(1/k,0):'over a million')+' times as many draws.':'This proposal is about as good as direct counting.')+' Of the 1,000 draws, '+D.fmt(hits,0)+(hits==1?' lies':' lie')+' beyond the line.')}
+P.drag({points:function(){return[[m,.03]]},move:function(i,x){m=Math.max(-1,Math.min(7,Math.round(x*10)/10));A.set(m);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

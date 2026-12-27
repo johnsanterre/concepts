@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which agreements can hold?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which agreements can hold?</h1>
+<p>Two crews meet every week and each rests or fishes. The four squares show the payoffs of one week. Drag the round point to the average payoffs that they would like. A public lottery picks each week's plan so that this is the average. After any departure from the plan, both fish forever.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Payoffs of crew 1 across and crew 2 upward, with the possible averages and the wanted point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="e"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the patience to 0.6 and find the edge of the region where the agreement holds. Then raise it slowly. Which points can never be reached, however patient the crews are?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=[3,3],d=.6,C={RR:[3,3],RF:[0,4],FR:[4,0],FF:[1,1]},word={RR:'both rest',RF:'only crew 2 fishes',FR:'only crew 1 fishes',FF:'both fish'};
+// the wanted point lies in one of two triangles; its three weights are the chances of the lottery
+function mix(v){var c=v[0]+v[1]>=4-1e-9?C.RR:C.FF,k=c==C.RR?'RR':'FF',w=(v[0]+v[1]-4)/(c[0]+c[1]-4),a=(v[0]-w*c[0])/4,b=(v[1]-w*c[1])/4,o={RF:b,FR:a};o[k]=w;for(var q in o){if(o[q]<-1e-9)return null;if(o[q]<1e-9)delete o[q]}return o}
+// a crew that is told to rest gains exactly 1 this week by fishing; afterward it gets 1 a week and not its average
+function need(v){var o=mix(v);if(!o)return null;var r=0;[0,1].forEach(function(i){var rests=o.RR||(i?o.FR:o.RF);if(rests)r=Math.max(r,v[i]>1+1e-9?1/v[i]:v[i]<1-1e-9?2:1)});for(var i=0;i<2;i++)if(v[i]<1-1e-9)r=2;return r}
+var P=D.plot('cv',{x:[-.4,4.6],y:[-.4,5],ratio:1.06,pad:[30,8,8,36]});
+var X=D.slider('ui',{id:'v1',label:'Crew 1',min:0,max:4,step:.05,value:3,on:function(t){v[0]=t;draw()}}),Y=D.slider('ui',{id:'v2',label:'Crew 2',min:0,max:4,step:.05,value:3,on:function(t){v[1]=t;draw()}});
+D.slider('ui',{id:'pat',label:'Patience',min:0,max:.99,step:.01,value:.6,on:function(t){d=t;draw()}});
+D.buttons('ui',['3, 3','3.5, 1.5','3.8, 0.6'],function(k){v=[[3,3],[3.5,1.5],[3.8,.6]][k].slice();draw()},{label:'Points to try'});
+function ok(v){var n=need(v);return n!=null&&n<1&&d>=n-1e-9}
+function draw(){X.set(v[0]);Y.set(v[1]);var s=P.W<340?11:12,i,j,q;P.begin().axes([0,1,2,3,4],[0,1,2,3,4],'average of crew 1','crew 2');P.path([C.FF,C.FR,C.RR,C.RF,C.FF],null,0,'#efeee9');
+ for(i=0;i<80;i++)for(j=0;j<80;j++){q=[(i+.5)/20,(j+.5)/20];if(ok(q))P.rect(q[0]-.025,q[1]-.025,q[0]+.026,q[1]+.026,'#cfe6d6')}
+ P.path([C.FF,C.FR,C.RR,C.RF,C.FF],D.ink2,2);P.line([1,-.4],[1,5],D.orange,1.5,[6,5]);P.line([-.4,1],[4.6,1],D.orange,1.5,[6,5]);
+ for(q in C)P.dot(C[q][0],C[q][1],D.ink,5,'s');P.text('both rest',3,3,D.ink,'left',s,10,-12);P.text('both fish',1,1,D.ink,'right',s,-8,14);P.text(P.W<340?'2 fishes':'only 2 fishes',0,4,D.ink,'left',s,4,-14);P.text(P.W<340?'1 fishes':'only 1 fishes',4,0,D.ink,'right',s,8,16);
+ var n=need(v),o=mix(v),h=ok(v);P.dot(v[0],v[1],h?D.green:D.purple,9,'o',true);
+ D.say('s',!o?'The averages '+D.fmt(v[0])+' and '+D.fmt(v[1])+' lie outside the possible region. No mixture of the four results gives them.':'The averages '+D.fmt(v[0])+' and '+D.fmt(v[1])+' are possible. The lottery: '+Object.keys(o).map(function(k){return word[k]+' '+D.fmt(100*o[k],1)+'%'}).join(', ')+'.');
+ D.say('e',!o?'Such an agreement cannot be kept at any patience.':v[0]<1-1e-9||v[1]<1-1e-9?'Crew '+(v[0]<1-1e-9?1:2)+' would get less than 1, which it can secure alone by fishing. No equilibrium gives this.':n==0?'Nobody is ever asked to rest, so nobody can gain by departing, at any patience.':n>=1?'A crew asked to rest would get only 1 on average, no more than after a departure. This threat holds at no patience below 1.':h?'It holds: patience '+D.fmt(d)+' is at least the '+D.fmt(n,3)+' that this plan needs.':'It does not hold: this plan needs patience of about '+D.fmt(n,3)+', and it is '+D.fmt(d)+'.');
+ D.say('m','Green: averages that this kind of plan supports at the present patience. Dashed lines: what each crew can secure alone.')}
+P.drag({points:function(){return[v]},move:function(i,x,y){v=[x,y].map(function(t){return Math.max(0,Math.min(4,Math.round(t*20)/20))});draw()}});
+window.T={state:function(){return{v:v.slice(),d:d,mix:mix(v),need:need(v),ok:ok(v)}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

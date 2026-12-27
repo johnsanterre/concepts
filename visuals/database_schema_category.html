@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two ways to look up a doctor</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two ways to look up a doctor</h1>
+<p>Every visit names a patient and a doctor, and every patient names a regular doctor. The clinic has one rule: a visit must be with the patient's regular doctor. Pick a visit and follow both chains of keys to a doctor.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three tables as boxes, visits at the lower left, patients at the top, and doctors at the lower right, with arrows for the keys of the chosen visit"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Repair the database so that the rule holds for all four visits. Can you do it by changing only one key? Which key would you no longer need to store if the rule always held?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,x0,y0,x1,y1,col,w,dash){P.line([x0,y0],[x1,y1],col,w,dash);var a=Math.atan2(P.Y(y1)-P.Y(y0),P.X(x1)-P.X(x0)),X=P.X(x1),Y=P.Y(y1),g=P.g,r=5+1.5*w;g.fillStyle=col;g.beginPath();g.moveTo(X,Y);g.lineTo(X-r*Math.cos(a-.45),Y-r*Math.sin(a-.45));g.lineTo(X-r*Math.cos(a+.45),Y-r*Math.sin(a+.45));g.fill()}
+var PN=['Ivo','Mia','Sam'],DN=['Lee','Roy','Kay'],pa=[0,1,0,2],dc=[0,1,1,2],rg=[0,1,2],v=2,out;
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.95,pad:[4,4,4,4]});
+var B=D.buttons('ui',['Visit 1','Visit 2','Visit 3','Visit 4'],function(k){v=k;sync();draw()},{pick:2,label:'Visit'});
+function pick(a){return function(k){return a[k]}}
+var A=D.slider('ui',{id:'pa',label:'Its patient',min:0,max:2,step:1,value:0,show:pick(PN),on:function(k){pa[v]=k;sync();draw()}}),C=D.slider('ui',{id:'dc',label:'Its doctor',min:0,max:2,step:1,value:1,show:pick(DN),on:function(k){dc[v]=k;draw()}}),E=D.slider('ui',{id:'rg',label:'Regular doctor',min:0,max:2,step:1,value:0,show:pick(DN),on:function(k){rg[pa[v]]=k;draw()}});
+function sync(){A.set(pa[v]);C.set(dc[v]);E.set(rg[pa[v]])}
+function yv(i){return 3.9-i*1.05}function yd(i){return 3.6-i*1.25}function xp(i){return 3+i*2}
+function draw(){P.begin();var i,L=pa.map(function(q){return rg[q]}),bad=[];L.forEach(function(d,i){if(d!=dc[i])bad.push(i+1)});
+ P.rect(.2,.2,2.6,4.6,'#fafaf7',D.line).rect(2,7.6,8,9.1,'#fafaf7',D.line).rect(7.7,.2,9.8,4.6,'#fafaf7',D.line);
+ P.text('Visit',1.4,4.6,D.ink,'center',14,0,-11,1);P.text('Patient',5,9.1,D.ink,'center',14,0,-11,1);P.text('Doctor',8.75,4.6,D.ink,'center',14,0,-11,1);
+ for(i=0;i<4;i++)if(i!=v){P.line([2.1,yv(i)],[xp(pa[i]),7.9],D.grid,1.5);P.line([2.1,yv(i)],[8.1,yd(dc[i])],D.grid,1.5)}for(i=0;i<3;i++)if(i!=pa[v])P.line([xp(i),7.9],[8.1,yd(rg[i])],D.grid,1.5);
+ P.rect(.2,.2,2.05,4.6,'#fafaf7');P.rect(2.05,7.95,7.95,9.05,'#fafaf7');P.rect(8.15,.25,9.75,4.55,'#fafaf7');P.rect(.2,.2,2.6,4.6,null,D.line).rect(2,7.6,8,9.1,null,D.line).rect(7.7,.2,9.8,4.6,null,D.line);
+ for(i=0;i<4;i++){if(i==v)P.rect(.45,yv(i)-.42,1.95,yv(i)+.42,D.ink);P.text(String(i+1),1.2,yv(i),i==v?'#fff':D.ink,'center',14)}
+ for(i=0;i<3;i++){P.text(PN[i],xp(i),8.45,i==pa[v]?D.blue:D.ink,'center',14,0,0,i==pa[v]);var hit=i==L[v]||i==dc[v];P.text(DN[i],8.95,yd(i),i==L[v]?D.blue:i==dc[v]?D.orange:D.ink,'center',14,0,0,hit)}
+ arrow(P,2.1,yv(v),xp(pa[v]),7.9,D.blue,3);arrow(P,xp(pa[v]),7.9,8.1,yd(L[v])+.12,D.blue,3);arrow(P,2.1,yv(v),8.1,yd(dc[v])-.12,D.orange,3,[7,5]);
+ out={long:L,short:dc,bad:bad};
+ D.say('s','Visit '+(v+1)+' goes to '+PN[pa[v]]+', whose regular doctor is '+DN[L[v]]+' (solid path). The visit itself names '+DN[dc[v]]+' (dashed path). '+(L[v]==dc[v]?'The two paths agree.':'The two paths end at different rows.'));
+ D.say('w',bad.length?'The rule fails for '+(bad.length==1?'visit ':'visits ')+bad.join(', ')+'. These tables are a functor on the schema without the rule, and not on the schema with it.':'The two paths agree on every visit, so these tables are a functor on the schema with the rule.')}
+P.drag({press:function(x,y){for(var i=0;i<4;i++)if(x<2.6&&Math.abs(y-yv(i))<.5){v=i;B.set(i);sync();draw()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return{pa:pa,dc:dc,rg:rg,v:v,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

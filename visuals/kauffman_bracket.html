@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every way to cut a trefoil</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every way to cut a trefoil</h1>
+<p>The trefoil is drawn as two strands with three crossings. Cut each crossing in one of two ways: A leaves the strands side by side, and B joins them with a cap and a cup. When all three are cut, only plain circles are left, and they give one term of the bracket.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two strands with three crossings in a column and their ends joined around the sides, with each crossing whole or cut"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t" class="k"></p><p id="l"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find all eight complete cuts and watch the sum grow. Which numbers of circles occur? Why do three different cuts give the same term?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=[0,1,2],S=['X','X','X'],seen={},out,B=[];
+var P=D.plot('cv',{x:[-3,3],y:[-3.6,3.6],ratio:1.2,equal:true,pad:[4,4,4,4]}),Y=[1.8,0,-1.8];
+['Top','Middle','Bottom'].forEach(function(n,i){B.push(D.buttons('ui',[n+': whole',n+': A',n+': B'],function(k){S[i]='XAB'[k];draw()},{pick:0,label:n+' crossing'}))});
+D.buttons('ui',['Next cut','Start again'],function(k){if(k==1){S=['X','X','X'];seen={}}else{for(var i=0;i<8;i++){var c=[4,2,1].map(function(b){return i&b?'B':'A'});if(!seen[c.join('')]){S=c;break}}}B.forEach(function(b,i){b.set('XAB'.indexOf(S[i]))});draw()});
+function circles(s){/* follow the curve through the ends of the three boxes */var id=function(i,e){return 4*i+e},nx={},i;/* ends: 0 top left, 1 top right, 2 bottom left, 3 bottom right */
+ function j(a,b){nx[a]=nx[a]||[];nx[b]=nx[b]||[];nx[a].push(b);nx[b].push(a)}for(i=0;i<3;i++){if(s[i]=='A'){j(id(i,0),id(i,2));j(id(i,1),id(i,3))}else{j(id(i,0),id(i,1));j(id(i,2),id(i,3))}var n=(i+1)%3;j(id(i,2),id(n,0));j(id(i,3),id(n,1))}
+ var v={},c=0;for(i=0;i<12;i++)if(!v[i]){c++;var st=[i];while(st.length){var x=st.pop();if(!v[x]){v[x]=1;st=st.concat(nx[x])}}}return c}
+function term(s){var a=0,i,q,p={};s.forEach(function(c){a+=c=='A'?1:-1});p[a]=1;for(i=1;i<circles(s);i++){q={};Object.keys(p).forEach(function(e){e=+e;q[e+2]=(q[e+2]||0)-p[e];q[e-2]=(q[e-2]||0)-p[e]});p=q}return{a:a,p:p}}
+var U={'-':'\u207b',0:'\u2070',1:'\u00b9',2:'\u00b2',3:'\u00b3',4:'\u2074',5:'\u2075',6:'\u2076',7:'\u2077',8:'\u2078',9:'\u2079'};
+function pw(b,e){return e==0?'':b+(e==1?'':String(e).split('').map(function(c){return U[c]}).join(''))}
+function show(p){var t='';Object.keys(p).map(Number).sort(function(a,b){return b-a}).forEach(function(e){var c=p[e];if(!c)return;t+=(t?(c<0?' \u2212 ':' + '):(c<0?'\u2212':''))+(Math.abs(c)==1&&e?'':Math.abs(c))+pw('A',e)});return t||'0'}
+function draw(){P.begin();var w=6,h=.6,x=.7,full=S.indexOf('X')<0,n=full?circles(S):0;
+ function bez(a,b,c,d,col,wd){var p=[],i,t,u;for(i=0;i<=30;i++){t=i/30;u=1-t;p.push([0,1].map(function(k){return u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]}))}P.path(p,col||D.blue,wd||w)}
+ [-1,1].forEach(function(s){P.line([s*x,Y[0]-h],[s*x,Y[1]+h],D.blue,w).line([s*x,Y[1]-h],[s*x,Y[2]+h],D.blue,w);bez([s*x,Y[0]+h],[s*x,3.5],[s*2.6,3.5],[s*2.6,2.2]);P.line([s*2.6,2.2],[s*2.6,-2.2],D.blue,w);bez([s*2.6,-2.2],[s*2.6,-3.5],[s*x,-3.5],[s*x,Y[2]-h])});
+ S.forEach(function(c,i){var y=Y[i];if(c=='X'){bez([x,y-h],[x,y],[-x,y],[-x,y+h]);bez([-x,y-h],[-x,y],[x,y],[x,y+h],'#fff',18);bez([-x,y-h],[-x,y],[x,y],[x,y+h])}
+  else if(c=='A'){[-1,1].forEach(function(s){bez([s*x,y-h],[s*.15,y-.2],[s*.15,y+.2],[s*x,y+h],D.green)})}else{[-1,1].forEach(function(s){bez([-x,y+s*h],[-x+.2,y+s*.05],[x-.2,y+s*.05],[x,y+s*h],D.orange)})}
+  P.text(c=='X'?'':c,1.45,y,c=='A'?D.green:D.orange,'center',18,0,0,true)});
+ var left=S.filter(function(c){return c=='X'}).length,T=full?term(S):null;if(full)seen[S.join('')]=1;var ks=Object.keys(seen),tot={};ks.forEach(function(k){var p=term(k.split('')).p;Object.keys(p).forEach(function(e){tot[e]=(tot[e]||0)+p[e]})});
+ out={S:S.join(''),n:n,p:T?T.p:null,tot:tot,seen:ks.length};
+ D.say('s',full?'All crossings are cut. '+(n==1?'One circle is':n+' circles are')+' left.':(left==1?'One crossing is':left+' crossings are')+' still whole, so this is not a complete cut yet.');
+ D.say('t',full?'Term: '+(n>1?((pw('A',T.a)||'1')+' \u00b7 '+(n==2?'d':pw('d',n-1))+' = '):'')+show(T.p)+', where d = \u2212A\u00b2 \u2212 A\u207b\u00b2.':'');
+ D.say('l','Complete cuts found: '+(ks.length?ks.join(', '):'none')+'. Their terms add to '+show(tot)+'.');
+ D.say('w',ks.length==8?'All eight are in. This sum is the bracket of the drawing.':ks.length+' of 8 are in, so the sum is not the bracket yet.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

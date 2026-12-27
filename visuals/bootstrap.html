@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One sample, many resamples</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One sample, many resamples</h1>
+<p>The top row is the only sample you have: nine waiting times in minutes (invented). Drag any of them. A resample draws nine times from these nine with replacement, so usually some are drawn twice or more and others not at all. The bars show the statistic from every resample so far.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine movable observations above the latest resample, shown as stacks of dots"></canvas><canvas id="cw" aria-label="Histogram of the statistic over all resamples"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the square point far to the right, first with the mean and then with the median. Which spread reacts? Then add resamples until the simulated spread settles. Does it settle at zero?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[2,3,4,5,6.5,7,8,10,16],B=1000,med=0,out,V=[],R=[],rng;
+var P=D.plot('cv',{x:[0,20],y:[0,10],ratio:.46,pad:[34,12,8,26]}),Q=D.plot('cw',{x:[0,20],y:[0,1.05],ratio:.42,pad:[34,12,18,38]});
+D.buttons('ui',['Mean','Median'],function(k){med=k;run()},{pick:0,label:'Statistic'});
+var S=D.slider('ui',{id:'x9',label:'Square',min:0,max:20,step:.1,value:X[8],on:function(v){X[8]=v;run()}});
+D.buttons('ui',['One more resample','1,000 more','Start again'],function(k){if(k==0)add(1);if(k==1)add(1000);if(k==2){B=0;run()}});
+function stat(a){if(!med)return a.reduce(function(s,x){return s+x},0)/9;return a.slice().sort(function(p,q){return p-q})[4]}
+function one(){R=[0,0,0,0,0,0,0,0,0];for(var a=[],i,j=0;j<9;j++){i=rng.i(9);R[i]++;a.push(X[i])}V.push(stat(a))}
+function run(){rng=D.rng(12);V=[];R=[];for(var i=0;i<B;i++)one();draw()}
+function add(k){if(B+k>20000){draw();return}for(var i=0;i<k;i++)one();B+=k;draw()}
+function sd(v){var m=0,s=0;v.forEach(function(x){m+=x/v.length});v.forEach(function(x){s+=(x-m)*(x-m)/v.length});return Math.sqrt(s)}
+// exact answer over all 9^9 resamples: the mean has a formula, and the median needs binomial chances
+function tail(j){for(var s=0,k=5;k<=9;k++){for(var c=1,i=1;i<=k;i++)c=c*(9-k+i)/i;s+=c*Math.pow(j/9,k)*Math.pow(1-j/9,9-k)}return s}
+function exact(){if(!med)return sd(X)/3;var Y=X.slice().sort(function(a,b){return a-b}),m=0,q=0;Y.forEach(function(y,i){var w=tail(i+1)-tail(i);m+=w*y;q+=w*y*y});return Math.sqrt(Math.max(0,q-m*m))}
+function draw(){var e=exact(),s=V.length>1?sd(V):NaN,H=[],i,j,t=stat(X);for(i=0;i<40;i++)H.push(0);V.forEach(function(v){H[Math.min(39,Math.floor(v*2+1e-9))]++});var mx=Math.max.apply(null,H.concat([1]));
+ P.begin();[0,5,10,15,20].forEach(function(v){P.line([v,0],[v,10],D.grid,1);P.text(D.fmt(v),v,0,D.ink2,'center',12,0,12)});P.text('your sample (drag)',0,10,D.ink2,'left',12,5,8);P.text(V.length?'latest resample':'no resample yet',0,5.8,D.ink2,'left',12,5,0);P.line([0,6.7],[20,6.7],D.line,1);
+ var at=[];if(V.length)X.forEach(function(x,i){for(j=0;j<R[i];j++){var h=.8;while(at.some(function(q){return Math.abs(P.X(q[0])-P.X(x))<9&&Math.abs(q[1]-h)<.9}))h+=1;at.push([x,h]);P.dot(x,h,D.blue,4.5,i==8?'s':'o')}});
+ X.forEach(function(x,i){P.dot(x,7.6,i==8?D.orange:D.ink,7,i==8?'s':'o')});
+ Q.begin();[0,5,10,15,20].forEach(function(v){Q.line([v,0],[v,1.05],D.grid,1);Q.text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});H.forEach(function(h,i){if(h)Q.rect(i/2,0,i/2+.5,h/mx,'rgba(42,120,214,.75)','#fff',1)});Q.line([0,0],[20,0],D.line,1);Q.line([t,0],[t,1.05],D.ink,2,[5,4]);Q.text((med?'median':'mean')+' of a resample, minutes',20,0,D.ink2,'right',12,0,26);Q.text('dashed: your sample',20,1.05,D.ink2,'right',12,0,-9);
+ out={X:X.slice(),B:V.length,med:med,s:V.length>1?s:null,e:e,t:t,R:R.slice(),V:V.length?V[V.length-1]:null};
+ D.say('s','Your '+(med?'median':'mean')+' is '+D.fmt(t)+' minutes. '+(V.length>1?'Over '+D.fmt(V.length,0)+' resamples its spread (standard deviation) is '+D.fmt(s)+'.':'At least two resamples are needed to see a spread.'));
+ D.say('w','If all 9 to the power 9 equally likely resamples were counted, the spread would be '+D.fmt(e)+'. More resamples bring the simulation toward this number'+(e>.005?' and not toward zero.':'.'));
+ D.say('u',V.length?(function(){var z=R.filter(function(r){return!r}).length;return z?'The latest resample left out '+z+' of the nine observations.':'The latest resample used every observation once.'})():'')}
+P.drag({points:function(){return X.map(function(x){return[x,7.6]})},move:function(i,x){X[i]=Math.round(10*x)/10;if(i==8)S.set(X[8]);run()}});
+window.T={state:function(){return out}};D.ready(run);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

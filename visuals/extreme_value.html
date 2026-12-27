@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where the record settles</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where the record settles</h1>
+<p>Take the largest of many independent observations. The upper picture shows where that maximum is likely to be. The lower picture shifts and rescales it, and compares it with its limiting shape.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Density of the largest observation, with the density of one observation dashed"></canvas><canvas id="cw" aria-label="Rescaled density of the largest observation with the limiting density dashed"></canvas></div><div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Double the number of observations several times for each kind of data. As the number grows, in which case does the typical record gain nearly a fixed amount, in which is it multiplied by nearly a fixed factor, and in which does it run out of room?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var kind=0,k=5,out,K=[
+{n:'Exponential',lim:'Gumbel',raw:[0,14],z:[-3,7],zt:[-2,0,2,4,6],rt:[0,4,8,12],f:function(x){return x<0?0:Math.exp(-x)},a:function(){return 1},b:function(n){return Math.log(n)},F:function(z,n){return z<=-Math.log(n)?0:Math.pow(1-Math.exp(-z)/n,n)},d:function(z,n){return z<-Math.log(n)?0:Math.pow(Math.max(0,1-Math.exp(-z)/n),n-1)*Math.exp(-z)},G:function(z){return Math.exp(-Math.exp(-z))},g:function(z){return Math.exp(-z-Math.exp(-z))},q:function(p){return-Math.log(1-p)},t:'subtract the logarithm of n'},
+{n:'Pareto',lim:'Fréchet',raw:[0,100],z:[0,6],zt:[0,2,4,6],rt:[0,25,50,75,100],f:function(x){return x<1?0:2*Math.pow(x,-3)},a:function(n){return Math.sqrt(n)},b:function(){return 0},F:function(z,n){return z*Math.sqrt(n)<=1?0:Math.pow(1-1/(z*z*n),n)},d:function(z,n){return z*Math.sqrt(n)<1?0:Math.pow(Math.max(0,1-1/(z*z*n)),n-1)*2/(z*z*z)},G:function(z){return z<=0?0:Math.exp(-1/(z*z))},g:function(z){return z<=.02?0:Math.exp(-1/(z*z))*2/(z*z*z)},q:function(p){return 1/Math.sqrt(1-p)},t:'divide by the square root of n'},
+{n:'Uniform',lim:'reversed Weibull',raw:[0,1],z:[-6,0],zt:[-6,-4,-2,0],rt:[0,.25,.5,.75,1],f:function(x){return x<0||x>1?0:1},a:function(n){return 1/n},b:function(){return 1},F:function(z,n){return z<=-n?0:z>=0?1:Math.pow(1+z/n,n)},d:function(z,n){return z<-n||z>0?0:Math.pow(1+z/n,n-1)},G:function(z){return z>=0?1:Math.exp(z)},g:function(z){return z>0?0:Math.exp(z)},q:function(p){return p},t:'multiply the distance below 1 by n'}];
+var P=D.plot('cv',{x:[0,14],y:[0,1],ratio:.42,pad:[8,14,8,34]}),Q=D.plot('cw',{x:[-3,7],y:[0,1],ratio:.42,pad:[8,14,8,34]});
+D.buttons('ui',K.map(function(o){return o.n}),function(i){kind=i;draw()},{pick:0,label:'Kind of data'});
+D.slider('ui',{id:'k',label:'How many',min:0,max:10,step:1,value:k,show:function(v){return D.fmt(Math.pow(2,v),0)},on:function(v){k=v;draw()}});
+function curve(p,f){var a=[],x0=p.o.x[0],x1=p.o.x[1];for(var i=0;i<=700;i++){var x=x0+(x1-x0)*i/700;a.push([x,f(x)])}return a}
+function top(a){return a.reduce(function(m,p){return Math.max(m,p[1])},0)}
+function draw(){var o=K[kind],n=Math.pow(2,k),a=o.a(n),b=o.b(n);P.o.x=o.raw;Q.o.x=o.z;
+ var c=curve(P,function(x){return o.d((x-b)/a,n)/a}),e=curve(Q,function(z){return o.d(z,n)}),l=curve(Q,o.g);
+ P.o.y=[0,top(c)*1.25];Q.o.y=[0,Math.max(top(e),top(l))*1.25];
+ P.begin().axes(o.rt,[],kind==2?'largest value':'largest value','');P.clip();P.path(curve(P,o.f),D.gray,2,null,[5,4]).path(c,D.blue,3);P.g.restore();
+ var lx=kind==2?o.raw[0]:o.raw[1],al=kind==2?'left':'right',dx=kind==2?8:-4;P.text('largest of '+D.fmt(n,0)+', solid',lx,P.o.y[1],D.blue,al,13,dx,10).text('one value, dashed',lx,P.o.y[1],D.ink2,al,13,dx,27);
+ Q.begin().axes(o.zt,[],'rescaled largest value','');Q.clip();Q.path(e,D.blue,3).path(l,D.orange,2.5,null,[6,5]);Q.g.restore();
+ lx=kind==2?o.z[0]:o.z[1];Q.text('exact, solid',lx,Q.o.y[1],D.blue,al,13,dx,10).text(o.lim+' limit, dashed',lx,Q.o.y[1],D.orange,al,13,dx,27);
+ var gap=0;for(var i=0;i<=4000;i++){var z=o.z[0]-4+(o.z[1]-o.z[0]+8)*i/4000;gap=Math.max(gap,Math.abs(o.F(z,n)-o.G(z)))}
+ var med=o.q(Math.pow(.5,1/n)),m2=o.q(Math.pow(.5,1/(2*n))),dg=kind==2?4:2;out={n:n,med:med,med2:m2,gap:gap,kind:kind};
+ D.say('s','The largest of '+D.fmt(n,0)+(n==1?' value':' values')+' is equally likely to be above or below '+D.fmt(med,dg)+'. With twice as many it would be '+D.fmt(m2,dg)+'.');
+ D.say('w','To compare with the '+o.lim+' limit, '+o.t+'. The largest gap between the two cumulative probabilities is now '+(gap<.0005?'below 0.001':D.fmt(gap,3))+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

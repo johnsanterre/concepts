@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The strip along the cut</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The strip along the cut</h1>
+<p>Which two points are closest? The dashed line cuts the points into a left half (round) and a right half (square). The best pair inside each half is joined by a thin line. Only a crossing pair inside the shaded strip can beat both. Drag any point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve movable points in two halves, a shaded strip along the cut, and a box of eight squares above one strip point"></canvas></div>
+<div><div id="ui"></div><div id="ui2"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Best on the left</th><td id="l"></td></tr><tr><th scope="row">Best on the right</th><td id="r"></td></tr><tr><th scope="row">Points in the strip</th><td id="n"></td></tr><tr><th scope="row">Distances checked in the strip</th><td id="c"></td></tr></table><p id="b" style="margin-top:8px"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the points so that all twelve stand in the strip. Then try to crowd as many points as you can into the orange box. What happens to the box when two points of the same half come close together?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[[.8,6.6],[1.6,2.2],[2.6,4.6],[3.4,7.2],[3.9,1.2],[4.5,3.9],[5.4,4.7],[5.9,1.7],[6.6,6.4],[7.8,3.4],[8.6,7],[9.3,1.5]],seed=1,A,k=0,out,P=D.plot('cv',{x:[0,10],y:[0,8],ratio:.82,equal:true,pad:[6,6,6,6]});
+var K=D.slider('ui',{id:'k',label:'Strip point',min:1,max:12,step:1,value:1,on:function(v){k=v-1;draw()}});
+D.buttons('ui2',['New points','First points'],function(i){if(i)A=S0.map(function(p){return p.slice()});else{var r=D.rng(seed++);A=S0.map(function(){return[.3+9.4*r(),.3+7.4*r()]})}k=0;K.set(1);draw()});
+function d(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function best(I){var m=[1e9,0,0];I.forEach(function(i,a){I.slice(a+1).forEach(function(j){var e=d(A[i],A[j]);if(e<m[0])m=[e,i,j]})});return m}
+function draw(){var I=A.map(function(p,i){return i}).sort(function(a,b){return A[a][0]-A[b][0]||a-b}),L=I.slice(0,6),R=I.slice(6),cut=(A[I[5]][0]+A[I[6]][0])/2,bl=best(L),br=best(R),del=Math.min(bl[0],br[0]),w=bl[0]<=br[0]?bl:br,win=w,cross=false,chk=[],most=0;
+ var S=I.filter(function(i){return Math.abs(A[i][0]-cut)<del}).sort(function(a,b){return A[a][1]-A[b][1]||a-b});
+ S.forEach(function(i,a){for(var b=a+1;b<S.length&&A[S[b]][1]-A[i][1]<del;b++){var e=d(A[i],A[S[b]]);chk.push([i,S[b]]);most=Math.max(most,b-a);if(e<win[0]){win=[e,i,S[b]];cross=true}}});
+ var kk=S.length?Math.min(k,S.length-1):-1,f=kk<0?null:S[kk],later=f==null?0:chk.filter(function(q){return q[0]==f}).length;
+ P.begin();P.clip();P.rect(cut-del,0,cut+del,8,'#f1f0ea');if(f!=null){var y=A[f][1];P.rect(cut-del,y,cut+del,y+del,'rgba(194,87,26,.10)');for(var q=0;q<=4;q++)P.line([cut-del+q*del/2,y],[cut-del+q*del/2,y+del],D.orange,1);for(q=0;q<=2;q++)P.line([cut-del,y+q*del/2],[cut+del,y+q*del/2],D.orange,1)}
+ P.line([cut,0],[cut,8],D.ink,1.5,[7,5]);chk.forEach(function(q){P.line(A[q[0]],A[q[1]],D.gray,1,[3,3])});[bl,br].forEach(function(m){P.line(A[m[1]],A[m[2]],D.ink2,1.5)});P.line(A[win[1]],A[win[2]],D.green,4.5);P.g.restore();
+ A.forEach(function(p,i){var l=L.indexOf(i)>=0;P.dot(p[0],p[1],l?D.blue:D.purple,6.5,l?'o':'s',i===f?D.orange:null)});P.rect(0,0,10,8,null,D.line,1);
+ out={A:A.map(function(p){return p.slice()}),cut:cut,l:bl[0],r:br[0],del:del,strip:S.length,chk:chk.length,win:win[0],cross:cross,most:most,later:later,shown:kk+1};
+ D.$('l').textContent=D.fmt(bl[0]);D.$('r').textContent=D.fmt(br[0]);D.$('n').textContent=S.length;D.$('c').textContent=chk.length+' of '+S.length*(S.length-1)/2;
+ D.say('b','The closest pair (green) '+(cross?'crosses the cut':'lies inside one half')+', at distance '+D.fmt(win[0])+'.');
+ D.say('s',f==null?'The strip holds no point, so there is nothing to check.':'The orange box starts at strip point '+(kk+1)+' of '+S.length+', counted from below. '+(later?later+' later point'+(later==1?' is':'s are')+' less than the box height above it. There can never be more than 7.':'No later point is less than the box height above it.'))}
+P.drag({points:function(){return A},move:function(i,x,y){A[i]=[Math.max(.1,Math.min(9.9,x)),Math.max(.1,Math.min(7.9,y))];draw()}});
+window.T={state:function(){return out}};A=S0.map(function(p){return p.slice()});D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

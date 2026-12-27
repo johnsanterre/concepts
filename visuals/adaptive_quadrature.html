@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Points go where the work is</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Points go where the work is</h1>
+<p>The curve has a bump that you can move and sharpen. The program compares two Simpson estimates on a panel and cuts the panel in half when they disagree too much. Every orange mark is a place where it computed the curve. Drag the triangle to move the bump.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve with one bump, with vertical lines at the panel ends and marks at every point where the curve was evaluated"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Values computed</th><td id="n"></td></tr><tr><th scope="row">If all panels were as narrow</th><td id="q"></td></tr><tr><th scope="row">Error it reports</th><td id="e"></td></tr><tr><th scope="row">True error</th><td id="t"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the bump narrow, and watch where the marks gather. Then move the bump slowly from one end to the other. Can you find a place where the program misses it completely? What does the program report there, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=.3,w=.05,tl=-4,out;
+var P=D.plot('cv',{x:[0,1],y:[-.42,1.45],ratio:.8,pad:[34,12,10,38]});
+var C=D.slider('ui',{id:'c',label:'Bump at',min:.05,max:.95,step:.005,value:c,show:function(v){return D.fmt(v,3)},on:function(v){c=v;draw()}});
+D.slider('ui',{id:'w',label:'Bump width',min:.01,max:.2,step:.005,value:w,show:function(v){return D.fmt(v,3)},on:function(v){w=v;draw()}});
+D.slider('ui',{id:'tl',label:'Tolerance',min:-7,max:-2,step:1,value:tl,show:function(v){return'10^'+v},on:function(v){tl=v;draw()}});
+function f(x){return .2+Math.exp(-Math.pow((x-c)/w,2))}
+function S(a,b){return(b-a)/6*(f(a)+4*f((a+b)/2)+f(b))}
+function truth(){var n=20000,h=1/n,s=0,i;for(i=0;i<n;i++)s+=f((i+.5)*h);return s*h}
+function draw(){var pts={},ends=[0],rep=0,tot=0,cap=false,tol=Math.pow(10,tl);
+ (function go(a,b,t,d){var m=(a+b)/2;[a,(a+m)/2,m,(m+b)/2,b].forEach(function(x){pts[x]=1});var s1=S(a,b),s2=S(a,m)+S(m,b),e=Math.abs(s2-s1)/15;if(e<=t||d>=20){if(e>t)cap=true;tot+=s2;rep+=e;ends.push(b);return}go(a,m,t/2,d+1);go(m,b,t/2,d+1)})(0,1,tol,0);
+ var X=Object.keys(pts).map(Number).sort(function(a,b){return a-b}),I=truth(),err=Math.abs(tot-I),s;
+ var wd=ends.slice(1).map(function(x,i){return x-ends[i]}),nar=Math.round(1/Math.min.apply(null,wd)),wide=Math.round(1/Math.max.apply(null,wd)),eq=4*nar+1;
+ P.begin().axes([0,.25,.5,.75,1],[0,.5,1],'x');ends.forEach(function(x){P.line([x,0],[x,f(x)],D.line,1)});
+ var a=[],i;for(i=0;i<=1000;i++)a.push([i/1000,f(i/1000)]);P.path(a,D.blue,2.5);
+ X.forEach(function(x){P.line([x,-.12],[x,-.03],D.orange,1.5)});P.dot(c,-.27,D.ink,9,'t');
+ var missed=err>5*tol;
+ D.$('n').textContent=X.length;D.$('q').textContent=D.fmt(eq,0);function sci(v){return v<1e-9?'below 0.000000001':v.toFixed(9).replace(/0+$/,'').replace(/(\.\d*?[1-9]\d?)\d*$/,'$1')}D.$('e').textContent=sci(rep);D.$('t').textContent=sci(err);
+ if(missed)s='The program stopped, but the true error is more than five times the tolerance. On every accepted panel the two estimates agreed closely, although the values do not represent the bump well.';
+ else if(err>tol)s='The true error is above the tolerance. The estimate is evidence from a few values, and not a bound.';
+ else s='The true error is within the tolerance. The program accepted '+(ends.length-1)+(ends.length==2?' panel.':' panels. The narrowest is 1/'+nar+' of the interval, and the widest is 1/'+wide+'.');
+ D.say('s',s);out={c:c,w:w,tol:tol,n:X.length,X:X,ends:ends,tot:tot,rep:rep,err:err,I:I,eq:eq,cap:cap,missed:missed}}
+function mv(x){c=Math.round(Math.max(.05,Math.min(.95,x))*200)/200;C.set(c);draw()}
+P.drag({points:function(){return[[c,-.27]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

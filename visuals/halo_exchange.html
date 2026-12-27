@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How long do the copied cells last?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How long do the copied cells last?</h1>
+<p>A row of eight cells is cut in the middle. In each round a cell becomes the average of its two neighbors, and the two end cells stay fixed. Each worker owns four cells and keeps copies of the nearest cells across the cut. Each line of the picture shows the values after that many rounds.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of cell values for two workers, one line per round, with the copied cells between them and wrong cells marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div>
+<p>White squares are owned cells. Blue squares were just copied from the owner. Gray squares are copies that the worker updated itself or could not update. An orange square with a thick frame is an owned cell with a wrong value. Values are rounded to one decimal place.</p></div></div>
+<p class="try"><b>Try this</b>Find a setting in which each worker sends only two messages in six rounds and no owned cell is wrong. What did you have to pay for it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=1,e=2,R=6,U=[8,0,0,0,16,0,0,0],out,P=D.plot('cv',{x:[0,10.6],y:[-7,1.1],ratio:.86,pad:[24,6,4,4]});
+D.slider('ui',{id:'e',label:'Rounds per exchange',min:1,max:6,step:1,value:e,on:function(v){e=v;draw()}});
+D.slider('ui',{id:'wide',label:'Copied cells',min:1,max:3,step:1,value:w,on:function(v){w=v;draw()}});
+function run(){var one=U.slice(),a=U.slice(0,4+w),b=U.slice(4-w),rows=[],k,n=0;
+ // a cell at the outer edge of the copies has a missing neighbor, so it keeps its old value
+ function step(v){return v.map(function(x,i){return i==0||i==v.length-1?x:(v[i-1]+v[i+1])/2})}
+ for(k=0;k<=R;k++){var f=k<R&&k%e==0;if(f){n++;var ea=a.slice(4-w,4),eb=b.slice(w,2*w);for(var i=0;i<w;i++){a[4+i]=eb[i];b[i]=ea[i]}}
+  rows.push({a:a.slice(),b:b.slice(),one:one.slice(),fresh:f});a=step(a);b=step(b);one=step(one)}return{rows:rows,n:n}}
+function draw(){var q=run(),bad=[],W=4+w,T=2*W+.6;P.o.x=[0,T];P.begin();var size=P.sx<24?10.5:13;
+ P.text('Worker 1',2,.6,D.ink,'center',13,0,0,1).text('Worker 2',W+.6+w+2,.6,D.ink,'center',13,0,0,1);
+ q.rows.forEach(function(r,k){P.text(String(k),0,-k-.5+.04,D.ink2,'right',13,-8,0);
+  [r.a,r.b].forEach(function(v,s){v.forEach(function(x,i){var g=s?4-w+i:i,own=s?i>=w:i<4,c=(s?W+.6:0)+i,wrong=own&&Math.abs(x-r.one[g])>1e-9;if(!own&&k==R)return;
+   if(wrong)bad.push({k:k,worker:s+1,cell:s?i-w+1:i+1,has:x,right:r.one[g]});
+   P.rect(c+.04,-k-.95,c+.96,-k-.05,wrong?'#f7d9c8':own?'#fff':r.fresh?'#d5e5f8':'#ecebe6',wrong?D.orange:D.line,wrong?2.5:1);
+   var t=D.fmt(x,1);P.text(t,c+.5,-k-.5,D.ink,'center',t.length>3?size-1.5:size,0,0,wrong)})})});
+ out={w:w,e:e,n:q.n,bad:bad,last:q.rows[R],rows:q.rows};
+ var F=bad[0];D.say('s',F?'The first wrong value appears in round '+F.k+'. Cell '+F.cell+' of worker '+F.worker+' holds '+D.fmt(F.has,3)+' where '+D.fmt(F.right,3)+' is right.':'Every owned cell agrees with a run on one worker in all six rounds.');
+ D.say('w',(w==1?'One copied cell on each side lasts for one round':w+' copied cells on each side last for '+w+' rounds')+', and you refresh '+(e==1?'before every round':e==6?'only once, at the start':'every '+e+' rounds')+(e<=w?'. That is often enough.':'. That is too late.'));
+ D.say('c','In six rounds each worker sends '+q.n+(q.n==1?' message':' messages')+' with '+(w==1?'one value':w+' values')+(q.n==1?'.':' in each.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

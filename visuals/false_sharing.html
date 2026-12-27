@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two variables, one line</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two variables, one line</h1>
+<p>The strip is 128 bytes of memory in squares of 8 bytes, and the thick frames are cache lines. The blue square is the variable limit, and the orange square is the variable count. In each of 500 rounds, core 0 writes count once, and then every reader reads limit once, or count if you choose that. Drag count along the strip.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A strip of memory divided into cache lines with two variables, above a chart of which core sends a request in each of the first eight rounds"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Requests in 500 rounds</th><td id="n1"></td></tr><tr><th scope="row">With lines one variable wide</th><td id="n0"></td></tr><tr><th scope="row">Due to false sharing</th><td id="nf"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With lines of 64 bytes, how far must count move before the requests stop? Put count back beside limit and find a line length that also stops them. Then let the readers read count. Why does neither remedy work now?</p>
+<p>All copies are invalid at the start, and the labels are M, S and I. A write by a core whose copy is not in M is a request, and so is a read by a core with no valid copy.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var at=8,L=64,R=5,use=0,K=500,out;
+var P=D.plot('cv',{x:[-.3,16.3],y:[0,13],ratio:.86,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'at',label:'count at',min:8,max:120,step:8,value:at,on:function(v){at=v;draw()}});
+D.slider('ui',{id:'len',label:'Line bytes',min:3,max:7,step:1,value:6,show:function(v){return String(Math.pow(2,v))},on:function(v){L=Math.pow(2,v);draw()}});
+D.slider('ui',{id:'r',label:'Readers',min:1,max:5,step:1,value:R,on:function(v){R=v;draw()}});
+D.buttons('ui',['Readers read limit','Readers read count'],function(k){use=k;draw()},{pick:0,label:'What the readers read'});
+function run(L){var st={},n=0,log=[],k,c;function acc(c,a,wr){var l=Math.floor(a/L),s=st[l]=st[l]||{},o;if(wr){if(s[c]=='M')return 0;st[l]={};st[l][c]='M';n++;return 1}if(s[c])return 0;for(o in s)s[o]='S';s[c]='S';n++;return 1}
+ for(k=0;k<K;k++){var q=[acc(0,at,1)];for(c=1;c<=R;c++)q.push(acc(c,use?at:0,0));if(k<8)log.push(q)}return{n:n,log:log}}
+function draw(){var r=run(L),b=run(8),g=P.g,i,c,k,w=L/8,cl=Math.floor(at/L),same=cl==0;out={at:at,L:L,R:R,use:use,n:r.n,base:b.n,log:r.log,same:same};P.begin();
+ P.text('limit, byte 0',0,12.5,D.blue,'left',13,0,0,1);P.text('count, byte '+at,16,12.5,D.orange,'right',13,0,0,1);
+ for(i=0;i<16;i++)P.rect(i,10.4,i+1,11.7,i==0?D.blue:i==at/8?D.orange:Math.floor(i/w)==cl?'#fbe9df':'#fff',D.line,1);
+ for(i=0;i<16;i+=w){P.rect(i+.05,10.34,i+w-.05,11.76,null,D.ink,2.5);P.text((w>=2?'line ':'')+i/w,i+w/2,9.85,D.ink2,'center',w>=2?12:11)}
+ P.text('Round',5.4,8.6,D.ink2,'right',13);for(k=0;k<8;k++)P.text(String(k+1),6.5+k*1.3,8.6,D.ink2,'center',13);
+ for(c=0;c<=R;c++){var y=7.65-c*1.05;P.text('Core '+c+(c?' reads '+(use?'count':'limit'):' writes count'),0,y,D.ink,'left',12);for(k=0;k<8;k++){var x=6.5+k*1.3;if(r.log[k][c])P.dot(x,y,D.orange,6.5);else{g.beginPath();g.arc(P.X(x),P.Y(y),4,0,7);g.strokeStyle=D.gray;g.lineWidth=1.5;g.stroke()}}}
+ P.dot(.3,.6,D.orange,6.5);P.text('request',.3,.6,D.ink2,'left',12,12);g.beginPath();g.arc(P.X(5.7),P.Y(.6),4,0,7);g.strokeStyle=D.gray;g.lineWidth=1.5;g.stroke();P.text('own copy is enough',5.7,.6,D.ink2,'left',12,10);
+ D.say('n1',D.fmt(r.n,0));D.say('n0',D.fmt(b.n,0));D.say('nf',D.fmt(r.n-b.n,0));
+ var who=R==1?'the reader':'every reader',its=R==1?'It must':'The readers must';
+ D.say('s',use?'Each write of count removes '+(R==1?'the reader\'s copy':'the readers\' copies')+', and '+who+' then needs the new value of count. The cores really do pass a value, so this is true sharing.':same?'The variables limit and count are both in line 0. Each write of count removes '+(R==1?'the reader\'s copy':'the readers\' copies')+' of limit as well, although limit never changes.':'The variable limit is in line 0, and count is in line '+cl+'. After the first round, core 0 keeps its line in M, and '+who+' keeps a valid copy of limit.');
+ D.say('w',use?'No position of count and no line length lowers the number of requests.':same?its+' ask again in each round, and core 0 must ask before each write. Narrower lines would end this traffic, so it is false sharing.':'No request follows the first round. There is no false sharing.')}
+function go(x){at=8*Math.max(1,Math.min(15,Math.floor(x)));A.set(at);draw()}
+P.drag({points:function(){return[[at/8+.5,11.05]]},move:function(i,x){go(x)},press:function(x,y){if(y>9.5)go(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

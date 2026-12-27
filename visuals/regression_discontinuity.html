@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A jump at the cutoff</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A jump at the cutoff</h1>
+<p>Each point is an invented house. Every house with a heat-loss score of 50 or more was insulated, and the outcome is its winter gas use. The simulation knows the true effect at the cutoff. Change how far from the cutoff you look, and how you measure the jump.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Gas use against heat-loss score, with a cutoff at 50 and an estimate drawn on each side"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">True effect at 50</th><td id="t"></td></tr><tr><th scope="row">Gap between averages</th><td id="a"></td></tr><tr><th scope="row">Gap between lines</th><td id="l"></td></tr><tr><th scope="row">Houses used</th><td id="n"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Look only at the averages, starting from the widest window. When does the insulation stop looking harmful? Then switch to lines. What do the lines gain in a wide window, and what do they lose in a very narrow one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=D.rng(11),pts=[],i,mode=0,out;for(i=0;i<320;i++)pts.push([r()*100,r.n()*12]);
+function base(x){return 180+1.2*x+.012*x*x}
+var P=D.plot('cv',{x:[0,100],y:[120,460],ratio:.82,pad:[38,12,12,38]});
+var H=D.slider('ui',{id:'h',label:'Window',min:3,max:50,step:1,value:30,show:function(v){return '±'+v},on:draw}),E=D.slider('ui',{id:'eff',label:'True effect',min:-60,max:60,step:5,value:-20,on:draw});
+var M=D.buttons('ui',['Averages','Lines'],function(k){mode=k;draw()},{pick:0,label:'How to measure the jump'});
+function fit(a){var n=a.length,mx=0,my=0,sxy=0,sxx=0;a.forEach(function(p){mx+=p[0]/n;my+=p[1]/n});a.forEach(function(p){sxy+=(p[0]-mx)*(p[1]-my);sxx+=(p[0]-mx)*(p[0]-mx)});var b=sxy/sxx;return{m:my,b:b,c:my+b*(50-mx),n:n}}
+function draw(){var h=H.get(),e=E.get(),all=pts.map(function(p){return[p[0],base(p[0])+(p[0]>=50?e:0)+p[1]]}),L=all.filter(function(p){return p[0]<50&&p[0]>=50-h}),R=all.filter(function(p){return p[0]>=50&&p[0]<=50+h}),a=fit(L),b=fit(R);
+out={h:h,e:e,L:L,R:R,avg:b.m-a.m,lin:b.c-a.c,mode:mode};
+P.begin();P.rect(50-h,120,50+h,460,'#f3f1ea');P.axes([0,25,50,75,100],[150,250,350,450],'heat-loss score','');P.text('gas use',0,460,D.ink2,'left',12,6,8);P.line([50,120],[50,460],D.ink2,1.5,[5,5]);
+all.forEach(function(p){var u=Math.abs(p[0]-50)<=h,s=p[0]>=50;P.dot(p[0],p[1],u?(s?D.orange:D.blue):'#d5d3ca',3.4,s?'s':'o')});
+if(mode){P.line([50-h,a.c-a.b*h],[50,a.c],D.ink,4).line([50,b.c],[50+h,b.c+b.b*h],D.ink,4)}else{P.line([50-h,a.m],[50,a.m],D.ink,4).line([50,b.m],[50+h,b.m],D.ink,4)}
+D.$('t').textContent=D.fmt(e,1);D.$('a').textContent=D.fmt(out.avg,1);D.$('l').textContent=D.fmt(out.lin,1);D.$('n').textContent=L.length+R.length;
+var v=mode?out.lin:out.avg,g=v-e;D.say('s','The '+(mode?'lines':'averages')+' give '+D.fmt(v,1)+', which is '+D.fmt(Math.abs(g),1)+(g>=0?' above':' below')+' the truth. '+(mode?'The lines remove a steady slope. What remains is noise and any bend in the curve inside the window.':'Gas use also rises with the score, so the average on the right is raised by the slope, on top of any effect of the insulation.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

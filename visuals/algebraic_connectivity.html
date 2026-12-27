@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How well does it hang together?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How well does it hang together?</h1>
+<p>Eight computers and the links between them. The number on each computer comes from the eigenvector for the second smallest Laplacian eigenvalue: of all ways to give numbers with sum 0 and squares adding to 1, it has the smallest total of squared differences along the links. That smallest total is the algebraic connectivity. Tap two computers to add or remove their link.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network of eight computers, each showing its number from the eigenvector, with the links between the positive group and the rest drawn thick"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Algebraic connectivity: <b id="v"></b></p><p id="d"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from one bridge. Which single new link raises the value most, and which raises it least? Then start from the ring and remove one link after another. When does the value reach zero?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=8,p=[[1,5.6],[1,1.6],[3.7,6.4],[3.7,2.4],[6.3,5.6],[6.3,1.6],[9,6.4],[9,2.4]],E={},sel=null,out,prev=null,note='';
+var S={bridge:['0-1','0-2','1-3','2-3','0-3','3-4','4-5','4-6','5-7','6-7','4-7'],ring:['0-1','1-3','3-5','5-7','6-7','4-6','2-4','0-2'],all:[]};for(var a=0;a<N;a++)for(var b=a+1;b<N;b++)S.all.push(a+'-'+b);
+function load(k){E={};S[k].forEach(function(e){E[e]=1});sel=null;prev=null;note=''}
+function key(a,b){return Math.min(a,b)+'-'+Math.max(a,b)}
+function flip(a,b){if(a===b)return;var k=key(a,b);prev=out.l2;note=E[k]?'Removing':'Adding';if(E[k])delete E[k];else E[k]=1;note+=' the link '+(Math.min(a,b)+1)+' to '+(Math.max(a,b)+1)}
+// Jacobi rotations on L + (100/N) times the all-ones matrix, which moves the constant vector out of the way
+function eig(M){var n=M.length,V=M.map(function(r,i){return r.map(function(_,j){return i===j?1:0})}),t,i,j,k;for(t=0;t<60;t++){var off=0;for(i=0;i<n;i++)for(j=i+1;j<n;j++){off+=M[i][j]*M[i][j];if(Math.abs(M[i][j])<1e-14)continue;var h=(M[j][j]-M[i][i])/(2*M[i][j]),q=(h>=0?1:-1)/(Math.abs(h)+Math.sqrt(h*h+1)),c=1/Math.sqrt(q*q+1),s=q*c;for(k=0;k<n;k++){var x=M[k][i],y=M[k][j];M[k][i]=c*x-s*y;M[k][j]=s*x+c*y}for(k=0;k<n;k++){x=M[i][k];y=M[j][k];M[i][k]=c*x-s*y;M[j][k]=s*x+c*y}for(k=0;k<n;k++){x=V[k][i];y=V[k][j];V[k][i]=c*x-s*y;V[k][j]=s*x+c*y}}if(off<1e-24)break}
+ return M.map(function(r,i){return{v:r[i],x:V.map(function(q){return q[i]})}}).sort(function(a,b){return a.v-b.v})}
+var P=D.plot('cv',{x:[0,10],y:[.6,7.4],ratio:.78});
+var A=D.slider('ui',{id:'va',label:'One end',min:1,max:N,step:1,value:1,on:draw}),B=D.slider('ui',{id:'vb',label:'Other end',min:1,max:N,step:1,value:5,on:draw});
+D.buttons('ui',['Add or remove link'],function(){flip(A.get()-1,B.get()-1);sel=null;draw()});
+D.buttons('ui',['One bridge','Ring','All links'],function(k){load(['bridge','ring','all'][k]);draw()});
+function draw(){var L=[],i,ks=Object.keys(E),u=A.get()-1,v=B.get()-1;for(i=0;i<N;i++)L.push(p.map(function(){return 100/N}));ks.forEach(function(k){var a=+k[0],b=+k[2];L[a][a]++;L[b][b]++;L[a][b]--;L[b][a]--});
+ var W=eig(L),l2=Math.abs(W[0].v)<1e-9?0:W[0].v,x=W[0].x,rep=W.filter(function(w){return Math.abs(w.v-W[0].v)<1e-7}).length,f=x.filter(function(t){return Math.abs(t)>1e-6})[0];if(f<0)x=x.map(function(t){return-t});
+ var c=p.map(function(_,i){return i});function r(i){return c[i]===i?i:r(c[i])}ks.forEach(function(k){c[r(+k[0])]=r(+k[2])});var pieces=c.filter(function(t,i){return t===i}).length;
+ var pos=x.map(function(t){return t>1e-6}),s=pos.filter(Boolean).length,cut=0;P.begin();
+ ks.forEach(function(k){var a=+k[0],b=+k[2],z=pos[a]!==pos[b];cut+=z;P.line(p[a],p[b],z?D.ink:D.line,z?4:2)});if(u!==v)P.line(p[u],p[v],D.purple,2,[4,5]);
+ p.forEach(function(q,i){P.dot(q[0],q[1],pos[i]?'#d3e4f8':'#f8dfd0',21,pos[i]?'o':'s',i===sel?D.purple:pos[i]?D.blue:D.orange);P.text(D.fmt(x[i],2),q[0],q[1],D.ink,'center',13,0,0,1);var h=q[1]>4?-31:31;P.g.fillStyle='#fff';P.g.fillRect(P.X(q[0])-7,P.Y(q[1])+h-8,14,16);P.text(String(i+1),q[0],q[1],D.ink2,'center',13,0,h)});
+ var bd=cut*N/(s*(N-s));D.$('v').textContent=D.fmt(l2,3);
+ D.say('d',prev===null?'':note+' changed the value from '+D.fmt(prev,3)+' to '+D.fmt(l2,3)+'.');
+ D.say('s',pieces>1?'The network is in '+pieces+' pieces, so the value is exactly 0.':'The network is in one piece, so the value is above 0.');
+ D.say('w',rep>1?'This eigenvalue occurs '+rep+' times'+(pieces>1?' beyond the first zero':'')+', so the numbers shown are one choice among many.':pieces>1?'The numbers are constant on each piece, so no link sees a difference.':'The '+s+(s===1?' round one has':' round ones have')+' positive numbers. '+cut+(cut===1?' link joins':' links join')+' them to the rest, so the value can be at most '+D.fmt(bd,3)+'.');
+ out={l2:l2,x:x,rep:rep,pieces:pieces,cut:cut,s:s,bd:bd,edges:ks.sort(),p:p.map(function(q){return[P.X(q[0]),P.Y(q[1])]})}}
+function tap(i){if(sel===null)sel=i;else{if(sel!==i){A.set(sel+1);B.set(i+1);flip(sel,i)}sel=null}draw()}
+P.drag({points:function(){return p},move:function(){},done:tap});load('bridge');
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

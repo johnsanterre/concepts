@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Grading a curve by the law it should obey</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Grading a curve by the law it should obey</h1>
+<p>A cooling cup should obey the law “slope plus value equals 0” and start at 1. The blue curve is a trial solution with two weights. No temperature data are used. The orange bars show how badly the law fails at five test times. Move the weights, or let training move them.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The trial curve and the exact cooling curve"></canvas><canvas id="cr" aria-label="Bars for the failure of the law at five times"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Loss (mean squared failure): <b id="l"></b></p><p>Largest distance from the exact curve: <b id="e"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the bend at 0, find the best start slope by looking only at the bars. Then allow a bend and lower the loss further. Show the exact curve at the end. Did the bars lead you to it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=[.3,0],show=false,T5=[0,.25,.5,.75,1],out,P=D.plot('cv',{x:[0,1],y:[-1.5,3],ratio:.55,pad:[40,14,12,36]}),R=D.plot('cr',{x:[-.06,1.06],y:[-5,6.5],ratio:.42,pad:[40,14,12,36]});
+var A=D.slider('ui',{id:'a',label:'Start slope',min:-1.5,max:.5,step:.01,value:.3,on:function(v){tr.stop();w[0]=v;draw()}}),B=D.slider('ui',{id:'b',label:'Bend',min:-1,max:1,step:.01,value:0,on:function(v){tr.stop();w[1]=v;draw()}});
+function r(t){return w[0]+2*w[1]*t+1+w[0]*t+w[1]*t*t}
+function loss(){return T5.reduce(function(s,t){return s+r(t)*r(t)/5},0)}
+function grad(){var g=[0,0];T5.forEach(function(t){g[0]+=2*r(t)*(1+t)/5;g[1]+=2*r(t)*(2*t+t*t)/5});return g}
+function step(){for(var i=0;i<5;i++){var g=grad();w=[w[0]-.1*g[0],w[1]-.1*g[1]]}A.set(w[0]);B.set(w[1]);draw();g=grad();return Math.hypot(g[0],g[1])>1e-6}
+var tr=D.play(step,60);
+D.buttons('ui',['Train','Start again'],function(i){tr.stop();if(i){w=[.3,0];A.set(.3);B.set(0);draw()}else tr.start()});
+var X=D.buttons('ui',['Show the exact curve'],function(){show=!show;X.set(show?0:-1);draw()});
+function u(t){return 1+w[0]*t+w[1]*t*t}
+function draw(){var e=0,i,L=loss(),g=grad(),h=Math.hypot(g[0],g[1]);for(i=0;i<=200;i++)e=Math.max(e,Math.abs(u(i/200)-Math.exp(-i/200)));
+ P.begin().axes([0,.25,.5,.75,1],[-1,0,1,2],'time','value');if(show)P.fn(function(t){return Math.exp(-t)},D.ink,2,[6,5]);P.fn(u,D.blue,3);T5.forEach(function(t){P.dot(t,u(t),D.blue,5)});
+ R.begin().axes([0,.25,.5,.75,1],[-4,-2,0,2,4],'time','failure of the law');R.line([-.06,0],[1.06,0],D.line,1.5);T5.forEach(function(t){R.rect(t-.025,0,t+.025,r(t),'rgba(194,87,26,.75)')});
+ D.$('l').textContent=L<.0001?'below 0.0001':D.fmt(L,4);D.$('e').textContent=show?D.fmt(e,3):'hidden';
+ D.say('s',h<1e-4?'Training has reached the lowest loss for this kind of curve. The bars are small but not all zero, because no curve of this kind obeys the law exactly.':L>.05?'The law fails clearly at some of the five times.':'The law nearly holds at all five times.');
+ D.say('w',show?(e<.05?'The trial curve is close to the dashed exact curve, although it was never compared with it during training.':'The dashed curve is the exact solution. The trial curve is still away from it.'):'');
+ out={L:L,e:e,g:g,r:T5.map(r)}}
+window.T={state:function(){return{w:w,show:show,on:tr.on,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

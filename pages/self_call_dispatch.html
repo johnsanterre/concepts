@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Calls on the object itself</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Calls on the object itself</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>When an inherited method calls another method on the object itself, the call is dispatched by the object's own class, so old code can run a newer version.</strong></p><p>A class <code>Bag</code> has a method <code>add</code> for one item and a method <code>add_all</code> for a list. The author wrote <code>add_all</code> as a loop that calls <code>self.add(x)</code>. Somebody derives a new class and <a href="method_overriding.html">overrides</a> <code>add</code>. Does the old <code>add_all</code> use the old <code>add</code> or the new one?</p>
+<p>The new one. Inside a method, <code>self</code> is the object that received the call. It does not stand for the class whose code is being read. The call <code>self.add(x)</code> is an ordinary method call on that object, so <a href="dynamic_dispatch.html">Dynamic dispatch</a> starts again at the object's own class. The place where the line is written plays no part.</p>
+<p><strong>Why it works like this.</strong> A method can be read as a function with one additional input, the object. So <code>add_all(self, xs)</code> receives whatever object was used and asks it for <code>add</code>. The parent's code contains an open place, "the <code>add</code> of the object I am given", and the object fills it. Researchers call this <strong>open recursion</strong>: methods refer to each other through <code>self</code>, and the references are settled only when the final object is known.</p>
+<p><strong>What it is good for.</strong> The parent can write a general procedure once and leave some steps to be filled in by others. A sorting class can call <code>self.less(a, b)</code>, and each derived class says what "less" means.</p>
+<p><strong>What it costs.</strong> Which of its own methods a class calls through <code>self</code> becomes visible to derived classes. Suppose the author later rewrites <code>add_all</code> so that it stores the items directly. The bag behaves as before for everybody who uses it, and derived classes that relied on the inner call are broken. This is known as the <strong>fragile base class</strong> problem.</p></div><div class="txt"><h4>Example</h4><pre>class Bag:
+    def __init__(self):   self.items = []
+    def add(self, x):     self.items.append(x)
+    def add_all(self, xs):
+        for x in xs: self.add(x)
+
+class Counted(Bag):
+    n = 0
+    def add(self, x):      self.n += 1; super().add(x)
+    def add_all(self, xs): self.n += len(xs); super().add_all(xs)
+</pre>
+<p>The author of <code>Counted</code> wants <code>n</code> to be the number of items added, and overrides both methods to be safe. Call <code>b.add_all([&quot;p&quot;, &quot;q&quot;, &quot;r&quot;])</code> on a new <code>Counted</code> bag.</p>
+<ol><li><code>Counted.add_all</code> runs, and \(n = 0 + 3 = 3\).</li><li>It calls the parent's <code>add_all</code>, whose loop calls <code>self.add</code> three times.</li><li>The object is a <code>Counted</code>, so each call runs <code>Counted.add</code>, and \(n = 3 + 3 = 6\).</li></ol>
+<p>The bag holds 3 items and the count is 6. If <code>Counted</code> overrides only <code>add</code>, the count is 3, which is right. It is right only as long as the parent's loop goes through <code>self.add</code>. With a parent that stores the list directly, that version counts 0.</p>
+<p><strong>A design without this dependence.</strong> Let the counting object <em>contain</em> a bag and pass calls on to it. Its <code>add_all</code> adds 3 to the count and calls <code>add_all</code> of the inner bag. The inner bag's <code>self</code> is the inner bag, so its calls stay there. The count is 3 with either version of the parent.</p><h4>Where it goes wrong</h4><p><strong>Reading <code>self.add</code> as "my own <code>add</code>".</strong> It is the object's <code>add</code>. An author who needs the version of a fixed class must say so, for example with a private helper function that both methods call.</p>
+<p><strong>Calling such methods while the object is being built.</strong> If the parent's constructor calls <code>self.m()</code>, the derived version may run before the derived class has set its own data.</p>
+<p><strong>Expecting a wrapper to act like a derived class.</strong> With containment, inner calls do not return to the wrapper. This is why the count is right there, and also why a changed step in the wrapper is not used by the inner object.</p><h4>Try it</h4><pre>class Greeter:
+    def name(self):  return &quot;guest&quot;
+    def greet(self): return &quot;Hi &quot; + self.name()
+
+class Named(Greeter):
+    def name(self): return &quot;Ada&quot;
+
+class Wrapper:
+    def __init__(self, g): self.g = g
+    def name(self):  return &quot;Ada&quot;
+    def greet(self): return self.g.greet()
+</pre>
+<p>What do <code>Named().greet()</code> and <code>Wrapper(Greeter()).greet()</code> return?</p><details><summary>Show the solution</summary><p><code>Named().greet()</code> finds <code>greet</code> in the parent. There <code>self</code> is a <code>Named</code>, so <code>self.name()</code> gives "Ada", and the result is "Hi Ada".</p>
+<p><code>Wrapper(Greeter()).greet()</code> calls <code>greet</code> on the inner <code>Greeter</code>. There <code>self</code> is the inner object, so the result is "Hi guest". The wrapper's <code>name</code> is never asked.</p></details><h4>Check</h4><div class="q"><p>In <code>Counted</code>, only <code>add</code> is overridden, and <code>Bag</code> is later changed so that <code>add_all</code> stores the whole list directly. What happens to the count after <code>add_all</code> on 4 items in a new bag?</p><button type="button">It is 4</button><p class="why" role="status" hidden>Not this one. This was so before the change, when the loop called <code>self.add</code>.</p><button type="button">It is 8</button><p class="why" role="status" hidden>Not this one. Double counting needs both methods to count, and one of them to call the other.</p><button type="button" data-ok=1>It is 0</button><p class="why" role="status" hidden>Right. No call to <code>add</code> is made, so the overriding method never runs.</p><button type="button">An error is raised</button><p class="why" role="status" hidden>Not this one. Every call still finds a method, and nothing reports the wrong count.</p></div><h4>How it connects</h4><ul><li><a href="method_overriding.html">Overriding</a>: Overriding replaces a method for outside callers, and calls through <code>self</code> extend the replacement to inherited code.</li><li><a href="recursion.html">Recursion</a>: In a recursive function the name refers to the function itself. In a method that calls itself through <code>self</code>, a derived class can intercept every inner call.</li><li><a href="encapsulation.html">Encapsulation</a>: Which methods call each other looks like a hidden detail, and derived classes can observe it, so inheritance weakens the hiding.</li><li><a href="program_contract.html">Program contract</a>: If derived classes may rely on an inner call, that call has to be stated in the class's contract.</li><li><a href="higher_order_function.html">Higher-order function</a>: The same pattern without classes is a function that takes the changeable step as an argument.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>class Bag:
+    def __init__(self): self.items = []
+    def add(self, x): self.items.append(x)
+    def add_all(self, xs):
+        for x in xs: self.add(x)
+class Direct(Bag):
+    def add_all(self, xs): self.items.extend(xs)
+def counted(P, both):
+    class C(P):
+        n = 0
+        def add(self, x): self.n += 1; super().add(x)
+        if both:
+            def add_all(self, xs): self.n += len(xs); super().add_all(xs)
+    return C()
+class Holder:
+    def __init__(self, b): self.b = b; self.n = 0
+    def add_all(self, xs): self.n += len(xs); self.b.add_all(xs)
+def test(b, xs=&quot;pqr&quot;): b.add_all(list(xs)); return b.n
+assert test(counted(Bag, True)) == 6 and test(counted(Bag, False)) == 3 and test(counted(Direct, False)) == 0
+assert test(Holder(Bag())) == test(Holder(Direct())) == 3
+assert test(counted(Direct, False), &quot;pqrs&quot;) == 0
+class Greeter:
+    def name(self): return &quot;guest&quot;
+    def greet(self): return &quot;Hi &quot; + self.name()
+class Named(Greeter):
+    def name(self): return &quot;Ada&quot;
+class Wrapper:
+    def __init__(self, g): self.g = g
+    def name(self): return &quot;Ada&quot;
+    def greet(self): return self.g.greet()
+assert Named().greet() == &quot;Hi Ada&quot; and Wrapper(Greeter()).greet() == &quot;Hi guest&quot;
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dynamic_dispatch.html">Dynamic dispatch</a>, <a href="method_overriding.html">Overriding</a></p><p><b>Inside.</b> <a href="dynamic_dispatch.html">Dynamic dispatch</a></p><p><b>Also connected.</b> <a href="encapsulation.html">Encapsulation</a>, <a href="higher_order_function.html">Higher-order function</a>, <a href="inheritance.html">Inheritance</a>, <a href="program_contract.html">Program contract</a>, <a href="recursion.html">Recursion</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

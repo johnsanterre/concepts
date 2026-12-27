@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pull every measurement by one factor</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Pull every measurement by one factor</h1>
+<p>Each row is a separate quantity. The triangle is its true value, the circle is one noisy measurement with standard deviation 1, and the square is the James-Stein estimate. Drag a triangle, or choose a row and move its slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rows with a true value, a measurement and a James-Stein estimate"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Total squared error</th><th scope="col">Measured</th><th scope="col">James-Stein</th></tr><tr><th scope="row">This experiment</th><td id="e1"></td><td id="e2"></td></tr><tr><th scope="row">Average of all</th><td id="r1"></td><td id="r2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the true values anywhere and try to make the James-Stein average larger than the measured average. Then look for an experiment in which the total gets worse. Why do these two results not contradict each other?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=5,row=1,mu=[3,1,-1,2,-1,.5,-2,1.5,0,-.5],seed=3,Z,out;
+var P=D.plot('cv',{x:[-7,7],y:[0,1],ratio:.95,pad:[26,10,10,30]});
+D.slider('ui',{id:'p',label:'Quantities',min:2,max:10,step:1,value:p,on:function(v){p=v;if(row>p){row=p;R.set(row)}T.set(mu[row-1]);draw()}});
+var R=D.slider('ui',{id:'row',label:'Row',min:1,max:10,step:1,value:1,on:function(v){row=Math.min(v,p);if(row!==v)R.set(row);T.set(mu[row-1]);draw()}}),T=D.slider('ui',{id:'mu',label:'True value',min:-5,max:5,step:.1,value:mu[0],on:function(v){mu[row-1]=v;draw()}});
+D.buttons('ui',['New measurements','All true values to zero'],function(k){if(k==0){seed++;gen()}else{mu=mu.map(function(){return 0});T.set(0)}draw()});
+function gen(){var r=D.rng(seed),i;Z=[];for(i=0;i<10;i++)Z.push(r.n())}
+function risk(p,m2){var l=m2/2,k,w=Math.exp(-l),s=0;for(k=0;k<900;k++){if(p>2)s+=w/(p-2+2*k);w*=l/(k+1)}return p-(p-2)*(p-2)*s}
+function yy(i){return 1-(i+.5)/p}
+function draw(){var i,q=0,X=[],J,e=0,g=0,m2=0,worse=0,off=false;for(i=0;i<p;i++){X.push(mu[i]+Z[i]);q+=X[i]*X[i];m2+=mu[i]*mu[i]}var c=1-(p-2)/q;J=X.map(function(v){return c*v});
+ X.forEach(function(v,i){var a=Math.pow(v-mu[i],2),b=Math.pow(J[i]-mu[i],2);e+=a;g+=b;if(b>a)worse++;if(Math.abs(J[i])>7||Math.abs(v)>7)off=true});
+ P.begin().axes([-6,-4,-2,0,2,4,6],[]);P.line([0,0],[0,1],D.line,2);var h=.16/p;
+ for(i=0;i<p;i++){var y=yy(i);P.text(String(i+1),-7,y,i==row-1?D.ink:D.ink2,'right',13,-8,0,i==row-1);P.line([-7,y-.5/p],[7,y-.5/p],D.grid,1);var a=Math.max(-7,Math.min(7,X[i])),b=Math.max(-7,Math.min(7,J[i]));P.line([a,y+h],[b,y+h],D.line,2);P.dot(a,y+h,D.gray,5);P.dot(b,y+h,D.blue,5,'s');P.dot(mu[i],y-h,D.orange,7,'t',i==row-1)}
+ out={p:p,mu:mu.slice(0,p),X:X,J:J,c:c,e:e,g:g,r:risk(p,m2),worse:worse,row:row};
+ function t(a,b){D.$(a).textContent=D.fmt(b,2)}t('e1',e);t('e2',g);t('r1',p);t('r2',out.r);
+ D.say('s',p==2?'With two quantities the factor is 1, so nothing is pulled and the two methods agree.':'Every measurement is multiplied by about '+D.fmt(c,2)+'. '+(c<0?'The factor is negative here, so the estimates have changed sign. ':'')+(g<e?'In this experiment the total error went down':'In this experiment the total error went up')+', and '+worse+' of the '+p+' estimates '+(worse==1?'is':'are')+' farther from the truth than the measurement was.'+(off?' Marks beyond the picture are drawn at its edge.':''));
+ D.say('w',p==2?'':'Averaged over all possible measurements, the pull saves '+D.fmt(p-out.r,2)+' out of '+p+'.')}
+P.drag({points:function(){return mu.slice(0,p).map(function(m,i){return[m,yy(i)-.16/p]})},move:function(i,x){mu[i]=Math.round(Math.max(-5,Math.min(5,x))*10)/10;row=i+1;R.set(row);T.set(mu[i]);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

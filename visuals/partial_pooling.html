@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far should a noisy group be moved?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far should a noisy group be moved?</h1>
+<p>Eight wells, each with its own number of readings n. The black dot is the average of a well's own readings. The blue square is the partially pooled estimate. The dashed line is the estimated center of all wells. The slider sets how much you assume that wells truly differ.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight rows, one for each well, with its own average, its pooled estimate and the center of all wells"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Average squared error</th><th scope="col">Here</th></tr><tr><th scope="row">Own data only</th><td id="e0"></td></tr><tr><th scope="row">Partial pooling</th><td id="e1"></td></tr><tr><th scope="row">One center for all</th><td id="e2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Slide the assumed spread from 10 down to 0. Which wells hold their ground longest, and why? Show the true values and look for a well that pooling moved the wrong way. Then draw new data several times. Does one setting win every time?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=[1,1,2,2,4,8,16,32],s2=N.map(function(n){return 16/n}),tau=2,seed=3,show=0,th,y,out;
+var P=D.plot('cv',{x:[-4,24],y:[.3,8.7],ratio:.86,pad:[56,12,10,36]});
+D.slider('ui',{id:'tau',label:'Assumed spread',min:0,max:10,step:.1,value:tau,on:function(v){tau=v;draw()}});
+D.buttons('ui',['Hide true values','Show true values'],function(k){show=k;draw()},{pick:0,label:'True values'});
+D.buttons('ui',['New data'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed*7919);th=N.map(function(){return 10+2*r.n()});y=N.map(function(n,i){return th[i]+Math.sqrt(s2[i])*r.n()})}
+function fit(t){var a=0,b=0;y.forEach(function(v,i){var w=1/(t*t+s2[i]);a+=w*v;b+=w});var mu=a/b,w=s2.map(function(s){return t*t/(t*t+s)});return{mu:mu,w:w,est:y.map(function(v,i){return w[i]*v+(1-w[i])*mu})}}
+function mse(e){return e.reduce(function(a,v,i){return a+Math.pow(v-th[i],2)/8},0)}
+function draw(){var F=fit(tau),C=fit(0),E=[mse(y),mse(F.est),mse(C.est)],worse=0;P.begin().axes([0,5,10,15,20],[],'nitrate level (invented)');P.line([F.mu,.3],[F.mu,8.7],D.gray,2,[6,5]);
+ y.forEach(function(v,i){var r=8-i;P.text('n = '+N[i],-4,r,D.ink,'right',13,-6);P.line([v,r],[F.est[i],r],D.blue,2);P.dot(v,r,D.ink,5);P.dot(F.est[i],r,D.blue,6,'s');if(show)P.dot(th[i],r-.32,D.orange,5,'t');if(Math.abs(F.est[i]-th[i])>Math.abs(v-th[i])+1e-9)worse++});
+ out={tau:tau,F:F,E:E,y:y,th:th,s2:s2,worse:worse};for(var i=0;i<3;i++)D.$('e'+i).textContent=D.fmt(E[i]);
+ D.say('s',tau==0?'You assume that all wells are equal. Every well gets the same estimate.':'A well with 1 reading keeps '+D.pct(F.w[0])+' of its own distance from the center. A well with 32 readings keeps '+D.pct(F.w[7])+'.');
+ D.say('w',show?(worse==0?'No well ended farther from its true value than its own average was.':worse+' of 8 wells '+(worse==1?'is':'are')+' now farther from the true value (orange triangle) than before pooling.'):'The wells were drawn with a true spread of 2 around 10. The errors are for this one data set.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

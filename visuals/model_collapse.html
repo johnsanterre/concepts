@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Learning from your own copies</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Learning from your own copies</h1>
+<p>The world has eight kinds of item, with the frequencies shown by the outlines. The first model matches them. Each new model is fitted to items drawn from the model before it, and its frequencies are the bars. You may also mix in items from the real world. The page opens at generation 10.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the current frequencies of eight kinds, with outlines for the true ones"></canvas><canvas id="cw" aria-label="Variety of the models over the generations, with the expected curve dashed"></canvas></div>
+<div><div id="ui"></div><div id="bt"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Run 60 generations without real items. Which kinds disappear first? Start again with more items for each generation, and then with a few real items. Which of the two changes only delays the loss, and which one stops it from being final?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=[.3,.22,.16,.12,.08,.06,.04,.02],n=20,R=0,seed=6,rg,p,H,E,out,H0=1-q.reduce(function(s,v){return s+v*v},0),G=60;
+var P=D.plot('cv',{x:[.4,8.6],y:[0,1],ratio:.5,pad:[42,10,12,24]}),W=D.plot('cw',{x:[0,60],y:[0,1],ratio:.42,pad:[42,12,12,40]});
+D.slider('ui',{id:'n',label:'Items each generation',min:10,max:200,step:10,value:n,on:function(v){n=v;reset()}});
+D.slider('ui',{id:'r',label:'Real share',min:0,max:.5,step:.1,value:0,show:function(v){return D.pct(v)},on:function(v){R=v;reset()}});
+D.buttons('bt',['One generation','Run to 60','Start again'],function(k){if(k==2){seed++;reset()}else{do step();while(k==1&&H.length<=G);draw()}});
+function fresh(){rg=D.rng(seed*7919);p=q.slice();H=[H0];E=[H0];var s=n-Math.round(n*R),both=s*(s-1)/(n*(n-1));while(E.length<=G)E.push((1-1/n)*((1-both)*H0+both*E[E.length-1]))}
+function reset(){fresh();draw()}
+function pick(d){var u=rg(),i=0;while(i<7&&(u-=d[i])>=0)i++;while(d[i]==0)i=(i+7)%8;return i}
+function step(){if(H.length>G)return;var c=[0,0,0,0,0,0,0,0],i,r=Math.round(n*R),s=n-r;for(i=0;i<n;i++)c[pick(i<r?q:p)]++;p=c.map(function(v){return v/n});H.push(1-p.reduce(function(a,v){return a+v*v},0));}
+function draw(){var t=H.length-1,k=p.filter(function(v){return v>0}).length;
+ P.begin().axes([],[0,.5,1],'','',null,function(v){return D.pct(v)});p.forEach(function(v,i){P.rect(i+.68,0,i+1.32,v,D.blue);P.rect(i+.62,0,i+1.38,q[i],null,D.ink,1.5);P.text(v?String(i+1):(i+1)+' ✕',i+1,0,v?D.ink2:D.orange,'center',12,0,12,!v)});
+ W.begin().axes([0,20,40,60],[0,.5,1],'generation','');W.path(E.map(function(v,i){return[i,v]}),D.gray,2.5,null,[6,4]);W.path(H.map(function(v,i){return[i,v]}),D.blue,2.5);W.dot(t,H[t],D.blue,5);
+ out={t:t,p:p.slice(),H:H.slice(),E:E.slice(),kinds:k,n:n,r:Math.round(n*R)};
+ D.say('a','Generation '+t+': '+(k==8?'all eight kinds are':k==1?'one kind is':k+' of the eight kinds are')+' present in the model.');
+ D.say('b','Two items drawn from this model differ with probability '+D.fmt(H[t],2)+'. In the real world it is '+D.fmt(H0,2)+'. The dashed curve is the expected value over many runs.');
+ D.say('c',t==0?'The model still matches the world.':R>0?'Of every '+n+' training items, '+out.r+' are real, so a kind that is missing can come back.':k==1?'Nothing can change any more, because the model now makes only one kind.':k<8?'A kind with a cross can never come back, because no model will draw it again.':'No kind has been lost yet, but a loss would be final.')}
+window.T={state:function(){return out}};fresh();while(H.length<=10)step();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

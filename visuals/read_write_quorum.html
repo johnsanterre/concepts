@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Who answers, and who is silent</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Who answers, and who is silent</h1>
+<p>Four machines keep copies of a price list. Machine a has 3 votes, and b, c and d have 1 vote each, so there are 6 votes. A write needs w votes. A read needs r = 7 &minus; w votes, the fewest that still make r + w larger than 6. Press a machine to move it between the answering group and the silent rest.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Machines with their votes, placed in an answering row or a silent row, and a strip of six votes with the deciding vote marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="u"></p><table><tr><th scope="row">Smallest read quorums</th><td id="rq"></td></tr><tr><th scope="row">Smallest write quorums</th><td id="wq"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Look for a split in which the answering group cannot read and the silent rest could not have written. Then explain what the marked vote in the strip has to do with your result. What does a cheaper write do to the read quorums?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['a','b','c','d'],V=[3,1,1,1],X0=[0,3,4,5],up=[false,true,true,false],w=4,out;
+var P=D.plot('cv',{x:[-.1,6.1],y:[0,10],ratio:.86,pad:[8,8,6,6]});
+D.slider('ui',{id:'w',label:'Votes w',min:1,max:6,step:1,value:w,on:function(v){w=v;draw()}});
+var B=D.buttons('ui',['Machine a','Machine b','Machine c','Machine d'],function(k){flip(k)},{label:'Machines that answer'});
+function flip(k){up[k]=!up[k];draw()}
+function names(L){return L.length?L.length==1?L[0]:L.slice(0,-1).join(', ')+' and '+L[L.length-1]:'none'}
+function votes(m){var s=0;V.forEach(function(v,i){if(m>>i&1)s+=v});return s}
+function sets(need){var q=[],m;for(m=0;m<16;m++)if(votes(m)>=need)q.push(m);return q.filter(function(a){return!q.some(function(b){return b!=a&&(b&a)==b})})}
+function show(L){return L.slice().sort(function(a,b){return a-b}).map(function(m){return'{'+N.filter(function(n,i){return m>>i&1}).join(', ')+'}'}).join(' or ')}
+function votesWord(n){return n+(n==1?' vote':' votes')}
+function draw(){var r=7-w,m=0;up.forEach(function(u,i){if(u)m|=1<<i});var A=votes(m),S=6-A,R=sets(r),W=sets(w),read=A>=r,sil=S>=w,pair=null;
+ W.forEach(function(a){W.forEach(function(b){if(!pair&&!(a&b))pair=[a,b]})});
+ P.begin();P.rect(-.1,6.5,6.1,9.1,'#f3f7fd',D.blue,1);P.rect(-.1,3.1,6.1,5.7,'#fbf4ef',D.orange,1);
+ P.text('Answering: '+votesWord(A),0,9.55,D.blue,'left',14,0,0,true);P.text('Silent: '+votesWord(S),0,6.12,D.orange,'left',14,0,0,true);
+ N.forEach(function(n,i){var y=up[i]?6.8:3.4,c=up[i]?D.blue:D.orange,x=X0[i]+.08,e=X0[i]+V[i]-.08;P.rect(x,y,e,y+2,'#fff',c,2.5);P.text(n,(x+e)/2,y+1.4,D.ink,'center',17,0,0,true);for(var j=0;j<V[i];j++)P.dot(X0[i]+j+.5,y+.55,c,6,up[i]?'o':'s')});
+ P.text('The six votes: answering from the left, silent from the right',0,2.6,D.ink2,'left',P.W<400?11:13);
+ for(var j=0;j<6;j++){var a=j<A;P.rect(j+.04,1.1,j+.96,2.15,a?'#dbe8f9':'#f6e2d6');P.dot(j+.5,1.62,a?D.blue:D.orange,6,a?'o':'s')}
+ P.rect(r-1+.04,1.1,r-.04,2.15,null,D.ink,3);
+ P.text('Deciding vote: '+r+' from the left, '+w+' from the right',0,.5,D.ink,'left',P.W<400?12:13);
+ B.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(up[i]))});
+ var g=N.filter(function(n,i){return up[i]}),h=N.filter(function(n,i){return!up[i]});
+ out={w:w,r:r,A:A,S:S,up:up.slice(),read:read,silentWrite:sil,write:A>=w,R:R,W:W,pair:pair};
+ D.say('s',(g.length?'The answering group ('+names(g)+') has '+votesWord(A):'No machine answers, so there are 0 votes')+'. A read needs '+r+', so it is '+(read?'possible':'not possible')+'.');
+ D.say('t',sil?'The silent rest ('+names(h)+') has '+votesWord(S)+' and contains a whole write quorum. A completed write may be stored there and nowhere else.':(h.length?'The silent rest ('+names(h)+') has '+votesWord(S)+', fewer than the '+w+' a write needs.':'No machine is silent.')+' Every completed write has reached a machine that answers.');
+ D.say('u',pair?'With w = '+w+', '+show([pair[0]])+' and '+show([pair[1]])+' could both accept a write without a common machine. This w breaks the rule that 2w must be larger than 6.':'Any two write quorums share a machine, since 2w = '+2*w+' is larger than 6. The answering group '+(A>=w?'can':'cannot')+' write.');
+ D.say('rq',show(R));D.say('wq',show(W))}
+P.drag({press:function(x,y){if(y<3.1||y>9.1)return;for(var i=0;i<4;i++)if(x>=X0[i]&&x<=X0[i]+V[i])flip(i)}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

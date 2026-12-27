@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Bend the plane and still find the way back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Bend the plane and still find the way back</h1>
+<p>The gray grid is the input. Each layer reads one coordinate, leaves it alone, and scales and shifts the other by an amount computed from what it read. The next layer swaps the roles. Drag the orange point anywhere on the bent grid. The page undoes the layers to find the input it came from, the hollow square.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square grid, the same grid bent by the layers, and a point with its recovered input"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Output</th><td id="xo"></td></tr><tr><th scope="row">Recovered input</th><td id="xi"></td></tr><tr><th scope="row">Layers applied again</th><td id="xa"></td></tr><tr><th scope="row">Area factor here</th><td id="ar"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Use one layer and look for the lines that stay straight. Then set the scale to 0 and bend the grid as much as you can. What happens to the area factor, and why does it not depend on the shift?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=2,p=.8,q=.4,z=[.6,.5],out,P=D.plot('cv',{x:[-4.6,4.6],y:[-4.6,4.6],ratio:1,equal:true,pad:[6,6,6,6]});
+D.slider('ui',{id:'n',label:'Layers',min:0,max:3,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'p',label:'Shift size',min:-1,max:1,step:.1,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'q',label:'Scale size',min:0,max:.6,step:.1,value:q,on:function(v){q=v;draw()}});
+function t(u){return p*Math.sin(2*u)}function s(u){return q*Math.tanh(u)}
+function fwd(v,m){var x=v.slice(),L=0,k,r,c;for(k=0;k<m;k++){r=k%2;c=1-r;L+=s(x[r]);x[c]=x[c]*Math.exp(s(x[r]))+t(x[r])}return{x:x,L:L}}
+function inv(v,m){var x=v.slice(),k,r,c;for(k=m-1;k>=0;k--){r=k%2;c=1-r;x[c]=(x[c]-t(x[r]))*Math.exp(-s(x[r]))}return x}
+function cl(v){return Math.max(-1.5,Math.min(1.5,v))}
+function grid(f,col,w){for(var i=-5;i<=5;i++)[0,1].forEach(function(d){var a=[],j,v;for(j=-50;j<=50;j++){v=[0,0];v[d]=i*.3;v[1-d]=j*.03;a.push(f(v))}P.path(a,col,w)})}
+function pr(v){return'('+D.fmt(v[0])+', '+D.fmt(v[1])+')'}
+function draw(){var r=fwd(z,n),b=inv(r.x,n),A=Math.exp(r.L);P.begin();P.clip();grid(function(v){return v},'#dddbd2',1);grid(function(v){return fwd(v,n).x},'rgba(42,120,214,.75)',1.4);P.line(b,r.x,D.gray,1.5,[4,4]);P.g.restore();
+ var h=P.g;h.strokeStyle=D.ink;h.lineWidth=2.2;h.strokeRect(P.X(b[0])-6,P.Y(b[1])-6,12,12);P.dot(r.x[0],r.x[1],D.orange,8,'o',true);
+ out={n:n,p:p,q:q,z:z.slice(),x:r.x,b:b,A:A};D.say('xo',pr(r.x));D.say('xi',pr(b));D.say('xa',pr(fwd(b,n).x));D.say('ar',D.fmt(A,3));
+ var last=(n-1)%2?'vertical':'horizontal',oth=(n-1)%2?'horizontal':'vertical';
+ D.say('s',n==0?'No layer has been applied, so the output is the input.':p==0&&q==0?'With no shift and no scale, the layers change nothing.':'Layer '+n+' read the '+last+' coordinate, left it alone, and changed the '+oth+' one.');
+ D.say('w',n==0||q==0?'Areas are the same as in the input at every place, whatever the shift.':Math.abs(A-1)<.0005?'A tiny patch at this point keeps its area, to three decimals.':'A tiny patch at this point has its area multiplied by about '+D.fmt(A,3)+'. It is the product of the scale factors of the layers. A shift enters only by changing where a later layer reads its scale.')}
+P.drag({points:function(){return[fwd(z,n).x]},move:function(i,x,y){z=inv([x,y],n).map(cl);draw()},press:function(x,y){z=inv([x,y],n).map(cl);draw()}});
+window.T={state:function(){return out},fwd:fwd,screen:function(v){var r=P.c.getBoundingClientRect();return[r.left+P.X(v[0]),r.top+P.Y(v[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

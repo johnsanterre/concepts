@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Room for noise on the wire</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.8em 1fr 3em}</style></head><body><main>
+<h1>Room for noise on the wire</h1>
+<p>The left column shows what the sender promises, and the right column shows what the receiver promises. Between them, the shaded wedges show how far noise of the chosen size can push each signal toward the middle. The bars at the far right are the two margins. Drag the edge of any colored block up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Voltage from 0 to 3. Sender ranges on the left, receiver ranges on the right, wedges of possible arrivals between them, and two margin bars"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="plo"></p><p id="phi"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the largest noise at which both signals are still safe. Then make the link safe for noise of 0.7 volts by moving only one edge of the sender and one edge of the receiver.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// all voltages are kept in whole tenths, so that comparisons are exact
+var v={lo:2,li:8,hi:20,ho:24,d:5},out,S={},P=D.plot('cv',{x:[0,10],y:[0,3],ratio:.86,pad:[30,6,30,14]});
+function t(x){return(x/10).toFixed(1).replace('-','\u2212')}
+[['ho','Sender high',16,30],['hi','Receiver high',15,29],['li','Receiver low',1,14],['lo','Sender low',0,13],['d','Noise',0,15]].forEach(function(q){S[q[0]]=D.slider('ui',{id:q[0],label:q[1],min:q[2]/10,max:q[3]/10,step:.1,value:v[q[0]]/10,show:function(x){return x.toFixed(1)},on:function(x){v[q[0]]=Math.round(10*x);draw()}})});
+function sub(a,b,x,y,col){P.text(a,x,y,col,'left',14,0,0,true);P.text(b,x,y,col,'left',10,11,5,true)}
+function band(x0,x1,a,b,col,name){P.rect(x0,a/10,x1,b/10,col);if((b-a)/10*P.sy>17)P.text(name,(x0+x1)/2,(a+b)/20,'#fff','center',13,0,0,true)}
+function bar(a,b,col,s){var x=8.6,ok=b>=a;if(!ok)col=D.gray;P.line([x,a/10],[x,b/10],col,ok?5:3,ok?[]:[4,4]);[a,b].forEach(function(y){P.line([x-.2,y/10],[x+.2,y/10],col,2)});sub('N',s,9,(a+b)/20,col)}
+function draw(){var NL=v.li-v.lo,NH=v.ho-v.hi,al=v.lo+v.d,ah=v.ho-v.d,mn=Math.min(NL,NH);
+ P.begin().axes([],[0,.5,1,1.5,2,2.5,3],'','',null,function(y){return y.toFixed(1)});
+ P.text('sender',1,3,D.ink,'center',13,0,-15).text('wire',3.6,3,D.ink2,'center',13,0,-15).text('receiver',6.5,3,D.ink,'center',13,0,-15).text('margin',9,3,D.ink2,'center',13,0,-15);
+ P.path([[1.9,0],[1.9,v.lo/10],[5.3,al/10],[5.3,0]],null,0,'rgba(42,120,214,.2)');P.path([[1.9,3],[1.9,v.ho/10],[5.3,ah/10],[5.3,3]],null,0,'rgba(194,87,26,.2)');
+ P.line([1.9,v.lo/10],[5.3,al/10],D.blue,2.5);P.line([1.9,v.ho/10],[5.3,ah/10],D.orange,2.5);
+ band(.1,1.9,0,v.lo,D.blue,'low');band(.1,1.9,v.ho,30,D.orange,'high');band(5.3,7.7,0,v.li,D.blue,'low');band(5.3,7.7,v.hi,30,D.orange,'high');P.rect(5.3,v.li/10,7.7,v.hi/10,'#f4f3ee',D.line,1);
+ if((v.hi-v.li)/10*P.sy>17)P.text('no promise',6.62,(v.li+v.hi)/20,D.ink2,'center',P.sx<36?10:12);
+ P.line([.1,v.lo/10],[1.9,v.lo/10],D.ink,2.5).line([.1,v.ho/10],[1.9,v.ho/10],D.ink,2.5).line([5.3,v.li/10],[7.7,v.li/10],D.ink,2.5).line([5.3,v.hi/10],[7.7,v.hi/10],D.ink,2.5);
+ bar(v.lo,v.li,D.blue,'L');bar(v.hi,v.ho,D.orange,'H');
+ P.dot(5.3,al/10,D.blue,5.5,'o',true);P.dot(5.3,ah/10,D.orange,5.5,'s',true);
+ var L=al<=v.li?'ok':al>=v.hi?'wrong':'open',H=ah>=v.hi?'ok':ah<=v.li?'wrong':'open';out={NL:NL/10,NH:NH/10,al:al/10,ah:ah/10,L:L,H:H,safe:mn/10};
+ var end={ok:', which the receiver still promises to read correctly.',open:', where the receiver promises nothing.',wrong:', which the receiver reads as the other value.'};
+ D.say('m','The low margin is '+t(v.li)+' \u2212 '+t(v.lo)+' = '+t(NL)+' volts. The high margin is '+t(v.ho)+' \u2212 '+t(v.hi)+' = '+t(NH)+' volts.');
+ D.say('plo','In the worst case, a low signal arrives at '+t(al)+' volts'+end[L]);D.say('phi','In the worst case, a high signal arrives at '+t(ah)+' volts'+end[H]);
+ D.say('w',mn<0?'A margin is negative, shown by gray dashes, so the link is not guaranteed even without noise.':mn===0?'The smaller margin is zero, so the link is guaranteed only without noise.':'The link is guaranteed for noise up to '+t(mn)+' volts, '+(NL===NH?'the size of both margins.':'the smaller of the two margins.'))}
+var ks=['lo','ho','li','hi'];P.drag({points:function(){return[[1,v.lo/10],[1,v.ho/10],[6.5,v.li/10],[6.5,v.hi/10]]},move:function(i,x,y){var k=ks[i],e=S[k].el;v[k]=Math.round(10*Math.max(+e.min,Math.min(+e.max,y)));S[k].set(v[k]/10);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

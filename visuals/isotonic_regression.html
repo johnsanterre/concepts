@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The best fit that never goes down</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The best fit that never goes down</h1>
+<p>Drag the eight round points up and down. The orange steps are the fit with the smallest squared error among all fits that never go down. Shaded boxes mark points that share one fitted value because they were pooled.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight movable points with a nondecreasing step fit and shaded boxes for pooled groups"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="e"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press Start over and merge one pair at a time. Can a merge create a new drop to its left? Then drag a single point far down. How many of the points before it change their fitted value, and what stops the change from spreading further?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[1,6,3,3,5,9,7,8],y=S.slice(),sel=0,B,done=false,n=8,out;
+var P=D.plot('cv',{x:[.4,8.6],y:[-.5,10.5],ratio:.8,pad:[30,10,10,38]});
+var a=D.slider('ui',{id:'pt',label:'Point',min:1,max:8,step:1,value:1,on:function(v){sel=v-1;h.set(y[sel]);draw()}}),h=D.slider('ui',{id:'ht',label:'Its height',min:0,max:10,step:.5,value:y[0],on:function(v){y[sel]=v;solve();draw()}});
+D.buttons('ui',['Start over','Merge one pair','Finish'],function(k){if(k==0){raw();done=false}else if(k==1)step();else solve();draw()});
+D.buttons('ui',['Falling data','First data'],function(k){y=k?S.slice():[9,8,7,6,4,3,2,1];h.set(y[sel]);solve();draw()});
+function raw(){B=y.map(function(v,i){return{a:i,b:i,s:v}})}function m(b){return b.s/(b.b-b.a+1)}
+function step(){for(var i=0;i+1<B.length;i++)if(m(B[i])>m(B[i+1])+1e-9){B.splice(i,2,{a:B[i].a,b:B[i+1].b,s:B[i].s+B[i+1].s});return true}return false}
+function solve(){raw();while(step());}
+function draw(){var g=[],sse=0,drops=0,i,pooled=0;B.forEach(function(b){for(var i=b.a;i<=b.b;i++)g.push(m(b));if(b.b>b.a)pooled++});for(i=0;i<n;i++)sse+=Math.pow(y[i]-g[i],2);for(i=0;i+1<B.length;i++)if(m(B[i])>m(B[i+1])+1e-9)drops++;
+ P.begin().axes([1,2,3,4,5,6,7,8],[0,2,4,6,8,10],'order of the predictor');
+ B.forEach(function(b){if(b.b>b.a){var lo=m(b),hi=lo;for(var i=b.a;i<=b.b;i++){lo=Math.min(lo,y[i]);hi=Math.max(hi,y[i])}P.rect(b.a+.6,lo-.35,b.b+1.4,hi+.35,'rgba(194,87,26,.10)')}});
+ for(i=0;i<n;i++)P.line([i+1,y[i]],[i+1,g[i]],D.line,1.5);B.forEach(function(b){P.line([b.a+.6,m(b)],[b.b+1.4,m(b)],D.orange,4)});
+ for(i=0;i<n;i++)P.dot(i+1,y[i],D.blue,8,'o',i==sel);
+ out={y:y.slice(),g:g,sse:sse,drops:drops,blocks:B.length};
+ D.say('s',drops?'The steps still go down in '+drops+(drops>1?' places':' place')+', so this fit is not allowed yet. Merge the first pair that goes down.':pooled?'The steps never go down. The '+n+' points have been pooled into '+B.length+(B.length>1?' groups':' group')+', and each step is the mean of its group.':'The points never go down, so the fit passes through every one of them.');
+ D.say('e',(drops?'Squared error so far: ':'Squared error: ')+D.fmt(sse,2)+'.');
+ D.say('w',drops?'':B.length==1?'One group holds everything, so the fit is the overall mean.':'No other fit that never goes down has an error this small.')}
+P.drag({points:function(){return y.map(function(v,i){return[i+1,v]})},move:function(i,x,v){sel=i;a.set(i+1);y[i]=Math.max(0,Math.min(10,Math.round(v*2)/2));h.set(y[i]);solve();draw()}});
+window.T={state:function(){return out}};solve();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

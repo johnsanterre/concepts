@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The winner of a tie</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The winner of a tie</h1>
+<p>Every system here is equally good: each is right on 80 percent of all possible questions. They all take a test, and the table is sorted by score. The dashed line is the truth. The square shows the winner's score on a second, fresh test of the same length.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Scores of equal systems sorted from best to worst, with a dashed line at their common true ability and a square for the winner on fresh questions"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="e"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Which lowers the expected overstatement more: half as many systems, or a test four times as long? Then set the number of systems to 1. Why does the overstatement vanish?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=20,N=400,Q=.8,seed=1,r=D.rng(1),cdf,cur,runs=[],exact;
+var P=D.plot('cv',{x:[60,100],y:[0,1],ratio:.95,pad:[14,14,26,38]});
+D.slider('ui',{id:'k',label:'Systems',min:1,max:50,step:1,value:K,on:function(v){K=v;reset()}});
+D.slider('ui',{id:'n',label:'Questions',min:100,max:1600,step:100,value:N,on:function(v){N=v;reset()}});
+D.buttons('ui',['New contest','Run 500 contests'],function(b){for(var i=0;i<(b?500:1);i++)play();draw()});
+function table(){var x,l=[],p,s=0;l[0]=N*Math.log(1-Q);for(x=1;x<=N;x++)l[x]=l[x-1]+Math.log((N-x+1)/x*Q/(1-Q));cdf=l.map(function(v){s+=Math.exp(v);return s});cdf[N]=1;exact=0;for(x=0;x<N;x++)exact+=1-Math.pow(Math.min(1,cdf[x]),K);exact=100*exact/N}
+function score(){var u=r(),a=0,b=N,m;while(a<b){m=(a+b)>>1;if(cdf[m]>u)b=m;else a=m+1}return 100*a/N}
+function play(){var a=[],i;for(i=0;i<K;i++)a.push(score());a.sort(function(x,y){return y-x});cur={a:a,fresh:score()};runs.push([a[0],cur.fresh])}
+function reset(){r=D.rng(seed);runs=[];table();play();draw()}
+function draw(){P.begin().axes([60,70,80,90,100],[],'score, percent');P.line([80,0],[80,1],D.ink,2,[7,5]);P.text('truth',80,1,D.ink,'center',13,0,-12);
+ cur.a.forEach(function(v,i){var y=1-(i+.8)/(K+.6);P.dot(v,y,i?D.blue:D.orange,i?(K>30?3.5:5):8,i?'o':'t')});var y=1-.8/(K+.6);P.dot(cur.fresh,y,D.green,7,'s');
+ var g=cur.a[0]-80,mt=0,mf=0;runs.forEach(function(q){mt+=q[0]/runs.length;mf+=q[1]/runs.length});
+ D.say('s',(K>1?'The top system (triangle) shows ':'The only system (triangle) shows ')+D.fmt(cur.a[0],2)+' percent, '+(Math.abs(g)<.005?'exactly the truth':D.fmt(Math.abs(g),2)+' points '+(g>0?'above':'below')+' the truth')+'. On fresh questions (square) it scores '+D.fmt(cur.fresh,2)+'.');
+ D.say('e','Exact expected overstatement of the top score: '+D.fmt(exact-80,2)+' points.');
+ D.say('m','Average over '+runs.length+(runs.length>1?' contests':' contest')+': top score '+D.fmt(mt,2)+', same system on fresh questions '+D.fmt(mf,2)+'.')
+ window.T={state:function(){return{K:K,N:N,a:cur.a,fresh:cur.fresh,over:exact-80,mt:mt,mf:mf,runs:runs.length}}}}
+table();play();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

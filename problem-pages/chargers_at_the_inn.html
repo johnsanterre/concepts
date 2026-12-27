@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T07:45:54-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chargers at the country inn</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>Chargers at the country inn</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>An inn expects eight cars per hour to arrive for charging. Each car needs half an hour of charging on average. Compare the required charger count for a stable waiting line, a limit on turned-away or delayed drivers, and an hourly cost target.</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Provide enough capacity for a waiting line</summary><p>Eight cars bring four charger-hours of work per hour. With \(c\) chargers the offered <a href="../pages/server_utilization.html">utilization</a> is \(4/c\). If everyone waits, fewer than four chargers supply less capacity than the work arriving. At four there is no spare capacity.</p>
+<p>For a queue with Poisson arrivals, independent charging times, and no limit on the waiting line, stability requires utilization below one. The smallest stable count is five. In steady state with all work eventually served, the average busy count is four, regardless of the number of extra chargers. Under the exponential charging model in Solution 3, five chargers still make about 55 percent of arriving cars wait.</p></details><details><summary>Solution 2: Turn away drivers when all chargers are occupied</summary><p>Suppose arrivals are Poisson and drivers leave when every charger is busy. First take charging times to be exponential with rate two per hour. In the <a href="../pages/birth_death_chain.html">birth–death chain</a> for the busy count, the stationary probabilities satisfy \(8\pi_{k-1}=2k\pi_k\). Hence \(\pi_k\) is proportional to \(4^k/k!\) for \(0\le k\le c\), the weights of a <a href="../pages/poisson_distribution.html">Poisson distribution</a> restricted to that range.</p>
+<p>Poisson <a href="../pages/arrivals_see_averages.html">arrivals see time averages</a>, so the probability of turning a driver away is the probability all chargers are busy:</p>
+<div class="math">\[B(c)=\frac{4^c/c!}{\sum_{k=0}^c4^k/k!}.\]</div>
+<p>This is the loss formula in the <a href="../pages/erlang_formulas.html">Erlang formulas</a>. It gives about 6.3 percent turned away with seven chargers and 3.0 percent with eight. Eight is the smallest count that meets a five-percent limit.</p>
+<p>The loss-model result is insensitive to the charging-time distribution under independent, identically distributed service times independent of Poisson arrivals. Only the mean duration enters the formula.</p></details><details><summary>Solution 3: Limit the share of drivers who wait</summary><p>Now let every driver queue in arrival order. Use Poisson arrivals and exponential charging times. Below \(c\) customers the stationary weights are \(4^k/k!\). With \(c\) or more customers, departures occur at fixed rate \(2c\), so successive weights from \(c\) onward have ratio \(4/c\). When \(c&gt;4\), their sum is \(A=4^c/[c!(1-4/c)]\). The probability an arriving driver waits is the Erlang waiting formula:</p>
+<div class="math">\[C(c)=\frac{A}{\sum_{k=0}^{c-1}4^k/k!+A}.\]</div>
+<p>Eight chargers give about 5.9 percent waiting. Nine give about 2.4 percent, so nine is the smallest count meeting the five-percent limit.</p>
+<p>By <a href="../pages/memorylessness.html">Memorylessness</a>, releases while all chargers stay busy occur at rate \(2c\). Conditional on waiting, the number of releases needed is geometric with success probability \(1-4/c\), from the stationary queue weights. The resulting time is exponential with rate \(2c-8\). At nine chargers its mean is six minutes for drivers who wait. The unconditional chance of waiting more than 15 minutes is about \(0.024e^{-2.5}\approx0.002\).</p></details><details><summary>Solution 4: Balance charger cost against turned-away drivers</summary><p>Return to the model where drivers leave if no charger is free. Each charger costs six dollars per hour and each turned-away driver costs ten dollars. With eight arrivals per hour, the expected hourly cost is</p>
+<div class="math">\[6c+80B(c).\]</div>
+<p>The fifth charger reduces hourly loss by about 8.93 dollars, the sixth by 6.55, and the seventh by 4.35. These savings are the <a href="../pages/marginal_utility.html">marginal benefits</a> to compare with the six-dollar hourly cost.</p>
+<p>The costs at five, six, and seven chargers are about 45.93, 45.37, and 47.02 dollars per hour. Evaluating smaller counts gives higher costs than at six, and eight or more cost at least 48 dollars per hour before lost customers. Six minimizes the stated cost, with about 11.7 percent of drivers turned away.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> requires five chargers for stability under the waiting model.</li><li><strong>Solution 2</strong> requires eight to keep turnaways under five percent.</li><li><strong>Solution 3</strong> requires nine to keep waits under five percent.</li><li><strong>Solution 4</strong> chooses six under the stated cost of capacity and turnaways.</li></ul></details><h4>Try a variation</h4><p>Sixteen cars per hour arrive. With all other assumptions unchanged, what are the four charger counts?</p><details><summary>Show the answer to the variation</summary><p>The offered load is eight. Stability requires nine chargers. The loss model needs thirteen for the five-percent target. The waiting model needs fourteen. Minimizing \(6c+160B(c)\) with load eight gives eleven chargers and an hourly cost of about 79.01 dollars.</p></details><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+from math import factorial as f, exp
+B = lambda c, a: a**c/f(c)/sum(a**k/f(k) for k in range(c + 1))
+def C(c, a): t = a**c/f(c)*c/(c - a); return t/(sum(a**k/f(k) for k in range(c)) + t)
+first = lambda g: next(c for c in range(1, 60) if g(c))
+def answers(lam):
+    a = lam/2; return (first(lambda c: a/c &lt; 1), first(lambda c: B(c, a) &lt;= .05), first(lambda c: c &gt; a and C(c, a) &lt;= .05),
+                       min(range(1, 60), key=lambda c: 6*c + 10*lam*B(c, a)))
+assert answers(8) == (5, 8, 9, 6) and answers(16) == (9, 13, 14, 11)
+assert np.allclose([B(k, 4) for k in (4, 5, 6, 7, 8)], [.311, .199, .117, .063, .030], atol=6e-4)
+assert np.allclose([C(5, 4), C(8, 4), C(9, 4)], [.554, .059, .0238], atol=6e-4)
+cost = lambda c: 6*c + 80*B(c, 4); assert np.allclose([cost(5), cost(6), cost(7)], [45.93, 45.37, 47.02], atol=.01)
+save = lambda c: 80*(B(c-1, 4) - B(c, 4)); assert np.allclose([save(5), save(6), save(7), save(8)], [8.93, 6.55, 4.35, 2.59], atol=.01)
+assert 3*save(8) &gt; 6 &gt; 3*save(9) and abs(6/(save(8)/10) - 23.2) &lt; .1 and abs(16*0 + 6*11 + 160*B(11, 8) - 79.01) &lt; .01
+assert abs(C(9, 4)*exp(-2.5) - .002) &lt; 1e-4
+R = np.random.default_rng(50); x = R.gamma(R.geometric(5/9, 200_000), 1/18)                 # one release for each car in line, and one more
+assert abs(x.mean() - .1) &lt; .002 and abs((x &gt; .25).mean() - exp(-2.5)) &lt; .004
+# the chains solved directly, and a simulation with charging times that are not exponential
+def chain(c, a, top):
+    p = [1.]
+    for k in range(1, top + 1): p.append(p[-1]*a/min(k, c))
+    return np.array(p)/sum(p)
+assert np.isclose(chain(8, 4, 8)[-1], B(8, 4)) and np.isclose(chain(9, 4, 400)[9:].sum(), C(9, 4))
+rng = np.random.default_rng(5); N = 200_000; arr = np.cumsum(rng.exponential(1/8, N))
+def run(c, S, leave):
+    free = [0.]*c; bad = 0; wait = []; busy = 0
+    for t, s in zip(arr.tolist(), S.tolist()):
+        j = min(range(c), key=free.__getitem__)
+        if free[j] &gt; t:
+            bad += 1
+            if leave: continue
+            wait.append(free[j] - t)
+        free[j] = max(free[j], t) + s; busy += s
+    return bad/N, np.mean(wait or [0]), busy/arr[-1]
+for S in (np.full(N, .5), rng.choice([1/6, 1.5], N, p=[.75, .25]), rng.exponential(.5, N)):
+    assert abs(run(8, S, True)[0] - B(8, 4)) &lt; .004
+q, w, b = run(9, rng.exponential(.5, N), False); assert abs(q - C(9, 4)) &lt; .004 and abs(w - .1) &lt; .012 and abs(b - 4) &lt; .06
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/birth_death_chain.html">Birth-death chain</a>, <a href="../pages/erlang_formulas.html">Erlang formulas</a>, <a href="../pages/marginal_utility.html">Marginal utility</a>, <a href="../pages/memorylessness.html">Memorylessness</a>, <a href="../pages/arrivals_see_averages.html">Poisson arrivals see time averages</a>, <a href="../pages/poisson_distribution.html">Poisson distribution</a>, <a href="../pages/server_utilization.html">Utilization</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

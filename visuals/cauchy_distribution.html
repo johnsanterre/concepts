@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An average that never settles</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An average that never settles</h1>
+<p>A lamp hangs one meter from a wall and points at a random angle toward it. Aim it by hand to see where the beam lands, or fire it at random and follow the average position of the hits.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A lamp one meter from a wall with the last beam and the hits on the wall"></canvas><canvas id="cw" aria-label="Running average and running median of the hits against the number of shots"></canvas></div><div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Fire 2,000 random shots and watch what one far hit does to each line. Then start again several times. Which line can you trust to find the point straight below the lamp?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var R=D.rng(11),X=[],A=[],M=[],sorted=[],sum=0,aim=35,man=true,out;
+var P=D.plot('cv',{x:[-6,6],y:[-.5,1.75],ratio:.36,pad:[4,4,4,20]}),Q=D.plot('cw',{x:[0,100],y:[-4,4],ratio:.55,pad:[28,14,8,34]});
+var G=D.slider('ui',{id:'aim',label:'Aim',min:-89,max:89,step:1,value:aim,show:function(v){return v+'°'},on:function(v){aim=v;man=true;draw()}});
+D.buttons('ui',['Fire 1','Fire 100','Start again'],function(k){if(k==2){X=[];A=[];M=[];sorted=[];sum=0}else{for(var i=0;i<(k?100:1)&&X.length<20000;i++)fire()}man=k==2;draw()},{label:'Random shots'});
+function fire(){var x=Math.tan(Math.PI*(R()-.5)),lo=0,hi=sorted.length,m;X.push(x);sum+=x;A.push(sum/X.length);while(lo<hi){m=(lo+hi)>>1;if(sorted[m]<x)lo=m+1;else hi=m}sorted.splice(lo,0,x);var n=sorted.length;M.push(n%2?sorted[(n-1)/2]:(sorted[n/2-1]+sorted[n/2])/2)}
+for(var i=0;i<100;i++)fire();
+function draw(){var n=X.length,x=man?Math.tan(aim*Math.PI/180):X[n-1];
+ P.begin();[-4,-2,0,2,4].forEach(function(v){P.text(String(v),v,-.5,D.ink2,'center',12,0,8)});P.line([-6,0],[6,0],D.ink,3);X.slice(-400).forEach(function(v){if(Math.abs(v)<6)P.line([v,-.08],[v,-.3],'rgba(194,87,26,.45)',1.5)});
+ P.clip();P.line([0,1],[x,0],D.blue,2.5);P.g.restore();P.dot(0,1,D.ink,7);if(Math.abs(x)<6)P.dot(x,0,D.blue,6);P.text('lamp',0,1.5,D.ink2,'center',12).text('hits, in meters',6,1.6,D.ink2,'right',12,0,2);
+ Q.o.x=[0,Math.max(100,n)];Q.begin().axes([0,Q.o.x[1]/2,Q.o.x[1]],[-4,-2,0,2,4],'shots','');Q.clip();var st=Math.max(1,Math.floor(n/1500)),a=[],b=[];for(var i=0;i<n;i+=st){a.push([i+1,A[i]]);b.push([i+1,M[i]])}if(n){Q.path(a,D.orange,2).path(b,D.blue,2,null,[6,4])}Q.g.restore();
+ Q.text('average, solid',Q.o.x[1],4,D.orange,'right',13,-4,12).text('median, dashed',Q.o.x[1],-4,D.blue,'right',13,-4,-12);
+ var far=X.reduce(function(m,v){return Math.abs(v)>Math.abs(m)?v:m},0);out={n:n,avg:n?sum/n:null,med:n?M[n-1]:null,far:far,x:x,X:X.slice(0,3000)};
+ D.say('s',man?'Aimed '+Math.abs(aim)+' degrees '+(aim<0?'to the left':aim>0?'to the right':'from straight down')+', the beam lands '+D.fmt(Math.abs(x),2)+' meters from the point below the lamp.':'The last shot landed at '+D.fmt(x,2)+' meters.');
+ D.say('w',n?'After '+n+(n==1?' random shot':' random shots')+', the average is '+D.fmt(sum/n,2)+' and the median is '+D.fmt(M[n-1],2)+'. The farthest hit, at '+D.fmt(far,1)+' meters, moves the average by '+D.fmt(Math.abs(far)/n,2)+' on its own.':'No random shots yet. The average of any number of shots has the same distribution as one shot.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

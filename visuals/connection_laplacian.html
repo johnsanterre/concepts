@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can three arrows agree?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can three arrows agree?</h1>
+<p>Each corner holds one arrow (thick), drawn in that corner's own frame. An edge says how much to turn a neighbor's arrow before comparing. The two thin arrows at a corner are its neighbors' arrows after that turn. Drag the thick arrows so that they match the thin ones.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A triangle with a circle at each corner. Each circle holds a thick arrow and the two turned arrows of its neighbors"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Total disagreement: <b id="q"></b></p><p>Least possible for these turns: <b id="m"></b></p><p>Total turn around the loop: <span id="t"></span></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Bring the disagreement as low as you can by hand, then compare with the best arrows. Change the turns so that the least possible value becomes 0. What must be true of the three turns together?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C=[[0,1.75],[-2.3,-1.75],[2.3,-1.75]],N=['A','B','C'],col=[D.blue,D.orange,D.green],R=1.12,S0=[0,0,0],th=S0.slice(),a=[40,20,30],rad=Math.PI/180,out,sl=[],st=[];
+var P=D.plot('cv',{x:[-3.7,3.7],y:[-3.2,3.2],ratio:.86,equal:true,pad:[2,2,2,2]});
+// a[0] turns B into A, a[1] turns C into B, a[2] turns A into C
+function wrap(v){v=((v%360)+360)%360;return v>180?v-360:v}
+function deg(v){return D.fmt(v,0)+'\u00b0'}
+['Turn B to A','Turn C to B','Turn A to C'].forEach(function(n,i){sl.push(D.slider('ui',{id:'a'+i,label:n,min:-180,max:180,step:5,value:a[i],show:deg,on:function(v){a[i]=v;draw()}}))});
+N.forEach(function(n,i){st.push(D.slider('ui',{id:'t'+i,label:'Arrow '+n,min:-180,max:180,step:1,value:0,show:deg,on:function(v){th[i]=v;draw()}}))});
+D.buttons('ui',['Best arrows','Start again'],function(i){if(i){th=S0.slice();a=[40,20,30];sl.forEach(function(s,k){s.set(a[k])})}else{var t=wrap(a[0]+a[1]+a[2])/3;th[2]=0;th[1]=a[1]-t;th[0]=th[1]+a[0]-t}draw()});
+function arrow(c,ang,len,color,w){var x=c[0]+len*Math.cos(ang*rad),y=c[1]+len*Math.sin(ang*rad),h=w>3?.24:.17;P.line(c,[x,y],color,w);[150,-150].forEach(function(d){P.line([x,y],[x+h*Math.cos((ang+d)*rad),y+h*Math.sin((ang+d)*rad)],color,w)})}
+function low(M){var v=[1,.3,.5,-.2,.7,.4],k,n,u;for(k=0;k<4000;k++){u=v.map(function(x,i){return 4.001*x-M[i].reduce(function(s,m,j){return s+m*v[j]},0)});n=Math.hypot.apply(null,u);v=u.map(function(x){return x/n})}return 4.001-n}
+function mat(){var M=[],i,j;for(i=0;i<6;i++){M.push([0,0,0,0,0,0]);M[i][i]=2}[[0,1,a[0]],[1,2,a[1]],[2,0,a[2]]].forEach(function(e){var c=Math.cos(e[2]*rad),s=Math.sin(e[2]*rad),O=[[c,-s],[s,c]];for(i=0;i<2;i++)for(j=0;j<2;j++){M[2*e[0]+i][2*e[1]+j]-=O[i][j];M[2*e[1]+j][2*e[0]+i]-=O[i][j]}});return M}
+function draw(){th=th.map(wrap);st.forEach(function(s,i){s.set(Math.round(th[i]))});P.begin();
+ [[0,1],[1,2],[2,0]].forEach(function(e){P.line(C[e[0]],C[e[1]],D.line,2)});
+ [[0,1],[1,2],[2,0]].forEach(function(e,k){var m=[(C[e[0]][0]+C[e[1]][0])/2,(C[e[0]][1]+C[e[1]][1])/2];P.g.fillStyle='#fff';P.g.fillRect(P.X(m[0])-21,P.Y(m[1])-10,42,20);P.text(deg(a[k]),m[0],m[1],D.ink,'center',13)});
+ C.forEach(function(c,i){var g=P.g;g.beginPath();g.arc(P.X(c[0]),P.Y(c[1]),R*P.sx,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle=D.line;g.lineWidth=1.5;g.stroke();P.text(N[i],c[0]+(i==1?-1:1)*(i?.95:1.3),c[1]+(i?1.05:.6),col[i],'center',15,0,0,1)});
+ var q=0;[[0,1],[1,2],[2,0]].forEach(function(e,k){q+=2-2*Math.cos((th[e[0]]-th[e[1]]-a[k])*rad);arrow(C[e[0]],th[e[1]]+a[k],.98,col[e[1]],2);arrow(C[e[1]],th[e[0]]-a[k],.98,col[e[0]],2)});
+ C.forEach(function(c,i){arrow(c,th[i],.72,col[i],5)});
+ var sum=a[0]+a[1]+a[2],t=wrap(sum),m=3*(2-2*Math.cos(t/3*rad));D.$('q').textContent=D.fmt(q,3);D.$('m').textContent=D.fmt(m,3);D.$('t').textContent=deg(sum)+(t!==sum?', the same as '+deg(t):'');
+ D.say('s',t===0?(q<1e-9?'All three edges agree. The turns cancel around the loop, so a perfect choice exists.':'The turns cancel around the loop, so some choice of arrows agrees on every edge. This one does not yet.'):q<m+.0005?'These arrows are as good as any, to the accuracy shown. Some disagreement remains, because the loop turns an arrow by '+deg(t)+'.':'No choice of arrows can agree on all three edges, because going around the loop turns an arrow by '+deg(t)+'.');
+ out={a:a.slice(),th:th.slice(),q:q,m:m,t:t,M:mat()}}
+function tips(){return C.map(function(c,i){return[c[0]+.72*Math.cos(th[i]*rad),c[1]+.72*Math.sin(th[i]*rad)]})}
+P.drag({points:tips,move:function(i,x,y){th[i]=Math.round(Math.atan2(y-C[i][1],x-C[i][0])/rad);draw()}});
+window.T={state:function(){return out},low:function(){return low(out.M)}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

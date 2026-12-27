@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Shorter vectors, nearly the same distances</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Shorter vectors, nearly the same distances</h1>
+<p>Thirty points with 400 coordinates each are multiplied by a random matrix that leaves only k coordinates. There are 435 pairs of points. The bars count the pairs by the ratio of the new squared distance to the old one. A ratio of 1 means that the distance was kept exactly.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Histogram of 435 ratios of squared distances, with an allowed band around 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="s"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a k for which no pair leaves the band, and draw new matrices to see whether it stays that way. Then halve the allowed error. By what factor must k grow to repeat your success?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=30,d=400,K=[1,2,3,5,8,12,20,30,50,80,120,200,300,400],ki=4,eps=.5,seed=1,X=[],i,j,out,r=D.rng(7);
+for(i=0;i<N;i++){X.push([]);for(j=0;j<d;j++)X[i].push(r.n())}
+var old=[],Y;for(i=0;i<N;i++)for(j=0;j<i;j++)old.push(dist(X[i],X[j],d));
+function dist(a,b,n){var s=0,t;for(t=0;t<n;t++)s+=(a[t]-b[t])*(a[t]-b[t]);return s}
+function gen(){var g=D.rng(100+seed),row,a,i,t;Y=X.map(function(){return[]});for(a=0;a<400;a++){row=[];for(t=0;t<d;t++)row.push(g.n());for(i=0;i<N;i++){var s=0;for(t=0;t<d;t++)s+=row[t]*X[i][t];Y[i].push(s)}}}
+var P=D.plot('cv',{x:[0,3],y:[0,1],ratio:.75,pad:[14,14,30,40]});
+D.slider('ui',{id:'k',label:'Kept k',min:0,max:K.length-1,step:1,value:ki,show:function(v){return String(K[v])},on:function(v){ki=v;draw()}});
+D.slider('ui',{id:'e',label:'Allowed error',min:.1,max:.9,step:.05,value:eps,on:function(v){eps=v;draw()}});
+D.buttons('ui',['New random matrix'],function(){seed++;gen();draw()});
+function draw(){var k=K[ki],R=[],c=0,i,j,B=[],n=30,bad=0,lo=9e9,hi=0;for(i=0;i<N;i++)for(j=0;j<i;j++){var q=dist(Y[i],Y[j],k)/k/old[c++];R.push(q);if(q<1-eps||q>1+eps)bad++;lo=Math.min(lo,q);hi=Math.max(hi,q)}
+ for(i=0;i<=n;i++)B.push(0);R.forEach(function(q){B[Math.min(n,Math.floor(q*10))]++});var over=B[n],top=Math.max.apply(null,B.slice(0,n));
+ P.begin();P.rect(1-eps,0,1+eps,1,'rgba(47,125,79,.13)');P.axes([0,.5,1,1.5,2,2.5,3],[],'new squared distance / old');for(i=0;i<n;i++)if(B[i])P.rect(i/10+.008,0,(i+1)/10-.008,.94*B[i]/top,D.blue);P.line([1-eps,0],[1-eps,1],D.green,2,[6,4]);P.line([1+eps,0],[1+eps,1],D.green,2,[6,4]);P.line([1,0],[1,1],D.ink,1.5);
+ if(over)P.text(over+(over==1?' pair':' pairs')+' beyond 3',3,1,D.orange,'right',13,0,-14,true);P.text('allowed band',1,1,D.green,'center',13,0,-14,true);
+ var need=Math.ceil(16*Math.log(N)/eps/eps-1e-9);out={k:k,eps:eps,bad:bad,lo:lo,hi:hi,R:R,need:need,seed:seed,over:over};
+ D.say('s',bad?bad+' of the 435 pairs '+(bad==1?'leaves':'leave')+' the band.':'All 435 pairs stay inside the band with this matrix.');
+ D.say('w','The ratios run from '+(lo<.005?'below 0.01':D.fmt(lo,2))+' to '+D.fmt(hi,2)+'.');
+ D.say('b','For 30 points and this allowed error, the lemma asks for k of at least '+D.fmt(need,0)+(need>400?'. That is more than the 400 coordinates we started with, so here the guarantee saves nothing.':'. With that many, some matrix keeps every pair inside.')+' A smaller k can succeed too, but without this guarantee.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

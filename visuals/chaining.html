@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Reaching every point through short links</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Reaching every point through short links</h1>
+<p>The top picture is one random path with independent normal steps, starting at 0. Level k holds the times that are multiples of 1 divided by 2 to the power k. Drag the triangle to mark a time. It settles on the nearest time that is watched at level K. The orange line walks from there back to 0 through coarser and coarser levels. The lower picture shows two ceilings for the mean of the highest point when the path is watched at level K.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A random path with a chain of links from the chosen time back to time zero"></canvas><canvas id="cw" aria-label="Two ceilings plotted against the level K, one growing and one leveling off"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Links in the chain</th><td id="a"></td></tr><tr><th scope="row">One maximum over all times</th><td id="b"></td></tr><tr><th scope="row">Chaining</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a time whose chain has only one link, and one whose chain has as many links as possible. Then raise K. From which level onward does chaining always give the lower ceiling?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=5,F=10,R,W,t=.71875,seed=3,out;
+function gen(){var i;R=D.rng(seed);W=[0];for(i=1;i<1024;i++)W.push(W[i-1]+R.n()/32)}
+function term(k){return Math.pow(2,-k/2)*Math.sqrt(2*Math.log(Math.pow(2,k-1)+1))}function ch(K){var s=0,k;for(k=1;k<=K;k++)s+=term(k);return s}function one(K){return Math.sqrt(2*K*Math.LN2)}
+var P=D.plot('cv',{x:[0,1],y:[-2.4,2.4],ratio:.62,pad:[34,12,10,38]}),Z=D.plot('cw',{x:[0,40],y:[0,8],ratio:.42,pad:[34,12,10,38]});
+D.slider('ui',{id:'K',label:'Level K',min:1,max:40,step:1,value:K,on:function(v){K=v;draw()}});
+var S=D.slider('ui',{id:'t',label:'Time',min:0,max:1023,step:1,value:Math.round(t*1024),show:function(v){return D.fmt(v/1024,2)},on:function(v){t=v/1024;draw()}});
+D.buttons('ui',['New path'],function(){seed++;gen();draw()});
+function draw(){var L=Math.min(K,F),n=1<<L,g=1024/n,j=Math.min(n-1,Math.round(t*n)),i,pts=[],c=[j],k;for(i=0;i<n;i++)pts.push([i/n,W[i*g]]);for(k=0;k<L;k++){var a=c[c.length-1];if(a>>k&1)c.push(a-(1<<k))}
+P.begin().axes([0,.25,.5,.75,1],[-2,-1,0,1,2],'time');P.clip();P.path(pts,'rgba(42,120,214,.75)',1.6);if(n<=64)pts.forEach(function(q){P.dot(q[0],q[1],D.blue,3)});P.path(c.map(function(a){return[a/n,W[a*g]]}),D.orange,3);c.forEach(function(a){P.dot(a/n,W[a*g],D.orange,5,'s')});P.g.restore();P.dot(j/n,-2.25,D.ink,9,'t');
+var p1=[],p2=[],x=40;for(i=1;i<=40;i++){p1.push([i,one(i)]);p2.push([i,ch(i)])}while(ch(x-1)<one(x-1))x--;
+Z.begin().axes([0,10,20,30,40],[0,2,4,6,8],'level K');Z.path(p1,D.gray,3,null,[7,5]);Z.path(p2,D.orange,3);Z.dot(K,one(K),D.gray,6,'s').dot(K,ch(K),D.orange,6);Z.text('one maximum',11,7,D.ink2,'left',13);Z.text('chaining',26,3.6,D.orange,'left',13);
+out={K:K,L:L,j:j,links:c.length-1,sum:c.slice(1).reduce(function(s,a,i){return s+W[c[i]*g]-W[a*g]},0),end:W[j*g],last:c[c.length-1],one:one(K),ch:ch(K),x:x};
+D.$('a').textContent=out.links;D.$('b').textContent=D.fmt(out.one,2);D.$('c').textContent=D.fmt(out.ch,2);
+D.say('s',out.ch<out.one?'At this level, chaining gives the lower ceiling. It stays below 4.51 at every level, and the other one grows without limit.':'At this level, one maximum over all the times gives the lower ceiling.');
+D.say('w',(out.links==0?'The marked time is the start, so its chain is empty.':'The changes along the '+(out.links==1?'single link':out.links+' links')+' add up to the height of the path at the marked time.')+(K>F?' The path is drawn only to level 10. The ceilings use level '+K+'.':''))}
+function mv(x){t=Math.max(0,Math.min(1023/1024,x));S.set(Math.round(t*1024));draw()}
+P.drag({points:function(){return[[out.j/(1<<out.L),-2.25]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

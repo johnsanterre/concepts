@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does this sample have a normal shape?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does this sample have a normal shape?</h1>
+<p>The sorted data go up the side. The values that a standard normal law predicts for the same places in line go across. If the data have a normal shape, the points lie near a straight line, whatever their center and scale. The dashed line passes through the two quartiles of the data, and the points beyond them are called the ends. Click a point, or use the slider, to see how one point is made.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sorted data against normal quantiles, with a dashed line through the quartiles and one point marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the normal shape and change the center and the scale. What happens to the line, and what stays the same? Then choose a shape and learn its bend. How small must the sample be before you can no longer tell the shapes apart?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=100,n=60,shape=0,c=50,b=6,at=90,seed=40,U,X,Z,out;
+function ppf(p){var a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.3577518672690,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416],q,r;
+ if(p>.5)return -ppf(1-p);if(p<.02425){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+ q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+// each law has mean 0 and standard deviation 1 before the center and scale are applied
+var LAW=[ppf,function(u){return -Math.log(1-u)-1},function(u){return(u<.5?Math.log(2*u):-Math.log(2-2*u))/Math.SQRT2},function(u){return(u-.5)*Math.sqrt(12)}];
+var P=D.plot('cv',{x:[-2.9,2.9],y:[0,115],ratio:.82,pad:[34,10,10,38]});
+D.buttons('ui',['Normal','Long right tail','Heavy tails','Light tails'],function(k){shape=k;draw()},{pick:0,label:'Shape of the law the data come from'});
+D.buttons('ui',['New sample'],function(){seed++;gen();draw()});
+D.slider('ui',{id:'n',label:'Sample size',min:10,max:100,step:5,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'c',label:'Center',min:40,max:60,step:1,value:c,on:function(v){c=v;draw()}});
+D.slider('ui',{id:'b',label:'Scale',min:2,max:8,step:.5,value:b,on:function(v){b=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Mark a point',min:1,max:100,step:1,value:at,show:function(v){return Math.ceil(v*n/100)},on:function(v){at=v;draw()}});
+function gen(){var r=D.rng(seed*7919),i;U=[];for(i=0;i<N;i++)U.push(Math.min(1-1e-9,Math.max(1e-9,r())))}
+function qt(p){var h=p*n-.5,i=Math.max(0,Math.min(n-2,Math.floor(h))),t=Math.max(0,Math.min(1,h-i));return X[i]+t*(X[i+1]-X[i])}
+// slope of an end against the middle: total distance of the points beyond the quartile from it, data over theory
+function end(s,q,z){var a=0,b=0;X.forEach(function(x,i){if(s*Z[i]>z){a+=s*(x-q);b+=s*Z[i]-z}});return a/b}
+function draw(){X=U.slice(0,n).map(function(u){return c+b*LAW[shape](u)}).sort(function(a,b){return a-b});Z=X.map(function(x,i){return ppf((i+.5)/n)});
+ var z=ppf(.75),q1=qt(.25),q3=qt(.75),m=(q3-q1)/(2*z),k=(q1+q3)/2,L=end(-1,q1,z)/m,R=end(1,q3,z)/m,i=Math.ceil(at*n/100)-1;A.set(at);
+ P.begin().axes([-2,-1,0,1,2],[0,20,40,60,80,100],'normal quantile','data');P.clip();P.line([-2.9,k-2.9*m],[2.9,k+2.9*m],D.ink,2,[7,5]);P.line([Z[i],0],[Z[i],X[i]],D.orange,1.5,[3,3]);P.line([-2.9,X[i]],[Z[i],X[i]],D.orange,1.5,[3,3]);X.forEach(function(x,j){P.dot(Z[j],x,D.blue,4)});P.dot(Z[i],X[i],D.orange,7,'s',true);P.g.restore();
+ var w=function(v){return v>1.25?'steeper':v<.8?'flatter':'even'},l=w(L),r=w(R);out={n:n,shape:shape,c:c,b:b,m:m,k:k,L:L,R:R,i:i+1,z:Z[i],x:X[i],X:X,l:l,r:r};
+ D.say('s','The line through the quartiles has height '+D.fmt(k,1)+' in the middle and slope '+D.fmt(m,1)+'. The law behind the data has mean '+c+' and standard deviation '+D.fmt(b,1)+'.');
+ var pre='The left end is '+D.fmt(L,2)+' times as steep as the middle, and the right end '+D.fmt(R,2)+' times. ';D.say('w',pre+(l=='even'&&r=='even'?'Neither end differs much from the middle, so the plot gives no clear sign against a normal shape.':l=='steeper'&&r=='steeper'?'In this sample both ends are steeper than the middle, the sign of tails heavier than normal.':l=='flatter'&&r=='flatter'?'In this sample both ends are flatter than the middle, the sign of tails lighter than normal.':r=='steeper'?'In this sample the right end is steeper than the middle and the left end is '+(l=='even'?'not':'flatter')+', the sign of a long right tail.':l=='steeper'?'In this sample the left end is steeper than the middle and the right end is '+(r=='even'?'not':'flatter')+', the sign of a long left tail.':'In this sample only the '+(l=='flatter'?'left':'right')+' end is flatter than the middle, so that side looks short compared with a normal tail.')+(l=='even'&&r=='even'?'':' Normal samples can show such bends by chance, small ones most often.'));
+ D.say('q','Marked point: number '+(i+1)+' of '+n+' in order. About '+D.pct((i+.5)/n,1)+' of the law should lie below it. The normal law puts that place at '+D.fmt(Z[i],2)+', and the data value is '+D.fmt(X[i],1)+'.')}
+P.drag({press:function(x,y){var g=1e9,j=0;X.forEach(function(v,i){var d=Math.hypot(P.X(Z[i])-P.X(x),P.Y(v)-P.Y(y));if(d<g){g=d;j=i}});at=Math.max(1,Math.floor((j+1)*100/n));draw()}});
+window.T={state:function(){return out},ppf:ppf};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

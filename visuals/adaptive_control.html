@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A gain that raises itself</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A gain that raises itself</h1>
+<p>Left alone, the state x grows at the rate a (it shrinks when a is negative). The controller does not know a. The feedback is minus k times x, and the gain k rises at the rate x squared, starting from 0. The upper picture shows the gain across and the state up. Drag the starting state, and move time forward.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The path in the plane of gain and state, an arc of a circle centered at the unknown rate"></canvas><canvas id="tv" aria-label="The state and the gain over time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Watch where k passes a. What does x do at that moment? Then keep a fixed and change the starting state. Does the final gain tell the controller what a is?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=3,x0=4,t=.25,out;
+var P=D.plot('cv',{x:[-.6,11],y:[-.6,7],ratio:.62,equal:true,pad:[30,8,8,36]}),H=D.plot('tv',{x:[0,3],y:[0,11],ratio:.36,pad:[30,8,8,36]});
+D.slider('ui',{id:'t',label:'Time',min:0,max:3,step:.01,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'a',label:'Unknown a',min:-2,max:4,step:.1,value:a,on:function(v){a=v;draw()}});
+var X=D.slider('ui',{id:'x0',label:'Start x',min:0,max:5,step:.1,value:x0,on:function(v){x0=v;draw()}});
+// exact solution: on the circle x = r sin f, k = a - r cos f, the angle obeys f' = r sin f, so tan(f/2) grows like exp(r t)
+function at(t){if(x0<1e-9)return[0,0];var r=Math.hypot(x0,a),q=x0/(r+a)*Math.exp(r*t),f=2*Math.atan(q);return[a-r*Math.cos(f),r*Math.sin(f)]}
+function draw(){var r=Math.hypot(x0,a),c=[],i,n=at(t),X1=[],K1=[],p=[],e;for(i=0;i<=300;i++){e=at(3*i/300);X1.push([3*i/300,e[1]]);K1.push([3*i/300,e[0]]);if(i<=300){e=at(t*i/300);p.push(e)}}
+ for(i=0;i<=60;i++)c.push([a-r*Math.cos(i*Math.PI/60),r*Math.sin(i*Math.PI/60)]);
+ P.begin().axes([0,2,4,6,8,10],[0,2,4,6],'gain k','state x');P.clip();if(x0>0)P.path(c,D.gray,1.5,null,[5,5]);P.line([a,-.6],[a,7],D.green,1.5,[2,4]);P.path(p,D.blue,3.5);P.g.restore();P.dot(0,x0,D.blue,7,'o',true);P.dot(n[0],n[1],D.orange,7,'s');if(a>=-.4)P.text('k = a',a,6.6,D.green,'left',13,6,0,true);
+ H.begin().axes([0,1,2,3],[0,5,10],'time');H.clip();H.path(X1,D.blue,3);H.path(K1,D.purple,3,null,[8,4]);H.line([t,0],[t,11],D.orange,1.5);H.g.restore();H.text('state x (solid), gain k (dashed)',3,11,D.ink2,'right',12,-4,8);
+ var F=x0<1e-9?0:a+r;out={x:n[1],k:n[0],final:F,r:r,a:a,t:t};
+ D.say('s',x0<1e-9?'The state starts at exactly 0. It stays there, the gain never moves, and nothing is learned.':'Now x is '+D.fmt(n[1],3)+' and k is '+D.fmt(n[0],3)+'. '+(Math.abs(n[0]-a)<5e-4?'The gain equals a, and for this moment the state neither grows nor falls.':n[0]<a?'The gain is still below a, so the state is growing.':'The gain is above a, so the state is falling.'));
+ D.say('w',x0<1e-9?'Any small push would start the adaptation when a is positive.':'The state tends to 0, and the gain tends to '+D.fmt(F,3)+'. The rate a is '+D.fmt(a,1)+'.')}
+P.drag({points:function(){return[[0,x0]]},move:function(i,x,y){x0=Math.max(0,Math.min(5,Math.round(y*10)/10));X.set(x0);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

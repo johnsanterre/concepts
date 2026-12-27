@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where can the dial go?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where can the dial go?</h1>
+<p>A dial with positions 0 to 11 starts at 0. One button adds a and another adds b, both modulo 12. Round i marks every position reached in at most i presses. Drag the triangle to the position you ask about.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve positions in a circle, arrows for the two buttons, and a triangle at the position in question"></canvas></div>
+<div><div id="ui"></div><p style="margin:0">Blue circle: reached earlier. Orange square: new in this round. White: not reached so far. Solid arrow: add a. Dashed arrow: add b. Thick green: a shortest path to the triangle.</p><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise the round until nothing new appears. Is 5 among the marked positions? Change one button so that 5 becomes reachable. Then find two different buttons, neither of them 0, that leave as many positions as possible unreached.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=12,a=4,b=6,i=1,q=5,out;
+var P=D.plot('cv',{x:[-1.36,1.36],y:[-1.36,1.36],ratio:1,equal:true,pad:[2,2,2,2]});
+D.slider('ui',{id:'i',label:'Round i',min:0,max:12,step:1,value:i,on:function(v){i=v;draw()}});
+D.slider('ui',{id:'a',label:'Button a',min:0,max:11,step:1,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'Button b',min:0,max:11,step:1,value:b,on:function(v){b=v;draw()}});
+var Q=D.slider('ui',{id:'q',label:'Ask about',min:0,max:11,step:1,value:q,on:function(v){q=v;draw()}});
+function at(k,r){var t=2*Math.PI*k/N;return[r*Math.sin(t),r*Math.cos(t)]}
+function arrow(u,v,col,w,dash){var p=at(u,1),z=at(v,1),d=Math.hypot(z[0]-p[0],z[1]-p[1]),m=.16,e=[(z[0]-p[0])/d,(z[1]-p[1])/d],s=[p[0]+e[0]*m,p[1]+e[1]*m],f=[z[0]-e[0]*m,z[1]-e[1]*m],n=[-e[1],e[0]],h=.075;P.line(s,[f[0]-e[0]*h*.7,f[1]-e[1]*h*.7],col,w,dash);P.path([f,[f[0]-e[0]*h+n[0]*h*.55,f[1]-e[1]*h+n[1]*h*.55],[f[0]-e[0]*h-n[0]*h*.55,f[1]-e[1]*h-n[1]*h*.55]],null,0,col)}
+function draw(){var d=[0],from=[-1],L=0,R=[[0]],k,j;for(k=1;k<N;k++)d[k]=-1;
+ while(true){var add=[];R[L].forEach(function(u){[a,b].forEach(function(c){var v=(u+c)%N;if(d[v]<0){d[v]=L+1;from[v]=u;add.push(v)}})});if(!add.length)break;R.push(add);L++}
+ var set=[],news=[],path=[],closed=i>L;for(k=0;k<N;k++)if(d[k]>=0&&d[k]<=i){set.push(k);if(d[k]==i)news.push(k)}
+ var hit=set.indexOf(q)>=0;if(hit)for(k=q;k>=0;k=from[k])path.unshift(k);
+ P.begin();set.forEach(function(u){if(d[u]>=i)return;if(a)arrow(u,(u+a)%N,D.gray,1.4);if(b&&b!=a)arrow(u,(u+b)%N,D.gray,1.4,[5,4])});
+ for(j=1;j<path.length;j++)arrow(path[j-1],path[j],D.green,4);
+ for(k=0;k<N;k++){var p=at(k,1),on=set.indexOf(k)>=0,nw=on&&d[k]==i,r=P.sx*.105;P.dot(p[0],p[1],on?(nw?D.orange:D.blue):'#fff',r,nw?'s':'o',on?null:D.line);P.text(k,p[0],p[1],on?'#fff':D.ink2,'center',14,0,1,1)}
+ var t=at(q,1.25);P.dot(t[0],t[1],D.ink,9,'t');
+ out={a:a,b:b,i:i,q:q,set:set,news:news,closed:closed,hit:hit,path:path,L:L};
+ D.say('r','After at most '+i+(i==1?' press':' presses')+': {'+set.join(', ')+'}, which is '+set.length+' of 12 positions.');
+ D.say('s',!i?'This is the starting set, before any press.':closed?'Round '+i+' added nothing. No press leads out of the marked set, so it is the whole reachable set.':'Round '+i+' added '+news.length+(news.length==1?' new position':' new positions')+'. Another round is needed to see whether more follow.');
+ D.say('w',hit?(q?'Position '+q+' is reachable. The path '+path.join(' → ')+' proves it.':'Position 0 is reachable with no press at all, because it is the start.'):closed?'Position '+q+' is not reachable. The marked set contains 0, no press leaves it, and '+q+' lies outside.':'Position '+q+' has not been reached so far. The search is not finished, so this does not settle the question.')}
+function mv(x,y){var k=Math.round(Math.atan2(x,y)/(2*Math.PI)*N);q=(k+N)%N;Q.set(q);draw()}
+P.drag({points:function(){return[at(q,1.25)]},move:function(j,x,y){mv(x,y)},press:function(x,y){if(Math.hypot(x,y)>.8)mv(x,y)}});
+window.T={state:function(){return out},xy:function(k){var p=at(k,1.25);return[P.X(p[0]),P.Y(p[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

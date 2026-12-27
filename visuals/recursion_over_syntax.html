@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One rule for each form</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One rule for each form</h1>
+<p>The tree is an expression. Each box shows its form and, in blue, its result. A leaf gets its result at once, and every other box computes its own from the two boxes below it. Press a leaf to grow it into a sum, or press a sum or product to cut it back to a leaf. For registers, each occurrence of a variable is loaded separately and nothing is stored elsewhere.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The tree of the expression with the result of the chosen function in every box"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="e" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Build two trees with the same number of leaves that need different numbers of registers. Then find the fewest leaves that make an expression need 4 registers.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=['*',['+','x','y'],['+','x','2']],B=['+','x',['+','y',['+','x','2']]],tree,sel=0,fn=0,out,nodes,MAXL=8,MAXD=4;
+var P=D.plot('cv',{x:[0,1],y:[-4.45,.45],ratio:.74,pad:[4,4,4,4]});
+function leaf(e){return typeof e=='string'}function copy(e){return JSON.parse(JSON.stringify(e))}
+var F=[{n:'registers',leaf:1,up:function(a,b){return a==b?a+1:Math.max(a,b)}},{n:'depth',leaf:0,up:function(a,b){return 1+Math.max(a,b)}},{n:'leaves',leaf:1,up:function(a,b){return a+b}}];
+function val(e,f){return leaf(e)?f.leaf:f.up(val(e[1],f),val(e[2],f))}
+function str(e,top){return leaf(e)?e:(top?'':'(')+str(e[1])+(e[0]=='*'?' \u00d7 ':' + ')+str(e[2])+(top?'':')')}
+function list(){var c=0,L=val(tree,F[2]);nodes=[];(function go(e,d,par,k){var N={e:e,d:d,par:par,k:k,id:nodes.length};nodes.push(N);if(leaf(e))N.x=(c+++.5)/L;else{var a=go(e[1],d+1,e,1),b=go(e[2],d+1,e,2);N.a=a;N.b=b;N.x=(a.x+b.x)/2}return N})(tree,0,null,0)}
+D.buttons('ui',['Registers R','Depth D','Leaves'],function(k){fn=k;draw()},{pick:0,label:'Function'});
+D.buttons('ui',['Balanced example','Lopsided example'],function(k){tree=copy(k?B:A);sel=0;draw()});
+var S=D.slider('ui',{id:'b',label:'Box',min:1,max:7,step:1,value:1,on:function(v){sel=v-1;draw()}});
+D.buttons('ui',['Grow or cut this box'],function(){change()});
+var note='';
+function change(){var N=nodes[sel],v;note='';if(leaf(N.e)){if(N.d>=MAXD||val(tree,F[2])>=MAXL){note='This picture has room for 8 leaves and depth 4, so this leaf cannot grow. ';draw(1);return}v=['+',N.e,N.e=='y'?'x':'y']}else v='x';if(N.par)N.par[N.k]=v;else tree=v;draw()}
+function draw(keep){if(keep!==1)note='';list();sel=Math.min(sel,nodes.length-1);S.el.max=nodes.length;S.set(sel+1);var f=F[fn],n=nodes[sel],g=P.begin().g,w=17,h=14;
+ nodes.forEach(function(N){[N.a,N.b].forEach(function(q){if(q)P.line([N.x,-N.d],[q.x,-q.d],q&&N==n?D.ink:D.line,N==n?2.5:1.5)})});
+ nodes.forEach(function(N){var x=P.X(N.x),y=P.Y(-N.d);g.fillStyle=N==n?'#fff3cf':leaf(N.e)?'#fff':'#eef4fb';g.fillRect(x-w,y-h,2*w,2*h);g.strokeStyle=N==n?D.ink:D.gray;g.lineWidth=N==n?2.5:1;g.strokeRect(x-w,y-h,2*w,2*h);P.text(leaf(N.e)?N.e:N.e[0]=='*'?'\u00d7':'+',N.x,-N.d,D.ink,'center',14,-8,0);P.text(String(val(N.e,f)),N.x,-N.d,D.blue,'center',15,8,0,true)});
+ var v=val(n.e,f),a,b,t;out={fn:fn,sel:sel,n:nodes.length,v:v,root:val(tree,f),tree:copy(tree),pos:nodes.map(function(N){return[N.x,N.d]})};
+ D.say('e',str(tree,1));
+ if(leaf(n.e))t='The outlined box is a '+(n.e=='2'?'number':'variable')+'. The rule for this form gives '+v+' at once, without asking any other box.';
+ else{a=val(n.e[1],f);b=val(n.e[2],f);t='The outlined box is a '+(n.e[0]=='*'?'product':'sum')+' whose parts have '+a+' and '+b+'. '+(fn==0?(a==b?'They are equal, so the rule gives one more: '+v+'.':'They differ, so the rule gives the larger: '+v+'.'):fn==1?'The rule adds 1 to the larger part: '+v+'.':'The rule adds the two results: '+v+'.')}
+ D.say('s',t);var r=out.root;
+ D.say('w',note+'For the whole expression, '+(fn==0?'the smallest number of registers is '+r+'.':fn==1?'the largest number of operations on a path from the root to a leaf is '+r+'.':'the number of leaves is '+r+'.'))}
+P.drag({press:function(x,y){var best=26,k=-1;nodes.forEach(function(N,i){var d=Math.hypot((N.x-x)*P.sx,(-N.d-y)*P.sy);if(d<best){best=d;k=i}});if(k>=0){sel=k;change()}}});
+tree=copy(A);P.c.style.cursor='pointer';window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

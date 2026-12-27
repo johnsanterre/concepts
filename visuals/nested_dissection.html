@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut the grid, save the zeros</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut the grid, save the zeros</h1>
+<p>Each point of the grid is an unknown, linked to its nearest neighbors. A cut puts a line of points last in the order. The next cuts split the pieces that are left. Inside a piece, points are taken row by row. The square shows the factor: gray for entries that were in the matrix, orange for new ones.</p>
+<div class="wrap"><div><canvas id="cw" aria-label="The pattern of nonzero entries in the triangular factor, with new entries in orange"></canvas></div>
+<div><div id="ui"></div><canvas id="cv" aria-label="The grid of unknowns, with the points of each cut marked by color and shape"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Make one cut and find the large empty block that it creates. Which points do its rows and columns belong to? Then add cuts one level at a time. Does every level help equally?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=[7,11,15],g=0,lev=1,out,P=D.plot('cv',{x:[-.6,14.6],y:[-.6,14.6],ratio:.62,equal:true}),Q=D.plot('cw',{x:[0,1],y:[0,1],ratio:1,equal:true,pad:[6,6,6,6]}),C=[D.blue,D.green,D.purple,D.orange],SH=['s','t','s','t'];
+D.buttons('ui',N.map(function(n){return n+' by '+n}),function(i){g=i;draw()},{pick:0,label:'Grid size'});
+D.slider('ui',{id:'lev',label:'Levels of cuts',min:0,max:4,step:1,value:lev,on:function(v){lev=v;draw()}});
+// order of the points: part, part, then the line between them. tag = level of the cut, or -1 inside a piece
+function order(a,b,c,d,l){var o=[],i,j,m;if(a>=b||c>=d)return o;if(l>=lev||(b-a)*(d-c)<3){for(i=a;i<b;i++)for(j=c;j<d;j++)o.push([i,j,-1]);return o}
+ if(d-c>=b-a){m=(c+d)>>1;o=order(a,b,c,m,l+1).concat(order(a,b,m+1,d,l+1));for(i=a;i<b;i++)o.push([i,m,l])}else{m=(a+b)>>1;o=order(a,m,c,d,l+1).concat(order(m+1,b,c,d,l+1));for(j=c;j<d;j++)o.push([m,j,l])}return o}
+function factor(o,n){var m=o.length,pos={},A=[],i,j,q,c=0;o.forEach(function(p,i){pos[p[0]*n+p[1]]=i;A.push(new Uint8Array(m))});
+ o.forEach(function(p,i){[[1,0],[0,1],[-1,0],[0,-1]].forEach(function(e){var a=p[0]+e[0],b=p[1]+e[1];if(a>=0&&b>=0&&a<n&&b<n)A[i][pos[a*n+b]]=1});A[i][i]=1});
+ for(q=0;q<m;q++){var S=[];for(i=q+1;i<m;i++)if(A[i][q])S.push(i);c+=S.length+1;for(i=0;i<S.length;i++)for(j=0;j<i;j++)if(!A[S[i]][S[j]])A[S[i]][S[j]]=A[S[j]][S[i]]=2}return{A:A,c:c}}
+function draw(){var n=N[g],o=order(0,n,0,n,0),m=o.length,R=factor(o,n),k=lev;lev=0;var base=factor(order(0,n,0,n,0),n).c;lev=k;var i,j,w=1/m;
+ P.o.x=[-.6,n-.4];P.o.y=[-.6,n-.4];P.begin();o.forEach(function(p){[[1,0],[0,1]].forEach(function(e){var a=p[0]+e[0],b=p[1]+e[1];if(a<n&&b<n)P.line([p[1],n-1-p[0]],[b,n-1-a],D.line,1.2)})});
+ var r=g==2?4:g==1?4.8:6;o.forEach(function(p){p[2]<0?P.dot(p[1],n-1-p[0],'#fff',r,'o',D.gray):P.dot(p[1],n-1-p[0],C[p[2]],r+1,SH[p[2]])});
+ Q.begin();for(i=0;i<m;i++)for(j=0;j<=i;j++)if(R.A[i][j])Q.rect(j*w,1-i*w,(j+1)*w,1-(i+1)*w,R.A[i][j]==2?D.orange:'#6d6b64');Q.rect(0,0,1,1,null,D.line,1);
+ var h=o.filter(function(p){return p[2]!=0}).length/2,z=0;if(lev)for(i=h;i<2*h;i++)for(j=0;j<h;j++)if(R.A[i][j])z++;
+ out={n:n,lev:lev,c:R.c,base:base,h:h,z:z};
+ D.say('s',lev==0?'With no cut, the points are taken row by row. The factor has '+D.fmt(R.c,0)+' nonzero entries.':'The factor has '+D.fmt(R.c,0)+' nonzero entries. Row by row it would have '+D.fmt(base,0)+'.');
+ D.say('t',lev==0?'New entries fill most of the band between the diagonal and the links to the next row.':'The first cut (blue squares) leaves two parts with '+h+' points each. The block between them has '+h+' × '+h+' = '+D.fmt(h*h,0)+' positions, and all of them stay zero.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

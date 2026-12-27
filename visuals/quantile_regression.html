@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A line for the slow days</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A line for the slow days</h1>
+<p>Forty-one deliveries (invented): the distance and the time taken. The blue line is fitted to the level you choose. The dashed orange line is ordinary least squares, which follows the average. Drag any dot up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Forty-one points with a quantile regression line and a dashed least squares line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Slope</th></tr><tr><th scope="row">Chosen level</th><td id="q"></td></tr><tr><th scope="row">Average</th><td id="a"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the level to 0.5, take a dot well above the blue line, and drag it to the top. Which of the two lines moves? Then slide the level from 0.05 to 0.95 for each kind of data. When do the slopes differ, and when are they nearly the same?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=41,t=.9,mode=0,X=[],Y=[],i,out,fitted;
+var P=D.plot('cv',{x:[0,10.4],y:[0,60],ratio:.84,pad:[36,10,10,36]});
+D.slider('ui',{id:'t',label:'Level',min:.05,max:.95,step:.05,value:t,on:function(v){t=v;fitted=0;draw()}});
+D.buttons('ui',['Spread grows','Spread is constant'],function(k){mode=k;gen();draw()},{pick:0,label:'Kind of data'});
+function gen(){var r=D.rng(8);X=[];Y=[];for(i=0;i<n;i++){var x=.3+9.6*i/(n-1),z=Math.max(-2.2,Math.min(2.2,r.n()));X.push(x);Y.push(Math.max(1,Math.min(59,mode?12+2.2*x+4.5*z:10+2.2*x+(1+.95*x)*z)))}fitted=0}
+// the best line can always be found among the lines through two of the points, so try them all
+function cost(a,b){var s=0;for(var j=0;j<n;j++){var u=Y[j]-a-b*X[j];s+=u>=0?t*u:(t-1)*u}return s}
+function fit(){var best=[1/0,0,0],p,q,a,b,s;for(p=0;p<n;p++)for(q=p+1;q<n;q++){b=(Y[q]-Y[p])/(X[q]-X[p]);a=Y[p]-b*X[p];s=cost(a,b);if(s<best[0]-1e-9)best=[s,a,b]}return best}
+function draw(){if(!fitted)fitted=fit();var F=fitted,mx=0,my=0,sxx=0,sxy=0,lo=0,on=0,j;for(j=0;j<n;j++){mx+=X[j]/n;my+=Y[j]/n}for(j=0;j<n;j++){sxx+=(X[j]-mx)*(X[j]-mx);sxy+=(X[j]-mx)*(Y[j]-my);var u=Y[j]-F[1]-F[2]*X[j];if(Math.abs(u)<1e-7)on++;else if(u<0)lo++}var bs=sxy/sxx,ba=my-bs*mx;
+ P.begin().axes([0,2,4,6,8,10],[0,10,20,30,40,50,60],'distance (km)','minutes');P.fn(function(x){return ba+bs*x},D.orange,2.5,[7,5]);P.fn(function(x){return F[1]+F[2]*x},D.blue,3.5);for(j=0;j<n;j++)P.dot(X[j],Y[j],Y[j]-F[1]-F[2]*X[j]>1e-7?D.ink:D.gray,4.5,Y[j]-F[1]-F[2]*X[j]>1e-7?'t':'o');
+ out={t:t,a:F[1],b:F[2],cost:F[0],lo:lo,on:on,hi:n-lo-on,bs:bs,ba:ba,X:X.slice(),Y:Y.slice(),px:X.map(function(x,j){return[P.X(x),P.Y(Y[j])]}),mode:mode};D.$('q').textContent=D.fmt(F[2]);D.$('a').textContent=D.fmt(bs);
+ D.say('s',lo+' dots lie below the blue line, '+on+' on it and '+(n-lo-on)+' above it (triangles). The level '+D.fmt(t)+' allows at most '+D.fmt(n*t)+' below and '+D.fmt(n*(1-t))+' above.');
+ D.say('w','One more kilometre goes with '+D.fmt(F[2],1)+' more minutes at this level, and with '+D.fmt(bs,1)+' more on average.')}
+P.drag({points:function(){return X.map(function(x,j){return[x,Y[j]]})},move:function(j,x,y){Y[j]=Math.max(0,Math.min(60,y));fitted=0;draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut the network cheaply</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut the network cheaply</h1>
+<p>Two groups of five computers are joined by two long cables. Click a computer to move it in or out of your set, drawn as orange squares. The conductance is the weight you cut, divided by the smaller volume, where the volume of a set is the sum of its degrees. The scale at the bottom shows the two bounds that one eigenvalue gives.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network of ten computers in two groups, with the chosen set marked, above a scale of conductance"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Weight cut</th><td id="t1"></td></tr><tr><th scope="row">Smaller volume</th><td id="t2"></td></tr><tr><th scope="row">Your conductance</th><td id="t3"></td></tr><tr><th scope="row">Second eigenvalue</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the cheapest cut by clicking. Then raise the weight of the two long cables until splitting the groups is no longer the cheapest cut. What happens to the eigenvalue on the way? Can any choice go below the lower bound?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[],i,bw=.6,S=[1,1,0,0,0,0,0,0,0,0],vx=1,out;for(i=0;i<10;i++){var h=i<5?0:1,k=(i%5)*2*Math.PI/5+(h?Math.PI:0);X.push([(h?1:-1)*2.1+1.15*Math.cos(k),1.15*Math.sin(k)+.5])}
+var E=[[0,1],[1,2],[2,3],[3,4],[4,0],[0,2],[1,3],[1,4],[5,6],[6,7],[7,8],[8,9],[9,5],[5,7],[6,9],[6,8]],B=[[1,9],[4,6]];
+var P=D.plot('cv',{x:[-3.6,3.6],y:[-2.5,2],ratio:.68,pad:[8,8,6,6]});
+D.slider('ui',{id:'bw',label:'Long cables',min:.05,max:4,step:.05,value:bw,on:function(v){bw=v;draw()}});
+D.slider('ui',{id:'vx',label:'Computer',min:1,max:10,step:1,value:vx,on:function(v){vx=v;draw()}});
+D.buttons('ui',['Move this computer'],function(){S[vx-1]=1-S[vx-1];draw()});D.buttons('ui',['Show the sweep cut','Show a best cut'],function(k){S=(k?out.best:out.sweep).S.slice();draw()});
+function mat(){var W=[],i;for(i=0;i<10;i++)W.push([0,0,0,0,0,0,0,0,0,0]);E.forEach(function(e){W[e[0]][e[1]]=W[e[1]][e[0]]=1});B.forEach(function(e){W[e[0]][e[1]]=W[e[1]][e[0]]=bw});return W}
+function eig(A){var n=A.length,V=A.map(function(r,i){return r.map(function(x,j){return i==j?1:0})}),s,p,q,k;A=A.map(function(r){return r.slice()});for(s=0;s<60;s++)for(p=0;p<n;p++)for(q=p+1;q<n;q++){if(Math.abs(A[p][q])<1e-15)continue;var t=.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),c=Math.cos(t),d=Math.sin(t),x,y;for(k=0;k<n;k++){x=A[k][p];y=A[k][q];A[k][p]=c*x-d*y;A[k][q]=d*x+c*y}for(k=0;k<n;k++){x=A[p][k];y=A[q][k];A[p][k]=c*x-d*y;A[q][k]=d*x+c*y}for(k=0;k<n;k++){x=V[k][p];y=V[k][q];V[k][p]=c*x-d*y;V[k][q]=d*x+c*y}}return A.map(function(r,i){return{v:r[i],x:V.map(function(u){return u[i]})}}).sort(function(a,b){return a.v-b.v})}
+function phi(W,d,S){var c=0,a=0,b=0,i,j;for(i=0;i<10;i++){if(S[i])a+=d[i];else b+=d[i];for(j=0;j<i;j++)if(S[i]!=S[j])c+=W[i][j]}return{cut:c,vol:Math.min(a,b),phi:a&&b?c/Math.min(a,b):NaN,S:S}}
+function draw(){var W=mat(),d=W.map(function(r){return r.reduce(function(a,b){return a+b})}),L=W.map(function(r,i){return r.map(function(w,j){return(i==j?1:0)-w/Math.sqrt(d[i]*d[j])})}),e=eig(L)[1],l=e.v,best={phi:9},sw={phi:9},m,i,o=e.x.map(function(x,i){return[x/Math.sqrt(d[i]),i]}).sort(function(a,b){return a[0]-b[0]}),s;
+ for(m=1;m<512;m++){s=[];for(i=0;i<10;i++)s.push(m>>i&1);s=phi(W,d,s);if(s.phi<best.phi-1e-12)best=s}
+ s=[0,0,0,0,0,0,0,0,0,0];for(i=0;i<9;i++){s=s.slice();s[o[i][1]]=1;m=phi(W,d,s);if(m.phi<sw.phi-1e-12)sw=m}
+ var u=phi(W,d,S),ok=isFinite(u.phi),lo=l/2,hi=Math.sqrt(2*l);out={bw:bw,S:S.slice(),phi:ok?u.phi:null,cut:u.cut,vol:u.vol,l:l,best:best,sweep:sw};
+ P.begin();E.concat(B).forEach(function(q,k){var x=S[q[0]]!=S[q[1]];P.line(X[q[0]],X[q[1]],x?D.orange:'#a9b4c0',k<16?2:1+1.6*bw,x?[6,5]:[])});
+ X.forEach(function(p,i){if(i==vx-1)P.dot(p[0],p[1],'#ffffff',16,'o',D.gray);P.dot(p[0],p[1],S[i]?D.orange:D.blue,11,S[i]?'s':'o');P.text(String(i+1),p[0],p[1],'#fff','center',12,0,0,true)});
+ function sx(v){return-3.3+6.6*Math.min(v,1.5)/1.5}var y=-1.75;P.rect(sx(lo),y-.12,sx(hi),y+.12,'#dbe7f6');P.line([sx(0),y],[sx(1.5),y],D.line,1.5);[0,.5,1,1.5].forEach(function(v){P.line([sx(v),y-.08],[sx(v),y+.08],D.gray,1);P.text(D.fmt(v),sx(v),y,D.ink2,'center',12,0,24)});P.dot(sx(best.phi),y,D.green,8,'t');if(ok)P.dot(sx(u.phi),y,D.orange,6,'s',true);P.text('Shaded: the bounds. Triangle: the best. Square: yours.',0,y,D.ink2,'center',P.W<420?11:12.5,0,-24);
+ D.$('t1').textContent=D.fmt(u.cut,2);D.$('t2').textContent=ok?D.fmt(u.vol,2):'0';D.$('t3').textContent=ok?D.fmt(u.phi,3):'not defined';D.$('t4').textContent=D.fmt(l,3);
+ D.say('s',!ok?'Choose at least one computer, and leave at least one out.':u.phi<best.phi+1e-9?'No other set has a smaller conductance.':'Some other set has a smaller conductance than yours.');
+ D.say('w','The eigenvalue alone says that the best conductance lies between '+D.fmt(lo,3)+' and '+D.fmt(hi,3)+'.')}
+P.drag({points:function(){return[]},press:function(x,y){X.forEach(function(p,i){if(Math.hypot(P.X(p[0])-P.X(x),P.Y(p[1])-P.Y(y))<20){S[i]=1-S[i]}});draw()}});
+window.T={state:function(){return out},X:X,P:P};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

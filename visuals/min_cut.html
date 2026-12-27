@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Draw the line between depot and town</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Draw the line between depot and town</h1>
+<p>Goods go from the depot s to the town t along one-way roads. The number on a road is the most it can carry per hour. Tap one of the four places in the middle, or its button, to move it to the other side of the line. Blue round places are on the depot's side, and orange square places are on the town's side.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network of one-way roads with capacities from a depot to a town, with each place on one of two sides"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="b"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the division with the smallest total. Then show the greatest flow. What is special about the thick roads that cross your line, and about the dashed ones that come back?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={s:[.8,3],a:[3.6,5.4],b:[3.6,.7],c:[7,5.4],d:[7,.7],t:[9.8,3]},E=[['s','a',9],['s','b',6],['a','c',4],['b','a',3],['b','d',7],['d','a',2],['c','d',5],['c','t',8],['d','t',5]],M=['a','b','c','d'],side,flow=0,best=1/0,F,out;
+function cap(S){var k=0;E.forEach(function(e){if(S[e[0]]&&!S[e[1]])k+=e[2]});return k}
+for(var m=0;m<16;m++){var S={s:1,t:0};M.forEach(function(v,i){S[v]=m>>i&1});best=Math.min(best,cap(S))}
+// greatest flow: push along a residual path with the fewest roads until there is none
+F=E.map(function(){return 0});for(;;){var from={s:-1},q=['s'],u;while(q.length){u=q.shift();E.forEach(function(e,i){if(e[0]===u&&F[i]<e[2]&&!(e[1] in from)){from[e[1]]=[i,1];q.push(e[1])}if(e[1]===u&&F[i]>0&&!(e[0] in from)){from[e[0]]=[i,-1];q.push(e[0])}})}if(!from.t)break;var P=[],v='t';while(v!=='s'){P.push(from[v]);v=E[from[v][0]][from[v][1]>0?0:1]}var g=Math.min.apply(null,P.map(function(p){return p[1]>0?E[p[0]][2]-F[p[0]]:F[p[0]]}));P.forEach(function(p){F[p[0]]+=p[1]*g})}
+var val=F[0]+F[1];
+function reset(){side={s:1,a:0,b:0,c:0,d:0,t:0}}
+var P=D.plot('cv',{x:[0,10.6],y:[-.4,6.5],ratio:.72,pad:[4,4,4,4]});
+var B=D.buttons('ui',M.map(function(v){return'Move '+v}),flip,{label:'Move a place to the other side'});
+D.buttons('ui',['Hide the greatest flow','Show the greatest flow'],function(k){flow=k;draw()},{pick:0});
+function flip(i){var v=M[i];side[v]=1-side[v];draw()}
+function at(e){var a=V[e[0]],b=V[e[1]],k=.5;return[a[0]*(1-k)+b[0]*k,a[1]*(1-k)+b[1]*k]}
+function draw(){var r=Math.max(14,Math.min(20,(P.W||400)/22)),c=P.g,lv=[],bk=[],k=cap(side);P.begin();
+ E.forEach(function(e,i){var a=V[e[0]],b=V[e[1]],x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/L,w=(y1-y0)/L,o=side[e[0]]&&!side[e[1]],n=!side[e[0]]&&side[e[1]];if(o)lv.push(e[2]);if(n)bk.push(i);x1-=u*(r+3);y1-=w*(r+3);
+  c.strokeStyle=c.fillStyle=o?D.ink:D.gray;c.lineWidth=o?5:1.6;c.setLineDash(n?[6,5]:[]);c.beginPath();c.moveTo(x0+u*r,y0+w*r);c.lineTo(x1-9*u,y1-9*w);c.stroke();c.setLineDash([]);var h=o?8:5;c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-13*u+h*w,y1-13*w-h*u);c.lineTo(x1-13*u-h*w,y1-13*w+h*u);c.fill();
+  var q=at(e),t=flow?F[i]+' of '+e[2]:String(e[2]);c.font='650 14px system-ui';var W=c.measureText(t).width/2+6;c.fillStyle='#fff';c.strokeStyle=o?D.ink:D.line;c.lineWidth=1;c.beginPath();c.rect(P.X(q[0])-W,P.Y(q[1])-11,2*W,22);c.fill();c.stroke();P.text(t,q[0],q[1],D.ink,'center',14,0,1,1)});
+ Object.keys(V).forEach(function(v){var q=V[v];P.dot(q[0],q[1],side[v]?D.blue:D.orange,r,side[v]?'o':'s');P.text(v,q[0],q[1],'#fff','center',16,0,0,1)});
+ out={S:side,k:k,best:best,F:F,val:val,E:E,px:M.map(function(v){return[P.X(V[v][0]),P.Y(V[v][1])]})};
+ D.say('s','The roads that leave the depot\'s side can carry '+(lv.length>1?lv.join(' + ')+' = ':'')+k+' per hour.');
+ D.say('b',bk.length?(bk.length===1?'One dashed road leads':bk.length+' dashed roads lead')+' back to the depot\'s side and '+(bk.length===1?'does':'do')+' not count.':'No road leads back to the depot\'s side.');
+ D.say('w',k===best?'No division has a smaller total. '+(flow?'The greatest flow is also '+val+': every thick road is full'+(bk.length?', and nothing comes back over the line.':'.'):'So no plan can deliver more than '+k+' per hour, and some plan delivers exactly that.'):'No plan can deliver more than '+k+' per hour, but some other division gives a smaller limit.'+(flow?' The greatest flow is '+val+'.':''))}
+P.drag({points:function(){return M.map(function(v){return V[v]})},move:function(){},done:flip});reset();
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

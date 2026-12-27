@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What should each worker send?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What should each worker send?</h1>
+<p>Three workers share the list 2, 4, 9, 8, 1, 3 and want the mean of all six numbers. Each worker can send a summary of its share: the count, the sum and the sum of squares. Or it can send only the mean of its share. Drag the two triangles to change the shares.</p>
+<div class="wrap"><div><canvas id="ch" aria-label="Six numbers in a row, divided among three workers by two movable cuts"></canvas><canvas id="cv" aria-label="A number line with the mean of each share, the mean from the merged summaries and the plain average of the means"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Worker</th><th scope="col">Count</th><th scope="col">Sum</th><th scope="col">Squares</th><th scope="col">Mean</th></tr><tr><th scope="row">A</th><td></td><td></td><td></td><td></td></tr><tr><th scope="row">B</th><td></td><td></td><td></td><td></td></tr><tr><th scope="row">C</th><td></td><td></td><td></td><td></td></tr><tr><th scope="row">Merged</th><td></td><td></td><td></td><td></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Find cuts for which the plain average of the means is right. Then find the cuts for which it is furthest from the truth. What do the sizes of the shares have to do with it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[2,4,9,8,1,3],c=[3,4],N=['A','B','C'],col=[D.blue,D.green,D.purple],sh=['o','s','t'],out;
+var C=D.plot('ch',{x:[0,6],y:[0,3],ratio:.24,pad:[24,24,6,4]}),P=D.plot('cv',{x:[0,10],y:[0,5],ratio:.5,pad:[104,14,8,38]});
+function put(i,v){v=Math.max(0,Math.min(6,v));c[i]=v;if(i==0&&c[1]<v)c[1]=v;if(i==1&&c[0]>v)c[0]=v;A.set(c[0]);B.set(c[1]);draw()}
+var A=D.slider('ui',{id:'c1',label:'First cut after',min:0,max:6,step:1,value:c[0],on:function(v){put(0,v)}});
+var B=D.slider('ui',{id:'c2',label:'Second cut after',min:0,max:6,step:1,value:c[1],on:function(v){put(1,v)}});
+function sum(d){return d.reduce(function(a,x){return[a[0]+1,a[1]+x,a[2]+x*x]},[0,0,0])}
+function merge(a,b){return a.map(function(x,i){return x+b[i]})}
+function pos(i){return c[i]+(c[0]==c[1]?(i?.21:-.21):0)}
+function draw(){var S=[X.slice(0,c[0]),X.slice(c[0],c[1]),X.slice(c[1])].map(sum),G=merge(merge(S[0],S[1]),S[2]),mean=G[1]/G[0],ms=S.map(function(s){return s[0]?s[1]/s[0]:null}),have=ms.filter(function(m){return m!=null}),plain=have.reduce(function(a,m){return a+m},0)/have.length,same=Math.abs(plain-mean)<1e-9;
+ C.begin();X.forEach(function(x,i){var w=i<c[0]?0:i<c[1]?1:2;C.rect(i+.05,1.15,i+.95,2.95,['#d5e5f8','#d6eadd','#e8daf2'][w],col[w],1.5);C.text(x+'',i+.5,2.25,D.ink,'center',16,0,0,1);C.text(N[w],i+.5,1.45,col[w],'center',12)});
+ c.forEach(function(k,i){C.line([k,.85],[k,3],D.ink,4);C.dot(pos(i),.55,D.ink,9,'t')});
+ P.begin().axes([0,2,4,6,8,10],[],'value');P.line([mean,0],[mean,5],D.ink,1.5,[5,4]);
+ ms.forEach(function(m,i){var y=4.5-i;P.text(m==null?'Worker '+N[i]+': none':'Worker '+N[i],0,y,D.ink2,'right',12,-8,0);if(m!=null)P.dot(m,y,col[i],7,sh[i])});
+ P.text('Plain average',0,1.5,D.ink,'right',12,-6,0);P.dot(plain,1.5,D.orange,7,'x');P.text('Merged',0,.5,D.ink,'right',12,-6,0);P.dot(mean,.5,D.ink,7);
+ var R=document.querySelectorAll('.say tr');S.concat([G]).forEach(function(s,i){var td=R[i+1].children;for(var j=0;j<3;j++)td[j+1].textContent=s[j];td[4].textContent=s[0]?D.fmt(s[1]/s[0],2):'none'});
+ out={c:c.slice(),S:S,G:G,mean:mean,ms:ms,plain:plain,v:G[2]/G[0]-mean*mean};
+ D.say('s','The merged summary is ('+G.join(', ')+'), so the mean is '+G[1]+'/'+G[0]+' = '+D.fmt(mean,2)+'.');
+ var e=3-have.length;D.say('t',(have.length==1?'Only one worker has data, so its mean is already the mean of the list.':'The plain average of the '+(have.length==2?'two':'three')+' means is '+D.fmt(plain,2)+(same?', which is right for these shares.':', which is too '+(plain>mean?'large':'small')+'.'))+(e?' An empty share sends (0, 0, 0), which changes nothing.':''));
+ D.say('v','The same summary also gives the variance: '+G[2]+'/'+G[0]+' minus the square of '+D.fmt(mean,2)+' is about '+D.fmt(out.v,2)+'.')}
+C.drag({points:function(){return[[pos(0),.55],[pos(1),.55]]},move:function(i,x){put(i,Math.round(x))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

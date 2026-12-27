@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One fence, how much garden?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One fence, how much garden?</h1>
+<p>The solid outline is a fence with twelve corners. The dashed circle has the same length as the fence. Drag the corners, and try to enclose as large a share of the circle's area as you can.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A fence with twelve movable corners and a dashed circle of the same length"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Length of the fence</th><td id="l"></td></tr><tr><th scope="row">Area of the garden</th><td id="a"></td></tr><tr><th scope="row">Area of the circle</th><td id="c"></td></tr><tr><th scope="row">Share of the circle</th><td id="q"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Pull one corner inward from the round shape. What happens to the length, and what happens to the area? Then look for a shape with a long fence and almost no garden.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=12,V,out,pick=1,best=Math.PI/(N*Math.tan(Math.PI/N)),K={};
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:1,equal:true,pad:[6,6,6,6]});
+var S={Dented:[3.6,3.4,3.2,1.2,3.2,3.5,3.6,3.4,3,2.8,3.1,3.5],Round:[],Star:[],Thin:null};
+for(var i=0;i<N;i++){S.Round.push(3);S.Star.push(i%2?1.6:4)}
+var names=Object.keys(S);
+function polar(r){return r.map(function(v,i){return[v*Math.cos(2*Math.PI*i/N),v*Math.sin(2*Math.PI*i/N)]})}
+function load(n){V=n=='Thin'?[[4.5,0],[3,.15],[1.5,.15],[0,.15],[-1.5,.15],[-3,.15],[-4.5,0],[-3,-.15],[-1.5,-.15],[0,-.15],[1.5,-.15],[3,-.15]]:polar(S[n])}
+D.buttons('ui',names,function(k){load(names[k]);sync();draw()});
+K.i=D.slider('ui',{id:'i',label:'Corner',min:1,max:N,step:1,value:1,on:function(v){pick=v;sync();draw()}});
+K.r=D.slider('ui',{id:'r',label:'Distance',min:.1,max:4.9,step:.1,value:3,on:function(v){var p=V[pick-1],h=Math.hypot(p[0],p[1]),u=h>1e-6?[p[0]/h,p[1]/h]:[Math.cos(2*Math.PI*(pick-1)/N),Math.sin(2*Math.PI*(pick-1)/N)];V[pick-1]=[u[0]*v,u[1]*v];draw()}});
+function sync(){K.i.set(pick);K.r.set(Math.hypot(V[pick-1][0],V[pick-1][1]))}
+function o(a,b,c){return(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])}
+function on(a,b,p){return Math.min(a[0],b[0])-1e-9<=p[0]&&p[0]<=Math.max(a[0],b[0])+1e-9&&Math.min(a[1],b[1])-1e-9<=p[1]&&p[1]<=Math.max(a[1],b[1])+1e-9}
+function hit(a,b,c,d){var p=o(a,b,c),q=o(a,b,d),r=o(c,d,a),s=o(c,d,b),e=1e-9;if(p*q<0&&r*s<0)return true;return Math.abs(p)<e&&on(a,b,c)||Math.abs(q)<e&&on(a,b,d)||Math.abs(r)<e&&on(c,d,a)||Math.abs(s)<e&&on(c,d,b)}
+function crosses(){for(var i=0;i<N;i++)for(var j=i+2;j<N;j++)if(!(i==0&&j==N-1)&&hit(V[i],V[i+1],V[j],V[(j+1)%N]))return true;return false}
+function draw(){var L=0,A=0,mx=0,my=0;V.forEach(function(p,i){var q=V[(i+1)%N];L+=Math.hypot(q[0]-p[0],q[1]-p[1]);A+=(p[0]*q[1]-q[0]*p[1])/2;mx+=p[0]/N;my+=p[1]/N});A=Math.abs(A);
+ var x=crosses(),R=L/2/Math.PI,C=Math.PI*R*R,q=A/C;P.begin();P.clip();
+ var c=[],i;for(i=0;i<=120;i++)c.push([mx+R*Math.cos(i*Math.PI/60),my+R*Math.sin(i*Math.PI/60)]);P.path(V.concat([V[0]]),x?D.orange:D.blue,3,x?null:'rgba(42,120,214,.14)');P.path(c,D.ink2,2,null,[6,5]);P.g.restore();
+ V.forEach(function(p,i){P.dot(p[0],p[1],D.blue,i==pick-1?8:6,'o',i==pick-1)});
+ out={L:L,A:A,C:C,q:q,crosses:x,best:best,V:V,at:V.map(function(p){return[P.X(p[0]),P.Y(p[1])]})};
+ function t(a,b){D.$(a).textContent=b}t('l',D.fmt(L,2));t('c',D.fmt(C,2));t('a',x?'not counted':D.fmt(A,2));t('q',x?'not counted':D.pct(q,1));
+ D.say('s',x?'The fence crosses or touches itself, so it does not enclose one garden.':q>.9999*best?'This is the round shape with twelve equal sides, or very close to it. No fence with twelve straight sides reaches a larger share than the round shape. More corners would come closer to the circle.':q>.9?'This fence encloses more than nine tenths of what the circle would.':q<.1?'This is a long fence with little garden, less than a tenth of what the circle would hold.':'The same fence, laid out as a circle, would hold '+D.fmt(1/q,2)+' times the area.')}
+P.drag({points:function(){return V},move:function(i,x,y){V[i]=[x,y];pick=i+1;sync();draw()}});
+window.T={state:function(){return out}};load('Dented');pick=4;sync();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

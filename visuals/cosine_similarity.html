@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which arrow is most like the query?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which arrow is most like the query?</h1>
+<p>The black arrow Q is a query. The blue arrow A and the orange arrow B compete to be the best match. Drag any tip. Three common scores each name a winner.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three arrows from the origin: a black query, a blue arrow A and an orange arrow B, with movable tips"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">A</th><th scope="col">B</th><th scope="col">Winner</th></tr><tr><th scope="row">Cosine</th><td id="c0"></td><td id="c1"></td><td id="cw"></td></tr><tr><th scope="row">Dot product</th><td id="d0"></td><td id="d1"></td><td id="dw"></td></tr><tr><th scope="row">Distance</th><td id="e0"></td><td id="e1"></td><td id="ew"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Change only the length of A. Which rows of the table move, and which stay still? Then find a position where the three scores do not all name the same winner. Can you make all three agree for every length of A?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[[3,1],[5,2.5],[2.5,-.6]],out,lock=false,P=D.plot('cv',{x:[-6.5,6.5],y:[-6.5,6.5],ratio:1,equal:true,pad:[24,8,8,24]});
+var L=D.slider('ui',{id:'la',label:'Length of A',min:.5,max:6,step:.1,value:5.6,on:function(v){var a=Math.atan2(V[1][1],V[1][0]);V[1]=[v*Math.cos(a),v*Math.sin(a)];draw()}});
+var A=D.slider('ui',{id:'aa',label:'Angle of A',min:-180,max:180,step:1,value:27,on:function(v){var r=Math.hypot(V[1][0],V[1][1]);v*=Math.PI/180;V[1]=[r*Math.cos(v),r*Math.sin(v)];draw()}});
+var Q=D.slider('ui',{id:'aq',label:'Angle of query',min:-180,max:180,step:1,value:18,on:function(v){var r=Math.hypot(V[0][0],V[0][1]);v*=Math.PI/180;V[0]=[r*Math.cos(v),r*Math.sin(v)];draw()}});
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]}function n(a){return Math.sqrt(dot(a,a))}
+function win(a,b){return Math.abs(a-b)<1e-9?'tie':a>b?'A':'B'}
+function arrow(v,col){var a=Math.atan2(v[1],v[0]),h=.38;P.line([0,0],v,col,3.5);P.path([v,[v[0]-h*Math.cos(a-.4),v[1]-h*Math.sin(a-.4)],[v[0]-h*Math.cos(a+.4),v[1]-h*Math.sin(a+.4)]],null,1,col)}
+function draw(){var q=V[0],r=[1,2].map(function(i){var v=V[i];return[dot(q,v)/n(q)/n(v),dot(q,v),Math.hypot(q[0]-v[0],q[1]-v[1])]}),W=[win(r[0][0],r[1][0]),win(r[0][1],r[1][1]),win(-r[0][2],-r[1][2])];
+ P.begin().axes([-6,-3,0,3,6],[-6,-3,0,3,6]);P.line([-6.5,0],[6.5,0],D.line,1).line([0,-6.5],[0,6.5],D.line,1);
+ var u=[q[0]/n(q),q[1]/n(q)];P.clip();P.line([(n(q)+1)*u[0],(n(q)+1)*u[1]],[12*u[0],12*u[1]],D.gray,1.2,[5,5]);P.g.restore();
+ [[1,D.blue,'A'],[2,D.orange,'B'],[0,D.ink,'Q']].forEach(function(k){var v=V[k[0]],m=n(v);arrow(v,k[1]);var x=v[0]+.5*v[0]/m,y=v[1]+.5*v[1]/m;P.text(k[2],Math.max(-5.6,Math.min(5.6,x)),Math.max(-6.1,Math.min(6.1,y)),k[1],'center',14,0,0,true)});
+ ['c','d','e'].forEach(function(id,i){D.$(id+0).textContent=D.fmt(r[0][i],3);D.$(id+1).textContent=D.fmt(r[1][i],3);D.$(id+'w').textContent=W[i]});
+ out={V:V,r:r,W:W};
+ var same=W[0]==W[1]&&W[1]==W[2];D.say('s',same?(W[0]=='tie'?'All three scores are tied.':'All three scores name '+W[0]+'.'):'The three scores do not agree. The cosine '+nm(W[0])+', the dot product '+nm(W[1])+', and the distance '+nm(W[2])+'.');
+ var d=[1,2].map(function(i){return n(V[i])});D.say('t','A has length '+D.fmt(d[0],2)+' and B has length '+D.fmt(d[1],2)+'. The cosine does not use these lengths, but the other two scores do.')}
+function nm(w){return w=='tie'?'is tied':'names '+w}
+function sync(){L.set(n(V[1]));A.set(Math.atan2(V[1][1],V[1][0])*180/Math.PI);Q.set(Math.atan2(V[0][1],V[0][0])*180/Math.PI)}
+P.drag({points:function(){return V},move:function(i,x,y){x=Math.round(x*10)/10;y=Math.round(y*10)/10;var m=Math.hypot(x,y);if(m<.5)return;if(m>6){x*=6/m;y*=6/m}V[i]=[x,y];sync();draw()}});
+window.T={state:function(){return out},px:function(i){return[P.X(V[i][0]),P.Y(V[i][1])]},at:function(x,y){return[P.X(x),P.Y(y)]}};sync();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

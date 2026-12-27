@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T11:44:19-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nine cups that learn a game</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>Nine cups that learn a game</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>Two players start with ten nuts. On each turn a player takes one, two, or three. The player who takes the last nut wins.</p>
+<p>The machine goes first. It has a cup for each number of nuts it might face, 10 and 1 through 8. Each cup starts with two beads for each legal move. The machine draws a bead at random from the cup for the current position, takes the indicated number of nuts, and sets the bead aside until the game ends. The other player chooses uniformly among the legal moves.</p>
+<p>One training rule returns every drawn bead and adds one of the same color after each win. How well does that work? Can a different rule make the machine lose fewer games?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Find the winning moves</summary><p>Use <a href="../pages/backward_induction.html">backward induction</a>. Facing zero nuts means the other player has won. Facing one, two, or three lets you take the last nut. Facing four forces you to leave one, two, or three, so a player who faces four loses against optimal play. Facing five, six, or seven lets you leave four.</p>
+<p>The same reasoning repeats. From a multiple of four, any legal move leaves a nonmultiple. From any nonmultiple, taking the remainder leaves a multiple of four. The losing positions are therefore those <a href="../pages/congruence.html">congruent</a> to zero modulo four. At a winning position, exactly one legal move leaves a losing position.</p>
+<p>With ten nuts, take two. After the opponent moves, take enough that the two turns together remove four nuts. The nine cups cover 24 legal moves. Seven leave a losing position for the opponent, and 17 do not. Cups 8 and 4 have no winning move against a perfect opponent.</p></details><details><summary>Solution 2: Remove the last bead after a loss</summary><p>Start with one bead per legal move. After a win, return all drawn beads. After a loss, return all but the last bead the machine drew. If it must move from an empty cup, it loses.</p>
+<p>A removed bead always represents a move that can lose against optimal replies. Prove this by <a href="../pages/strong_induction.html">strong induction</a> on the number of nuts in the cup. When the last bead is removed, either the opponent took the last nut immediately or the opponent left an empty cup. That cup has fewer nuts. If it is empty, all its moves were previously removed, so by induction all of them are losing moves. Either outcome shows that the last machine move allowed a losing position.</p>
+<p>The cup for ten nuts has a winning bead, so no loss can occur before drawing a bead. Each loss removes one of the 17 losing beads. The number remaining is a <a href="../pages/invariant_monovariant.html">monovariant</a> that falls by one and cannot go below zero. This gives at most 17 losses against any opponent, regardless of how many games that takes. A search over possible cup states in the code shows that 17 losses can occur.</p>
+<p>With random bead draws, the simulated mean time until the seventeenth loss was about 29 games against an opponent who takes a winning move when one exists, and 95 games against a uniformly random opponent. The guarantee counts losses, so it applies to both.</p></details><details><summary>Solution 3: Estimate how fast rewards change the first cup</summary><p>Keep two beads of each color at the start and add a matching bead after a win. Focus on cup 10. Suppose that later cups use the best moves against a friend who chooses uniformly from the legal moves. Taking two nuts leaves a multiple of four, so the machine can force a win. Taking one leaves nine nuts, and taking three leaves seven. Working backward through the smaller positions gives winning probabilities of \(26/27\) and \(8/9\) for those moves. The code checks these values.</p>
+<p>This is a <a href="../pages/polya_urn.html">reinforced urn</a> with different reward probabilities by color. Give each bead an independent exponential clock with rate 1. By the <a href="../pages/minimum_of_exponentials.html">rule for the minimum of exponential times</a>, each bead is equally likely to ring first. The ringing order therefore gives the same draws as the cup. A bead of color \(i\) produces another bead of the same color only on a win, so its population is a <a href="../pages/branching_process.html">birth process</a> with rate \(q_i\) per bead.</p>
+<p>Starting with two beads, the size of that population after time \(t\) is asymptotically \(G_i e^{q_i t}\), with a random factor \(G_i\) determined by its early growth. The winning move has \(q=1\). If its color has reached \(B\) beads, a color with rate \(q_i\) has about \(G_i(B/G_2)^{q_i}\) beads. Thus the wrong colors' ratios to the winning color fall as \(B^{-1/27}\) and \(B^{-1/9}\). Halving the first ratio takes a factor of \(2^{27}\) in the winning color's count.</p>
+<p>The winning color eventually dominates in this model. In the supplied simulations, its median share is about 40 percent after 1,000 games. The asymptotic model estimates about half after a million. A losing first move can still beat a random opponent often, so rewarding wins gives all three colors nearly the same growth rate.</p></details><details><summary>Solution 4: Estimate the value of each move</summary><p>Let \(Q(n,a)\) estimate the chance of winning after taking \(a\) from \(n\) nuts and choosing the best moves on later turns. Initialize the estimates to zero and choose uniformly among the legal moves during training.</p>
+<p>After a machine move and the opponent's reply, use target \(y=1\) for an immediate win or \(y=0\) for a loss. If the game continues at \(n'\) nuts, use \(y=\max_c Q(n',c)\), where \(c\) ranges over the legal moves from \(n'\). On the \(k\)th trial of \((n,a)\), update</p>
+<div class="math">\[Q(n,a)\leftarrow Q(n,a)+\frac1k\bigl(y-Q(n,a)\bigr).\]</div>
+<p>This is <a href="../pages/q_learning.html">Q-learning</a>. The difference \(y-Q(n,a)\) is the <a href="../pages/temporal_difference.html">temporal-difference error</a>.</p>
+<p>Against a fixed random opponent, this is a <a href="../pages/markov_decision_process.html">Markov decision process</a> for the machine's turns. The <a href="../pages/bellman_optimality.html">Bellman equation</a> averages the target over the opponent's possible replies. They always leave a smaller position if the game continues. Therefore the true values can be computed from smaller positions first. During training, the \(1/k\) update averages the observed targets. With repeated independent games and continued exploration, each reachable state-action pair is tried repeatedly. Once the smaller-position estimates converge, the targets at larger positions converge in average to the same Bellman values.</p>
+<p>At ten nuts the best move is still to take two. At four nuts, taking one leaves three nuts, and the friend takes all three with probability \(1/3\). In the other cases the machine finishes on its next turn. So taking one wins with probability \(2/3\) against this friend, even though the position loses against a perfect opponent.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> finds the winning moves from the rules alone.</li><li><strong>Solution 2</strong> gives a maximum of 17 losses for the bead-removal rule.</li><li><strong>Solution 3</strong> explains why rewarding wins can change the mix of beads slowly.</li><li><strong>Solution 4</strong> estimates the win probabilities of individual moves against the specified random opponent.</li></ul></details><h4>Try a variation</h4><p>The player who takes the last nut now loses. What changes in the winning strategy and the bound on losses?</p><details><summary>Show the answer to the variation</summary><p>With one nut, you lose. With two, three, or four, leave one. The same backward induction now gives losing positions with remainder 1 modulo 4, so the machine should take one from ten. The last-bead rule also treats taking the last nut as a loss. In the nine cups there are again 17 losing moves, and the search in the code reaches that bound.</p></details><h4>Change the problem a little</h4><p>One changed fact can make another branch of mathematics the natural one.</p><ul><li>The nuts now lie in five rows instead of one, so there are far more positions than anybody could give a cup. <a href="too_many_cups.html">Too many cups</a> opens linear algebra over the field with two elements.</li></ul><h4>Where it comes from</h4><p>Donald Michie built a machine of matchboxes and beads that learned noughts and crosses in 1961. Martin Gardner made the idea widely known in Scientific American in 1962 with a smaller game played on nine squares.</p><details><summary>Show the code that checks the answers</summary><pre>import random, sys
+from fractions import Fraction as F
+from functools import lru_cache
+import numpy as np
+sys.setrecursionlimit(10**6)
+CUPS = (10, 8, 7, 6, 5, 4, 3, 2, 1); mv = lambda n: range(1, min(3, n) + 1)
+@lru_cache(None)
+def lost(n, mis=False):                                              # solution 1; mis: the last nut loses
+    return (not mis) if n == 0 else all(not lost(n - a, mis) for a in mv(n))
+assert [n for n in range(11) if lost(n)] == [0, 4, 8] and [n for n in range(11) if lost(n, True)] == [1, 5, 9]
+bad = {m: [(n, a) for n in CUPS for a in mv(n) if not lost(n - a, m)] for m in (False, True)}
+assert len(bad[False]) == 17 and len(bad[True]) == 17 and sum(len(mv(n)) for n in CUPS) == 24
+def histories(mis):                                                  # solution 2: every possible history of the cups
+    B = bad[mis]; allm = [(n, a) for n in CUPS for a in mv(n)]; ix = {m: i for i, m in enumerate(allm)}
+    start = (1 &lt;&lt; len(allm)) - 1; have = lambda n, st: [a for a in mv(n) if st &gt;&gt; ix[n, a] &amp; 1]
+    def losses(st):
+        out = set()
+        def go(n):
+            for a in have(n, st):
+                m = n - a
+                if m == 0:
+                    if mis: out.add((n, a))
+                    continue
+                for b in mv(m):
+                    k = m - b
+                    if k == 0:
+                        if not mis: out.add((n, a))
+                    elif not have(k, st): out.add((n, a))
+                    else: go(k)
+        go(10); return out
+    depth = {start: 0}; order = [start]
+    for st in order:
+        L = losses(st); assert all(m in B for m in L)                # a good bead is never thrown away
+        if not L: assert all(not st &gt;&gt; ix[m] &amp; 1 for m in B)         # no more losses only when all bad beads are gone
+        for m in L:
+            t = st &amp; ~(1 &lt;&lt; ix[m])
+            if t not in depth: depth[t] = depth[st] + 1; order.append(t)
+    return max(depth.values())
+assert histories(False) == 17
+@lru_cache(None)
+def Q(n, a):                                                         # true chances against the friend who moves by chance
+    m = n - a
+    return F(1) if m == 0 else sum((max(Q(m - b, c) for c in mv(m - b)) if m &gt; b else F(0)) for b in mv(m)) / len(mv(m))
+assert [Q(10, a) for a in (1, 2, 3)] == [F(26, 27), 1, F(8, 9)] and [Q(4, a) for a in (1, 2, 3)] == [F(2, 3), F(1, 2), 0]
+assert all((Q(n, a) == 1) == lost(n - a) for n in CUPS for a in mv(n)) and {Q(8, a) for a in (1, 2, 3)} == {F(8, 9)}
+def cup(q, N, R, seed):                                              # solution 3: paid beads in cup 10
+    g = np.random.default_rng(seed); B = np.full((R, 3), 2.0)
+    for _ in range(N):
+        c = (g.random(R)[:, None]*B.sum(1)[:, None] &gt; np.cumsum(B, 1)).sum(1); B[np.arange(R), c] += g.random(R) &lt; q[c]
+    return np.median(B[:, 1]/B.sum(1))
+q = np.array([26/27, 1, 8/9]); assert abs(cup(q, 1000, 4000, 1) - .40) &lt; .02 and cup(np.array([0, 1., 0]), 1000, 2000, 2) &gt; .99
+def law(q, n, seed=3):                                               # the formula with gamma factors
+    G = np.random.default_rng(seed).gamma(2, size=(40000, 3)); lo = np.zeros(40000); hi = lo + 60
+    for _ in range(50):
+        t = (lo + hi)/2; big = (G*np.exp(q*t[:, None])).sum(1) &gt; n; hi = np.where(big, t, hi); lo = np.where(big, lo, t)
+    B = G*np.exp(q*lo[:, None]); return np.median(B[:, 1]/B.sum(1))
+assert abs(law(q, 1000) - .40) &lt; .02 and abs(law(q, 10**6) - .515) &lt; .02 and 2**27 == 134217728
+r = random.Random(5); T = {(n, a): 0.0 for n in CUPS for a in mv(n)}; K = dict.fromkeys(T, 0)       # solution 4
+for _ in range(60000):
+    n = 10
+    while n &gt; 0:
+        a = r.choice(mv(n)); m = n - a; k = m - r.choice(mv(m)) if m else 0
+        news = 1.0 if m == 0 else 0.0 if k == 0 else max(T[k, c] for c in mv(k))
+        K[n, a] += 1; T[n, a] += (news - T[n, a])/K[n, a]; n = k
+assert all(abs(T[s] - Q(*s)) &lt; .04 for s in T)
+def course(strict, r):                                               # games until the seventeenth loss
+    have = {n: list(mv(n)) for n in CUPS}; L = g = 0
+    while L &lt; 17:
+        g += 1; n = 10
+        while True:
+            if not have[n]: win = False; break
+            a = r.choice(have[n]); last = (n, a); m = n - a
+            if m == 0: win = True; break
+            n = m - (m % 4 if strict and m % 4 else r.choice(mv(m)))
+            if n == 0: win = False; break
+        if not win: have[last[0]].remove(last[1]); L += 1
+    return g
+assert abs(np.mean([course(True, r) for _ in range(3000)]) - 29) &lt; 1.5 and abs(np.mean([course(False, r) for _ in range(3000)]) - 95) &lt; 4
+assert histories(True) == 17                                         # the variation
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/backward_induction.html">Backward induction</a>, <a href="../pages/branching_process.html">Branching process</a>, <a href="../pages/congruence.html">Congruence modulo n</a>, <a href="../pages/markov_decision_process.html">Markov decision process</a>, <a href="../pages/minimum_of_exponentials.html">Minimum of exponentials</a>, <a href="../pages/invariant_monovariant.html">Monovariants</a>, <a href="../pages/bellman_optimality.html">Optimality equation</a>, <a href="../pages/polya_urn.html">Polya's urn</a>, <a href="../pages/q_learning.html">Q-learning</a>, <a href="../pages/strong_induction.html">Strong induction</a>, <a href="../pages/temporal_difference.html">Temporal difference learning</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

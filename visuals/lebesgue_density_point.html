@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Zoom in on a set</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Zoom in on a set</h1>
+<p>The blue region on the left is a set in the plane. The round window on the right shows the small circle around your point, enlarged. The curve below it is the share of the circle that is blue, at every zoom. Drag the point, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A blue region with a movable point and circle, and beside it the enlarged view inside the circle"></canvas><canvas id="ch" aria-label="The share of the circle that is blue against the zoom, with the present zoom marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a point of the square where the share tends to one quarter. For the region outside two curves, visit the origin. Is it an interior point? For the rings, find a point where the share never settles. How many such points are there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kind=0,x=.5,y=.2,k=1,out,R=1,P=D.plot('cv',{x:[-1.08,3.3],y:[-1.08,1.08],ratio:.5,equal:true}),C=D.plot('ch',{x:[0,8],y:[0,1],ratio:.36,pad:[38,12,12,36]});
+var N=3000,pts=[],i;for(i=0;i<N;i++){var q=Math.sqrt((i+.5)/N),t=i*2.399963229728653;pts.push([q*Math.cos(t),q*Math.sin(t)])}
+function has(a,b){if(kind==0)return Math.abs(a)<=.5&&Math.abs(b)<=.5;if(kind==1)return Math.abs(b)>=a*a;var r=Math.hypot(a,b);if(r>1||r==0)return false;var m=Math.floor(-Math.log2(r));return m%2==0}
+function share(r){var n=0;for(var i=0;i<N;i++)if(has(x+r*pts[i][0],y+r*pts[i][1]))n++;return n/N}
+// exact limits, from the geometry: 1 inside, 0 outside, 1/2 on a smooth edge, 1/4 at a corner
+function limit(){var e=1e-9,a=Math.abs(x),b=Math.abs(y),r=Math.hypot(x,y),m;if(kind==0){if(a>.5+e||b>.5+e)return 0;m=(Math.abs(a-.5)<e)+(Math.abs(b-.5)<e);return[1,.5,.25][m]}
+ if(kind==1){if(a<e&&b<e)return 1;if(Math.abs(b-a*a)<e)return.5;return b>a*a?1:0}
+ if(r<e)return null;if(r>1+e)return 0;m=-Math.log2(r);if(Math.abs(m-Math.round(m))<e)return.5;return Math.floor(m)%2==0?1:0}
+var A,B;D.buttons('ui',['Square','Outside two curves','Rings'],function(j){kind=j;draw()},{pick:0,label:'Set'});
+A=D.slider('ui',{id:'px',label:'Point x',min:-1,max:1,step:.05,value:x,on:function(v){x=Math.round(v*20)/20;draw()}});B=D.slider('ui',{id:'py',label:'Point y',min:-1,max:1,step:.05,value:y,on:function(v){y=Math.round(v*20)/20;draw()}});
+D.slider('ui',{id:'z',label:'Halvings',min:0,max:8,step:.1,value:k,on:function(v){k=v;draw()}});D.buttons('ui',['Go to the origin'],function(){x=y=0;A.set(0);B.set(0);draw()});
+function draw(){var r=Math.pow(2,-k),g,s=share(r),L=limit(),i,j,px,py,a,b,c=[],lim;P.begin();g=P.g;g.fillStyle='#9fc3ee';
+ for(px=Math.round(P.X(-1));px<P.X(1);px++)for(py=Math.round(P.Y(1));py<P.Y(-1);py++){a=P.inv(px+.5,py+.5);if(has(a[0],a[1]))g.fillRect(px,py,1,1)}
+ var cx=2.2,cy=0;for(px=Math.round(P.X(cx-1));px<P.X(cx+1);px++)for(py=Math.round(P.Y(1));py<P.Y(-1);py++){a=P.inv(px+.5,py+.5);b=[a[0]-cx,a[1]-cy];if(b[0]*b[0]+b[1]*b[1]<1&&has(x+r*b[0],y+r*b[1]))g.fillRect(px,py,1,1)}
+ P.rect(-1,-1,1,1,null,D.line,1);g.save();g.beginPath();g.rect(P.X(-1),P.Y(1),2*P.sx,2*P.sy);g.clip();g.strokeStyle=D.orange;g.lineWidth=2.5;g.beginPath();g.arc(P.X(x),P.Y(y),Math.max(3,r*P.sx),0,7);g.stroke();g.restore();g.strokeStyle=D.orange;g.lineWidth=2.5;g.beginPath();g.arc(P.X(cx),P.Y(cy),P.sx,0,7);g.stroke();P.dot(x,y,D.ink,4.5);P.dot(cx,cy,D.ink,4.5);
+ for(i=0;i<=80;i++)c.push([i/10,share(Math.pow(2,-i/10))]);C.begin().axes([0,2,4,6,8],[0,.25,.5,.75,1],'times the radius was halved');C.path(c,D.blue,2.5);C.dot(k,s,D.orange,7,'s',true);
+ lim=L==null?'As the circle shrinks, the share swings between about 20% and 80% forever. This point has no density.':L==1?'As the circle shrinks, the share tends to 1. This is a density point of the set.':L==0?'As the circle shrinks, the share tends to 0. The set has density 0 here.':L==.5?'As the circle shrinks, the share tends to one half. The point lies on an edge.':'As the circle shrinks, the share tends to one quarter. The point is a corner.';
+ out={kind:kind,x:x,y:y,k:k,s:s,L:L};D.say('a','The circle has radius '+D.fmt(r,3)+'. About '+D.pct(s)+' of it is blue.');D.say('b',lim)}
+function go(a,b){x=Math.max(-1,Math.min(1,Math.round(a*20)/20));y=Math.max(-1,Math.min(1,Math.round(b*20)/20));A.set(x);B.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){go(a,b)},press:function(a,b){if(a<1.05)go(a,b)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

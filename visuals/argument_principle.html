@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Counting what is inside a circle</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Counting what is inside a circle</h1>
+<p>The function f has two zeros, shown as round blue points, and one pole, shown as an orange cross. When z goes once around the circle in the upper picture, f(z) draws the closed curve in the lower one. Drag the zeros and the pole.</p>
+<div class="wrap"><div><canvas id="cz" aria-label="The plane of z with a circle, two zeros, one pole and a moving point on the circle"></canvas><canvas id="cw" aria-label="The curve of values f of z around 0, with sizes compressed to fit in a disk"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Zeros inside</th><td id="nz"></td></tr><tr><th scope="row">Poles inside</th><td id="np"></td></tr><tr><th scope="row">Turns of f(z) around 0</th><td id="nt"></td></tr></table><p id="s" style="margin-top:8px"></p></div>
+<p>In the lower picture the direction from 0 is exact. The distance r from 0 is drawn as r/(1 + r), so that every value fits inside the gray circle.</p></div></div>
+<p class="try"><b>Try this</b>Find a position with one zero inside and no turns at all. Then make the values turn clockwise. What happens to the lower curve at the moment when a zero crosses the circle, and when the pole does?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Q=[[-.5,.3],[.6,-.4],[1.5,.6]],N=['Zero A','Zero B','Pole'],R=1,th=40,sel=2,C=-1,out;
+var A=D.plot('cz',{x:[-2.2,2.2],y:[-1.6,1.6],ratio:.73,equal:true}),B=D.plot('cw',{x:[-1.15,1.15],y:[-1.05,1.05],ratio:.8,equal:true});
+var SR=D.slider('ui',{id:'r',label:'Radius',min:.2,max:1.5,step:.05,value:R,on:function(v){R=v;draw()}});
+D.slider('ui',{id:'th',label:'Place of z',min:0,max:360,step:5,value:th,show:function(v){return v+'\u00b0'},on:function(v){th=v;draw()}});
+var P=D.buttons('ui',N,function(k){sel=k;sync();draw()},{pick:sel,label:'Point moved by the sliders'});
+var SX=D.slider('ui',{id:'px',label:'Across',min:-2,max:2,step:.05,value:Q[sel][0],on:function(v){Q[sel][0]=v;draw()}}),SY=D.slider('ui',{id:'py',label:'Up',min:-1.5,max:1.5,step:.05,value:Q[sel][1],on:function(v){Q[sel][1]=v;draw()}});
+function sync(){SX.set(Q[sel][0]);SY.set(Q[sel][1])}
+function pair(){return same(Q[0],Q[2])?0:same(Q[1],Q[2])?1:-1}
+function f(z){var a=0,m=1;Q.forEach(function(q,i){if(C>=0&&(i===C||i===2))return;var x=z[0]-q[0],y=z[1]-q[1],h=Math.hypot(x,y);a+=(i<2?1:-1)*Math.atan2(y,x);m*=i<2?h:1/h});return{m:m,a:a}}
+function sq(v){var r=v.m===Infinity?1:v.m/(1+v.m);return[r*Math.cos(v.a),r*Math.sin(v.a)]}
+function pt(t){return[R*Math.cos(t),R*Math.sin(t)]}
+function same(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])<1e-9}
+function draw(){var n=7200,i,v,last,sum=0,pts=[],c=C=pair();
+ var on=Q.some(function(q,i){return i!==c&&!(c>=0&&i===2)&&Math.abs(Math.hypot(q[0],q[1])-R)<.015});
+ for(i=0;i<=n;i++){v=f(pt(2*Math.PI*i/n));if(i){var d=v.a-last;d-=2*Math.PI*Math.round(d/2/Math.PI);sum+=d}last=v.a;if(i%6===0)pts.push(sq(v))}
+ var ins=Q.map(function(q,i){return(i===c||(c>=0&&i===2))?0:Math.hypot(q[0],q[1])<R?1:0}),Z=ins[0]+ins[1],p=ins[2],T=on?null:Math.round(sum/2/Math.PI);
+ A.begin();A.clip();[-2,-1,0,1,2].forEach(function(k){A.line([k,-1.6],[k,1.6],D.grid,1).line([-2.2,k],[2.2,k],D.grid,1)});A.line([0,-1.6],[0,1.6],D.line,1).line([-2.2,0],[2.2,0],D.line,1);
+ var ring=[];for(i=0;i<=120;i++)ring.push(pt(2*Math.PI*i/120));A.path(ring,D.ink,2.5,'rgba(47,125,79,.10)');A.g.restore();
+ var z=pt(th*Math.PI/180),w=f(z);A.dot(z[0],z[1],D.green,8,'s');Q.forEach(function(q,i){A.dot(q[0],q[1],i<2?D.blue:D.orange,i<2?8:7,i<2?'o':'x',i===sel&&i<2)});
+ B.begin();var u=[];for(i=0;i<=120;i++)u.push([Math.cos(Math.PI*i/60),Math.sin(Math.PI*i/60)]);B.path(u,D.line,1.5);B.line([-1,0],[1,0],D.grid,1).line([0,-1],[0,1],D.grid,1);
+ B.path(pts,D.purple,2.5);if(!on||(w.m>1e-6&&w.m<1e6)){var q=sq(w);B.line([0,0],q,D.green,2);B.dot(q[0],q[1],D.green,8,'s')}B.dot(0,0,D.ink,5);
+ out={Q:Q.map(function(q){return q.slice()}),R:R,Z:Z,P:p,T:T,on:on,c:c};D.$('nz').textContent=Z;D.$('np').textContent=p;D.$('nt').textContent=on?'none':T;
+ D.say('s',on?'A zero or the pole lies on the circle or very near it. Exactly on the circle, the number of turns is not defined.':(c>=0?'A zero and the pole are at the same place and cancel each other. ':'')+(T>0?'The values turn counterclockwise, '+T+(T===1?' time':' times')+' in all.':T<0?'The values turn once clockwise.':'The values make no net turn around 0.')+' Zeros minus poles inside: '+Z+' \u2212 '+p+' = '+(T<0?'\u2212'+(-T):T)+'.')}
+function mv(i,x,y){Q[i]=[Math.max(-2,Math.min(2,Math.round(x*20)/20)),Math.max(-1.5,Math.min(1.5,Math.round(y*20)/20))];if(sel!==i){sel=i;P.set(i)}sync();draw()}
+A.drag({points:function(){return Q},move:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

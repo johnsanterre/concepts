@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Are these the same graph?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Are these the same graph?</h1>
+<p>The numbers on the right say which vertex of the left graph each vertex is matched with. Tap two vertices on the right to exchange their numbers. An orange dashed line has no partner in the other graph under the present matching.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two graphs side by side, with matched vertices carrying the same number"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Remove every orange line in the first two puzzles. In the third, find out how close you can get, and then find a reason, without trying all matchings, why it cannot be finished.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Q=[{n:'Star',N:5,g:[[0,1],[1,2],[2,3],[3,4],[0,4]],h:[[0,2],[1,3],[2,4],[0,3],[1,4]],m:[0,1,2,3,4]},
+{n:'Prism, redrawn',N:6,g:[[0,1],[1,2],[0,2],[3,4],[4,5],[3,5],[0,3],[1,4],[2,5]],h:[[0,1],[1,2],[2,3],[3,4],[4,5],[0,5],[0,2],[1,4],[3,5]],m:[3,1,0,5,2,4]},
+{n:'Three and three',N:6,g:[[0,1],[1,2],[0,2],[3,4],[4,5],[3,5],[0,3],[1,4],[2,5]],h:[[0,1],[1,2],[2,3],[3,4],[4,5],[0,5],[0,3],[1,4],[2,5]],m:[0, 4, 1, 5, 2, 3]}];
+var k=0,m,sel=null,tried,out,LP,RP;
+var P=D.plot('cv',{x:[0,20],y:[0,10],ratio:.56});
+var pk=D.buttons('ui',['Star','Prism, redrawn','Three and three'],function(i){load(i);draw()},{pick:0,label:'Puzzle'});
+var A=D.slider('ui',{id:'na',label:'Number',min:1,max:6,step:1,value:2,on:function(){draw()}}),B=D.slider('ui',{id:'nb',label:'and number',min:1,max:6,step:1,value:3,on:function(){draw()}});
+D.buttons('ui',['Exchange the two numbers','Try all matchings','Start again'],function(i){if(i==0)swap(m.indexOf(A.get()-1),m.indexOf(B.get()-1));else if(i==1)tried=all();else load(k);draw()});
+function load(i){k=i;m=Q[k].m.slice();sel=null;tried=null}
+function swap(a,b){if(a<0||b<0)return;var t=m[a];m[a]=m[b];m[b]=t}
+function set(E){var s={};E.forEach(function(e){s[Math.min(e[0],e[1])+'-'+Math.max(e[0],e[1])]=1});return s}
+function bad(m){var G=set(Q[k].g),H=set(Q[k].h.map(function(e){return[m[e[0]],m[e[1]]]})),x=Object.keys(G).filter(function(e){return!H[e]}),y=Object.keys(H).filter(function(e){return!G[e]});return{x:x,y:y}}
+function all(){var n=Q[k].N,tot=0,good=0,best=99;(function go(a){if(a.length==n){tot++;var b=bad(a),c=b.x.length+b.y.length;if(!c)good++;best=Math.min(best,c);return}for(var i=0;i<n;i++)if(a.indexOf(i)<0)go(a.concat(i))})([]);return{tot:tot,good:good,best:best}}
+function ring(n,cx){var r=[],i;for(i=0;i<n;i++)r.push([cx+3.9*Math.sin(2*Math.PI*i/n),4.9+3.9*Math.cos(2*Math.PI*i/n)]);return r}
+function draw(){var q=Q[k],b=bad(m),i;LP=k==0?ring(5,5):[[1.1,1.2],[8.9,1.2],[5,8.8],[3.3,2.9],[6.7,2.9],[5,5.9]];RP=ring(q.N,15);
+P.begin();P.line([10,.3],[10,9.7],D.line,1);
+q.g.forEach(function(e){var o=b.x.indexOf(Math.min(e[0],e[1])+'-'+Math.max(e[0],e[1]))>=0;P.line(LP[e[0]],LP[e[1]],o?D.orange:D.ink,o?3:2.5,o?[6,5]:[])});
+q.h.forEach(function(e){var u=m[e[0]],v=m[e[1]],o=b.y.indexOf(Math.min(u,v)+'-'+Math.max(u,v))>=0;P.line(RP[e[0]],RP[e[1]],o?D.orange:D.ink,o?3:2.5,o?[6,5]:[])});
+for(i=0;i<q.N;i++){P.dot(LP[i][0],LP[i][1],'#fff',12,'o',D.ink);P.text(String(i+1),LP[i][0],LP[i][1],D.ink,'center',14,0,1,1);P.dot(RP[i][0],RP[i][1],sel===i?'#dcebfa':'#fff',12,'s',sel===i?D.blue:D.ink);P.text(String(m[i]+1),RP[i][0],RP[i][1],D.ink,'center',14,0,1,1)}
+var n=b.x.length;D.say('s',n?q.g.length-n+' of the '+q.g.length+' lines have a partner. '+(n==1?'One line on each side has':n+' lines on each side have')+' none.':'All '+q.g.length+' lines have a partner, and so do all missing lines. This matching is an isomorphism, so the two pictures show the same graph.');
+D.say('w',tried?'Of all '+D.fmt(tried.tot,0)+' matchings, '+(tried.good?tried.good+' are isomorphisms.':'none is an isomorphism. The best ones leave '+tried.best/2+(tried.best==2?' line':' lines')+' on each side without a partner.'):'Both graphs have '+q.N+' vertices and '+q.g.length+' lines, and every vertex has '+2*q.g.length/q.N+' lines. '+(k==0?'For five vertices that forces a single ring, so here these numbers already show that the graphs are the same.':'That alone does not decide the question.'));
+out={k:k,m:m.slice(),g:q.g,h:q.h,n:n,y:b.y.length,tried:tried,px:RP.map(function(p){return[P.X(p[0]),P.Y(p[1])]})}}
+P.drag({points:function(){return RP},move:function(){},done:function(i){if(sel===null)sel=i;else{if(sel!==i)swap(sel,i);sel=null}draw()}});
+window.T={state:function(){return out}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

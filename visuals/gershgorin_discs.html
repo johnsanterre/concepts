@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where can the eigenvalues be?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where can the eigenvalues be?</h1>
+<p>Each row of the matrix gives one disc in the complex plane. Its center is the diagonal entry, and its radius is the sum of the sizes of the other two entries in the row. The crosses are the true eigenvalues. Drag a center sideways, or make the off-diagonal entries larger.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three discs centered on the real axis, with three crosses at the eigenvalues"></canvas><table style="margin-top:10px"><tbody id="m"></tbody></table></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="e"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with the off-diagonal entries at 0 and raise them slowly. When do two eigenvalues leave the real axis, and what must have happened to their discs before that? Can you make a disc that holds no eigenvalue?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=[2,4.5,10],t=.6,B,seed=8,out,C=[D.blue,D.orange,D.green],F=['rgba(42,120,214,.13)','rgba(194,87,26,.13)','rgba(47,125,79,.13)'],DS=[[],[7,4],[2,3]];
+var P=D.plot('cv',{x:[-6,17],y:[-5.6,5.6],ratio:.6,equal:true,pad:[8,8,8,38]}),S=[];
+function gen(){var r=D.rng(seed),i,j;B=[];for(i=0;i<3;i++){B.push([]);for(j=0;j<3;j++)B[i].push(i==j?0:(r.i(2)?1:-1)*(.6+.2*r.i(9)))}}
+D.slider('ui',{id:'t',label:'Off-diagonal',min:0,max:1.2,step:.05,value:t,on:function(v){t=v;draw()}});
+[0,1,2].forEach(function(i){S.push(D.slider('ui',{id:'c'+i,label:'Center '+(i+1),min:0,max:11,step:.5,value:c[i],on:function(v){c[i]=v;draw()}}))});
+D.buttons('ui',['New off-diagonal entries'],function(){seed++;gen();draw()});
+function mul(a,b){return[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]]}function div(a,b){var d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]}
+function eig(A){if(t===0)return c.map(function(x){return[x,0]});var a=-(A[0][0]+A[1][1]+A[2][2]),b=A[0][0]*A[1][1]-A[0][1]*A[1][0]+A[0][0]*A[2][2]-A[0][2]*A[2][0]+A[1][1]*A[2][2]-A[1][2]*A[2][1],
+ d=-(A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0])),r=[[1,.5],[-3,4],[7,-5]],k,i;
+ for(k=0;k<400;k++)for(i=0;i<3;i++){var x=r[i],p=mul(mul([x[0]+a,x[1]],x),x);p=[p[0]+b*x[0]+d,p[1]+b*x[1]];var q=[1,0];r.forEach(function(y,j){if(j!=i)q=mul(q,[x[0]-y[0],x[1]-y[1]])});if(Math.hypot(q[0],q[1])<1e-14)continue;var s=div(p,q);r[i]=[x[0]-s[0],x[1]-s[1]]}
+ return r.map(function(x){return[x[0],Math.abs(x[1])<1e-6?0:x[1]]})}
+function row(g){return g.length==1?'row '+(g[0]+1):'rows '+(g.length==2?(g[0]+1)+' and '+(g[1]+1):'1, 2 and 3')}
+function draw(){var A=B.map(function(r,i){return r.map(function(v,j){return i==j?c[i]:Math.round(v*t*100)/100})}),R=A.map(function(r,i){var s=0;r.forEach(function(v,j){if(j!=i)s+=Math.abs(v)});return s}),L=eig(A),G=[0,1,2],i,j,k;
+ for(k=0;k<3;k++)for(i=0;i<3;i++)for(j=0;j<3;j++)if(Math.abs(c[i]-c[j])<=R[i]+R[j]+1e-9)G[i]=G[j]=Math.min(G[i],G[j]);
+ var gs=[0,1,2].map(function(q){return[0,1,2].filter(function(i){return G[i]==q})}).filter(function(g){return g.length});
+ P.begin().axes([-4,0,4,8,12,16],[],'real part');P.clip();P.line([-6,0],[17,0],D.line,1);P.line([0,-5.6],[0,5.6],D.line,1);
+ [0,1,2].forEach(function(i){var a=[],k;for(k=0;k<=90;k++)a.push([c[i]+R[i]*Math.cos(k*Math.PI/45),R[i]*Math.sin(k*Math.PI/45)]);P.path(a,C[i],2.5,F[i],DS[i])});P.g.restore();
+ [0,1,2].forEach(function(i){P.dot(c[i],0,C[i],7,'ost'[i])});L.forEach(function(l){P.dot(l[0],l[1],D.ink,6,'x')});
+ D.$('m').innerHTML=A.map(function(r,i){return'<tr><th scope="row" style="color:'+C[i]+'">Row '+(i+1)+'</th>'+r.map(function(v){return'<td>'+D.fmt(v)+'</td>'}).join('')+'<td style="color:#52514e">radius '+D.fmt(R[i])+'</td></tr>'}).join('');
+ D.say('s',gs.map(function(g){return g.length==1?'The disc of '+row(g)+' touches no other, so it holds exactly one eigenvalue, and that one is real.':'The discs of '+row(g)+' form one group. Together they hold '+(g.length==2?'two':'all three')+' eigenvalues, and nothing says which disc has which.'}).join(' '));
+ var em=[0,1,2].filter(function(i){return L.every(function(l){return Math.hypot(l[0]-c[i],l[1])>R[i]+1e-5})}),cx=L.some(function(l){return l[1]!=0});
+ D.say('e',(cx?'Two eigenvalues are a conjugate pair off the real axis.':'All three eigenvalues are real.')+(em.length?' The disc'+(em.length>1?'s':'')+' of '+row(em)+' hold'+(em.length>1?'':'s')+' no eigenvalue at all.':''));
+ var z=[0,1,2].some(function(i){return Math.abs(c[i])<=R[i]+1e-9});D.say('z',z?'At least one disc contains 0, so the discs do not settle whether the matrix is invertible.':'No disc contains 0, so the matrix is surely invertible.');
+ out={A:A,R:R,L:L,groups:gs,empty:em,zero:z}}
+P.drag({points:function(){return c.map(function(x){return[x,0]})},move:function(i,x){c[i]=Math.max(0,Math.min(11,Math.round(2*x)/2));S[i].set(c[i]);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Code reading</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Code reading</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Code reading is the work of building a correct picture of what an unfamiliar program does, starting from its overall shape and checking the details that matter.</strong></p><p>You are handed four hundred files and asked why one total is wrong. Reading every line from the top would take days, and you would forget the beginning before the end. A program is not a novel. The order of the text is usually not the order in which things happen, which is fixed by the <a href="control_flow.html">control flow</a>.</p>
+<p>A useful method has three passes.</p>
+<ol><li><strong>Read for shape.</strong> Read the names of files and functions, and ignore what is inside them. Write one line for each part, saying what you guess it does. These are guesses, so mark them as guesses.</li><li><strong>Find the entry point.</strong> This is where the program begins to run: a function called <code>main</code>, a command, a button handler, a scheduled job. From there, note which part calls which.</li><li><strong>Follow one value.</strong> Pick a single concrete input and carry it by hand, or with a <a href="debugging.html">debugger</a>, through every step to the output. Write down its form at each step.</li></ol>
+<p>The third pass does the real work. Names and <a href="documentation.html">comments</a> say what the author intended. A traced value shows what the program does. When the two disagree, you have learned something important, and often you have found the fault.</p>
+<p>The method works because it lets you <strong>skip most of the code</strong>. The shape tells you where the total could possibly be computed, and the traced value visits only the lines that affect it. Reading ends when you can predict the output for an input you have not tried, and the prediction turns out right.</p></div><div class="txt"><h4>Example</h4><p>Here is a small invented program. What does it print, and what does the number mean?</p>
+<pre>def load(lines):
+    return [line.split(&quot;,&quot;) for line in lines]
+
+def keep(rows):
+    return [r for r in rows if int(r[1]) &gt; 0]
+
+def total(rows):
+    return sum(min(int(r[1]) * 25, 500) for r in rows)
+
+def main():
+    lines = [&quot;Ada,3&quot;, &quot;Ben,0&quot;, &quot;Cy,30&quot;]
+    print(total(keep(load(lines))))
+</pre>
+<p><strong>Shape.</strong> There are three small steps and a <code>main</code>. The guess is that it loads something, filters it, and adds it up.</p>
+<p><strong>Entry point.</strong> The entry point is <code>main</code>. The nested call runs from the inside out: <code>load</code>, then <code>keep</code>, then <code>total</code>.</p>
+<p><strong>One value.</strong> Follow the line <code>&quot;Cy,30&quot;</code>.</p>
+<ul><li>After <code>load</code> it is the pair <code>[&quot;Cy&quot;, &quot;30&quot;]</code>. The 30 is still text.</li><li><code>keep</code> turns 30 into a number and tests it. It is above 0, so the row stays.</li><li><code>total</code> computes \(30 \times 25 = 750\), then takes the smaller of 750 and 500. Cy contributes 500.</li></ul>
+<p>Ada contributes \(3 \times 25 = 75\). Ben is dropped by <code>keep</code>. The program prints \(75 + 500 = 575\).</p>
+<p>The trace showed something the names did not: there is a cap of 500 for each person. This looks like late fees at 25 cents a day, with a limit of 5 dollars. That interpretation is still a guess, and the right next step is to look for a caller, a test or a note that confirms it.</p><h4>Where it goes wrong</h4><p><strong>Trusting names.</strong> A function called <code>clean</code> may also drop rows. Treat each name as a claim to check on the path you care about.</p>
+<p><strong>Reading evenly.</strong> Spending the same attention on every file hides the few lines that matter. If you cannot say which question you are trying to answer, stop and write the question down.</p>
+<p><strong>Tracing only an ordinary input.</strong> Ada's row alone would never have revealed the cap. Trace one ordinary value and one extreme one.</p><h4>Try it</h4><pre>def clean(xs):
+    out = []
+    for x in xs:
+        if x not in out:
+            out.append(x)
+    return out[-3:]
+
+def report(xs):
+    return sum(clean(xs)) / 3
+</pre>
+<ol><li>Trace <code>report([4, 4, 6, 8, 10])</code>.</li><li>Say in one sentence what <code>report</code> really computes.</li><li>Find an input for which the result is not the average of anything in the list.</li></ol><details><summary>Show the solution</summary><ol><li><code>clean</code> removes the repeated 4 and gets <code>[4, 6, 8, 10]</code>. It then keeps only the last three, <code>[6, 8, 10]</code>. The sum is 24, and \(24 / 3 = 8\).</li><li>It adds the last three distinct values, in order of first appearance, and divides by 3. The name <code>clean</code> hides both the removal of repeats and the cut to three.</li><li>Take <code>[5, 5, 7]</code>. Only two distinct values exist, so <code>clean</code> returns <code>[5, 7]</code>. The result is \(12 / 3 = 4\), which is smaller than every number in the list. The division by 3 assumes three values are always present.</li></ol></details><h4>Check</h4><div class="q"><p>You must find out why a large, unfamiliar program prints one wrong total. Which first step helps most?</p><button type="button">Read every file in alphabetical order</button><p class="why" role="status" hidden>Not this one. This treats all code as equally relevant, and most of it cannot affect the total.</p><button type="button" data-ok=1>Find where the program starts, then follow one input that produces the wrong total</button><p class="why" role="status" hidden>Right. The path of that value passes through the lines that can be responsible.</p><button type="button">Read the comments and trust them</button><p class="why" role="status" hidden>Not this one. Comments record what someone intended at some time, and the fault may be exactly where the code differs from them.</p><button type="button">Rewrite the part that looks untidy</button><p class="why" role="status" hidden>Not this one. Changing code before understanding it adds new unknowns and may hide the fault.</p></div><h4>How it connects</h4><ul><li><a href="debugging.html">Debugging</a>: Following one value finds the first step where the value differs from what you predicted, and that step is what debugging looks for.</li><li><a href="abstraction.html">Abstraction</a>: The first pass reads interfaces only, and it saves time exactly as far as each part keeps the promise that its name suggests.</li><li><a href="graph_traversal.html">Graph traversal</a>: The calls form a directed graph, and starting at the entry point visits only the functions that can be reached from it.</li><li><a href="function_definition.html">Function definition</a>: A trace enters a function with the values of its arguments and leaves with one result, so a call that changes nothing outside itself can be checked alone.</li><li><a href="testing.html">Testing</a>: A traced input with its predicted output is already a test, and writing it down keeps what you learned.</li><li><a href="hypothesis_test.html">Hypothesis test</a>: Predicting an untried output and then checking it has the logic of a severe test, because a wrong picture of the program would probably have failed.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def load(lines): return [line.split(&quot;,&quot;) for line in lines]
+def keep(rows): return [r for r in rows if int(r[1]) &gt; 0]
+def total(rows): return sum(min(int(r[1]) * 25, 500) for r in rows)
+lines = [&quot;Ada,3&quot;, &quot;Ben,0&quot;, &quot;Cy,30&quot;]
+assert load(lines)[2] == [&quot;Cy&quot;, &quot;30&quot;]
+assert keep(load(lines)) == [[&quot;Ada&quot;, &quot;3&quot;], [&quot;Cy&quot;, &quot;30&quot;]]
+assert 30 * 25 == 750 and total([[&quot;Cy&quot;, &quot;30&quot;]]) == 500 and total([[&quot;Ada&quot;, &quot;3&quot;]]) == 75
+assert total(keep(load(lines))) == 575
+
+def clean(xs):
+    out = []
+    for x in xs:
+        if x not in out: out.append(x)
+    return out[-3:]
+def report(xs): return sum(clean(xs)) / 3
+assert clean([4, 4, 6, 8, 10]) == [6, 8, 10] and report([4, 4, 6, 8, 10]) == 8
+assert clean([5, 5, 7]) == [5, 7] and report([5, 5, 7]) == 4 &lt; min([5, 5, 7])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Leads to.</b> <a href="design_rationale.html">Design rationale</a>, <a href="entry_point.html">Entry point</a>, <a href="reading_for_shape.html">Reading for shape</a>, <a href="value_tracing.html">Tracing one value</a></p><p><b>Inside.</b> <span title="">The craft of technical work</span></p><p><b>Holds.</b> <a href="entry_point.html">Entry point</a>, <a href="reading_for_shape.html">Reading for shape</a>, <a href="value_tracing.html">Tracing one value</a></p><p><b>Also connected.</b> <a href="abstraction.html">Abstraction</a>, <a href="code_review.html">Code review</a>, <a href="control_flow.html">Control flow</a>, <a href="debugging.html">Debugging</a>, <a href="documentation.html">Documentation</a>, <a href="function_definition.html">Function definition</a>, <a href="graph_traversal.html">Graph traversal</a>, <a href="hypothesis_test.html">Hypothesis test</a>, <a href="testing.html">Testing</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

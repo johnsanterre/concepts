@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which hill does the climb reach?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which hill does the climb reach?</h1>
+<p>Two normal groups, each with variance 1 and share one half, must explain three points on a line: 0, a middle point, and 11. Every place on the map is a choice of the two means. Darker blue means a higher likelihood. Drag the triangle to choose the start, and then climb.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map of the likelihood for every pair of means, with a movable start and the path of the climb"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Rounds</th><td id="n"></td></tr><tr><th scope="row">Mean 1</th><td id="m1"></td></tr><tr><th scope="row">Mean 2</th><td id="m2"></td></tr><tr><th scope="row">Log-likelihood</th><td id="l"></td></tr><tr><th scope="row">Highest found</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two starts that end at different heights, and look at what happened to the middle point. Then find two different ends of equal height. Last, start with two equal means.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=5,S=[-1.5,6],M,path,out,best,img,lo=-3,hi=14;
+function parts(m){return[0,c,11].map(function(x){var a=-(x-m[0])*(x-m[0])/2,b=-(x-m[1])*(x-m[1])/2,t=Math.max(a,b),z=Math.exp(a-t)+Math.exp(b-t);return{x:x,r:Math.exp(a-t)/z,l:t+Math.log(z)-Math.log(2*Math.sqrt(2*Math.PI))}})}
+function L(m){return parts(m).reduce(function(s,p){return s+p.l},0)}
+function step(m){var p=parts(m),a=0,b=0,u=0,v=0;p.forEach(function(q){a+=q.r;u+=q.r*q.x;b+=1-q.r;v+=(1-q.r)*q.x});return[a>1e-300?u/a:m[0],b>1e-300?v/b:m[1]]}
+function go(m,keep){var n=0,q;for(;n<20000;n++){q=step(m);var d=Math.abs(q[0]-m[0])+Math.abs(q[1]-m[1]);m=q;if(keep)keep.push(m);if(d<1e-11)break}return m}
+function findBest(){best=-1e9;for(var i=-2;i<=13;i+=3)for(var j=-2;j<i;j+=3)best=Math.max(best,L(go([i,j+.1])))}
+function restart(){M=S.slice();path=[M]}
+var P=D.plot('cv',{x:[lo,hi],y:[lo,hi],equal:true,ratio:1,pad:[34,8,10,34]});
+var A=D.slider('ui',{id:'a',label:'Start, mean 1',min:lo,max:hi,step:.1,value:S[0],on:function(v){S[0]=v;restart();draw()}}),B=D.slider('ui',{id:'e',label:'Start, mean 2',min:lo,max:hi,step:.1,value:S[1],on:function(v){S[1]=v;restart();draw()}});
+D.slider('ui',{id:'c',label:'Middle point',min:3,max:8,step:.5,value:c,on:function(v){c=v;findBest();restart();draw()}});
+D.buttons('ui',['One round','Climb to the end','Back to the start'],function(k){if(k===0){M=step(M);path.push(M)}else if(k===1)M=go(M,path);else restart();draw()});
+function draw(){var g=P.begin().g,n=68,h=(hi-lo)/n,i,j;for(i=0;i<n;i++)for(j=0;j<n;j++){var x=lo+(i+.5)*h,y=lo+(j+.5)*h,d=best-L([x,y]),q=Math.floor(Math.max(0,Math.min(9,2.1*Math.log(1+Math.max(0,d)))));g.fillStyle=['#5b97de','#74a7e3','#8db7e8','#a4c5ec','#b9d2f0','#cbddf4','#dae7f7','#e7eff9','#f1f6fb','#f9fbfd'][q];g.fillRect(P.X(x-h/2)-.3,P.Y(y+h/2)-.3,h*P.sx+.9,h*P.sy+.9)}
+ [0,4,8,12].forEach(function(v){P.text(String(v),v,lo,D.ink2,'center',12,0,10);P.text(String(v),lo,v,D.ink2,'right',12,-5,0)});P.text('mean 1',hi,lo,D.ink2,'right',12,0,25);P.text('mean 2',lo,hi,D.ink2,'left',12,6,9);P.rect(lo,lo,hi,hi,null,D.line);P.line([lo,lo],[hi,hi],D.gray,1.5,[5,5]);
+ P.path(path,D.ink,2.5);path.slice(1,12).forEach(function(p){P.dot(p[0],p[1],D.ink,3.5)});P.dot(M[0],M[1],D.orange,8,'o',true);P.dot(S[0],S[1],D.ink,9,'t');
+ var l=L(M),q=step(M),done=Math.abs(q[0]-M[0])+Math.abs(q[1]-M[1])<1e-7,eq=M[0]===M[1],r=parts(M)[1].r,sad=done&&!eq&&Math.max(L([M[0]+.05,M[1]+.05]),L([M[0]-.05,M[1]-.05]))>l;out={sad:sad,M:M,S:S,c:c,l:l,best:best,done:done,n:path.length-1,r:r};
+ D.$('n').textContent=path.length-1;D.$('m1').textContent=D.fmt(M[0],3);D.$('m2').textContent=D.fmt(M[1],3);D.$('l').textContent=D.fmt(l,2);D.$('b').textContent=D.fmt(best,2);
+ var w='Group 1 now holds '+(r<.001?'less than 0.1':r>.999?'more than 99.9':D.fmt(100*r,1))+' percent of the middle point.';
+ D.say('s',eq?(done?'The means are equal and stay equal in every round. This is not a peak, because moving them apart would raise the likelihood.':'The two means are equal, so both groups will be updated in the same way.'):sad?'The climb has settled, and this is not a peak. The start treats both ends alike, so the middle point stays shared equally. Moving both means the same way would raise the likelihood, so a slightly different start climbs on to a peak.':done?(l>best-1e-4?'The climb has settled at the highest level found from any start tried. ':'The climb has settled at a lower peak. A higher one was found from another start, and no further round will find it. ')+w:'The climb has not settled yet. '+w)}
+P.drag({points:function(){return[S]},move:function(i,x,y){S=[Math.round(x*10)/10,Math.round(y*10)/10];A.set(S[0]);B.set(S[1]);restart();draw()}});
+window.T={state:function(){return out}};findBest();restart();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

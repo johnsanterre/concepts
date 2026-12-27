@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T12:24:07-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A proofreader who forgets</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>A proofreader who forgets</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>This problem is a changed version of <a href="the_storyteller_who_interrupts.html">The storyteller who interrupts itself</a>. The stories now come in two kinds with different closing words, and a program with little memory must check from left to right that each story was closed by the right ones.</p><p>A machine writes stories inside stories. It opens one story at the start. At each step it opens a new story with probability \(0.4\) or closes the current story with probability \(0.6\), independently of previous choices. It stops when it closes the first story.</p>
+<p>A day story uses parentheses. A night story uses square brackets. The text "([][])" is valid. The text "([)]" is invalid because the first closing sign does not match the latest opening sign. Some texts have damaged closing signs, with parentheses changed to brackets or the reverse. The damage does not change when an opening or a closing occurs.</p>
+<p>How much memory does a program need to check the text from left to right? What can the program do if it has room only for shallow texts or may read the stored text more than once?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Save the kinds of the open stories</summary><p>Imagine handing the reading to someone halfway through. The colleague needs the types of the stories that are still open, from the outermost to the innermost. Already closed stories cannot affect what should happen next. Counting the current depth is insufficient. For example, "([])" and "([)]" have the same sequence of depths and require different verdicts.</p>
+<p>For the exact state count, recognize any well-matched bracket string of depth at most \(k\), allowing the empty string and consecutive complete stories. The machine in the problem generates a single outer story, which this checker can also read.</p>
+<p>If two valid prefixes have different lists \(u,v\) of open stories, append the closing sequence for \(u\) to both. It completes the first prefix correctly. For the other prefix the closings disagree in kind or number. A <a href="../pages/finite_automaton.html">finite automaton</a> that confuses these two lists cannot give the correct answer to both. Conversely, valid prefixes with the same list have the same possible completions. Thus each list describes an <a href="../pages/equivalence_class.html">equivalence class</a> of prefixes, and all prefixes with an irreparable error give one extra class.</p>
+<p>At depth \(j\) there are \(2^j\) possible lists. The number of states is exactly</p>
+<div class="math">\[
+\sum_{j=0}^k 2^j+1=2^{k+1}.
+\]</div>
+<p>This count is attainable. A state is a list or the error state. An opening appends its kind, and an appropriate closing removes the last kind. An unmatched closing, a mismatched closing, or an opening beyond depth \(k\) goes to the error state. Accept if the list is empty when the text ends.</p>
+<p>The result needs <strong>\(k+1\) bits</strong> under this bounded-depth model, or 11 bits for depth 10. At unbounded depth no fixed finite set of states suffices. The Myhill–Nerode theorem describes the same prefix distinction for every <a href="../pages/regular_language.html">regular language</a>, and the number of classes is the result of <a href="../pages/state_minimization.html">state minimization</a>. With one story type the list is specified by depth alone, so there are \(k+2\) states including the error state.</p></details><details><summary>Solution 2: Agree to give up on a very deep story</summary><p>Keep a pile of open-story cards. An opening puts its kind on top, and a closing compares with the top card and removes it. The pile holds exactly the unfinished stories. This <a href="../pages/stack_queue.html">stack</a> implements <a href="../pages/bracket_matching.html">bracket matching</a>. An unrestricted stack gives a <a href="../pages/pushdown_automaton.html">pushdown automaton</a>.</p>
+<p>To use a bounded pile, stop and say "too deep" if a new card does not fit. A wrong closing can instead be rejected as soon as it is seen. The stack never confuses kinds while the list fits. The probability of giving up is no larger than the chance the original story reaches one level beyond the pile's capacity.</p>
+<p>The depth starts at 1. It increases with probability \(0.4\) and decreases with probability \(0.6\) until it reaches zero. With \(r=0.6/0.4=1.5\), the <a href="../pages/gambler_ruin.html">gambler's ruin</a> formula gives</p>
+<div class="math">\[
+\Pr(\text{depth exceeds }k)=\frac{r-1}{r^{k+1}-1}
+=\frac{0.5}{1.5^{k+1}-1}.
+\]</div>
+<p>For 0.001 this requires \(1.5^{k+1}\ge501\). Since \(1.5^{15}\approx438\) and \(1.5^{16}\approx657\), a stack depth of <strong>15</strong> suffices. The probability of exceeding it is about 0.00076. Knowing the distribution of day and night stories is unnecessary, because it does not change the depths.</p>
+<p>The \(2^{16}-1\) lists of length at most 15 fit in 16 bits, with one state left over. The program can report failure or "too deep" when it sees the offending sign and then stop. If the two messages instead must be distinguished by a final state after all the input has been read, allow separate states for those outcomes.</p>
+<p>For a fair opening and closing process the probability would be \(1/(k+1)\). A limit of one in a thousand would then need \(k=999\). The tendency to close is what keeps the actual memory demand smaller.</p></details><details><summary>Solution 3: Check one level per pass</summary><p>Look at the signs belonging to depth seven, for example. Only one story at that level can be open at once. Its opening must come before its matching closing, regardless of how many stories are nested further inside. A pass devoted to level seven needs just the current depth and one bit for the kind at that level.</p>
+<p>First scan the text to check that the depth stays between 0 and \(k\) and ends at zero. Then pick one level \(\ell\) for each new pass. When a sign opens a story at that level, record its kind. When a closing leaves level \(\ell\), compare with that kind. The <a href="../pages/loop_invariant.html">loop invariant</a> is that whenever the current depth is at least \(\ell\), the bit records the kind opened at level \(\ell\). Deeper stories do not alter that bit. Every closing belongs to one level, so all the passes together check every pair.</p>
+<p>For \(k=1000\), the depth and level counters each fit in ten bits and the kind takes one. That gives <strong>21 bits and 1,001 passes</strong> in this model. The first pass rejects another opening at depth \(k\) before incrementing the depth counter. With \(b\) bits available for kinds, a pass can check \(b\) levels at once and reduce the later passes to \(\lceil k/b\rceil\).</p>
+<p>A lower bound comes from splitting the stored text between \(k\) opening signs and their \(k\) corresponding closings. For each opening list \(u\), run the program on the valid text \(u\bar u\). Record its state at every midpoint crossing and at every return to the start before the last pass ends. In two passes this records the first midpoint, the state when the second pass begins, and the second midpoint. In \(r\) passes there are \(2r-1\) states in the record.</p>
+<p>If there are \(S\) states and \(S^{2r-1}&lt;2^k\), the <a href="../pages/pigeonhole.html">pigeonhole principle</a> gives two different lists with the same record. On the invalid mixed text \(u\bar v\), every prefix pass behaves as on \(u\bar u\) and every suffix pass as on \(v\bar v\). The recorded states match at their boundaries, so the final verdict is acceptance. Therefore a correct \(r\)-pass scanner with \(m\) bits satisfies \((2r-1)m\ge k\). At 21 bits and depth 1,000 the lower bound is 25 passes. The single-level algorithm gives a valid upper bound.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> gives the exact one-pass state count for a specified depth limit.</li><li><strong>Solution 2</strong> sets a small stack size using the probability of a deep text from this source.</li><li><strong>Solution 3</strong> uses repeated scans to check each level with less memory.</li></ul></details><h4>Try a variation</h4><p>There are three story kinds, each with its own closing sign. How many states does one pass need at depth \(k\)? How many bits suffice if the checker may give up on at most one text in a thousand?</p><details><summary>Show the answer to the variation</summary><p>At depth \(j\) there are \(3^j\) lists. Including the error state gives \((3^{k+1}-1)/2+1\) states. The depth process does not change, so 15 levels still suffice if the checker reports excess depth as it happens. This requires \((3^{16}-1)/2+1=21{,}523{,}361\) states, which fit in <strong>25 bits</strong>.</p></details><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+from itertools import product
+from math import ceil, log2
+PAIR = {&quot;)&quot;: &quot;(&quot;, &quot;]&quot;: &quot;[&quot;, &quot;}&quot;: &quot;{&quot;}
+def correct(t, k=10**9):                                  # the pile of solution 2, which is right for every depth up to k
+    s = []
+    for x in t:
+        if x in PAIR:
+            if not s or s.pop() != PAIR[x]: return False
+        else:
+            s.append(x)
+            if len(s) &gt; k: return False
+    return not s
+def slow(t):                                              # an independent check: delete neighbors that fit until nothing changes
+    old = None
+    while old != t: old = t; t = t.replace(&quot;()&quot;, &quot;&quot;).replace(&quot;[]&quot;, &quot;&quot;)
+    return t == &quot;&quot;
+assert all(correct(t) == slow(&quot;&quot;.join(t)) for n in range(0, 9) for t in product(&quot;()[]&quot;, repeat=n))
+assert not correct(&quot;([)]&quot;) and correct(&quot;([][])&quot;)
+def classes(k, signs):                                    # solution 1: count classes of beginnings by their verdicts on all endings
+    m = {1: 3, 2: 5}[k]
+    ends = [&quot;&quot;.join(e) for n in range(k+1) for e in product(signs, repeat=n)]
+    return len({tuple(correct(b+e, k) for e in ends) for n in range(m+1) for b in (&quot;&quot;.join(x) for x in product(signs, repeat=n))})
+assert classes(1, &quot;()[]&quot;) == 4 and classes(2, &quot;()[]&quot;) == 8 and classes(1, &quot;()&quot;) == 3 and classes(2, &quot;()&quot;) == 4 and 2**11 == 2048
+assert classes(1, &quot;()[]{}&quot;) == (3**2-1)//2 + 1
+deep = lambda k: .5/(1.5**(k+1)-1); assert deep(15) &lt;= .001 &lt; deep(14) and round(1000*deep(15), 1) == .8                 # solution 2
+assert round(1.5**15) == 438 and round(1.5**16) == 657 and deep(26) &lt;= 1e-5 &lt; deep(25)
+def tale(rng, kinds=&quot;([&quot;):
+    s, t = [], &quot;&quot;; back = {v: k for k, v in PAIR.items()}
+    x = rng.choice(list(kinds)); s.append(x); t += x; top = 1
+    while s:
+        if rng.random() &lt; .4: x = rng.choice(list(kinds)); s.append(x); t += x; top = max(top, len(s))
+        else: t += back[s.pop()]
+    return t, top
+rng = np.random.default_rng(5); tops = []
+def levels(t, b=1):                                       # solution 3: a depth counter and b bits, one reading for b levels
+    d = top = 0
+    for x in t:
+        d += -1 if x in PAIR else 1; top = max(top, d)
+        if d &lt; 0: return False, 1
+    if d: return False, 1
+    reads = 1
+    for lo in range(1, top+1, b):
+        reads += 1; d = 0; bit = {}
+        for x in t:
+            if x in PAIR:
+                if lo &lt;= d &lt; lo+b and bit[d] != PAIR[x]: return False, reads
+                d -= 1
+            else:
+                d += 1
+                if lo &lt;= d &lt; lo+b: bit[d] = x
+    return True, reads
+for i in range(6000):
+    t, top = tale(rng); tops.append(top)
+    if i &lt; 1500:
+        assert correct(t) and levels(t) == (True, top+1) and levels(t, 3) == (True, 1 + ceil(top/3))
+        j = rng.choice([a for a, x in enumerate(t) if x in PAIR]); w = t[:j] + (&quot;)&quot; if t[j] == &quot;]&quot; else &quot;]&quot;) + t[j+1:]
+        assert not correct(w) and not levels(w)[0] and not levels(w, 3)[0]
+assert abs(np.mean(np.array(tops) &gt; 4) - deep(4)) &lt; .012
+assert all(correct(t) == levels(t)[0] for n in range(0, 9) for t in product(&quot;()[]&quot;, repeat=n))
+assert ceil((1000/21 + 1)/2) == 25 and 2**10 &gt; 1000
+assert (3**16-1)//2 + 1 == 21523361 and 24 &lt; log2(21523361) &lt; 25 and round(log2(3), 2) == 1.58                         # the variation
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/bracket_matching.html">Bracket matching</a>, <a href="../pages/equivalence_class.html">Equivalence class</a>, <a href="../pages/finite_automaton.html">Finite automaton</a>, <a href="../pages/gambler_ruin.html">Gambler's ruin</a>, <a href="../pages/loop_invariant.html">Loop invariant</a>, <a href="../pages/pigeonhole.html">Pigeonhole principle</a>, <a href="../pages/pushdown_automaton.html">Pushdown automaton</a>, <a href="../pages/regular_language.html">Regular language</a>, <a href="../pages/stack_queue.html">Stacks and queues</a>, <a href="../pages/state_minimization.html">State minimization</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

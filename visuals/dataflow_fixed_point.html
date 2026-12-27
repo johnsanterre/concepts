@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Repeat until nothing changes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Repeat until nothing changes</h1>
+<p>Four blocks run in a row, and B3 may go back to B2. Only B4 reads x, and nothing reads z. Each column shows which variables are believed live at the start of each block after a round. Move the slider to apply one rule at a time. Tap a mark in the column "start" to add or remove a starting fact.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four blocks with their arrows on the left, and one column of sets for each round on the right"></canvas></div>
+<div><div id="ui"></div><p style="margin:0">in(B4) = {x}<br>in(B3) = in(B4) ∪ in(B2)<br>in(B2) = in(B3)<br>in(B1) = in(B2)</p><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare how many rounds the two orders need from empty sets. Then start with z at B2 and finish in each order. In which one does z survive, and what keeps it there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a set is a number: 1 is x, 2 is z, 3 is both. Index 0 is B1.
+var start=[0,0,0,0],ord=0,t=0,run,out,O=[[3,2,1,0],[0,1,2,3]],LOW=[1,1,1,1];
+function rule(b,s){return b==3?1:b==2?s[3]|s[1]:b==1?s[2]:s[1]}
+function solve(){var s=start.slice(),h=[s.slice()],n=0,old;do{n++;old=s.join();O[ord].forEach(function(b){s[b]=rule(b,s);h.push(s.slice())})}while(s.join()!=old);run={h:h,n:n}}
+var P=D.plot('cv',{x:[-2.35,5.6],y:[-4.75,.75],ratio:.86,pad:[4,4,4,4]});
+D.buttons('ui',['Visit B4, B3, B2, B1','Visit B1, B2, B3, B4'],function(k){ord=k;reset()},{pick:0,label:'Order'});
+var B=D.buttons('ui',['Start empty','Start full','Start with z at B2'],function(k){start=[[0,0,0,0],[3,3,3,3],[0,2,0,0]][k].slice();reset()},{pick:0,label:'Starting sets'});
+var S=D.slider('ui',{id:'t',label:'Rules used',min:0,max:8,step:1,value:0,on:function(v){t=v;draw()}});
+D.buttons('ui',['Next rule','Finish'],function(k){t=k?run.h.length-1:Math.min(t+1,run.h.length-1);S.set(t);draw()});
+function reset(){solve();t=0;S.el.max=run.h.length-1;S.set(0);draw()}
+function names(b){return b.map(function(i){return'B'+(i+1)}).join(', ')}
+function arrow(x0,y0,x1,y1){P.line([x0,y0],[x1,y1],D.ink2,1.8);var g=P.g,a=P.X(x1),b=P.Y(y1),d=Math.atan2(b-P.Y(y0),a-P.X(x0));g.fillStyle=D.ink2;g.beginPath();g.moveTo(a,b);g.lineTo(a-9*Math.cos(d-.45),b-9*Math.sin(d-.45));g.lineTo(a-9*Math.cos(d+.45),b-9*Math.sin(d+.45));g.fill()}
+function chip(x,y,on,z,pale){var r=Math.min(10,P.sx*.21);P.dot(x,y,on?(z?D.orange:D.blue):'#fff',r,z?'s':'o',on?null:D.grid);if(on)P.text(z?'z':'x',x,y,'#fff','center',12,0,-1,1)}
+function draw(){var cur=run.h[t],rd=t?Math.ceil(t/4):0,done=t==run.h.length-1,b,c,k,last=t?O[ord][(t-1)%4]:-1;
+ P.begin();P.text('start',0,.4,D.ink2,'center',12);for(c=1;c<=5;c++)P.text(c,c,.4,c<=run.n?D.ink2:D.line,'center',12);P.text('round',-.62,.4,D.ink2,'right',12);
+ for(b=0;b<4;b++){var y=-b*1.2-.35;P.rect(-1.9,y-.33,-1.05,y+.33,'#fff',D.ink,1.5);P.text('B'+(b+1),-1.475,y,D.ink,'center',13,0,0,1);if(b<3)arrow(-1.475,y-.33,-1.475,y-.87);P.line([-.5,y-.6],[5.55,y-.6],D.grid,1)}
+ P.line([-1.05,-2.65],[-.75,-2.65],D.ink2,1.8).line([-.75,-2.65],[-.75,-1.65],D.ink2,1.8);arrow(-.75,-1.65,-1.05,-1.65);
+ for(c=0;c<=rd;c++)O[ord].forEach(function(b,j){var i=c?(c-1)*4+j+1:0;if(i>t)return;var v=run.h[i][b],y=-b*1.2-.35;if(c&&i==t)P.rect(c-.46,y-.52,c+.46,y+.52,'#f3f1e8',D.ink,2);chip(c,y+.24,v&1,0);chip(c,y-.24,v&2,1)});
+ var broken=[0,1,2,3].filter(function(b){return rule(b,cur)!=cur[b]}),miss=[0,1,2,3].filter(function(b){return!(cur[b]&1)}),ex=[0,1,2,3].filter(function(b){return cur[b]&2}),low=!miss.length&&!ex.length;
+ out={t:t,cur:cur.slice(),n:run.n,done:done,broken:broken,low:low,len:run.h.length};
+ D.say('r',t?'Round '+rd+', rule for B'+(last+1)+': '+(run.h[t][last]!=run.h[t-1][last]?'its set changed.':'its set did not change.'):'No rule has been applied yet.');
+ D.say('s',done?'Round '+run.n+' changed nothing, so all four rules hold. This is a fixed point, found in '+run.n+(run.n==1?' round.':' rounds.'):broken.length?(broken.length==1?'The rule for '+names(broken)+' does':'The rules for '+names(broken)+' do')+' not hold yet.':'All four rules already hold, but only a full round without a change will confirm it.');
+ D.say('w',low?'The sets equal the smallest solution: x everywhere and z nowhere.':(miss.length?'Compared with the smallest solution, x is missing at '+names(miss)+'. ':'')+(ex.length?'Compared with the smallest solution, z is extra at '+names(ex)+'.':'')+(!broken.length&&ex.length?' B2 and B3 support z only through each other, since no block reads it.':''))}
+P.drag({press:function(x,y){var c=Math.round(x),b=Math.round((-y-.35)/1.2);if(c!=0||Math.abs(x)>.5||b<0||b>3)return;start[b]^=y>-b*1.2-.35?1:2;var k=['0,0,0,0','3,3,3,3','0,2,0,0'].indexOf(start.join());B.set(k);reset()}});
+window.T={state:function(){return out},all:function(){var a=[],i,j,keep=[start,ord];for(i=0;i<256;i++)for(j=0;j<2;j++){start=[i&3,i>>2&3,i>>4&3,i>>6];ord=j;solve();a.push([start,j,run.n,run.h[run.h.length-1]])}start=keep[0];ord=keep[1];solve();return a},xy:function(b,z){return[P.X(0),P.Y(-b*1.2-.35+(z?-.24:.24))]}};
+solve();S.el.max=run.h.length-1;t=2;S.set(2);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

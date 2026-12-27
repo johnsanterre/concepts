@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Push more through the pipes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Push more through the pipes</h1>
+<p>Water goes from s to t. Each pipe shows its flow and its limit, and 2 units already take the route s, a, b, t. Build a route by choosing the next vertex. When you reach t, as much as fits is pushed along the whole route.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network with source s, two inner vertices a and b, and sink t. Every pipe is labeled with its flow and its capacity"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s1"></p><p id="s2"></p><p id="s3"></p></div></div></div>
+<p class="try"><b>Try this</b>Go as far as you can with forward pipes only, and note the total. Then allow undoing. Which pipe carries less at the end than it did before, and where did that water go?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var E=[['s','a',3],['s','b',2],['a','b',2],['a','t',2],['b','t',3]],V={s:[.6,2],a:[3,3.5],b:[3,.5],t:[5.4,2]},f,R,undo=0,last,P=D.plot('cv',{x:[0,6],y:[-.3,4.3],ratio:.78,equal:true});
+function reset(){f=[2,0,2,0,2];R=['s'];last='Two units are flowing so far.'}reset();
+function room(u,v,un){var k,e;for(k=0;k<5;k++){e=E[k];if(e[0]==u&&e[1]==v&&f[k]<e[2])return[e[2]-f[k],k,1];if((un==null?undo:un)&&e[1]==u&&e[0]==v&&f[k]>0)return[f[k],k,-1]}return null}
+function reach(un){var S=['s'],i,w;for(i=0;i<S.length;i++)for(w of 'sabt')if(S.indexOf(w)<0&&room(S[i],w,un))S.push(w);return S}
+function value(){return f[0]+f[1]}
+function cap(S){return E.reduce(function(c,e){return c+(S.indexOf(e[0])>=0&&S.indexOf(e[1])<0?e[2]:0)},0)}
+function can(w){return R.indexOf(w)<0&&!!room(R[R.length-1],w)}
+function go(w){if(!can(w))return;R.push(w);if(w=='t'){var i,x,m=1e9,rs=[];for(i=1;i<R.length;i++){x=room(R[i-1],R[i]);rs.push(x);m=Math.min(m,x[0])}rs.forEach(function(x){f[x[1]]+=x[2]*m});last='Pushed '+m+' along '+R.join(', ')+(rs.some(function(x){return x[2]<0})?'. One step canceled flow that was sent earlier.':'.');R=['s']}draw()}
+D.buttons('ui',['Forward only','Allow undoing'],function(k){undo=k;R=['s'];draw()},{pick:0,label:'Which steps are allowed'});
+var bs=D.buttons('ui',['Go to a','Go to b','Go to t'],function(k){go('abt'[k])},{label:'Next vertex of the route'});
+D.buttons('ui',['Clear route','Start again'],function(k){if(k){reset()}R=['s'];draw()});
+P.c.style.cursor='pointer';P.drag({press:function(x,y){for(var w of 'abt')if(Math.hypot(x-V[w][0],y-V[w][1])<.55)go(w)}});
+function draw(){P.begin();var u=R[R.length-1],g=P.g,S=reach(),done=S.indexOf('t')<0;
+ E.forEach(function(e,k){var A=V[e[0]],B=V[e[1]],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,r=.36,a=[A[0]+ux*r,A[1]+uy*r],b=[B[0]-ux*(r+.05),B[1]-uy*(r+.05)],i,on=0;
+  for(i=1;i<R.length;i++)if((R[i-1]==e[0]&&R[i]==e[1])||(R[i-1]==e[1]&&R[i]==e[0]))on=1;var full=f[k]==e[2],col=on?D.orange:full?D.ink:D.blue;
+  P.line(a,b,col,on?6:2+f[k]*1.6,null);P.path([b,[b[0]-ux*.24-uy*.13,b[1]-uy*.24+ux*.13],[b[0]-ux*.24+uy*.13,b[1]-uy*.24-ux*.13]],null,1,col);
+  var n=[-uy,ux];if(k==1||k==4)n=[uy,-ux];if(k==2)n=[1,0];if(n[1]*(k==1||k==4?-1:1)<0&&k!=2)n=[-n[0],-n[1]];
+  P.text(f[k]+' of '+e[2]+(full?', full':''),(A[0]+B[0])/2,(A[1]+B[1])/2,D.ink,k==2?'left':(k==0||k==1)?'right':'left',13,k==2?10:n[0]*14,k==2?0:-n[1]*14,full)});
+ for(var w in V){var c=w==u;P.dot(V[w][0],V[w][1],R.indexOf(w)>=0?D.orange:can(w)?'#fff':'#e9e7df',16,'o',can(w)?D.orange:D.ink);P.text(w,V[w][0],V[w][1],R.indexOf(w)>=0?'#fff':D.ink,'center',15,0,0,true)}
+ bs.el.forEach(function(b,k){b.disabled=!can('abt'[k]);b.style.opacity=b.disabled?.45:1});
+ var full=reach(1),best=full.indexOf('t')<0;
+ D.say('s1','Total flow from s to t: '+value()+'. '+last);
+ D.say('s2',done?(best?'No route is left, even with undoing. From s you can still reach only '+S.join(', ')+'.':'No forward route is left, but this is not the largest flow.'):R.length==1?'Choose the first step from s.':['a','b','t'].some(can)?'Route so far: '+R.join(', ')+'.':'Route so far: '+R.join(', ')+'. It is stuck here, so clear it.');
+ D.say('s3',best?'The pipes leaving that set have total capacity '+cap(full)+', the same as the flow. Nothing larger can pass.':'All water must leave s, and the pipes there carry at most '+cap(['s'])+'.')}
+window.T={state:function(){return{f:f.slice(),R:R.slice(),v:value(),reach:reach(1),cut:cap(reach(1)),undo:undo}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

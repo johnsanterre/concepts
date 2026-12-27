@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Build an arrow from lines</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:default}button:disabled{opacity:.4;cursor:default}label{grid-template-columns:7.5em 1fr 2em}</style></head><body><main>
+<h1>Build an arrow from lines</h1>
+<p>Three places are joined by one-way lines. In the free category every path is an arrow, including the empty path that stays where it is. Choose a start, then press lines to extend the path.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A directed graph on the places X, Y and Z, with the lines of the current path drawn thick"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><caption style="text-align:left;color:#52514e">Arrows from the start, by length</caption><thead id="th"></thead><tbody id="tb"></tbody></table></div></div></div>
+<p class="try"><b>Try this</b>Find all three arrows from X to Z. Does the drawing give any reason to call two of them equal? Then add the line e from Z back to X. Is going once round the same arrow as staying at X?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,a,b,col,w,bend,r0,r1,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/L,ny=(x1-x0)/L,cx=(x0+x1)/2+nx*bend,cy=(y0+y1)/2+ny*bend,p=Math.hypot(cx-x0,cy-y0)||1,q=Math.hypot(x1-cx,y1-cy)||1;
+ x0+=(cx-x0)/p*r0;y0+=(cy-y0)/p*r0;var ux=(x1-cx)/q,uy=(y1-cy)/q;x1-=ux*r1;y1-=uy*r1;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(cx,cy,x1-ux*8,y1-uy*8);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-ux*11-uy*6,y1-uy*11+ux*6);g.lineTo(x1-ux*11+uy*6,y1-uy*11-ux*6);g.closePath();g.fill();return[(x0+x1)/4+cx/2,(y0+y1)/4+cy/2,nx,ny]}
+function put(P,s,x,y,col,size,al){var g=P.g;g.font='650 '+(size||14)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign=al||'center';g.textBaseline='middle';g.fillText(s,x,y)}
+var E={a:'XY',b:'XY',c:'YZ',d:'XZ',e:'ZX'},O={X:[1.4,2.2],Y:[5,7.6],Z:[8.6,2.2]},start='X',w=['a'],back=false,P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.8});
+function has(e){return e!=='e'||back}function end(){return w.length?E[w[w.length-1]][1]:start}
+D.buttons('ui',['Start at X','Start at Y','Start at Z'],function(i){start='XYZ'[i];w=[];draw()},{pick:0,label:'Start'});
+var add=D.buttons('ui',['Line a','Line b','Line c','Line d','Line e'],function(i){var e='abcde'[i];if(has(e)&&E[e][0]===end()&&w.length<6){w=w.concat(e);draw()}},{label:'Extend the path'});
+D.buttons('ui',['Take back one line'],function(){w=w.slice(0,-1);draw()});
+var tog=D.buttons('ui',['Include line e'],function(){back=!back;if(!back&&w.indexOf('e')>=0)w=w.slice(0,w.indexOf('e'));draw()});
+function paths(L){var out=[[]],cur=[[]],t;while(L--){t=[];cur.forEach(function(p){var v=p.length?E[p[p.length-1]][1]:start;Object.keys(E).forEach(function(e){if(has(e)&&E[e][0]===v)t.push(p.concat(e))})});cur=t;out=out.concat(t)}return out}
+function fin(p){return p.length?E[p[p.length-1]][1]:start}
+function name(p){return p.length?p.slice().reverse().join(' ∘ '):'the empty path'}
+function counts(){var c=[];for(var i=0;i<=6;i++)c.push({X:0,Y:0,Z:0});paths(6).forEach(function(p){c[p.length][fin(p)]++});return c}
+function draw(){P.begin();tog.set(back?0:-1);var bend={a:-34,b:26,c:0,d:0,e:-62};
+ Object.keys(E).forEach(function(e){if(!has(e))return;var on=w.indexOf(e)>=0,b=bend[e]*P.W/480,m=arrow(P,O[E[e][0]],O[E[e][1]],on?D.blue:D.gray,on?5:2,b,24,24),s=b<0?-1:b>0?1:-1;put(P,e,m[0]+m[2]*15*s,m[1]+m[3]*15*s,on?D.blue:D.ink2,16)});
+ 'XYZ'.split('').forEach(function(v){var p=O[v],h=v===end();P.dot(p[0],p[1],h?D.ink:'#fff',19,'o',D.ink);put(P,v,P.X(p[0]),P.Y(p[1]),h?'#fff':D.ink,16);});
+ add.el.forEach(function(b,i){var e='abcde'[i];b.disabled=!(has(e)&&E[e][0]===end()&&w.length<6)});
+ var o=paths(3).filter(function(p){return fin(p)===end()&&p.join()!==w.join()}).map(name),c=counts();
+ D.say('s','Your arrow is '+name(w)+', from '+start+' to '+end()+', of length '+w.length+'. '+(w.length>1?'The line on the right is taken first.':''));
+ D.say('w',(o.length?'Other arrows from '+start+' to '+end()+' of length at most 3: '+o.join(', ')+'. Each is a different arrow.':'No other arrow of length at most 3 goes from '+start+' to '+end()+'.')+(w.length===6?' This page stops at length 6.':''));
+ D.$('th').innerHTML='<tr><th scope="col">Length</th>'+c.map(function(_,i){return'<th scope="col" style="padding:4px 5px">'+i+'</th>'}).join('')+'</tr>';
+ D.$('tb').innerHTML='XYZ'.split('').map(function(v){return'<tr><th scope="row">to '+v+'</th>'+c.map(function(r){return'<td style="padding:4px 5px">'+r[v]+'</td>'}).join('')+'</tr>'}).join('')}
+window.T={state:function(){return{w:w,start:start,end:end(),back:back,counts:counts()}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

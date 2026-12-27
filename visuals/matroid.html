@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When is taking the heaviest first a good plan?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When is taking the heaviest first a good plan?</h1>
+<p>Each line has a weight. The greedy plan goes from the heaviest line to the lightest and keeps a line whenever the rule still holds. Tap a line to select it, and change its weight. Then switch the rule.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A drawing of seven weighted lines between five places, with the lines chosen by the greedy plan drawn thick"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="t"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>With the rule about closed loops, look for weights that make the greedy plan miss the best total. With the other rule, find a second set of weights for which it fails, and one for which it succeeds.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[[0,0],[2.2,3],[4.4,0],[6.6,3],[8.8,0]],E=[[0,1],[0,2],[1,2],[1,3],[2,3],[2,4],[3,4]],W=[8,2,4,9,5,3,7],LB=[[-.42,.3],[0,-.42],[.42,.3],[0,.42],[-.42,.3],[0,-.42],[.42,.3]],N='ABCDE',rule=0,sel=3,steps=7,out;
+var P=D.plot('cv',{x:[-.8,9.6],y:[-1.1,4.1],ratio:.56,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',['No closed loop','No shared ends'],function(k){rule=k;draw()},{pick:0,label:'Rule'});
+var Q=D.slider('ui',{id:'e',label:'Line',min:0,max:6,step:1,value:sel,show:function(v){return nm(v)},on:function(v){sel=v;Z.set(W[v]);draw()}}),Z=D.slider('ui',{id:'w',label:'Its weight',min:1,max:12,step:1,value:W[sel],on:function(v){W[sel]=v;draw()}});
+D.slider('ui',{id:'steps',label:'Lines looked at',min:0,max:7,step:1,value:7,on:function(v){steps=v;draw()}});
+function nm(i){return N[E[i][0]]+N[E[i][1]]}
+function ok(S){var p=[0,1,2,3,4],deg=[0,0,0,0,0];function r(x){return p[x]===x?x:r(p[x])}return S.every(function(i){var a=E[i][0],b=E[i][1];if(rule)return!(deg[a]++)&!(deg[b]++);a=r(a);b=r(b);if(a===b)return false;p[a]=b;return true})}
+function sum(S){return S.reduce(function(s,i){return s+W[i]},0)}
+function draw(){var o=[0,1,2,3,4,5,6].sort(function(a,b){return W[b]-W[a]||a-b}),G=[],full=[],m,best=[],last=null;o.forEach(function(i,k){if(ok(full.concat([i]))){full.push(i);if(k<steps)G.push(i);if(k===steps-1)last=[i,1]}else if(k===steps-1)last=[i,0]});
+ for(m=0;m<128;m++){var S=[0,1,2,3,4,5,6].filter(function(i){return m>>i&1});if(ok(S)&&sum(S)>sum(best))best=S}
+ var seen=o.slice(0,steps),g=sum(G),b=sum(best);out={W:W.slice(),G:G,g:g,best:best,b:b,rule:rule,steps:steps,sel:sel};
+ P.begin();E.forEach(function(e,i){var a=V[e[0]],c=V[e[1]],on=G.indexOf(i)>=0,no=!on&&seen.indexOf(i)>=0;P.line(a,c,on?D.blue:no?D.orange:D.line,on?7:2.5,no?[5,5]:null)});
+ V.forEach(function(v,i){P.dot(v[0],v[1],'#fff',11,'o',true);P.text(N[i],v[0],v[1],D.ink,'center',12,0,0,true)});
+ E.forEach(function(e,i){var a=V[e[0]],c=V[e[1]],x=(a[0]+c[0])/2+LB[i][0],y=(a[1]+c[1])/2+LB[i][1];if(i===sel){P.g.strokeStyle=D.purple;P.g.lineWidth=2;P.g.strokeRect(P.X(x)-12,P.Y(y)-11,24,22)}P.text(String(W[i]),x,y,D.ink,'center',15,0,0,true)});
+ out.px=E.map(function(e){return[P.X((V[e[0]][0]+V[e[1]][0])/2),P.Y((V[e[0]][1]+V[e[1]][1])/2)]});
+ D.say('s',steps===0?'Nothing chosen yet.':steps<7?'After '+steps+(steps===1?' line':' lines')+' the plan has '+g+'. The last line looked at, '+nm(last[0])+', was '+(last[1]?'kept.':'refused by the rule.'):'The greedy plan keeps '+G.map(nm).join(', ')+' for a total of '+g+'.');
+ D.say('t',steps<7?'The best possible total is '+b+'.':g===b?'No allowed choice has a larger total.':'A better choice is '+best.map(nm).join(', ')+' with a total of '+b+'.');
+ D.say('u',rule?'Two chosen lines may not meet in a place. Such sets do not form a matroid here: BC alone cannot be extended by AB or by CD, although AB and CD together are allowed.':'The chosen lines may not contain a closed loop. Such sets form a matroid, so the greedy plan reaches the best total for all positive weights.')}
+P.drag({press:function(x,y){var b=9,k=sel;E.forEach(function(e,i){var a=V[e[0]],c=V[e[1]],dx=c[0]-a[0],dy=c[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy))),d=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);if(d<b){b=d;k=i}});if(b<.9){sel=k;Q.set(k);Z.set(W[k]);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

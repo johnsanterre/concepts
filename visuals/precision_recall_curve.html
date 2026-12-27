@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same rates, a rarer target</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same rates, a rarer target</h1>
+<p>A model scores photographs, and some of them show the building that we want. Scores of the wanted ones and of the others follow two bell curves. The upper picture shows the two rates for every cut. The lower one shows precision against recall for the same cuts. The black point is the present cut in both.</p>
+<div class="wrap"><div><canvas id="roc" aria-label="The ROC curve of the model with a point for the present cut"></canvas><canvas id="cv" aria-label="The precision-recall curve of the same model, with a dashed line at the base rate and a point for the present cut"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Change only the share of wanted photographs, from 50 percent down to half a percent. Which picture stays still? Then keep them rare and find a cut that gives a precision of at least one half. What did it cost?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pi=.02,c=1.2,d=2,out,A=D.plot('roc',{x:[0,1],y:[0,1.3],ratio:.55,pad:[40,14,8,38]}),B=D.plot('cv',{x:[0,1],y:[0,1.3],ratio:.55,pad:[40,14,8,38]});
+function pc(v){return D.fmt(100*v,1)+'%'}
+D.slider('ui',{id:'pi',label:'Wanted',min:.5,max:50,step:.5,value:2,show:function(v){return D.fmt(v,1)+'%'},on:function(v){pi=v/100;draw()}});
+D.slider('ui',{id:'c',label:'Cut',min:-2,max:5,step:.05,value:1.2,on:function(v){c=v;draw()}});
+D.slider('ui',{id:'d',label:'Separation',min:0,max:4,step:.1,value:2,on:function(v){d=v;draw()}});
+// upper tail of the standard normal, by Simpson's rule on a finite range, accurate to about ten digits
+function tail(z){if(z<0)return 1-tail(-z);var a=z,b=z+9,n=240,h=(b-a)/n,s=0,i;for(i=0;i<=n;i++){var x=a+i*h;s+=(i==0||i==n?1:i%2?4:2)*Math.exp(-x*x/2)}return s*h/3/Math.sqrt(2*Math.PI)}
+var N=[],i;for(i=0;i<=160;i++)N.push(-4+i*.075);
+function at(c){var t=tail(c-d),f=tail(c);return{t:t,f:f,p:pi*t/(pi*t+(1-pi)*f)}}
+function draw(){var q=N.map(at),n=at(c),tk=[0,.25,.5,.75,1];
+ A.begin().axes(tk,[0,.5,1],'share of the others flagged','share of wanted found (recall)').line([0,0],[1,1],D.line,1.5,[5,5]).path([[0,0]].concat(q.slice().reverse().map(function(v){return[v.f,v.t]})),D.blue,3).dot(n.f,n.t,D.ink,8,'o','#fff');
+ B.begin().axes(tk,[0,.5,1],'share of wanted found (recall)','precision').line([0,pi],[1,pi],D.gray,1.5,[5,5]).path(q.slice().reverse().map(function(v){return[v.t,v.p]}),D.orange,3).dot(n.t,n.p,D.ink,8,'o','#fff');
+ out={n:n,area:tail(-d/Math.SQRT2)};
+ D.say('s','This cut finds '+pc(n.t)+' of the wanted photographs and flags '+pc(n.f)+' of the others.');
+ var W=1e4*pi*n.t,F=1e4*(1-pi)*n.f;D.say('w','In 10,000 photographs, expect '+D.fmt(W,0)+' real hits and '+D.fmt(F,0)+' false ones, so precision is '+pc(n.p)+'.');
+ D.say('b',d<1e-9?'The two groups have the same scores, so precision equals the share of wanted photographs at every cut.':'The dashed line at '+pc(pi)+' is the precision of a random order. This cut does '+D.fmt(n.p/pi,1)+' times as well.')}
+window.T={state:function(){return{pi:pi,c:c,d:d,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

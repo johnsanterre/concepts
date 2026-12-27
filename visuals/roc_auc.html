@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every pair in the right order</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every pair in the right order</h1>
+<p>Seven cases have a score from 0 to 1. Squares are positive and circles are negative. Everything to the right of the cut is flagged. Drag any case or the cut. The lower picture shows the two rates that every possible cut would give.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A line of scores with three positive squares above it, four negative circles below it, and a movable cut"></canvas><canvas id="roc" aria-label="The ROC curve of these scores, with the area below it shaded and the point for the present cut marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="a"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the cut from one end to the other and watch which number never changes. Then move one circle past one square. By how much does the area change, and why by exactly that much?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[.9,.7,.4,.8,.3,.2,.1],S=S0.slice(),cut=.5,sel=0,out,note='';
+var P=D.plot('cv',{x:[0,1],y:[-1.3,1.7],ratio:.3,pad:[18,18,4,22]}),Q=D.plot('roc',{x:[0,1],y:[0,1.17],ratio:.74,pad:[40,14,8,38]});
+var names=['Square 1','Square 2','Square 3','Circle 1','Circle 2','Circle 3','Circle 4'];
+var C=D.slider('ui',{id:'cut',label:'Cut',min:0,max:1,step:.01,value:.5,on:function(v){cut=v;draw()}});
+var pick=D.buttons('ui',names,function(k){sel=k;V.set(S[k]);draw()},{pick:0,label:'Case to move'});
+var V=D.slider('ui',{id:'val',label:'Its score',min:0,max:1,step:.01,value:.9,on:function(v){S[sel]=v;note='';draw()}});
+D.buttons('ui',['Square every score','Start again'],function(k){if(k){S=S0.slice();cut=.5;C.set(cut);note=''}else{var T2=S.map(function(v){return v*v});if(S.some(function(a,i){return S.some(function(b,j){return!eq(a,b)&&eq(T2[i],T2[j])})})){note='Squaring again would put some scores too close together for this picture to tell apart, so nothing was moved. Press Start again.';draw();return}S=T2;note='Squaring moved the scores and kept their order, so the curve and its area stayed the same.'}V.set(S[sel]);draw()});
+function eq(a,b){return Math.abs(a-b)<1e-9}
+function rates(c){var t=0,f=0;S.forEach(function(v,i){if(v>c-1e-9)i<3?t++:f++});return[f/4,t/3]}
+function draw(){var i,j,r=0,tie=0,cs=[],pts=[[0,0]],area=0,now=rates(cut),L=[];
+ S.slice().sort(function(a,b){return b-a}).forEach(function(v){if(!cs.length||!eq(cs[cs.length-1],v))cs.push(v)});cs.forEach(function(c){pts.push(rates(c))});
+ for(i=1;i<pts.length;i++)area+=(pts[i][0]-pts[i-1][0])*(pts[i][1]+pts[i-1][1])/2;
+ for(i=0;i<3;i++)for(j=3;j<7;j++){if(eq(S[i],S[j]))tie++;else if(S[i]>S[j])r++}
+ P.begin().rect(cut,-1.3,1,1.25,'#f1f0ea');[0,.5,1].forEach(function(v){P.text(D.fmt(v),v,-1.3,D.ink2,'center',12,0,11)});P.line([0,0],[1,0],D.line,1.5).line([cut,-1.3],[cut,1.25],D.ink,2.5).dot(cut,1.25,D.ink,6);
+ P.text('cut',cut,1.25,D.ink,cut>.9?'right':'left',13,cut>.9?-11:11,-1,1);
+ for(i=0;i<7;i++){L[i]=[S[i],i<3?.55:-.6];P.dot(L[i][0],L[i][1],i<3?D.orange:D.blue,9,i<3?'s':'o',i==sel?D.ink:'#fff')}
+ Q.begin();Q.path(pts.concat([[1,0]]),null,0,'#dfeaf7');Q.axes([0,.25,.5,.75,1],[0,1/3,2/3,1],'share of circles flagged','share of squares flagged',null,function(v){return D.fmt(v,2)});Q.line([0,0],[1,1],D.line,1.5,[5,5]).path(pts,D.blue,3);pts.forEach(function(p){Q.dot(p[0],p[1],D.blue,3.5)});Q.dot(now[0],now[1],D.ink,8,'o','#fff');
+ out={pts:pts,area:area,right:r,tie:tie,now:now,L:L};
+ D.say('s','This cut flags '+Math.round(now[1]*3)+' of the 3 squares and '+Math.round(now[0]*4)+' of the 4 circles. That is the black point on the curve.');
+ D.say('a','Of the 12 pairs of one square and one circle, the square is ahead in '+r+(tie?' and tied in '+tie+', which counts as '+D.fmt(tie/2,1):'')+'. The area under the curve is '+D.fmt(r+tie/2,1)+'/12 = '+D.fmt(area,3)+'.');
+ D.say('w',note||(eq(area,1)?'Every square is ahead of every circle, so some cut makes no mistake.':area<.5-1e-9?'The area is below one half, so more pairs are in the wrong order than in the right one.':eq(area,.5)?'The area is one half, the same as chance.':'The area does not depend on the cut.'))}
+P.drag({points:function(){return out.L.concat([[cut,1.25]])},move:function(i,x){x=Math.round(x*100)/100;if(i==7){cut=x;C.set(x)}else{sel=i;pick.set(i);S[i]=x;V.set(x);note=''}draw()}});
+window.T={state:function(){return{S:S,cut:cut,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

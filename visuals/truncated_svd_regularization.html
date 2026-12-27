@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much of a blurred signal can be restored?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How much of a blurred signal can be restored?</h1>
+<p>The dashed line is a true signal with 40 values. The gray points are what was recorded: the signal after a blur, plus noise. The blue line is the solution that keeps only the k largest singular values of the blur. Change k.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed true signal, gray blurred and noisy data points, and the blue restored signal"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Smallest singular value kept</th><td id="g"></td></tr><tr><th scope="row">Squared error from noise</th><td id="a"></td></tr><tr><th scope="row">Squared error from dropped terms</th><td id="b"></td></tr><tr><th scope="row">Sum</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the k with the smallest sum. Then make the noise ten times smaller and find it again. How far does k move? Why can no k bring back the sharp corners when the noise is large?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=40,t=4,k=16,z=.05,seed=3,E,out,i,j,V=[],s=[];
+// blur: heat spreading along a row of 40 cells for time 4. Its singular vectors are cosines, known exactly.
+for(j=0;j<n;j++){s.push(Math.exp(-t*(2-2*Math.cos(Math.PI*j/n))));V.push([]);for(i=0;i<n;i++)V[j].push(Math.sqrt((j?2:1)/n)*Math.cos(Math.PI*j*(i+.5)/n))}
+var X=[];for(i=0;i<n;i++)X.push(i>=6&&i<14?1:i>=20&&i<34?(i<27?(i-19)/8:(34-i)/8)*1.6:0);
+function dot(a,b){var r=0;for(var i=0;i<n;i++)r+=a[i]*b[i];return r}
+var cx=V.map(function(v){return dot(v,X)}),bx=X.map(function(x,i){var r=0;for(var j=0;j<n;j++)r+=s[j]*cx[j]*V[j][i];return r});
+var P=D.plot('cv',{x:[0,39],y:[-1,2.6],ratio:.74,pad:[34,10,10,36]});
+D.slider('ui',{id:'k',label:'Keep k',min:1,max:n,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'z',label:'Noise size',min:.005,max:.2,step:.005,value:z,show:function(v){return D.fmt(v,3)},on:function(v){z=v;draw()}});
+D.buttons('ui',['New noise'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed);E=X.map(function(){return r.n()})}
+function big(v){return v>=1e4?v.toExponential(1).replace(/e\+?/,' × 10^'):v<.001&&v>0?(v<1e-12?'0':v.toExponential(1).replace(/e/,' × 10^')):D.fmt(v,3)}
+function draw(){var b=bx.map(function(v,i){return v+z*E[i]}),x=X.map(function(){return 0}),j,i,ns=0,dr=0,best=1,B=Infinity,q=0,d=dot(cx,cx),sum;
+ for(j=0;j<n;j++){var c=dot(V[j],b)/s[j],e=z*dot(V[j],E)/s[j];q+=e*e;d-=cx[j]*cx[j];if(q+Math.max(0,d)<B){B=q+Math.max(0,d);best=j+1}if(j<k){ns+=e*e;for(i=0;i<n;i++)x[i]+=c*V[j][i]}else dr+=cx[j]*cx[j]}
+ P.begin().axes([0,10,20,30],[-1,0,1,2],'position');P.clip();b.forEach(function(v,i){P.dot(i,v,D.gray,3)});P.path(x.map(function(v,i){return[i,v]}),D.blue,3);P.path(X.map(function(v,i){return[i,v]}),D.ink,2.2,null,[6,5]);P.g.restore();
+ var off=x.some(function(v){return v<-1||v>2.6});sum=ns+dr;out={k:k,z:z,ns:ns,dr:dr,best:best,B:B,x:x,X:X,b:b,smin:s[k-1],off:off};
+ D.$('g').textContent=big(s[k-1]);D.$('a').textContent=big(ns);D.$('b').textContent=big(dr);D.$('c').textContent=big(sum);
+ D.say('s',ns>dr?'Most of the error is noise that was divided by small singular values.':'Most of the error is detail that was left out.');
+ D.say('w',(k==best?'For this noise, no other k has a smaller sum.':'For this noise, a '+(k<best?'larger':'smaller')+' k has a smaller sum.')+(off?' Part of the blue line lies outside the picture.':''))}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

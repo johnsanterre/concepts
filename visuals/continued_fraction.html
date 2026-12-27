@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Hunting for the best fraction</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Hunting for the best fraction</h1>
+<p>For each denominator q, the picture shows how far the nearest fraction p/q is from the target x. Lower is better, and each grid line down is ten times closer. Blue rings are the convergents, the fractions that the continued fraction gives when it is cut off. Drag the triangle, or use the slider, to choose q.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Error of the best fraction for each denominator from 1 to 120, with the convergents ringed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="c"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For each target, find the ringed point that looks like the best bargain. Which term of the continued fraction comes right after it? For which target is there never a real bargain, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=[['Pi',Math.PI,[3,7,15,1,292]],['Days in a year',365.2422,null],['Golden ratio',(1+Math.sqrt(5))/2,null],['Square root of 7',Math.sqrt(7),null]],t=0,q=7,Q=120,out,P=D.plot('cv',{x:[0,Q+2],y:[-7.4,0],ratio:.8,pad:[52,10,12,40]});
+D.buttons('ui',T.map(function(a){return a[0]}),function(i){t=i;draw()},{pick:0,label:'Target'});
+var S=D.slider('ui',{id:'q',label:'Denominator',min:1,max:Q,step:1,value:q,on:function(v){q=v;draw()}});
+function gcd(a,b){return b?gcd(b,a%b):a}
+function terms(x){var L=[],y=x,i,a;for(i=0;i<13;i++){a=Math.floor(y);L.push(a);if(y-a<1e-6)break;y=1/(y-a)}return L}
+function conv(L){var p=1,k=0,p1=L[0],k1=1,C=[[p1,k1]],i,a,b;for(i=1;i<L.length;i++){a=L[i]*p1+p;b=L[i]*k1+k;p=p1;k=k1;p1=a;k1=b;C.push([p1,k1])}return C}
+function near(x,q){var p=Math.round(x*q);return[p,Math.abs(x-p/q)]}
+function draw(){var x=T[t][1],L=terms(x),C=conv(L),all=C.filter(function(c){return c[1]<=Q}),i,b=9,rec=[],E=[],ne,cv,idx=-1;
+ for(i=1;i<=Q;i++){ne=near(x,i);E.push(ne);if(ne[1]<b-1e-12){b=ne[1];rec.push(i)}}
+ function lg(e){return Math.max(-7.3,Math.log10(e))}
+ P.begin().axes([1,20,40,60,80,100,120],[-7,-6,-5,-4,-3,-2,-1,0],'denominator q','',null,function(v){return v?(v<-3?'1e'+v:D.fmt(Math.pow(10,v),3)):'1'});
+ for(i=1;i<=Q;i++)P.dot(i,lg(E[i-1][1]),'#b9b7ad',3);
+ all.forEach(function(c){var e=Math.abs(x-c[0]/c[1]);P.dot(c[1],lg(e),'#fff',6,'o',D.blue)});
+ var me=E[q-1];P.line([q,-7.4],[q,lg(me[1])],D.orange,1.5,[4,4]);P.dot(q,lg(me[1]),D.orange,5,'s');P.dot(q,-7.25,D.orange,8,'t');
+ all.forEach(function(c,i){if(c[1]===q&&c[0]===me[0])idx=i});
+ var g=gcd(me[0],q),best=rec.indexOf(q)>=0,better=rec.filter(function(r){return r<q}).pop();
+ out={x:x,terms:L,conv:C,q:q,p:me[0],err:me[1],best:best,idx:idx,rec:rec};
+ D.say('c','x = '+D.fmt(x,6)+' = ['+L[0]+'; '+L.slice(1,6).join(', ')+', ...]. Convergents: '+all.map(function(c){return c[0]+'/'+c[1]}).join(', ')+'.');
+ D.say('s','Nearest with denominator '+q+': '+me[0]+'/'+q+(g>1?', which is '+me[0]/g+'/'+q/g+' in lowest terms':'')+'. It is off by about '+me[1].toPrecision(2)+'.');
+ D.say('w',idx>=0?'This is a convergent.'+(best?' No other fraction with a denominator up to '+q+' is as close.':' Another whole number is closer.')+' The next term of the continued fraction is '+L[idx+1]+'.':best?'This is closer than every other fraction with a denominator up to '+q+', although it is not a convergent.':'A smaller denominator already does at least as well: '+near(x,better)[0]+'/'+better+'.')}
+function mv(v){q=Math.max(1,Math.min(Q,Math.round(v)));S.set(q);draw()}
+P.drag({points:function(){return[[q,-7.25]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

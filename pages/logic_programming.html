@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Logic programming</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Logic programming</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>In logic programming a program is a set of facts and rules about relations, and running it means searching for values that make a query follow from them.</strong></p><p>A function has a direction: inputs go in, one output comes out. A <strong>relation</strong> has none. "List \(Z\) is list \(X\) followed by list \(Y\)" is simply true or false of three lists. If the machine can search for values that make it true, then one definition can join lists, split them, and find what is missing.</p>
+<p>A logic program states relations with <a href="horn_clause.html">Horn clauses</a>. Each is a fact, or a rule of the form "the head holds if all the conditions in the body hold". Write \([h \mid t]\) for the list with first item \(h\) and rest \(t\). Joining lists needs two clauses:</p>
+<pre>append([], Y, Y).
+append([H|T], Y, [H|R])  if  append(T, Y, R).
+</pre>
+<p>The first says that the empty list followed by \(Y\) is \(Y\). The second says that a common first item may be put in front.</p>
+<p><strong>How a query is answered.</strong> The machine keeps a list of goals still to be shown.</p>
+<ol><li>Take the first goal.</li><li>Try the clauses from top to bottom. Give the clause fresh variable names, and look for the most general values that make its head equal to the goal. This matching is <a href="unification.html">Unification</a>.</li><li>If it succeeds, replace the goal by the body of the clause, and fill in those values in all remaining goals.</li><li>When no goals are left, the values collected are an answer.</li><li>If no clause fits, or if another answer is wanted, go back to the latest choice and try the next clause. This is <a href="backtracking.html">Backtracking</a>.</li></ol>
+<p><strong>What is guaranteed.</strong> Every answer found this way follows logically from the clauses, because each step uses a rule in its valid direction (unification must refuse to make a variable equal to something that contains it). The converse needs care. The tree of choices contains an answer covering every one that follows, but going down one branch first can miss it, if that branch never ends.</p></div><div class="txt"><h4>Example</h4><p>Ask <code>append(X, Y, [1, 2])</code>: which lists joined give \([1,2]\)?</p>
+<ul><li><strong>Goal 1:</strong> <code>append(X, Y, [1,2])</code>. The first clause fits with \(X = [\,]\), \(Y = [1,2]\). <strong>Answer 1.</strong> Going back, the second clause fits with \(X = [1 \mid T]\) and leaves goal 2.</li><li><strong>Goal 2:</strong> <code>append(T, Y, [2])</code>. The first clause fits with \(T = [\,]\), so \(X = [1]\), \(Y = [2]\). <strong>Answer 2.</strong> The second fits with \(T = [2 \mid T']\) and leaves goal 3.</li><li><strong>Goal 3:</strong> <code>append(T&#x27;, Y, [])</code>. The first clause fits, so \(X = [1,2]\), \(Y = [\,]\). <strong>Answer 3.</strong> The second does not fit, because \([H \mid R]\) is never the empty list.</li></ul>
+<p>There are 3 answers from 3 goals. Two clauses were tried on each, so there were 6 attempts, of which 5 succeeded. A list of length \(n\) has \(n+1\) answers. The same two clauses, asked <code>append([1], [2], Z)</code>, give the single answer \(Z = [1,2]\).</p><h4>Where it goes wrong</h4><p><strong>Thinking that the order never matters.</strong> Logically, "A and B" equals "B and A". The search is not so indifferent. Define a route by</p>
+<pre>route(X, Y)  if  route(X, Z) and road(Z, Y).
+route(X, Y)  if  road(X, Y).
+</pre>
+<p>The first goal, <code>route(a, b)</code>, leads at once to another <code>route</code> goal, and so on forever, although the road from a to b exists. Placing the second clause first finds this answer. The search still never ends when more answers are asked for.</p>
+<p><strong>Reading "not found" as "false".</strong> Many systems treat a statement as false when the search for it ends without success. That is sensible only when the facts are complete. A missing road in the list may only be a road nobody entered.</p><h4>Try it</h4><p>What does the machine answer to <code>append([1,2], Y, [1,2,3])</code> and to <code>append([2], Y, [1,3])</code>?</p><details><summary>Show the solution</summary><p>For the first query, the second clause fits with \(H = 1\) and leaves <code>append([2], Y, [2,3])</code>. It fits again with \(H = 2\) and leaves <code>append([], Y, [3])</code>. The first clause gives \(Y = [3]\). So the program has removed a given beginning.</p>
+<p>For the second, the first clause does not fit, since \([2]\) is not empty. The second needs \(H = 2\) and \(H = 1\) at once, which is impossible. There is no answer, and here the search ends after one goal.</p></details><h4>Check</h4><div class="q"><p>A depth-first search runs forever on a query. What does this show?</p><button type="button">The query does not follow from the program</button><p class="why" role="status" hidden>Not this one. An answer may lie on a branch that the search never reaches.</p><button type="button">The clauses contradict each other</button><p class="why" role="status" hidden>Not this one. Facts and rules of this kind always have a model, so they cannot.</p><button type="button" data-ok=1>By itself, nothing about whether an answer exists</button><p class="why" role="status" hidden>Right. The order of the search kept it on an endless branch, and another order might succeed.</p><button type="button">The query has infinitely many answers</button><p class="why" role="status" hidden>Not this one. A program with one answer can also do this, as the route example shows.</p></div><h4>How it connects</h4><ul><li><a href="horn_clause.html">Horn clause</a>: Facts and rules without negation have a least model, and a single relation between terms without variables, such as <code>road(a, b)</code>, follows from the program exactly when it is true there. The negation of such a statement can be true there without following.</li><li><a href="unification.html">Unification</a>: Each step solves an equation between a goal and a clause head, and taking the most general solution loses no answer.</li><li><a href="depth_first_search.html">Depth-first search</a>: The usual strategy walks the tree of choices depth first. This needs little memory, and it can be trapped by an infinite branch.</li><li><a href="structural_induction.html">Structural induction</a>: That <code>append</code> relates \(X\), \(Y\) and their join is proved by induction on \(X\), one case for each clause.</li><li><a href="transitive_closure.html">Transitive closure</a>: The two <code>route</code> clauses define the transitive closure of the relation <code>road</code>, whatever the search does with them.</li><li><a href="pattern_matching.html">Pattern matching</a>: Matching fills in variables on one side only, while unification may fill them in on both, which lets a relation run in several directions.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>class V:
+    pass
+def walk(t, s):
+    while isinstance(t, V) and t in s: t = s[t]
+    return t
+def occurs(v, t, s):
+    t = walk(t, s)
+    return t is v or (isinstance(t, tuple) and any(occurs(v, x, s) for x in t))
+def unify(a, b, s):
+    a, b = walk(a, s), walk(b, s)
+    if a is b: return s
+    if isinstance(a, V): return None if occurs(a, b, s) else {**s, a: b}
+    if isinstance(b, V): return unify(b, a, s)
+    if isinstance(a, tuple) and isinstance(b, tuple) and len(a) == len(b):
+        for x, y in zip(a, b):
+            s = unify(x, y, s)
+            if s is None: return None
+        return s
+    return s if a == b else None
+L = lambda *xs: (xs[0], L(*xs[1:])) if xs else ()          # [h|t] is the pair (h, t)
+def show(t, s):
+    t = walk(t, s)
+    return &quot;?&quot; if isinstance(t, V) else tuple(show(x, s) for x in t) if isinstance(t, tuple) else t
+def append(x, y, z, s, c):
+    c[&quot;goals&quot;] += 1
+    c[&quot;tries&quot;] += 1; s1 = unify((x, y), ((), z), s)
+    if s1 is not None: c[&quot;fits&quot;] += 1; yield s1
+    h, t, r = V(), V(), V()
+    c[&quot;tries&quot;] += 1; s2 = unify((x, z), ((h, t), (h, r)), s)
+    if s2 is not None: c[&quot;fits&quot;] += 1; yield from append(t, y, r, s2, c)
+new = lambda: dict(goals=0, tries=0, fits=0)
+X, Y, Z = V(), V(), V(); c = new()
+assert [(show(X,s), show(Y,s)) for s in append(X, Y, L(1,2), {}, c)] == [(L(),L(1,2)), (L(1),L(2)), (L(1,2),L())]
+assert c == dict(goals=3, tries=6, fits=5)
+for n in range(7): assert len(list(append(X, Y, L(*range(n)), {}, new()))) == n+1
+assert [show(Z,s) for s in append(L(1), L(2), Z, {}, new())] == [L(1,2)]
+assert [show(Y,s) for s in append(L(1,2), Y, L(1,2,3), {}, new())] == [L(3)]
+c = new(); assert list(append(L(2), Y, L(1,3), {}, c)) == [] and c[&quot;goals&quot;] == 1
+road = [(&quot;a&quot;,&quot;b&quot;)]
+def route(x, y, s, rec_first, depth=0):
+    if depth &gt; 60: raise RecursionError
+    def rec():
+        z = V()
+        for s1 in route(x, z, s, rec_first, depth+1):
+            for r in road:
+                s2 = unify((z, y), r, s1)
+                if s2 is not None: yield s2
+    def base():
+        for r in road:
+            s1 = unify((x, y), r, s)
+            if s1 is not None: yield s1
+    for part in ((rec, base) if rec_first else (base, rec)): yield from part()
+def first(flag):
+    try: next(route(&quot;a&quot;, &quot;b&quot;, {}, flag)); return &quot;found&quot;
+    except RecursionError: return &quot;endless&quot;
+assert (first(True), first(False)) == (&quot;endless&quot;, &quot;found&quot;)
+try: list(route(&quot;a&quot;, &quot;b&quot;, {}, False)); done = True
+except RecursionError: done = False
+assert not done
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="horn_clause.html">Horn clause</a>, <a href="recursion.html">Recursion</a>, <a href="unification.html">Unification</a></p><p><b>Inside.</b> <span title="">Ways of writing programs</span></p><p><b>Also connected.</b> <a href="backtracking.html">Backtracking</a>, <a href="depth_first_search.html">Depth-first search</a>, <a href="pattern_matching.html">Pattern matching</a>, <a href="recursive_query.html">Recursive query</a>, <a href="structural_induction.html">Structural induction</a>, <a href="transitive_closure.html">Transitive closure</a>, <a href="unification.html">Unification</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

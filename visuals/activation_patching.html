@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Swap one value and see what comes back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Swap one value and see what comes back</h1>
+<p>The same small network runs on two inputs, a clean one and a corrupted one. The picture shows one of the two runs. Switch on a unit to replace its value with the value that it had in the other run. The output is then computed from what is in the units. Patched units are orange squares.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A network with inputs on the left, hidden units in the middle and one output on the right, with the values of the current run"></canvas></div>
+<div><div id="net"></div><div id="dir"></div><p style="margin:0 0 6px"><b class="k">Replace the value of</b></p><div id="un"></div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Clean</th><th scope="col">Corrupted</th><th scope="col">Patched</th></tr><tr><th scope="row">Output</th><td id="yc"></td><td id="yk"></td><td id="yp"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>In the weighted sum, which unit carries most of the difference, and why does unit 3 carry none at the start? Then compare the other two networks, patching one unit in each direction. Could you tell them apart with one direction only?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var net=0,dir=0,on=[1,0,0],a=2,c=0,out;function r(t){return Math.max(0,t)}
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.86});
+D.buttons('net',['Weighted sum','Either is enough','Both are needed'],function(k){net=k;show();draw()},{pick:0,label:'Network'});
+D.buttons('dir',['Clean into corrupted','Corrupted into clean'],function(k){dir=k;draw()},{pick:0,label:'Direction of the patch'});
+var U=D.buttons('un',['Unit 1','Unit 2','Unit 3'],function(k){on[k]=1-on[k];draw()},{label:'Units to patch'});
+var A=D.slider('ui',{id:'a',label:'Clean a',min:0,max:4,step:1,value:a,on:function(v){a=v;draw()}}),C=D.slider('ui',{id:'c',label:'Corrupted a',min:0,max:4,step:1,value:c,on:function(v){c=v;draw()}});
+function show(){U.el[2].style.display=net?'none':'';A.label.style.display=C.label.style.display=net?'none':''}
+function hid(v){return net?[v,v]:[r(v+1),r(v-1),1]}
+function Y(h){return net==0?h[0]+4*h[1]+2*h[2]:net==1?Math.min(1,h[0]+h[1]):Math.max(0,h[0]+h[1]-1)}
+function draw(){var hc=hid(net?1:a),hk=hid(net?0:c),base=dir?hc:hk,src=dir?hk:hc,h=base.map(function(v,i){return on[i]?src[i]:v}),yc=Y(hc),yk=Y(hk),yp=Y(h),n=h.length,i,ys=n==3?[8,5,2]:[7,3],inp=net?[[1.2,5]]:[[1.2,6.8],[1.2,3.2]],iv=net?[dir?1:0]:[dir?a:c,1];
+ P.begin();inp.forEach(function(q,j){ys.forEach(function(y,i){if(!net&&j==0&&i==2)return;P.line(q,[5,y],on[i]?D.grid:D.line,2,on[i]?[5,5]:null)})});ys.forEach(function(y,i){P.line([5,y],[8.8,5],on[i]?D.orange:D.line,on[i]?4:2)});
+ var R=Math.min(24,P.W*.058);inp.forEach(function(q,j){P.dot(q[0],q[1],'#fff',R,'o',D.ink2);P.text(D.fmt(iv[j]),q[0],q[1],D.ink,'center',16,0,0,true);P.text(net?'fact':j?'b':'a',q[0],q[1],D.ink2,'center',13,0,R+13)});
+ ys.forEach(function(y,i){P.dot(5,y,'#fff',R,on[i]?'s':'o',on[i]?D.orange:D.blue);P.text(D.fmt(h[i]),5,y,D.ink,'center',16,0,0,true);P.text('unit '+(i+1),5,y,D.ink2,'center',13,0,-R-11);if(on[i])P.text('was '+D.fmt(base[i]),5,y,D.ink2,'center',13,0,R+12)});
+ P.dot(8.8,5,'#fff',R,'o',D.ink);P.text(D.fmt(yp),8.8,5,D.ink,'center',16,0,0,true);P.text('output',8.8,5,D.ink2,'center',13,0,R+13);
+ U.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(!!on[i]))});
+ D.say('yc',D.fmt(yc));D.say('yk',D.fmt(yk));D.say('yp',D.fmt(yp));var y0=dir?yc:yk,y1=dir?yk:yc,f=y1===y0?null:(yp-y0)/(y1-y0),any=h.some(function(v,i){return on[i]});out={net:net,dir:dir,h:h,yc:yc,yk:yk,yp:yp,f:f,on:on.slice(0,n)};
+ D.say('m',net==0?'Unit 1 is a + b, unit 2 is a - b, and unit 3 is b, each set to zero when negative. The output is unit 1, plus 4 times unit 2, plus 2 times unit 3.':'Each unit is 1 when the fact is present and 0 when it is not. '+(net==1?'The output is the sum of the units, but at most 1.':'The output is the sum of the units minus 1, but at least 0.'));D.say('s',f===null?'The two inputs give the same output, so there is no difference to explain. Choose inputs that differ in their output.':!any?'Nothing is patched, so this is simply the '+(dir?'clean':'corrupted')+' run.':f===0?(dir?'The clean output survives. With the other units as they were, this patch breaks nothing.':'Nothing came back. This patch alone does not move the corrupted output.'):f===1?(dir?'The output is now the corrupted one. This patch is enough to break the clean behavior.':'The clean output came back completely. This patch is enough by itself.'):'The output moved from '+D.fmt(y0)+' to '+D.fmt(yp)+', which is '+D.pct(f)+' of the way to the '+(dir?'corrupted':'clean')+' output.')}
+document.getElementById('cv').style.cursor='default';window.T={state:function(){return out}};show();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

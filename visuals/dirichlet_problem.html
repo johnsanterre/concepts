@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The rim decides the inside</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The rim decides the inside</h1>
+<p>The rim of a metal disk is held at four temperatures, one on each quarter. Nothing is set inside. Drag the point, or change a rim temperature, and read the steady temperature at the point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Temperature map of a disk whose rim has four temperatures, with a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><table><tr><th>Quarter</th><th scope="col">Rim</th><th scope="col">Weight</th><th scope="col">Walkers</th></tr><tr><th scope="row">Top</th><td id="t0"></td><td id="w0"></td><td id="h0"></td></tr><tr><th scope="row">Left</th><td id="t1"></td><td id="w1"></td><td id="h1"></td></tr><tr><th scope="row">Bottom</th><td id="t2"></td><td id="w2"></td><td id="h2"></td></tr><tr><th scope="row">Right</th><td id="t3"></td><td id="w3"></td><td id="h3"></td></tr></table><p id="t" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Can you set the rim so that some inside point is hotter than every part of the rim? Then move the point close to one quarter and release the walkers. How does the share that stops on each quarter compare with its weight?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function mix(t){t=Math.max(0,Math.min(1,t));var a=t<.5?[42,120,214]:[250,247,240],b=t<.5?[250,247,240]:[208,92,26],k=t<.5?2*t:2*t-1;return'rgb('+a.map(function(v,i){return Math.round(v+(b[i]-v)*k)}).join(',')+')'}
+
+var T=[100,20,0,40],N=['Top','Left','Bottom','Right'],x=.3,y=.35,hits=null,rnd=D.rng(7),out,P=D.plot('cv',{x:[-1.12,1.12],y:[-1.12,1.12],ratio:.9,equal:true}),q=Math.PI/4;
+// weight of a quarter: (angle it fills as seen from the point)/pi minus (its arc)/(2 pi)
+function wt(x,y){var a=[],i;for(i=0;i<4;i++){var p=q*(2*i+1),e=p+2*q,A=Math.atan2(Math.sin(p)-y,Math.cos(p)-x),B=Math.atan2(Math.sin(e)-y,Math.cos(e)-x),d=B-A;while(d<0)d+=2*Math.PI;a.push(d/Math.PI-.25)}return a}
+function val(x,y){return wt(x,y).reduce(function(s,w,i){return s+w*T[i]},0)}
+N.forEach(function(n,i){D.slider('ui',{id:'r'+i,label:n,min:0,max:100,step:1,value:T[i],show:function(v){return D.fmt(v,0)},on:function(v){T[i]=v;draw()}})});
+var X=D.slider('ui',{id:'px',label:'Point, across',min:-.95,max:.95,step:.01,value:x,on:function(v){put(v,y)}}),Y=D.slider('ui',{id:'py',label:'Point, up',min:-.95,max:.95,step:.01,value:y,on:function(v){put(x,v)}});
+D.buttons('ui',['Release 1,000 walkers'],function(){hits=[0,0,0,0];for(var k=0;k<1000;k++){var a=x,b=y,r,t,c=0;while((r=1-Math.hypot(a,b))>1e-4&&c++<9999){t=2*Math.PI*rnd();a+=r*Math.cos(t);b+=r*Math.sin(t)}t=Math.atan2(b,a);hits[((Math.floor((t-q)/(2*q))%4)+4)%4]++}draw()});
+function put(a,b){var l=Math.hypot(a,b),k=l>.95?.95/l:1;x=a*k;y=b*k;X.set(x);Y.set(y);hits=null;draw()}
+function draw(){var g=P.begin().g,n=70,h=2/n,i,j,w=wt(x,y),u=val(x,y),lo=Math.min.apply(0,T),hi=Math.max.apply(0,T);
+ g.save();g.beginPath();g.arc(P.X(0),P.Y(0),P.sx,0,7);g.clip();for(i=0;i<n;i++)for(j=0;j<n;j++){var a=-1+(i+.5)*h,b=-1+(j+.5)*h,l=Math.hypot(a,b);if(l<1+h){var k=l>.985?.985/l:1;P.rect(a-h/2,b-h/2,a+h*.65,b+h*.65,mix(val(a*k,b*k)/100))}}g.restore();
+ for(i=0;i<4;i++){var s=q*(2*i+1);g.strokeStyle=mix(T[i]/100);g.lineWidth=14;g.beginPath();g.arc(P.X(0),P.Y(0),P.sx*1.05,-s-2*q,-s);g.stroke();P.line([1.01*Math.cos(s),1.01*Math.sin(s)],[1.1*Math.cos(s),1.1*Math.sin(s)],D.ink,2)}
+ g.strokeStyle=D.ink;g.lineWidth=1.5;[1,1.1].forEach(function(r){g.beginPath();g.arc(P.X(0),P.Y(0),P.sx*r,0,7);g.stroke()});
+ P.dot(x,y,D.ink,9,'o','#fff');out={w:w,u:u};
+ D.say('s','The temperature at the point is '+D.fmt(u,1)+'.');for(i=0;i<4;i++){D.say('t'+i,D.fmt(T[i],0));D.say('w'+i,D.pct(w[i],1));D.say('h'+i,hits?D.pct(hits[i]/1000,1):'')}
+ D.say('t',(lo==hi?'The whole rim is at '+D.fmt(lo,0)+', so the whole disk is too. ':'It is the average of the rim temperatures with these weights, so it must lie between '+D.fmt(lo,0)+' and '+D.fmt(hi,0)+'. ')+(hits?'Each walker wandered at random from the point until it reached the rim. The share that stopped on a quarter estimates its weight.':'The weight of a quarter is the chance that a random walk from the point reaches that quarter first.'))}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){put(a,b)},press:function(a,b){put(a,b)}});
+window.T={state:function(){return{T:T,x:x,y:y,out:out,hits:hits}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

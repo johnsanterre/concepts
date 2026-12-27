@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A larger sample, a worse interval</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A larger sample, a worse interval</h1>
+<p>The simple 95 percent interval for a proportion is the sample share plus and minus 1.96 estimated standard errors. The upper picture shows how often it contains the true chance p, computed exactly for every sample size n from 1 to 100. The lower picture shows the possible counts for the chosen n. Blue bars are counts whose interval contains p, and orange bars with a cross are counts whose interval misses it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Exact coverage of the simple interval for sample sizes 1 to 100, with a line at 95 percent and the chosen size marked"></canvas><canvas id="cb" style="margin-top:10px" aria-label="Probability of each count for the chosen sample size, marked by whether its interval contains the true chance"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p><b id="c"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep p at 0.1 and raise n one step at a time from 40. Find a step that makes the coverage drop, and use the lower picture to say which count is to blame. Then set p to 0.05. How large must n be before the line gets near 95 percent, and does it stay there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.1,n=47,out,P=D.plot('cv',{x:[0,100],y:[0,1],ratio:.52,pad:[46,12,14,38]}),B;
+D.slider('ui',{id:'p',label:'True chance p',min:.01,max:.99,step:.01,value:p,on:function(v){p=Math.round(v*100)/100;draw()}});
+var N=D.slider('ui',{id:'n',label:'Sample size n',min:1,max:100,step:1,value:n,on:function(v){n=v;draw()}});
+var LF=[0],i;for(i=1;i<=100;i++)LF.push(LF[i-1]+Math.log(i));
+function pm(x,m){return Math.exp(LF[m]-LF[x]-LF[m-x]+x*Math.log(p)+(m-x)*Math.log(1-p))}
+function hit(x,m){var q=x/m;return Math.abs(q-p)<=1.96*Math.sqrt(q*(1-q)/m)+1e-12}
+function pc(v){return v>0&&v<.0005?'below 0.1%':D.pct(v,1)}
+function cov(m){var c=0,lo=0,hi=0,h=[];for(var x=0;x<=m;x++){if(hit(x,m)){c+=pm(x,m);h.push(x)}else if(x/m<p)lo+=pm(x,m);else hi+=pm(x,m)}return{c:c,lo:lo,hi:hi,h:h}}
+function draw(){var A=[],m,E=cov(n);for(m=1;m<=100;m++)A.push([m,cov(m).c]);
+ P.begin().axes([0,20,40,60,80,100],[0,.25,.5,.75,1],'sample size n','',null,function(v){return Math.round(100*v)+'%'});P.line([0,.95],[100,.95],D.green,2,[7,5]);P.path(A,D.blue,1.8);P.line([n,0],[n,1],D.line,1.2);P.dot(n,E.c,D.orange,7,'o',true);
+ var sd=Math.sqrt(n*p*(1-p)),a=Math.max(0,Math.floor(n*p-4*sd-1)),b=Math.min(n,Math.ceil(n*p+4*sd+2)),top=0,x;for(x=a;x<=b;x++)top=Math.max(top,pm(x,n));
+ B=D.plot('cb',{x:[a-.7,b+.7],y:[0,top*1.45],ratio:.42,pad:[46,12,14,38]});B.begin();var st=Math.max(1,Math.ceil((b-a)/9)),t=[];for(x=a;x<=b;x+=st)t.push(x);B.axes(t,[],'count','chance of each count');
+ for(x=a;x<=b;x++){var ok=hit(x,n),y=pm(x,n);B.rect(x-.38,0,x+.38,y,ok?'rgba(42,120,214,.75)':'rgba(194,87,26,.8)');if(!ok)B.dot(x,y+top*.05,D.orange,3.5,'x')}
+ out={p:p,n:n,c:E.c,lo:E.lo,hi:E.hi,h:E.h};
+ D.say('c','Coverage at n = '+n+': '+D.pct(E.c,1));
+ D.say('s',(E.h.length?'The counts whose interval contains p are '+(E.h.length>1?E.h[0]+' to '+E.h[E.h.length-1]:'only '+E.h[0])+'. ':'No count gives an interval that contains p. ')+'The interval lies wholly below p with chance '+pc(E.lo)+' and wholly above it with chance '+pc(E.hi)+'.');
+ if(n===1){D.say('w','With one trial the interval has no width, so it can never contain p.');return}
+ var F=cov(n-1),g=F.h.filter(function(x){return E.h.indexOf(x)<0}),k=E.h.filter(function(x){return F.h.indexOf(x)<0}),d=100*(E.c-F.c);
+ D.say('w','Going from n = '+(n-1)+' to '+n+' changes the coverage by '+(d>0?'+':'')+D.fmt(d,1)+' points. '+(g.length?'No longer covering: '+g.join(', ')+'. ':'')+(k.length?'Newly covering: '+k.join(', ')+'.':'')+(!g.length&&!k.length?'The set of covering counts is unchanged.':''))}
+P.drag({points:function(){return[[n,out.c]]},move:function(i,x){n=Math.max(1,Math.min(100,Math.round(x)));N.set(n);draw()},press:function(x){n=Math.max(1,Math.min(100,Math.round(x)));N.set(n);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

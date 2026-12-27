@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two p-values, one area</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two p-values, one area</h1>
+<p>The large point is a pair of observed p-values from two tests. Drag it. The shaded region holds every pair whose product is at most as large as the observed product. The small points are 600 random pairs made with both null hypotheses true. Fisher's combined p-value is the chance that such a pair lands in the shaded region when the two tests are independent.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The unit square of two p-values, with a shaded region under a curve of constant product and random pairs"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Product</th><td id="q"></td></tr><tr><th scope="row">Fisher's combined p-value</th><td id="f"></td></tr><tr><th scope="row">True chance, with these pairs' dependence</th><td id="c"></td></tr><tr><th scope="row">Share of the 600 in the region</th><td id="h"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two p-values that are both above 0.05 while the combined value is below it. Then find a pair whose combined value is larger than both of them. Finally switch to one test entered twice. Why does the area of the region no longer give the chance?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.1,b=.08,dep=0,seed=2,N=600,R,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1,pad:[36,12,12,40]});
+D.buttons('ui',['Independent tests','One test entered twice'],function(k){dep=k;draw()},{pick:0,label:'How the random pairs are made'});
+var A=D.slider('ui',{id:'a',label:'First p',min:.01,max:1,step:.01,value:a,on:function(v){a=v;draw()}});
+var B=D.slider('ui',{id:'b',label:'Second p',min:.01,max:1,step:.01,value:b,on:function(v){b=v;draw()}});
+D.buttons('ui',['New random pairs'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i;R=[];for(i=0;i<N;i++)R.push([r(),r()])}
+function draw(){var q=a*b,F=q*(1-Math.log(q)),T=dep?Math.sqrt(q):F,h=0,pts=[[0,0],[0,1]],i,x;
+ for(i=0;i<=120;i++){x=q*Math.pow(1/q,i/120);pts.push([x,Math.min(1,q/x)])}pts.push([1,0]);
+ P.begin();P.path(pts,null,0,'rgba(194,87,26,.18)');P.axes([0,.25,.5,.75,1],[0,.25,.5,.75,1],'first p-value');
+ R.forEach(function(p){var u=p[0],v=dep?p[0]:p[1],hit=u*v<=q;h+=hit;P.dot(u,v,hit?D.orange:D.gray,hit?3.2:2,hit?'s':'o')});
+ P.path(pts.slice(2,-1),D.orange,2.5);P.dot(a,b,D.blue,9,'o',true);
+ out={a:a,b:b,q:q,F:F,T:T,share:h/N,dep:dep};
+ D.$('q').textContent=D.fmt(q,4);D.$('f').textContent=D.fmt(F,4);D.$('c').textContent=D.fmt(T,4);D.$('h').textContent=D.fmt(h/N,3);
+ var lo=Math.min(a,b),hi=Math.max(a,b),e=1e-9;
+ D.say('s',F<lo-e?'The combined value is smaller than both p-values. The two results strengthen each other.':F>hi+e?'The combined value is larger than both p-values. Neither result is strong enough to lift the other.':'The combined value is not below the smaller p-value and not above the larger one.');
+ D.say('w',dep?'Every random pair now lies on the diagonal, because both entries are the same number. '+(T-F>e?'The true chance of the region is larger than Fisher\'s value, so the method overstates the evidence.':F-T>e?'For a product this large, the true chance is smaller than Fisher\'s value. At small products, where decisions are made, it is larger.':'The region is the whole square, so the dependence makes no difference here.'):'The random pairs fill the square evenly, so the chance of the region is its area.')}
+function mv(x,y){a=Math.max(.01,Math.min(1,Math.round(x*100)/100));b=Math.max(.01,Math.min(1,Math.round(y*100)/100));A.set(a);B.set(b);draw()}
+P.drag({points:function(){return[[a,b]]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does it straighten out under a microscope?</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:default}label{grid-template-columns:5.6em 1fr 4em}</style></head><body><main>
+<h1>Does it straighten out under a microscope?</h1>
+<p>Each curve passes through the center of the window. Zoom in on that point. If the curve has a derivative there, it looks more and more like one straight line that is not vertical.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A magnified view of a curve around one point, with the same scale on both axes"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" style="margin-bottom:4px">Slopes of lines from the center to points of the curve, as far left and right as the window reaches</p><table><tr><th></th><th scope="col">Lowest</th><th scope="col">Highest</th></tr><tr><th scope="row">Points on the left</th><td id="l0"></td><td id="l1"></td></tr><tr><th scope="row">Points on the right</th><td id="r0"></td><td id="r1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Zoom in fully on each curve and watch the four numbers. For which curves do all four close in on the same number? Two of the curves wiggle endlessly near the center. Why does only one of them have a derivative?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['Smooth','Corner','Steep','Wiggle','Shrinking wiggle'],F=[function(x){return .6*x+x*x},Math.abs,Math.cbrt,function(x){return x?x*Math.sin(1/x):0},function(x){return x?x*x*Math.sin(1/x):0}],k=1,z=0,out;
+var o={x:[-1,1],y:[-1,1],ratio:.92,equal:true,pad:[46,12,12,30]},P=D.plot('cv',o);
+var pick=D.buttons('ui',N,function(i){k=i;draw()},{pick:1,label:'Curve'}),S=D.slider('ui',{id:'z',label:'Zoom',min:0,max:8,step:1,value:0,show:function(v){return Math.pow(2,v)+' times'},on:function(v){z=v;draw()}});
+D.buttons('ui',['Zoom in','Back to the start'],function(i){z=i?0:Math.min(8,z+1);S.set(z);draw()});
+// lowest and highest slope over the points 0 < step <= w (right) and -w <= step < 0 (left)
+function range(w){if(k==0)return[[.6-w,.6],[.6,.6+w]];if(k==1)return[[-1,-1],[1,1]];if(k==2){var b=Math.pow(w,-2/3);return[[b,null],[b,null]]}if(k==3)return[[-1,1],[-1,1]];
+ // step*sin(1/step) = sin(u)/u with u >= 1/w; its extremes lie in the first two turns because the height shrinks as u grows
+ var lo=9,hi=-9,i,u,v;for(i=0;i<=8000;i++){u=1/w+4*Math.PI*i/8000;v=Math.sin(u)/u;lo=Math.min(lo,v);hi=Math.max(hi,v)}return[[lo,hi],[lo,hi]]}/* the slope at -step equals the slope at step */
+function draw(){var w=Math.pow(2,-z),r=range(w),g,i,j;o.x=[-w,w];o.y=[-w,w];g=P.begin().g;var d=z>3?4:3,ff=function(v){return D.fmt(v,d)};P.axes([-w,-w/2,0,w/2,w],[-w,-w/2,0,w/2,w],'','',ff,ff);P.line([-w,0],[w,0],D.line,1).line([0,-w],[0,w],D.line,1);P.clip();
+ if(k<3){var a=[];for(i=0;i<=800;i++){var x=w*Math.pow(Math.abs(i/400-1),3)*(i<400?-1:1);a.push([x,F[k](x)])}P.path(a,D.blue,3)}
+ else{// one thin column at a time: where a column holds a whole turn, the curve fills the band between its two limits
+  var n=Math.ceil((P.X(w)-P.X(-w))*2),pr=null;g.strokeStyle=D.blue;g.lineWidth=1.6;g.beginPath();for(i=0;i<n;i++){var x0=-w+2*w*i/n,x1=-w+2*w*(i+1)/n,lo=1/0,hi=-1/0,m=Math.max(Math.abs(x0),Math.abs(x1)),e=k==3?m:m*m;if(x0*x1<=1e-18||Math.abs(1/x0-1/x1)>=2*Math.PI){lo=-e;hi=e}else for(j=0;j<=12;j++){var y=F[k](x0+(x1-x0)*j/12);lo=Math.min(lo,y);hi=Math.max(hi,y)}if(pr){lo=Math.min(lo,pr[1]);hi=Math.max(hi,pr[0])}var X=P.X((x0+x1)/2);g.moveTo(X,P.Y(lo)+.6);g.lineTo(X,P.Y(hi)-.6);var yy=F[k](x1);pr=x0*x1<=1e-18||Math.abs(1/x0-1/x1)>=2*Math.PI?null:[yy,yy]}g.stroke()}
+ g.restore();P.dot(0,0,D.ink,5,'o','#fff');
+ out={w:w,r:r};var id=[['l0','l1'],['r0','r1']];for(i=0;i<2;i++)for(j=0;j<2;j++)D.$(id[i][j]).textContent=r[i][j]===null?'no limit':D.fmt(r[i][j],3);
+ D.say('s',['All the slopes lie within '+D.fmt(w,3)+' of 0.6, and that distance halves with each zoom. The derivative at the center is 0.6.','The left side always gives slope -1 and the right side always gives slope 1. They never agree, so there is no derivative at the center.','Every slope in this window is at least '+D.fmt(r[0][0],2)+', and points nearer to the center give slopes as large as you like. There is no finite derivative at the center.','However far you zoom, the slopes on each side still take every value from -1 to 1. They approach nothing, so there is no derivative at the center.','The curve never stops wiggling, but all the slopes are trapped between '+D.fmt(Math.min(r[0][0],r[1][0]),3)+' and '+D.fmt(Math.max(r[0][1],r[1][1]),3)+', and zooming squeezes them toward 0. The derivative at the center is 0.'][k]);
+ D.say('w',z<4?'The curve is continuous at the center. The question here is only about its slope.':['The window now shows something very close to a straight line.','The magnified corner looks exactly like the original one.','The magnified curve looks almost vertical.','The magnified wiggle is as tall, compared with the window, as it was before.','The magnified curve looks almost flat.'][k])}
+window.T={state:function(){return{k:k,z:z,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Five rules for a dance floor</title><link rel="stylesheet" href="demo.css"><style>.r td{text-align:left}.r .y{color:#2f7d4f}.r .x{color:#c2571a;font-weight:650}.r{font-size:14px}</style></head><body><main>
+<h1>Five rules for a dance floor</h1>
+<p>An arrow from one dancer to another means that the first has the second as a partner. Press two dancers, one after the other, to add or remove an arrow. Press the same dancer twice for an arrow back to itself. Find an arrangement that obeys as many rules as possible.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Dancers on a circle with arrows that say who has whom as a partner"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table class="r"><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With three dancers, obey rules 1, 2, 3 and 5 while breaking only rule 4. Then break only rule 1, only rule 2 and only rule 3. Can you break none? If not, which rule is to blame?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,R=[],from=null,a=1,b=2,out,L='ABCD',best={};
+var RULE=['Nobody partners themselves','Everybody has a partner','Partnership goes both ways','Nobody has two partners','There are exactly three dancers'];
+var P=D.plot('cv',{x:[-1.65,1.65],y:[-1.6,1.6],equal:true,ratio:.9});
+D.slider('ui',{id:'n',label:'Dancers',min:1,max:4,step:1,value:n,on:function(v){n=v;from=null;clear();SA.el.max=SB.el.max=n;a=Math.min(a,n);b=Math.min(b,n);SA.set(a);SB.set(b);draw()}});
+var nm=function(v){return L[v-1]},SA=D.slider('ui',{id:'a',label:'Arrow from',min:1,max:3,step:1,value:a,show:nm,on:function(v){a=v;draw()}}),SB=D.slider('ui',{id:'b',label:'Arrow to',min:1,max:3,step:1,value:b,show:nm,on:function(v){b=v;draw()}});
+D.buttons('ui',['Add or remove this arrow','Remove all arrows'],function(k){if(k)clear();else R[a-1][b-1]=!R[a-1][b-1];from=null;draw()});
+function clear(){R=[];for(var i=0;i<4;i++)R.push([false,false,false,false])}
+function rules(R,n){var f=[null,null,null,null,n==3?null:'there '+(n==1?'is 1':'are '+n)],x,y,z,c;for(x=0;x<n;x++){c=[];for(y=0;y<n;y++)if(R[x][y]){c.push(L[y]);if(x==y&&!f[0])f[0]='see '+L[x];if(!R[y][x]&&!f[2])f[2]='see '+L[x]+' and '+L[y]}if(!c.length&&!f[1])f[1]='see '+L[x];if(c.length>1&&!f[3])f[3]='see '+L[x]}return f}
+function search(n){if(best[n])return best[n];var m,i,k,q,B={max:0,first4:0,all:0,total:Math.pow(2,n*n)};for(m=0;m<B.total;m++){q=[];for(i=0;i<n;i++){q.push([]);for(k=0;k<n;k++)q[i].push(!!(m>>(i*n+k)&1))}var f=rules(q,n),c=f.filter(function(v){return v===null}).length;if(c>B.max)B.max=c;if(!f[0]&&!f[1]&&!f[2]&&!f[3])B.first4++;if(c==5)B.all++}return best[n]=B}
+function pos(i){if(n==1)return[0,0];var t=Math.PI/2+2*Math.PI*i/n;return[Math.cos(t),Math.sin(t)]}
+function head(x,y,t){P.path([[x,y],[x-.15*Math.cos(t-.4),y-.15*Math.sin(t-.4)],[x-.15*Math.cos(t+.4),y-.15*Math.sin(t+.4)]],null,0,D.blue)}
+function draw(){P.begin();var i,j,p,q;
+ for(i=0;i<n;i++)for(j=0;j<n;j++)if(R[i][j]){p=pos(i);q=pos(j);if(i==j){var u=n==1?Math.PI/2:Math.atan2(p[1],p[0]),c=[p[0]+.3*Math.cos(u),p[1]+.3*Math.sin(u)],pts=[],k,t;for(k=0;k<=30;k++){t=u+Math.PI+.75+(2*Math.PI-1.5)*k/30;pts.push([c[0]+.2*Math.cos(t),c[1]+.2*Math.sin(t)])}P.path(pts,D.blue,2.5);k=pts[30];head(k[0],k[1],t+Math.PI/2)}
+  else{var dx=q[0]-p[0],dy=q[1]-p[1],d=Math.hypot(dx,dy),e=R[j][i]?.07:0,ox=-dy/d*e,oy=dx/d*e,ux=dx/d,uy=dy/d,s=.2,x1=q[0]-ux*s+ox,y1=q[1]-uy*s+oy;P.line([p[0]+ux*s+ox,p[1]+uy*s+oy],[x1-ux*.1,y1-uy*.1],D.blue,2.5);head(x1,y1,Math.atan2(dy,dx))}}
+ for(i=0;i<n;i++){p=pos(i);P.dot(p[0],p[1],from===i?D.orange:D.ink,17,'o');P.text(L[i],p[0],p[1],'#fff','center',15,0,1,true)}
+ var f=rules(R,n),ok=f.map(function(v){return v===null}),c=ok.filter(Boolean).length,B=search(n);
+ D.$('tb').innerHTML=RULE.map(function(r,i){return'<tr><td>'+(i+1)+'</td><td>'+r+'</td><td class="'+(ok[i]?'y':'x')+'">'+(ok[i]?'holds':'fails, '+f[i])+'</td></tr>'}).join('');
+ var four=ok[0]&&ok[1]&&ok[2]&&ok[3];
+ D.say('s',four?'Rules 1 to 4 all hold, so this room is a model of those four rules.':c==4?'Four rules hold, and only rule '+(ok.indexOf(false)+1)+' fails.':c+' of the five rules '+(c==1?'holds.':'hold.'));
+ D.say('w','The page tried all '+D.fmt(B.total,0)+' arrow patterns for '+n+' dancer'+(n==1?'':'s')+'. '+(B.first4==0?'None obeys rules 1 to 4 together.':B.first4==1?'Exactly one obeys rules 1 to 4 together.':B.first4+' obey rules 1 to 4 together.')+' None obeys all five.');
+ out={n:n,R:R.map(function(r){return r.slice(0,n)}).slice(0,n),ok:ok,best:B,pos:Array.apply(0,Array(n)).map(function(_,i){var p=pos(i);return[P.X(p[0]),P.Y(p[1])]})}}
+P.c.style.cursor='pointer';
+P.drag({press:function(x,y){var k=-1,i,p;for(i=0;i<n;i++){p=pos(i);if(Math.hypot(p[0]-x,p[1]-y)*P.sx<26)k=i}if(k<0)from=null;else if(from===null)from=k;else{R[from][k]=!R[from][k];from=null}draw()}});
+clear();R[0][1]=true;R[1][0]=true;window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does a wrong start fade?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does a wrong start fade?</h1>
+<p>Each report is today's shock plus &theta; times yesterday's shock. You see only the reports, and you work back to the shocks one day at a time. That needs a guess for day 0. The gray circles are the true shocks, and the orange squares are the ones worked out from your guess. Drag the square at day 0, or change &theta;.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="True shocks and recovered shocks for fourteen days, with a movable first guess"></canvas><canvas id="c2" aria-label="The unit circle with the root of the moving average polynomial marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Mistake on day 0</th><td id="a"></td></tr><tr><th scope="row">Mistake on day 14</th><td id="b"></td></tr><tr><th scope="row">Root of 1 + &theta;z</th><td id="c"></td></tr><tr><th scope="row">Correlation of neighboring reports</th><td id="d"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Set &theta; to 0.5 and press the button that swaps &theta; for 1/&theta;. (It works when 1/&theta; fits on the slider.) Which correlation do the two models share, and what happens to the mistake on day 14? Which model would you choose if you needed the shocks?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var th=.7,g=4,N=14,E=[],r=D.rng(11),i,out;for(i=0;i<=N;i++)E.push(Math.round(Math.max(-2.4,Math.min(2.4,1.2*r.n()))*10)/10);
+var P=D.plot('cv',{x:[-.6,14.6],y:[-7,7],ratio:.66,pad:[30,10,10,36]}),Q=D.plot('c2',{x:[-3.2,3.2],y:[-1.3,1.3],ratio:.42,equal:true,pad:[6,6,6,6]});
+var A=D.slider('ui',{id:'th',label:'\u03b8',min:-2.5,max:2.5,step:.05,value:th,on:function(v){th=Math.round(v*100)/100;draw()}});
+var G=D.slider('ui',{id:'g',label:'First guess',min:-6,max:6,step:.1,value:g,on:function(v){g=v;draw()}});
+var K=D.buttons('ui',['Swap \u03b8 for 1/\u03b8','Guess the true value'],function(k){if(k){g=E[0];G.set(g)}else{th=1/th;A.set(th)}draw()});
+function draw(){var X=[],H=[g],i;for(i=1;i<=N;i++){X.push(E[i]+th*E[i-1]);H.push(X[i-1]-th*H[i-1])}
+ var exact=Math.abs(g-E[0])<1e-9,off=0,a=Math.abs(th),one=Math.abs(a-1)<1e-9;K.el[0].disabled=a<.4-1e-9;K.el[0].style.opacity=a<.4-1e-9?.45:1;
+ P.begin().axes([0,2,4,6,8,10,12,14],[-6,-4,-2,0,2,4,6],'day','shock');P.clip();P.path(H.map(function(v,i){return[i,Math.max(-900,Math.min(900,v))]}),'rgba(194,87,26,.55)',1.5);
+ for(i=0;i<=N;i++){P.dot(i,E[i],D.gray,8);if(Math.abs(H[i])>7)off++;else P.dot(i,H[i],D.orange,i?4.5:7,'s',i==0)}P.g.restore();
+ Q.begin();var c=[];for(i=0;i<=90;i++)c.push([Math.cos(i*Math.PI/45),Math.sin(i*Math.PI/45)]);Q.path(c,D.blue,2,'rgba(42,120,214,.10)');Q.line([-3.2,0],[3.2,0],D.line,1);Q.text('unit circle',0,.5,D.ink2,'center',12);
+ var z=th?-1/th:null;if(z!=null){if(Math.abs(z)<=3.1)Q.dot(z,0,D.orange,7,'s',true);else Q.text(z<0?'\u2190 root is further left':'root is further right \u2192',z<0?-3.1:3.1,-.8,D.orange,z<0?'left':'right',12)}
+ out={th:th,g:g,E:E,X:X,H:H,off:off,z:z,rho:th/(1+th*th)};
+ var m0=g-E[0],mN=H[N]-E[N];function t(v){return v&&Math.abs(v)<.005&&Math.abs(v)>1e-9?'under 0.01 in size':D.fmt(v,Math.abs(v)>100?0:2)}
+ D.$('a').textContent=t(m0);D.$('b').textContent=t(mN);D.$('c').textContent=z==null?'none':D.fmt(z,2);D.$('d').textContent=D.fmt(out.rho,3);
+ D.say('s',th==0?'With \u03b8 = 0 the reports are the shocks, and the guess is never used.':one?'The root is on the circle. A mistake keeps its size and '+(th>0?'changes sign every day':'its sign')+'. This model is not invertible.':a<1?'The root is outside the circle, so the model is invertible. Each day leaves '+D.fmt(100*a,0)+' percent of the size of the mistake.':'The root is inside the circle, so the model is not invertible. Each day multiplies the size of the mistake by '+D.fmt(a,2)+'.');
+ D.say('w',exact?'Your guess is exactly right here, so there is no mistake to carry. In practice nobody knows that value.':off?(off==1?'One recovered shock is':off+' recovered shocks are')+' off the chart.':'All recovered shocks are on the chart.')}
+P.drag({points:function(){return[[0,g]]},move:function(i,x,y){g=Math.round(Math.max(-6,Math.min(6,y))*10)/10;G.set(g);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

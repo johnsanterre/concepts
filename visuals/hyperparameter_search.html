@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Grid or random?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Grid or random?</h1>
+<p>Each dot in the square is one training run with two settings. Only the first setting changes the score, but the searcher does not know this. The curve above the square shows the score, and each run is carried up to it. A large ringed dot marks a best run.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A score curve above a square of trial runs, with each run carried up to the curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the peak and find places where the grid wins. Then find places where it misses badly. Why does a grid leave so few dots on the curve?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=3,mode=0,c=.33,seed=5,out,pts;
+var P=D.plot('cv',{x:[0,1],y:[0,1.62],ratio:1.22,pad:[14,14,8,30]});
+var M=D.buttons('ui',['Grid','Random'],function(k){mode=k;draw()},{pick:0,label:'How runs are chosen'});
+D.slider('ui',{id:'runs',label:'Runs',min:2,max:6,step:1,value:v,show:function(q){return String(q*q)},on:function(q){v=q;gen();draw()}});
+var A=D.slider('ui',{id:'c',label:'Peak at',min:0,max:1,step:.01,value:c,on:function(q){c=q;draw()}});
+D.buttons('ui',['New random runs'],function(){seed++;gen();mode=1;M.set(1);draw()});
+function f(a){return Math.exp(-Math.pow((a-c)/.09,2))}
+function gen(){var r=D.rng(seed*104729),i;pts=[];for(i=0;i<v*v;i++)pts.push([r(),r()])}
+function grid(){var g=[],i,j;for(i=0;i<v;i++)for(j=0;j<v;j++)g.push([(i+.5)/v,(j+.5)/v]);return g}
+function top(p){return p.reduce(function(m,q){return Math.max(m,f(q[0]))},0)}
+function avg(){var r=D.rng(12345),s=0,k,i,m,M=2000;for(k=0;k<M;k++){m=0;for(i=0;i<v*v;i++)m=Math.max(m,f(r()));s+=m/M}return s}
+function draw(){var g=grid(),p=mode?pts:g,b=top(p),bi=0,av=avg(),col=mode?D.orange:D.blue;p.forEach(function(q,i){if(f(q[0])>f(p[bi][0]))bi=i});
+ function up(y){return 1.12+.44*y}P.begin();P.rect(0,0,1,1,'#fafaf7',D.line,1);P.line([0,up(0)],[1,up(0)],D.line,1);
+ p.forEach(function(q){P.line(q,[q[0],up(f(q[0]))],'rgba(82,81,78,.28)',1)});var a=[],i;for(i=0;i<=200;i++)a.push([i/200,up(f(i/200))]);P.path(a,D.ink,2.2);
+ p.forEach(function(q,i){P.dot(q[0],q[1],col,i==bi?8:5,mode?'t':'o',i==bi);P.dot(q[0],up(f(q[0])),col,i==bi?8:4.5,mode?'t':'o',i==bi)});
+ P.text('first setting (matters)',.5,0,D.ink2,'center',13,0,16);
+ var d={};p.forEach(function(q){d[q[0].toFixed(9)]=1});d=Object.keys(d).length;
+ out={v:v,mode:mode,c:c,best:b,distinct:d,grid:top(g),avg:av,pts:p};
+ D.say('s','These '+v*v+' runs try '+d+' different values of the setting that matters. The best score is '+D.fmt(b,2)+' out of 1.');
+ var G=top(g);D.say('w','With the peak here, the grid reaches '+D.fmt(G,2)+'. Random runs reach '+D.fmt(av,2)+' on average (2,000 simulated searches).');
+ D.say('v',Math.abs(G-av)<.02?'The two are about equal at this place.':G>av?'The peak lies close to a grid column, so the grid does better here. A searcher cannot know that in advance.':'The peak is not close enough to a grid column, and the extra rows of the grid cannot help.')}
+P.drag({press:function(x){c=Math.max(0,Math.min(1,Math.round(x*100)/100));A.set(c);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

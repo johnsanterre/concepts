@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many bad values does it take?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many bad values does it take?</h1>
+<p>Seven people measure the same thing. Black dots are honest values. Orange crosses are bad values, all sitting at one place that you choose. Each row below shows an estimate now, and a line back to where it was with seven honest values. Drag a cross.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven values on a line, with the mean, the Huber estimate and the median in rows below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Now</th><th scope="col">Moved by</th></tr><tr><th scope="row">Mean</th><td id="a0"></td><td id="d0"></td></tr><tr><th scope="row">Huber</th><td id="a1"></td><td id="d1"></td></tr><tr><th scope="row">Median</th><td id="a2"></td><td id="d2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With one bad value, move it from one end to the other. Which estimate has no limit? Then add bad values one at a time until the median gives way. Last, make the Huber limit k very small, and then large. Which estimate does it copy at each end?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var G=[8,4,7,5,6.5,5.5,6],m=2,B=20,k=1,out;
+var P=D.plot('cv',{x:[-1,31],y:[0,7],ratio:.72,pad:[64,14,10,36]});
+D.slider('ui',{id:'m',label:'Bad values',min:0,max:7,step:1,value:m,on:function(v){m=v;draw()}});
+var S=D.slider('ui',{id:'B',label:'Their place',min:0,max:30,step:.5,value:B,on:function(v){B=v;draw()}});
+D.slider('ui',{id:'k',label:'Huber k',min:.1,max:25,step:.1,value:k,on:function(v){k=v;draw()}});
+function mean(v){return v.reduce(function(a,x){return a+x},0)/v.length}
+function med(v){return v.slice().sort(function(a,b){return a-b})[3]}
+function hub(v){var a=Math.min.apply(null,v),b=Math.max.apply(null,v),i,c;for(i=0;i<60;i++){c=(a+b)/2;if(v.reduce(function(s,x){return s+Math.max(-k,Math.min(k,x-c))},0)>0)a=c;else b=c}return(a+b)/2}
+function draw(){var good=G.slice(m),v=good.concat(G.slice(0,m).map(function(){return B})),now=[mean(v),hub(v),med(v)],was=[mean(G),hub(G),med(G)],n=['Mean','Huber','Median'],c=[D.blue,D.green,D.purple],sh=['o','s','t'],i;
+ P.begin().axes([0,5,10,15,20,25,30],[],'value');
+ P.text('Values',-1,5,D.ink,'right',13,-6);good.forEach(function(x){P.dot(x,5,D.ink,5)});for(i=0;i<m;i++)P.dot(B,5+(i-(m-1)/2)*.42,D.orange,5,'x');
+ for(i=0;i<3;i++){var y=3-i;P.line([-1,y],[31,y],D.grid,1);P.text(n[i],-1,y,D.ink,'right',13,-6);P.line([was[i],y-.22],[was[i],y+.22],D.gray,2);P.line([was[i],y],[now[i],y],c[i],3);P.dot(now[i],y,c[i],8,sh[i])}
+ out={now:now,was:was,m:m,B:B,k:k};for(i=0;i<3;i++){D.$('a'+i).textContent=D.fmt(now[i]);D.$('d'+i).textContent=D.fmt(now[i]-was[i])}
+ var lo=Math.min.apply(null,good),hi=Math.max.apply(null,good);
+ D.say('s',m==0?'All seven values are honest. Nothing has moved.':m==7?'No honest value is left. Every estimate reports the bad value.':m<=3?'With '+m+' bad out of 7, the honest values are a majority. Wherever the bad ones go, the median stays between '+D.fmt(lo)+' and '+D.fmt(hi)+', the honest extremes.':'With '+m+' bad out of 7, the bad values are a majority. They can carry the median anywhere.');
+ D.say('w',m==0?'':'Each unit that the bad values move shifts the mean by '+m+'/7 of a unit, with no limit.')}
+P.drag({points:function(){var a=[];for(var i=0;i<m;i++)a.push([B,5+(i-(m-1)/2)*.42]);return a},move:function(i,x){B=Math.max(0,Math.min(30,Math.round(x*2)/2));S.set(B);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

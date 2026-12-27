@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What is left to learn about X?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What is left to learn about X?</h1>
+<p>You want to predict X. Click a variable to learn its value. A bar beside a variable shows how much it could still tell you about X, given what you already know. The probabilities behind the arrows are fixed, invented numbers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph: G points to P, P points to S and X, R points to Q, X and Q point to C, and C points to K. Bars show remaining information about X"></canvas></div>
+<div><div class="row" id="ui" role="group" aria-label="Known variables"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Bring the rest to zero with as few variables as you can. Then start again and learn C first. What happens to the bar of Q, and why was it empty before?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V={G:[1.4,9],P:[4.2,7.3],S:[1.4,5.2],X:[5,4.3],R:[9,7.6],Q:[8.6,4.3],C:[5.6,1.6],K:[2,1.6]},par={G:'',P:'G',S:'P',X:'P',R:'',Q:'R',C:'XQ',K:'C'},N=['G','P','S','X','R','Q','C','K'],F=['P','C','Q','G','S','R','K'],
+ T={G:[.4],P:[.2,.85],S:[.25,.8],X:[.15,.8],R:[.5],Q:[.2,.8],C:[.1,.85,.9,.2],K:[.12,.88]},Z={},J=[],B={},out;
+for(var m=0;m<256;m++){var p=1;N.forEach(function(n){var ix=0;par[n].split('').forEach(function(q){if(q)ix=2*ix+(m>>N.indexOf(q)&1)});var t=T[n][ix];p*=(m>>N.indexOf(n)&1)?t:1-t});J.push(p)}
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.9,pad:[6,6,6,6]});
+F.forEach(function(n){var e=document.createElement('button');e.type='button';e.textContent='Learn '+n;e.onclick=function(){flip(n)};D.$('ui').appendChild(e);B[n]=e});
+function flip(n){Z[n]=!Z[n];draw()}
+function bits(l){return l.reduce(function(a,n){return a|1<<N.indexOf(n)},0)}
+// entropy of a group of variables in bits, by adding up all 256 combinations
+function H(mask){var t={},h=0,k;for(var i=0;i<256;i++)t[i&mask]=(t[i&mask]||0)+J[i];for(k in t)h-=t[k]*Math.log(t[k])/Math.LN2;return h}
+function info(a,z){var x=bits(['X']);return Math.max(0,H(x|z)+H(a|z)-H(x|a|z)-H(z))}
+function arrow(a,b,col,w,dash,plain){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),l=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/l,v=(y1-y0)/l,R=20;x0+=u*R;y0+=v*R;x1-=u*R;y1-=v*R;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.lineTo(plain?x1:x1-u*9,plain?y1:y1-v*9);g.stroke();g.setLineDash([]);if(plain)return;g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-u*13-v*7,y1-v*13+u*7);g.lineTo(x1-u*13+v*7,y1-v*13-u*7);g.closePath();g.fill()}
+function draw(){var kn=F.filter(function(n){return Z[n]}),z=bits(kn),un=F.filter(function(n){return!Z[n]}),I={},rest=info(bits(un),z),drop=[];un.forEach(function(n){I[n]=info(bits([n]),z)});var shield=rest<1e-9;if(shield)kn.forEach(function(n){var k2=kn.filter(function(q){return q!=n});if(info(bits(un.concat([n])),bits(k2))<1e-9)drop.push(n)});
+ P.begin();N.forEach(function(n){par[n].split('').forEach(function(q){if(q)arrow(V[q],V[n],D.gray,2)})});
+ N.forEach(function(n){var x=V[n][0],y=V[n][1],k=Z[n],t=n=='X';P.dot(x,y,t?D.blue:k?D.ink:'#fff',18,k?'s':'o',D.ink).text(n,x,y,t||k?'#fff':D.ink,'center',16,0,1,1);if(!t&&!k){var a=P.X(x)-24,b=P.Y(y)+(n=='P'||n=='R'||n=='G'?-31:24),g=P.g;g.fillStyle='#fff';g.fillRect(a-1,b-1,50,9);g.strokeStyle=D.line;g.lineWidth=1;g.strokeRect(a,b,48,7);g.fillStyle=D.orange;if(I[n]>1e-9)g.fillRect(a,b,Math.max(2,48*Math.min(1,I[n]/.4)),7)}});
+ F.forEach(function(n){B[n].setAttribute('aria-pressed',String(!!Z[n]))});var some=un.filter(function(n){return I[n]>1e-9});out={known:kn,rest:rest,I:I,shield:shield,drop:drop};
+ D.say('s',shield?(un.length?'The unknown variables, even all together, can tell you nothing more about X.':'Nothing is left to learn, because every other variable is known.'):'All the unknown variables together could still tell you '+(rest<.0005?'less than 0.001':D.fmt(rest,3))+' bits about X.');
+ D.say('w',shield?(drop.length?'What you know is a Markov blanket, but not a minimal one. You could do without '+drop.join(' or without ')+'.':'What you know is a minimal Markov blanket: leaving out any one of its members would lose something.'):'What you know is not yet a Markov blanket.');
+ D.say('u',shield?'':some.length?'Alone, each of these would still help: '+some.join(', ')+'.':'')}
+P.drag({press:function(x,y){F.forEach(function(n){if(Math.hypot((x-V[n][0])*P.sx,(y-V[n][1])*P.sy)<26)flip(n)})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

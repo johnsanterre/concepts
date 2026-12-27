@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same keys, with and without rotations</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same keys, with and without rotations</h1>
+<p>Both trees receive the same keys in the same order. The upper tree only inserts. The lower one is an AVL tree, which rotates whenever the two sides of a node differ in height by 2. The keys always read in order from left to right.</p>
+<div class="wrap"><div><canvas id="c1" aria-label="The plain search tree, drawn with its root at the top"></canvas><canvas id="c2" aria-label="The balanced search tree for the same keys"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s1"></p><p id="s2"></p><p id="s3"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose an order that makes the plain tree as bad as possible, and one that makes it nearly as good as the other. How tall can the balanced tree get with 15 keys, whatever the order?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=9,o=0,R=D.rng(5),ORD=[[],[],[]],i;for(i=1;i<=15;i++)ORD[0].push(i);for(i=1;i<=7;i++)ORD[1].push(i,16-i);ORD[1].push(8);ORD[2]=R.shuffle(ORD[0].slice());
+var A=D.plot('c1',{x:[.2,15.8],y:[-14.8,.8],ratio:.66}),B=D.plot('c2',{x:[.2,15.8],y:[-4.7,.7],ratio:.42}),rot=0,note='';
+function h(t){return t?t.h:-1}function up(t){t.h=1+Math.max(h(t.l),h(t.r));return t}
+function plain(t,k){if(!t)return{k:k,l:null,r:null,h:0};if(k<t.k)t.l=plain(t.l,k);else t.r=plain(t.r,k);return up(t)}
+function left(x){var y=x.r;x.r=y.l;y.l=x;up(x);rot++;return up(y)}function right(x){var y=x.l;x.l=y.r;y.r=x;up(x);rot++;return up(y)}
+function avl(t,k){if(!t)return{k:k,l:null,r:null,h:0};if(k<t.k)t.l=avl(t.l,k);else t.r=avl(t.r,k);up(t);var b=h(t.l)-h(t.r),at=t.k;
+ if(b>1){if(k>t.l.k){t.l=left(t.l);note='a double rotation at '+at}else note='one rotation at '+at;return right(t)}if(b<-1){if(k<t.r.k){t.r=right(t.r);note='a double rotation at '+at}else note='one rotation at '+at;return left(t)}return t}
+function build(){var a=null,b=null;rot=0;note='';ORD[o].slice(0,n).forEach(function(k){note='';a=plain(a,k);b=avl(b,k)});return[a,b]}
+function show(P,t,new_){P.begin();(function go(t,d){[t.l,t.r].forEach(function(c){if(c){P.line([t.k,-d],[c.k,-d-1],D.gray,2);go(c,d+1)}})})(t,0);(function go(t,d){if(!t)return;var r=Math.min(12,P.sx*.47);P.dot(t.k,-d,t.k==new_?D.orange:D.blue,r,t.k==new_?'s':'o');P.text(t.k,t.k,-d,'#fff','center',r<10?10:12,0,0,true);go(t.l,d+1);go(t.r,d+1)})(t,0)}
+D.buttons('ui',['Increasing','From both ends','Shuffled'],function(k){o=k;draw()},{pick:0,label:'Order of arrival'});
+var sl=D.slider('ui',{id:'n',label:'Keys inserted',min:1,max:15,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Insert next key'],function(){if(n<15){n++;sl.set(n);draw()}});
+function low(m){var a=1,b=2,H=0,t;while(b<=m){t=a+b+1;a=b;b=t;H++}return H}
+function inorder(t){return t?inorder(t.l).concat([t.k],inorder(t.r)):[]}
+function ok(t){return!t||Math.abs(h(t.l)-h(t.r))<2&&ok(t.l)&&ok(t.r)}
+var cur;function s(k,w){return k+' '+w+(k==1?'':'s')}
+function draw(){cur=build();var k=ORD[o][n-1];show(A,cur[0],k);show(B,cur[1],k);
+ D.say('s1','With '+s(n,'key')+', the plain tree has height '+cur[0].h+', so its longest search makes '+s(cur[0].h+1,'comparison')+'.');
+ D.say('s2','The balanced tree has height '+cur[1].h+', so its longest search makes '+s(cur[1].h+1,'comparison')+'. It has used '+s(rot,'rotation')+' in all.');
+ D.say('s3','The newest key is '+k+' (orange square). '+(note?'Its arrival caused '+note+'.':'Its arrival needed no rotation.'))}
+window.T={state:function(){return{n:n,a:cur[0].h,b:cur[1].h,ia:inorder(cur[0]),ib:inorder(cur[1]),avl:ok(cur[1]),rot:rot,max:low(n)}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

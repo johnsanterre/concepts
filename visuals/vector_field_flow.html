@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Let the field carry everything</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Let the field carry everything</h1>
+<p>The small arrows are a vector field that does not change with time. Every point of the blue square moves so that its velocity is always the field at the place where it is. An arrow shows the direction of that velocity, and a longer arrow means a faster motion, but the lengths are squeezed to fit and are not to scale. The orange shape shows where the square is at time t. Drag the square to a new place, and move time forward and backward.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A field of small arrows, a square of starting points and its image after time t"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For each field, find out whether the shape can turn, stretch or keep its area. Then look for a start in the last field for which time cannot be pushed to 2. What does the group law say about running time back to 0?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[function(x,y){return[-y,x]},function(x,y){return[.7*x,-.7*y]},function(x,y){return[y,-Math.sin(x)]},function(x,y){return[x*x/2,0]}],N=['Turn','Stretch','Pendulum','Runaway'],k=2,t=.8,c=[-1.2,1],r=.45,out;
+var P=D.plot('cv',{x:[-3.6,3.6],y:[-3,3],ratio:.86,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',N,function(i){k=i;draw()},{pick:2,label:'Field'});
+var TT=D.slider('ui',{id:'t',label:'Time t',min:-2,max:2,step:.05,value:t,on:function(v){t=v;draw()}}),CX=D.slider('ui',{id:'x',label:'Start x',min:-3,max:3,step:.05,value:c[0],on:function(v){c[0]=v;draw()}}),CY=D.slider('ui',{id:'y',label:'Start y',min:-2.5,max:2.5,step:.05,value:c[1],on:function(v){c[1]=v;draw()}});
+// fourth-order Runge-Kutta. Returns null when the solution has run off to infinity before time s. That field has the exact solution x/(1-sx/2), used for it.
+function flow(p,s,tr){if(k===3){if(1-s*p[0]/2<=1e-6)return null;if(tr)for(var j=1;j<=60;j++)tr.push([p[0]/(1-s*j/60*p[0]/2),p[1]]);return[p[0]/(1-s*p[0]/2),p[1]]}
+ var n=Math.max(1,Math.ceil(Math.abs(s)/.02)),h=s/n,x=p[0],y=p[1],f=V[k];for(var i=0;i<n;i++){var a=f(x,y),b=f(x+h/2*a[0],y+h/2*a[1]),d=f(x+h/2*b[0],y+h/2*b[1]),e=f(x+h*d[0],y+h*d[1]);x+=h/6*(a[0]+2*b[0]+2*d[0]+e[0]);y+=h/6*(a[1]+2*b[1]+2*d[1]+e[1]);if(tr)tr.push([x,y])}return[x,y]}
+function edge(){var L=[],i,m=16;for(i=0;i<m;i++)L.push([c[0]-r+2*r*i/m,c[1]-r]);for(i=0;i<m;i++)L.push([c[0]+r,c[1]-r+2*r*i/m]);for(i=0;i<m;i++)L.push([c[0]+r-2*r*i/m,c[1]+r]);for(i=0;i<m;i++)L.push([c[0]-r,c[1]+r-2*r*i/m]);return L}
+function area(L){var s=0;L.forEach(function(p,i){var q=L[(i+1)%L.length];s+=p[0]*q[1]-q[0]*p[1]});return s/2}
+function draw(){var i,j,tr=[c.slice()],E=edge(),M=E.map(function(p){return flow(p,t)}),lost=M.some(function(p){return!p}),e=flow(c,t,tr),h=flow(c,t/2),two=h&&flow(h,t/2),g=P.begin().g;
+ P.clip();for(i=-3.5;i<=3.5;i+=.5)for(j=-3;j<=3;j+=.5){var v=V[k](i,j),l=Math.hypot(v[0],v[1]);if(l<1e-9){P.dot(i,j,D.line,2);continue}var s=.34*l/(l+.8)/l,q=[i+v[0]*s,j+v[1]*s],u=[v[0]/l,v[1]/l];P.line([i,j],q,D.line,1.3);P.line(q,[q[0]-.08*u[0]+.05*u[1],q[1]-.08*u[1]-.05*u[0]],D.line,1.3).line(q,[q[0]-.08*u[0]-.05*u[1],q[1]-.08*u[1]+.05*u[0]],D.line,1.3)}
+ P.path(E.concat([E[0]]),D.blue,2,'rgba(42,120,214,.15)');if(!lost)P.path(M.concat([M[0]]),D.orange,2.5,'rgba(194,87,26,.22)');
+ if(e){P.path(tr,D.ink,1.8,null,[4,4]);P.dot(e[0],e[1],D.orange,6,'s','#fff')}P.dot(c[0],c[1],D.blue,7,'o','#fff');g.restore();
+ var a0=area(E),a1=lost?null:area(M);out={k:k,t:t,c:c,e:e,two:two,a0:a0,a1:a1,lost:lost};
+ D.say('m',e?'The center goes from ('+D.fmt(c[0])+', '+D.fmt(c[1])+') to ('+D.fmt(e[0])+', '+D.fmt(e[1])+') in time '+D.fmt(t)+'.'+(Math.abs(e[0])>3.6||Math.abs(e[1])>3?' That is outside the picture.':'')+' Going for half the time twice ends at the same place, ('+D.fmt(two[0])+', '+D.fmt(two[1])+').':'The center has no position at time '+D.fmt(t)+'. Its path ran off to infinity at time '+D.fmt(2/c[0])+'.');
+ D.say('s',lost?(e?'Part of the square has already run off to infinity, so the image is not drawn.':'The flow is not defined for this start and this time.'):Math.abs(a1/a0-1)<.005?'The image has the same area as the square, to two decimal places.':'The area of the image is '+D.fmt(a1/a0)+' times the area of the square.');
+ D.say('w',k===3?'This field is not complete: some paths last only for a finite time.':'This field is complete: every path runs for all time, forward and backward.')}
+P.drag({points:function(){return[c]},move:function(i,x,y){c=[Math.max(-3,Math.min(3,x)),Math.max(-2.5,Math.min(2.5,y))];CX.set(c[0]);CY.set(c[1]);draw()}});
+window.T={state:function(){return{out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

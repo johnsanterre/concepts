@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Always pointing at the target</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Always pointing at the target</h1>
+<p>A cyclist (square) rides up a straight road at 3 meters per second. A drone (circle) starts at the same moment and always flies straight toward the cyclist. The dashed line is a second drone (triangle), equally fast, that flies straight to the earliest possible meeting point. Drag the ring to choose where both drones start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A vertical road with a cyclist, the curved path of a drone that points at the cyclist, and a straight dashed path to a meeting point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the drone to the cyclist's own speed and let the time run to the end. How does the final gap compare with the starting distance when the drone starts level with the cyclist? Then find starting places from which pointing at the target costs almost nothing.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=3,w=4.5,sx=40,sy=0,t=9,N=6000,TM=60,out,P=D.plot('cv',{x:[-10,70],y:[-40,190],ratio:1.25,equal:true,pad:[36,8,8,36]});
+D.slider('ui',{id:'t',label:'Time',min:0,max:TM,step:.5,value:t,show:function(x){return D.fmt(x,1)+' s'},on:function(x){t=x;draw()}});
+D.slider('ui',{id:'w',label:'Drone speed',min:3,max:9,step:.5,value:w,show:function(x){return D.fmt(x,1)+' m/s'},on:function(x){w=x;draw()}});
+var A=D.slider('ui',{id:'sx',label:'Start, meters from road',min:5,max:60,step:1,value:sx,on:function(x){sx=x;draw()}});
+var B=D.slider('ui',{id:'sy',label:'Start, meters ahead',min:-30,max:60,step:1,value:sy,on:function(x){sy=x;draw()}});
+// midpoint steps along the unit vector toward the cyclist; stops when the gap is smaller than one step; the meeting time is the exact formula
+function run(){var x=sx,y=sy,dt=TM/N,p=[[x,y]],i,dx,dy,r,mx,my;for(i=0;i<N;i++){dx=-x;dy=v*i*dt-y;r=Math.hypot(dx,dy);if(r<=w*dt)return{p:p,hit:w>v?(w*Math.hypot(sx,sy)-v*sy)/(w*w-v*v):i*dt+r/w,dt:dt};mx=x+w*dt/2*dx/r;my=y+w*dt/2*dy/r;dx=-mx;dy=v*(i+.5)*dt-my;r=Math.hypot(dx,dy);x+=w*dt*dx/r;y+=w*dt*dy/r;p.push([x,y])}return{p:p,hit:null,dt:dt}}
+// earliest time with |target - start| = w t
+function direct(){var a=w*w-v*v,b=2*sy*v,c=-(sx*sx+sy*sy);if(a<1e-9)return b>0?-c/b:null;return(-b+Math.sqrt(b*b-4*a*c))/(2*a)}
+function draw(){var R=run(),q=direct(),L=Math.hypot(sx,sy),hit=R.hit,u=hit!=null?Math.min(t,hit):t,i=Math.min(R.p.length-1,Math.round(u/R.dt)),c=hit!=null&&t>=hit?[0,v*hit]:R.p[i],gap=hit!=null&&t>=hit?0:Math.hypot(c[0],v*t-c[1]);
+ P.begin().axes([0,20,40,60],[0,50,100,150],'meters from road');P.clip();P.line([0,-40],[0,190],D.gray,3);
+ if(q!=null){P.line([sx,sy],[0,v*q],D.green,2,[6,5])}
+ P.path(R.p.slice(0,i+1).filter(function(a,j){return j%5==0||j==i}),D.blue,3);if(gap>.5)P.line(c,[0,v*t],D.orange,1.5,[2,4]);P.g.restore();
+ P.dot(sx,sy,'#fff',8,'o',D.ink);var f=q!=null?Math.min(1,t/q):null;if(f!=null&&v*q<=190)P.dot(sx*(1-f),sy+(v*q-sy)*f,D.green,7,'t');if(v*t<=190)P.dot(0,v*t,D.orange,7,'s');if(c[1]<=190)P.dot(c[0],c[1],D.blue,6);
+ out={t:t,w:w,sx:sx,sy:sy,hit:hit,q:q,gap:gap,c:c,L:L};
+ D.say('s',hit!=null&&t>=hit?'The pointing drone has met the cyclist, '+D.fmt(hit,2)+' seconds after the start.':'After '+D.fmt(t,1)+' seconds the pointing drone is '+D.fmt(gap,2)+' meters from the cyclist. It started '+D.fmt(L,1)+' meters away.');
+ var z=hit!=null&&q!=null?hit-q:0;
+ D.say('m',w==v?'At equal speeds the pointing drone never arrives on this road. '+(q!=null?'The straight dashed flight needs '+D.fmt(q,2)+' seconds.':'From this start, no flight at this speed can arrive either.'):hit==null?'With this start the pointing drone needs more than '+TM+' seconds. The straight dashed flight needs '+D.fmt(q,2)+' seconds.':'The straight dashed flight needs '+D.fmt(q,2)+' seconds. Always pointing at the cyclist takes '+D.fmt(hit,2)+' seconds, which is '+D.fmt(z,2)+' seconds longer.')}
+function mv(i,x,y){sx=Math.round(Math.max(5,Math.min(60,x)));sy=Math.round(Math.max(-30,Math.min(60,y)));A.set(sx);B.set(sy);draw()}
+P.drag({points:function(){return[[sx,sy]]},move:mv,press:function(x,y){mv(0,x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

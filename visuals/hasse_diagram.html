@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Keep only the steps that carry news</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:pointer}</style></head><body><main>
+<h1>Keep only the steps that carry news</h1>
+<p>These are the divisors of one number. A smaller one is linked to a larger one above it when it divides it. Choose a divisor by pressing it or with the slider, and see everything it divides and everything that divides it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The divisors of the chosen number drawn in levels, with lines between those where one divides the other"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Switch between the two kinds of lines. Which lines disappear, and could you work each of them out from the lines that stay? Then find two divisors where one is drawn higher and yet they cannot be compared.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NS=[12,16,30,36,60],n=60,all=true,sel=1,ds,pos,out;
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.95,pad:[8,8,8,8]});
+D.buttons('ui',NS.map(String),function(k){n=NS[k];make();sel=Math.min(1,ds.length-1);slide();draw()},{pick:4,label:'Number whose divisors are shown'});
+var mode=D.buttons('ui',['Every comparison','Immediate steps only'],function(k){all=k===0;draw()},{pick:0,label:'Lines to draw'});
+var box=document.createElement('div'),S;box.id='sl';D.$('ui').appendChild(box);
+function lt(a,b){return a!==b&&b%a===0}
+function level(d){var c=0;for(var p=2;d>1;p++)while(d%p===0){d/=p;c++}return c}
+// the horizontal place of a divisor comes from its prime exponents, so that lines of one kind run parallel
+function make(){ds=[];for(var i=1;i<=n;i++)if(n%i===0)ds.push(i);var pr=[],m=n;for(var p=2;m>1;p++)if(m%p===0){pr.push(p);while(m%p===0)m/=p}
+ var dir=pr.length===1?[0]:pr.length===2?[-1,1]:[-1,.12,1.1],raw=ds.map(function(d){var x=0;pr.forEach(function(p,k){var e=d;while(e%p===0){e/=p;x+=dir[k]}});return x}),lo=Math.min.apply(0,raw),hi=Math.max.apply(0,raw),top=level(n);
+ pos=ds.map(function(d,i){return[hi>lo?1.1+7.8*(raw[i]-lo)/(hi-lo):5,.9+8.2*level(d)/top]})}
+function slide(){box.innerHTML='';S=D.slider('sl',{id:'d',label:'Divisor',min:0,max:ds.length-1,step:1,value:sel,show:function(v){return String(ds[v])},on:function(v){sel=v;draw()}})}
+function list(a){return a.length?a.join(', '):'none'}
+function draw(){var g=P.begin().g,L=[],C=[],i,j,k,mid,b=ds[sel],R=17;
+ for(i=0;i<ds.length;i++)for(j=0;j<ds.length;j++)if(lt(ds[i],ds[j])){mid=ds.some(function(c){return lt(ds[i],c)&&lt(c,ds[j])});L.push([i,j,!mid]);if(!mid)C.push([i,j])}
+ L.forEach(function(e){if(!all&&!e[2])return;var x=ds[e[0]],y=ds[e[1]],down=(y===b||lt(y,b)),up=(x===b||lt(b,x)),p=pos[e[0]],q=pos[e[1]],col=down?D.orange:up?D.blue:D.line,w=down||up?3:1.5;
+  if(e[2])P.line(p,q,col,w);else{g.strokeStyle=down||up?col:D.gray;g.lineWidth=down||up?1.8:1;g.setLineDash([5,4]);var X=P.X(p[0]),Y=P.Y(p[1]),U=P.X(q[0]),V=P.Y(q[1]),h=Math.hypot(U-X,V-Y),s=(U+X)/2<P.W/2?-1:1;g.beginPath();g.moveTo(X,Y);g.quadraticCurveTo((X+U)/2+s*h*.17,(Y+V)/2,U,V);g.stroke();g.setLineDash([])}});
+ var be=[],ab=[],no=[];ds.forEach(function(d,i){var c=d===b?D.ink:lt(d,b)?D.orange:lt(b,d)?D.blue:D.gray,p=pos[i],x=P.X(p[0]),y=P.Y(p[1]);if(d!==b)(lt(d,b)?be:lt(b,d)?ab:no).push(d);
+  g.beginPath();if(lt(d,b))g.rect(x-R,y-R+2,2*R,2*R-4);else g.arc(x,y,R,0,7);g.fillStyle=d===b?D.ink:'#fff';g.fill();g.strokeStyle=c;g.lineWidth=d===b||!no.length||no[no.length-1]!==d?2.5:1.5;g.setLineDash(c===D.gray?[3,3]:[]);g.stroke();g.setLineDash([]);P.text(String(d),p[0],p[1],d===b?'#fff':c===D.gray?D.ink2:c,'center',14,0,1,1)});
+ out={n:n,ds:ds,L:L.length,C:C.length,covers:C.map(function(e){return[ds[e[0]],ds[e[1]]]}),b:b,below:be,above:ab,none:no,all:all};
+ D.say('s',(all?'All '+L.length+' comparisons are drawn. The dashed ones pass over a divisor in between. ':'Only the '+C.length+' immediate steps are drawn. ')+(L.length===C.length?'Here every comparison is immediate.':all?'Only '+C.length+' of them are immediate steps.':'The other '+(L.length-C.length)+' comparisons can be found by climbing.'));
+ D.say('w','Divisor '+b+'. Below it (squares): '+list(be)+'. Above it (circles): '+list(ab)+'. Not comparable with it (dotted): '+list(no)+'.')}
+P.drag({press:function(x,y){var m=1e9,k=0;pos.forEach(function(p,i){var d=Math.hypot(P.X(p[0])-P.X(x),P.Y(p[1])-P.Y(y));if(d<m){m=d;k=i}});if(m<30){sel=k;S.set(k);draw()}}});
+make();sel=ds.indexOf(6);slide();window.T={state:function(){return out},at:function(d){var p=pos[ds.indexOf(d)];return[P.X(p[0]),P.Y(p[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Buy low, sell high in a fair game</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Buy low, sell high in a fair game</h1>
+<p>The path is a fair walk of 60 steps, used as a price. A path that would leave the picture is drawn again. The rule buys one share when the price is at the lower line or below, and sells when it is at the upper line or above. Green parts show when a share is held. Drag either line.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A random price path with a movable lower buying line and upper selling line, and the times when a share is held marked in green"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="g"></p><table><tr><th scope="row">Mean climbs, all fair walks</th><td id="e"></td></tr><tr><th scope="row">Bound on that mean</th><td id="b1"></td></tr><tr><th scope="row">Mean gain of the rule</th><td id="mg"></td></tr></table><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a path and two lines with many completed climbs. Then find lines for which the rule loses money on this path. Why does the mean gain in the table never move, wherever you put the lines?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=60,a=-2,b=2,seed=11,X,out;
+var P=D.plot('cv',{x:[0,N],y:[-14,14],ratio:.8,pad:[34,12,10,36]});
+var A=D.slider('ui',{id:'a',label:'Buy at',min:-8,max:7,step:1,value:a,on:function(v){a=v;if(b<=a){b=a+1;B.set(b)}draw()}});
+var B=D.slider('ui',{id:'b',label:'Sell at',min:-7,max:8,step:1,value:b,on:function(v){b=v;if(a>=b){a=b-1;A.set(a)}draw()}});
+D.buttons('ui',['New path'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed*104729),i;do{X=[0];for(i=0;i<N;i++)X.push(X[i]+(r()<.5?1:-1))}while(X.some(function(x){return Math.abs(x)>13}))}
+function trade(x){var u=0,g=0,buy=null,H=[],i;for(i=0;i<x.length;i++){if(buy===null){if(x[i]<=a){buy=x[i];H.push([i,null])}}else if(x[i]>=b){u++;g+=x[i]-buy;buy=null;H[H.length-1][1]=i}}var open=buy!==null;return{u:u,done:g,g:g+(open?x[x.length-1]-buy:0),open:open,H:H}}
+// exact means over all fair walks: follow the chance of every price, with and without a share
+function exact(){var o=N+1,p=[[],[]],q,i,t,k,u=0,gain=0,neg=0;for(i=0;i<2*o+1;i++){p[0].push(0);p[1].push(0)}p[0<=a?1:0][o]=1;
+ for(t=0;t<N;t++){q=[p[0].map(function(){return 0}),p[1].map(function(){return 0})];for(k=0;k<2;k++)for(i=1;i<2*o;i++)if(p[k][i]){[-1,1].forEach(function(d){var m=p[k][i]/2,v=i+d-o,h=k;gain+=k*d*m;if(k&&v>=b){u+=m;h=0}else if(!k&&v<=a)h=1;q[h][i+d]+=m})}p=q}
+ for(i=0;i<2*o+1;i++)neg+=(p[0][i]+p[1][i])*Math.max(0,a-(i-o));return{u:u,gain:gain,bound:neg/(b-a)}}
+function unit(v,w){return v+' '+w+(v===1?'':'s')}
+function draw(){var r=trade(X),e=exact(),end=X[N];P.begin().axes([0,20,40,60],[-10,-5,0,5,10],'step');
+ P.line([0,a],[N,a],D.blue,2,[7,5]).line([0,b],[N,b],D.orange,2,[7,5]);P.path(X.map(function(x,i){return[i,x]}),D.gray,2);
+ r.H.forEach(function(h){var z=h[1]===null?N:h[1];P.path(X.slice(h[0],z+1).map(function(x,i){return[h[0]+i,x]}),D.green,4);P.dot(h[0],X[h[0]],D.blue,6);if(h[1]!==null)P.dot(z,X[z],D.orange,6,'s')});
+ P.dot(N-2,a,D.blue,8);P.dot(N-2,b,D.orange,8,'s');
+ out={a:a,b:b,X:X,u:r.u,g:r.g,open:r.open,E:e,floor:(b-a)*r.u-Math.max(0,a-end)};
+ D.say('s','This path completes '+unit(r.u,'climb')+' from '+a+' or lower to '+b+' or higher.'+(r.open?' A share is still held at the end.':''));
+ D.say('g','The rule '+(r.g>0?'gains ':r.g<0?'loses ':'ends level, with a gain of ')+Math.abs(r.g)+' here. The guarantee is a gain of at least '+(b-a)+' times '+r.u+' minus '+Math.max(0,a-end)+', which is '+out.floor+'.');
+ D.$('e').textContent=D.fmt(e.u,3);D.$('b1').textContent=D.fmt(e.bound,3);D.$('mg').textContent=D.fmt(e.gain,3);
+ D.say('w','The table is computed from the chances of all fair walks of 60 steps, not from this path.')}
+P.drag({points:function(){return[[N-2,a],[N-2,b]]},move:function(i,x,y){var v=Math.round(y);if(i===0)a=Math.max(-8,Math.min(b-1,v));else b=Math.min(8,Math.max(a+1,v));A.set(a);B.set(b);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

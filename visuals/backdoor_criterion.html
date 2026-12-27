@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which variables close the back doors?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which variables close the back doors?</h1>
+<p>Does the homework app X raise the final score Y? In this invented model one more unit of X truly adds 1. Choose what to hold fixed, with the buttons or by tapping A, B or C. Orange arrows lie on a backdoor path that is still open.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A causal graph with parents A, habits B, last grade C, app X and score Y, with the open backdoor paths in orange"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col" style="text-align:left">Backdoor path</th><th scope="col">Now</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Hold only C fixed, since it affects both the app and the score. One path that was closed is now open. What is C on that path? Then find every choice that gives exactly 1.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(a,b,col,w,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),l=Math.hypot(x1-x0,y1-y0),u=(x1-x0)/l,v=(y1-y0)/l,r=20;x0+=u*r;y0+=v*r;x1-=u*(r+3);y1-=v*(r+3);g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-u*8,y1-v*8);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-u*11-v*6,y1-v*11+u*6);g.lineTo(x1-u*11+v*6,y1-v*11-u*6);g.fill()}
+function node(p,s,name,dy,fill,dash,sq){var g=P.g,x=P.X(p[0]),y=P.Y(p[1]);g.beginPath();if(sq)g.rect(x-17,y-17,34,34);else g.arc(x,y,18,0,7);g.fillStyle=fill||'#fff';g.fill();g.strokeStyle=D.ink;g.lineWidth=2;g.setLineDash(dash?[4,4]:[]);g.stroke();g.setLineDash([]);P.text(s,p[0],p[1],fill?'#fff':D.ink,'center',15,0,0,1).text(name,p[0],p[1],D.ink2,'center',12,0,dy)}
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.95}),N={A:[1.6,8.4],B:[8.4,8.4],C:[5,5.6],X:[1.6,1.8],Y:[8.4,1.8]},E=['AC','BC','AX','CX','CY','BY','XY'],Q=['XCY','XACY','XCBY','XACBY'],Z={A:false,B:false,C:false},out;
+var names=['Hold A fixed','Hold B fixed','Hold C fixed'],bt=D.buttons('ui',names,function(k){flip('ABC'[k])},{label:'Variables to hold fixed'});
+function flip(v){Z[v]=!Z[v];draw()}
+function has(a,b){return E.indexOf(a+b)>=0}
+// C causes X, so holding X or Y fixed is not offered; the only collider that can be held fixed is C itself
+function open(p){for(var i=1;i<p.length-1;i++){var c=has(p[i-1],p[i])&&has(p[i+1],p[i]);if(c?!Z[p[i]]:Z[p[i]])return false}return true}
+var V={A:[1,0,0,0,0],B:[0,1,0,0,0],C:[1,1,1,0,0],X:[2,1,1,1,0],Y:[3,3,2,1,1]};
+function dot(a,b){return a.reduce(function(s,x,i){return s+x*b[i]},0)}
+function coef(){var r=['X'].concat('ABC'.split('').filter(function(v){return Z[v]})),n=r.length,M=r.map(function(a){return r.map(function(b){return dot(V[a],V[b])}).concat(dot(V[a],V.Y))}),i,j,k;
+ for(i=0;i<n;i++)for(j=0;j<n;j++)if(j!=i){var f=M[j][i]/M[i][i];for(k=i;k<=n;k++)M[j][k]-=f*M[i][k]}return M[0][n]/M[0][0]}
+function draw(){P.begin();var op=Q.filter(open),hot={},b=coef();op.forEach(function(p){for(var i=0;i<p.length-1;i++)hot[has(p[i],p[i+1])?p[i]+p[i+1]:p[i+1]+p[i]]=1});out={Z:Z,open:op,b:b};
+ E.forEach(function(e){arrow(N[e[0]],N[e[1]],e=='XY'?D.blue:hot[e]?D.orange:D.line,hot[e]?4:e=='XY'?3:2)});
+ node(N.A,'A','parents',-28,Z.A?D.ink:0,0,Z.A);node(N.B,'B','habits',-28,Z.B?D.ink:0,0,Z.B);node(N.C,'C','last grade',42,Z.C?D.ink:0,0,Z.C);node(N.X,'X','app',29);node(N.Y,'Y','score',29);
+ bt.el.forEach(function(e,k){e.setAttribute('aria-pressed',String(Z['ABC'[k]]))});
+ D.$('tb').innerHTML=Q.map(function(p){var s=p[0];for(var i=1;i<p.length;i++)s+=(has(p[i-1],p[i])?' → ':' ← ')+p[i];var o=open(p);return'<tr><td style="text-align:left">'+s+'</td><td style="color:'+(o?D.orange:D.ink2)+'">'+(o?'open':'blocked')+'</td></tr>'}).join('');
+ D.say('s','Estimated effect of X: '+D.fmt(b,2)+'. The truth is 1.');
+ D.say('w',op.length?(Z.C&&open('XACBY')?'C is a collider between A and B, so holding it fixed opened the last path. Block it at A or at B.':op.length+(op.length>1?' backdoor paths are':' backdoor path is')+' open, so part of the estimate is not an effect of the app.'):'Every backdoor path is blocked. This set satisfies the criterion, and the estimate is right.')}
+D.$('cv').addEventListener('click',function(e){var r=this.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;'ABC'.split('').forEach(function(v){if(Math.hypot(P.X(N[v][0])-x,P.Y(N[v][1])-y)<26)flip(v)})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

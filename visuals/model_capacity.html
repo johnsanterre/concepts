@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many patterns can a rule match?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many patterns can a rule match?</h1>
+<p>Each point on the line has a label, 1 (blue square) or 0 (orange circle). Tap a point to flip its label. The shaded part is where the best rule of the chosen kind says 1. A cross marks each point it gets wrong.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Labeled points on a line, with the region where the best rule says 1 shaded"></canvas><canvas id="cb" aria-label="Bars showing the share of all labelings that each kind of rule can match"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>For each kind of rule, find labels it cannot match. Then add points one at a time. For which number of points does each kind first fail? What does a perfect fit tell you when the bar is full?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=6,cls=0,lab=[1,0,0,1,1,0,1,0],seed=2,out,N=['One cut','One interval','Two intervals','Any table'],SH=['One cut','1 interval','2 intervals','Any table'];
+var P=D.plot('cv',{x:[0,1],y:[-1,1],ratio:.34,pad:[8,8,6,6]}),B=D.plot('cb',{x:[0,1],y:[0,4],ratio:.42,pad:[84,56,8,8]});
+D.buttons('ui',N,function(k){cls=k;draw()},{pick:0,label:'Kind of rule'});
+D.slider('ui',{id:'n',label:'Points',min:2,max:8,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Random labels'],function(){var r=D.rng(++seed);r();lab=lab.map(function(){return r()<.5?1:0});draw()});
+function runs(a){var c=0;a.forEach(function(v,i){if(v&&!(i&&a[i-1]))c++});return c}
+function inClass(a,k){if(k==0)return a.every(function(v,i){return!i||v>=a[i-1]});return k==3||runs(a)<=k}
+function all(n){var o=[],m,i,a;for(m=0;m<1<<n;m++){a=[];for(i=0;i<n;i++)a.push(m>>i&1);o.push(a)}return o}
+function px(i){return(i+.5)/n}
+function draw(){var L=lab.slice(0,n),A=all(n),cnt=[0,1,2,3].map(function(k){return A.filter(function(a){return inClass(a,k)}).length}),best=null,bm=99;
+ A.forEach(function(a){if(!inClass(a,cls))return;var m=0;a.forEach(function(v,i){m+=v!=L[i]});if(m<bm){bm=m;best=a}});
+ P.begin();best.forEach(function(v,i){if(v)P.rect(i/n,-.72,(i+1)/n,.72,'#dbe8f8')});P.line([0,0],[1,0],D.line,2);
+ L.forEach(function(v,i){P.dot(px(i),0,v?D.blue:D.orange,11,v?'s':'o');if(best[i]!=v)P.dot(px(i),.52,D.ink,7,'x')});
+ B.begin();cnt.forEach(function(c,k){var y=3.5-k;B.rect(0,y-.3,1,y+.3,'#efeee9');B.rect(0,y-.3,c/A.length,y+.3,k==cls?D.ink:D.gray);B.text(SH[k],0,y,k==cls?D.ink:D.ink2,'right',13,-7,0,k==cls);B.text(c+'/'+A.length,1,y,D.ink2,'left',12,5)});
+ out={n:n,cls:cls,L:L,best:best,mistakes:bm,count:cnt};var full=cnt[cls]==A.length;
+ D.say('s',bm?'The best rule of this kind makes '+bm+(bm==1?' mistake.':' mistakes.'):'A rule of this kind matches every label.');
+ D.say('w','This kind of rule can match '+cnt[cls]+' of the '+A.length+' possible labelings of '+n+' points'+(full?', which is all of them.':', or '+D.pct(cnt[cls]/A.length,1)+'.'));
+ D.say('v',full?'A perfect fit was certain before you looked, so it is no evidence of a pattern.':bm?'No rule of this kind fits these labels exactly.':'If the labels had been coin flips, a perfect fit would have had only this chance of happening.')}
+P.drag({press:function(x){var i=Math.max(0,Math.min(n-1,Math.floor(x*n)));lab[i]=1-lab[i];draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

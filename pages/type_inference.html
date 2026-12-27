@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Type inference</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Type inference</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Type inference finds the types of a program with no type labels by giving each part an unknown type, writing down the equations that the typing rules demand, and solving them.</strong></p><p>Read <code>fun x -&gt; x + 1</code>. Nobody wrote a type, yet you know that <code>x</code> is a number, because it is added to one. Type inference does this for whole programs. It lets a <a href="type_system.html">Type system</a> do its checking while the programmer writes no labels.</p>
+<p>The method is to use unknowns. Give each input and each subexpression a <strong>type variable</strong> \(\alpha,\beta,\dots\). Then go once through the program, and let each typing rule contribute equations.</p>
+<ul><li>An application \(f(e)\), with \(f:\tau_1\) and \(e:\tau_2\), gets a fresh variable \(\beta\) for its result and the equation \(\tau_1=\tau_2\to\beta\).</li><li>A function with input \(x:\alpha\) and body of type \(\tau\) has type \(\alpha\to\tau\).</li><li><code>if</code> \(c\) <code>then</code> \(e_1\) <code>else</code> \(e_2\) demands that the type of \(c\) is <code>Bool</code> and that the types of \(e_1\) and \(e_2\) are equal. The common type is the type of the whole.</li></ul>
+<p>The equations are between expressions built from variables, constants such as <code>Int</code>, and the arrow. Solving such equations is <a href="unification.html">Unification</a>, which gives a most general solution or reports failure.</p>
+<p><strong>Why the answer is the best one.</strong> Every correct way of typing the program satisfies the equations, because they only write down what the rules demand. Every solution of them gives a correct typing. The most general solution has all others as special cases. So the result is a <strong>principal type</strong>: each type that the program can have comes from it by replacing type variables. For <code>fun x -&gt; x</code> it is \(\alpha\to\alpha\), and \(\text{Int}\to\text{Int}\) is one instance.</p>
+<p><strong>Named definitions.</strong> After <code>let id = fun x -&gt; x</code>, the principal type \(\alpha\to\alpha\) holds for every \(\alpha\), so \(\alpha\) may be generalized to \(\forall\alpha.\ \alpha\to\alpha\). Each use of <code>id</code> then receives a fresh copy of the variable. This is <strong>let-polymorphism</strong>, and the whole system is usually called Hindley-Milner. Only variables that do not occur in the types of enclosing inputs may be generalized, since those are still to be determined by the surroundings. This is for a language without <a href="mutable_state.html">changeable memory</a>. With it, a further limit is needed, usually that only definitions that are already values are generalized. Otherwise one cell could be filled at one type and read at another.</p>
+<p>Some extensions lose the property. In the full system behind <a href="parametric_polymorphism.html">Parametric polymorphism</a>, \(\forall\) may stand anywhere inside a type. There an expression need not have a most general type, and no algorithm decides for every unlabelled program whether it has a type at all. So some labels must be written, or the places where \(\forall\) may stand must be limited.</p></div><div class="txt"><h4>Example</h4><p>Infer the type of</p>
+<p><code>fun f -&gt; fun g -&gt; fun x -&gt; if f x then g x else x</code></p>
+<p><strong>Unknowns.</strong> \(f:\alpha\), \(g:\beta\), \(x:\gamma\), and \(\delta,\varepsilon\) for the results of \(f\,x\) and \(g\,x\).</p>
+<p><strong>Equations.</strong></p>
+<ol><li>From <code>f x</code>: \(\alpha=\gamma\to\delta\).</li><li>From <code>g x</code>: \(\beta=\gamma\to\varepsilon\).</li><li>From the condition: \(\delta=\text{Bool}\).</li><li>From the branches: \(\varepsilon=\gamma\).</li></ol>
+<p><strong>Solve.</strong> The last two give \(\alpha=\gamma\to\text{Bool}\) and \(\beta=\gamma\to\gamma\). The variable \(\gamma\) stays free. The type is</p>
+<div class="math">\[(\gamma\to\text{Bool})\to(\gamma\to\gamma)\to\gamma\to\gamma.\]</div>
+<p>In words: give me a test, a change and a value, all about one type of thing, and I return a thing of that type. No step tried an example value. The function works for numbers, words or lists.</p>
+<p><strong>A failure.</strong> For <code>fun x -&gt; x x</code>, let \(x:\alpha\) and let the result be \(\beta\). The equation is \(\alpha=\alpha\to\beta\). The variable occurs inside the other side, so no finite type solves it, and the program is rejected.</p><h4>Where it goes wrong</h4><p><strong>Stopping at a type that happens to fit.</strong> \(\text{Int}\to\text{Int}\) is a correct type for <code>fun x -&gt; x</code>, but choosing it would forbid every other use.</p>
+<p><strong>Expecting an input to be used at two types.</strong> <code>let i = fun x -&gt; x in (i 1, i true)</code> is accepted. The variant <code>(fun i -&gt; (i 1, i true)) (fun x -&gt; x)</code> is rejected, although it computes the same pair. An input has one unknown type, and the equations ask for \(\text{Int}=\text{Bool}\). Only a <code>let</code> generalizes.</p>
+<p><strong>Generalizing too early.</strong> In <code>fun x -&gt; let y = x in ...</code>, the type of <code>y</code> is the variable that belongs to <code>x</code>. Treating it as "for all" would let <code>y</code> be used as a number and as a truth value at once, which is unsound.</p>
+<p><strong>Blaming the line in the message.</strong> A failure is found where two equations meet. The mistake may lie at any of the places that produced them.</p><h4>Try it</h4><p>Find the principal type of <code>fun x -&gt; fun y -&gt; fun z -&gt; (x z) (y z)</code>.</p><details><summary>Show the solution</summary><p>Let \(x:\alpha,\ y:\beta,\ z:\gamma\). Let the results of <code>x z</code>, of <code>y z</code> and of the whole be \(\delta,\varepsilon,\zeta\). The equations are</p>
+<div class="math">\[\alpha=\gamma\to\delta,\qquad\beta=\gamma\to\varepsilon,\qquad\delta=\varepsilon\to\zeta.\]</div>
+<p>Substituting the last into the first gives \(\alpha=\gamma\to\varepsilon\to\zeta\), where the arrow groups to the right. The type is</p>
+<div class="math">\[(\gamma\to\varepsilon\to\zeta)\to(\gamma\to\varepsilon)\to\gamma\to\zeta.\]</div>
+<p>Read as a statement of logic, with arrows as "implies", this is a familiar truth: if \(\gamma\) implies that \(\varepsilon\) implies \(\zeta\), and \(\gamma\) implies \(\varepsilon\), then \(\gamma\) implies \(\zeta\).</p></details><h4>Check</h4><div class="q"><p>What is the principal type of <code>fun f -&gt; f 3</code>?</p><button type="button">\((\text{Int}\to\text{Int})\to\text{Int}\)</button><p class="why" role="status" hidden>Not this one. This is a correct type, but nothing in the program forces the result of <code>f</code> to be a number.</p><button type="button">\((\alpha\to\beta)\to\beta\)</button><p class="why" role="status" hidden>Not this one. This would let <code>f</code> be a function that cannot accept the number 3.</p><button type="button" data-ok=1>\((\text{Int}\to\beta)\to\beta\)</button><p class="why" role="status" hidden>Right. The use <code>f 3</code> forces the input of <code>f</code> to be <code>Int</code>, and leaves its result free.</p><button type="button">There is none, because <code>f</code> is not known</button><p class="why" role="status" hidden>Not this one. The unknown type of <code>f</code> is a variable, and the equation \(\alpha=\text{Int}\to\beta\) has a solution.</p></div><h4>How it connects</h4><ul><li><a href="type_soundness.html">Type soundness</a>: Inference decides which programs are accepted without labels, and soundness says what acceptance guarantees.</li><li><a href="abstract_syntax.html">Abstract syntax</a>: One walk over the tree produces all the equations, with at most a few for each node.</li><li><a href="resolution_refutation.html">Resolution refutation</a>: Resolution with variables uses the same solver, a most general unifier, to commit to no more than a step requires.</li><li><a href="curry_howard_lambek.html">Curry-Howard-Lambek correspondence</a>: Inferring a type for a function made of variables, functions and applications finds the most general implication formula that the function proves.</li><li><a href="free_theorem.html">Free theorem</a>: Once inference has produced a type with free variables, that type alone implies equations about what the function can do.</li><li><a href="linear_system.html">System of linear equations</a>: Both turn local demands into equations in unknowns. A free unknown in the solution describes a whole family of answers in both cases.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import count
+class TypeErr(Exception): pass
+def infer(e, env=None):
+    S, fresh = {}, count()
+    new = lambda: (&quot;v&quot;, next(fresh)); arr = lambda a, b: (&quot;-&gt;&quot;, a, b); I, B = (&quot;Int&quot;,), (&quot;Bool&quot;,)
+    def walk(t):
+        while t[0] == &quot;v&quot; and t in S: t = S[t]
+        return t
+    def full(t):
+        t = walk(t); return arr(full(t[1]), full(t[2])) if t[0] == &quot;-&gt;&quot; else t
+    def occ(v, t):
+        t = walk(t); return t == v or (t[0] == &quot;-&gt;&quot; and (occ(v, t[1]) or occ(v, t[2])))
+    def uni(a, b):
+        a, b = walk(a), walk(b)
+        if a == b: return
+        if a[0] == &quot;v&quot;:
+            if occ(a, b): raise TypeErr(&quot;occurs&quot;)
+            S[a] = b
+        elif b[0] == &quot;v&quot;: uni(b, a)
+        elif a[0] == b[0] == &quot;-&gt;&quot;: uni(a[1], b[1]); uni(a[2], b[2])
+        else: raise TypeErr(&quot;clash&quot;)
+    def fv(t):
+        t = walk(t); return {t} if t[0] == &quot;v&quot; else fv(t[1]) | fv(t[2]) if t[0] == &quot;-&gt;&quot; else set()
+    def inst(sch):
+        vs, t = sch; m = {v: new() for v in vs}
+        def go(t):
+            t = walk(t); return m.get(t, t) if t[0] != &quot;-&gt;&quot; else arr(go(t[1]), go(t[2]))
+        return go(t)
+    def w(e, env):
+        if isinstance(e, bool): return B
+        if isinstance(e, int): return I
+        if isinstance(e, str): return inst(env[e])
+        k = e[0]
+        if k == &quot;fun&quot;: a = new(); return arr(a, w(e[2], {**env, e[1]: (set(), a)}))
+        if k == &quot;app&quot;: f, x, r = w(e[1], env), w(e[2], env), new(); uni(f, arr(x, r)); return r
+        if k == &quot;if&quot;: uni(w(e[1], env), B); a = w(e[2], env); uni(a, w(e[3], env)); return a
+        if k == &quot;both&quot;: w(e[1], env); return w(e[2], env)       # stands for a pair: both parts are typed
+        if k == &quot;let&quot;:
+            t = w(e[2], env); held = set().union(*[fv(x[1]) - x[0] for x in env.values()]) if env else set()
+            return w(e[3], {**env, e[1]: (fv(t) - held, t)})
+    t = full(w(e, {})); names = {}
+    def show(t):
+        if t[0] == &quot;v&quot;: return names.setdefault(t, &quot;abcdef&quot;[len(names)])
+        if t[0] != &quot;-&gt;&quot;: return t[0]
+        l = show(t[1]); return (&quot;(&quot; + l + &quot;)&quot; if t[1][0] == &quot;-&gt;&quot; else l) + &quot;&gt;&quot; + show(t[2])
+    return show(t)
+def fails(e):
+    try: infer(e); return False
+    except TypeErr: return True
+F = lambda *a: a[-1] if len(a) == 1 else (&quot;fun&quot;, a[0], F(*a[1:])); A = lambda f, x: (&quot;app&quot;, f, x)
+assert infer(F(&quot;f&quot;, &quot;g&quot;, &quot;x&quot;, (&quot;if&quot;, A(&quot;f&quot;,&quot;x&quot;), A(&quot;g&quot;,&quot;x&quot;), &quot;x&quot;))) == &quot;(a&gt;Bool)&gt;(a&gt;a)&gt;a&gt;a&quot;
+assert infer(F(&quot;x&quot;, &quot;y&quot;, &quot;z&quot;, A(A(&quot;x&quot;,&quot;z&quot;), A(&quot;y&quot;,&quot;z&quot;)))) == &quot;(a&gt;b&gt;c)&gt;(a&gt;b)&gt;a&gt;c&quot;
+assert infer(F(&quot;f&quot;, A(&quot;f&quot;, 3))) == &quot;(Int&gt;a)&gt;a&quot; and infer(F(&quot;x&quot;, &quot;x&quot;)) == &quot;a&gt;a&quot;
+assert fails(F(&quot;x&quot;, A(&quot;x&quot;,&quot;x&quot;)))
+pair = (&quot;both&quot;, A(&quot;i&quot;, 1), A(&quot;i&quot;, True))
+assert infer((&quot;let&quot;, &quot;i&quot;, F(&quot;x&quot;,&quot;x&quot;), pair)) == &quot;Bool&quot; and fails(A(F(&quot;i&quot;, pair), F(&quot;x&quot;,&quot;x&quot;)))
+assert fails(F(&quot;x&quot;, (&quot;let&quot;, &quot;y&quot;, &quot;x&quot;, (&quot;both&quot;, (&quot;if&quot;, &quot;y&quot;, 1, 2), A(&quot;y&quot;, 1)))))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="parametric_polymorphism.html">Parametric polymorphism</a>, <a href="type_system.html">Type system</a>, <a href="unification.html">Unification</a></p><p><b>Leads to.</b> <a href="let_polymorphism.html">Let-polymorphism</a>, <a href="principal_type.html">Principal type</a></p><p><b>Inside.</b> <span title="">Languages and their meaning</span></p><p><b>Holds.</b> <a href="let_polymorphism.html">Let-polymorphism</a>, <a href="principal_type.html">Principal type</a></p><p><b>Also connected.</b> <a href="abstract_syntax.html">Abstract syntax</a>, <a href="curry_howard_lambek.html">Curry-Howard-Lambek correspondence</a>, <a href="free_theorem.html">Free theorem</a>, <a href="mutable_state.html">Mutable state</a>, <a href="resolution_refutation.html">Resolution refutation</a>, <a href="semantic_analysis.html">Semantic analysis</a>, <a href="linear_system.html">System of linear equations</a>, <a href="type_soundness.html">Type soundness</a>, <a href="typing_rule.html">Typing rule</a>, <a href="unification.html">Unification</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

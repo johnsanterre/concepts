@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Atomic operation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Atomic operation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An atomic operation takes effect at a single instant, so no other thread can see it half done or act between its parts.</strong></p><p>In a <a href="race_condition.html">race</a>, another <a href="thread.html">Thread</a> slips in between a read and the write that depends on it. An operation is <strong>atomic</strong> if there is nowhere to slip in.</p>
+<p>A single load or a single store of a suitable size and alignment is atomic on common processors. That is not enough for a change that depends on the old value. For this, processors offer <strong>read-modify-write</strong> instructions.</p>
+<ul><li><strong>Fetch-and-add</strong> adds a number to a location and returns the old value.</li><li><strong>Compare-and-swap</strong>, written \(\mathrm{CAS}(x, \text{old}, \text{new})\), does this in one step: if \(x\) equals <code>old</code>, store <code>new</code> and report success; otherwise change nothing and report failure.</li></ul>
+<p>On many machines the core gets sole ownership of the memory block and keeps it until both halves are done. <a href="cache_coherence.html">Cache coherence</a> already provides the ownership.</p>
+<p><strong>Any function from CAS.</strong> To replace \(x\) by \(f(x)\) atomically, loop:</p>
+<pre>repeat
+   v = x
+until CAS(x, v, f(v))
+</pre>
+<p><strong>Why it is right.</strong> Look at the instant of the successful CAS. At that instant \(x\) equals \(v\), and \(x\) becomes \(f(v)\). This is the same as applying \(f\) to \(x\) at that one instant. It does not matter if \(x\) changed and changed back, provided that \(f\) depends on nothing shared except \(x\).</p>
+<p><strong>Progress.</strong> Suppose CAS fails only when the values differ. Then a failed attempt means that \(x\) changed between the read and the CAS, so somebody else succeeded in writing. The group moves forward, while one unlucky thread can fail repeatedly.</p>
+<p><strong>Atomicity is not order.</strong> Atomicity concerns one location. When the change becomes visible <em>relative to other locations</em> is a separate promise, set by the memory model of the language. Below, all operations take effect in one common order that respects each program, which is called sequential consistency.</p></div><div class="txt"><h4>Example</h4><p>A game stores the best score, now 40. Two players finish together with 55 and 70.</p>
+<p><strong>Atomic load, then atomic store.</strong> Each thread runs <code>v = best</code>, and then <code>if s &gt; v: best = s</code>.</p>
+<p>There are \(\binom42=6\) orders. In 2 of them the final value is 55:</p>
+<table><tr><th>Step</th><th>Thread 55</th><th>Thread 70</th><th><code>best</code></th></tr><tr><td>1</td><td>reads 40</td><td></td><td>40</td></tr><tr><td>2</td><td></td><td>reads 40</td><td>40</td></tr><tr><td>3</td><td></td><td>stores 70</td><td>70</td></tr><tr><td>4</td><td>stores 55</td><td></td><td>55</td></tr></table>
+<p>The other bad order has the two reads exchanged. Each access was atomic, and the pair was not.</p>
+<p><strong>With CAS.</strong> Each thread repeats: read \(v\); stop if \(s\le v\); otherwise try \(\mathrm{CAS}(\text{best}, v, s)\). At step 4, thread 55 tries \(\mathrm{CAS}(\text{best}, 40, 55)\). It fails because <code>best</code> is 70. The thread reads 70, sees \(55\le70\), and stops. The final value is 70 in every order.</p><h4>Where it goes wrong</h4><p><strong>Two atomic steps in a row.</strong> If a rule joins two variables, each being atomic does not protect the rule. Use a lock, or put both values in one word.</p>
+<p><strong>Assuming that a line of code is one step.</strong> <code>x += 1</code> on an ordinary variable is usually a load, an addition and a store.</p><h4>Try it</h4><p>A variable holds 5. One thread doubles it and the other adds 3. List the possible final values (a) when each change is atomic, and (b) when each is a separate load and store.</p><details><summary>Show the solution</summary><p><strong>(a)</strong> The changes happen in one of two orders: \(2\cdot5+3=13\) or \(2\,(5+3)=16\).</p>
+<p><strong>(b)</strong> These two remain possible. If both threads load 5 before either stores, one stores 10 and the other stores 8, and the later store wins. So 13, 16, 10 and 8 are all possible.</p>
+<p>Atomicity removes the values that no order of whole changes can explain. It does not choose between 13 and 16.</p></details><h4>Check</h4><div class="q"><p>A program tries to build a lock from atomic loads and stores: <code>if flag.load() == 0: flag.store(1)</code>, and then it enters. Is this safe?</p><button type="button">Yes, because both operations are atomic</button><p class="why" role="status" hidden>Not this one. The danger is between them, not inside them.</p><button type="button" data-ok=1>No</button><p class="why" role="status" hidden>Right. Two threads can both load 0 before either stores 1, and both enter.</p><button type="button">No, and replacing the pair by one CAS from 0 to 1 would not help</button><p class="why" role="status" hidden>Not this one. With CAS only one of the two can find 0, so that repair works.</p></div><h4>How it connects</h4><ul><li><a href="mutual_exclusion.html">Mutual exclusion</a>: One compare-and-swap from 0 to 1 is enough to acquire a simple lock.</li><li><a href="lock_free_structure.html">Lock-free data structure</a>: The same loop, applied to a pointer, builds shared lists that need no lock.</li><li><a href="consensus.html">Consensus</a>: Threads that share one compare-and-swap location can agree on a value: each tries to replace "empty" by its proposal, and the first success decides.</li><li><a href="transaction.html">Transaction</a>: A transaction extends "all or nothing" from one memory word to a group of records, and adds survival of crashes.</li><li><a href="function_composition.html">Composition of functions</a>: Atomic updates by \(f\) and \(g\) can only give \(f\circ g\) or \(g\circ f\), so the result is independent of timing when the two functions commute.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+from collections import Counter
+out = Counter()
+for pos in combinations(range(4), 2):
+    best, v, pc, sc = 40, [0,0], [0,0], [55,70]
+    for i in range(4):
+        t = 0 if i in pos else 1
+        if pc[t] == 0: v[t] = best
+        elif sc[t] &gt; v[t]: best = sc[t]
+        pc[t] += 1
+    out[best] += 1
+assert out == {70: 4, 55: 2}
+def explore(s):                                # CAS loop: state (best, (pc, v), (pc, v)); pc 2 = done
+    seen, todo, ends = {s}, [s], set()
+    while todo:
+        s = todo.pop(); moved = False
+        for t in (0,1):
+            pc, v = s[1+t]
+            if pc == 2: continue
+            moved = True; b = s[0]; x = (55,70)[t]
+            if pc == 0: new = (2,0) if x &lt;= b else (1,b)
+            elif b == v: b = x; new = (2,0)
+            else: new = (0,0)
+            n = [b, s[1], s[2]]; n[1+t] = new; n = tuple(n)
+            if n not in seen: seen.add(n); todo.append(n)
+        if not moved: ends.add(s[0])
+    return ends
+assert explore((40,(0,0),(0,0))) == {70}
+F = [lambda x: 2*x, lambda x: x+3]
+assert {F[1](F[0](5)), F[0](F[1](5))} == {13, 16}
+r = set()
+for pos in combinations(range(4), 2):
+    x, v, pc = 5, [0,0], [0,0]
+    for i in range(4):
+        t = 0 if i in pos else 1
+        if pc[t] == 0: v[t] = x
+        else: x = F[t](v[t])
+        pc[t] += 1
+    r.add(x)
+assert r == {13, 16, 10, 8}
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="race_condition.html">Race condition</a>, <a href="thread.html">Thread</a></p><p><b>Leads to.</b> <a href="aba_problem.html">ABA problem</a>, <a href="compare_and_swap.html">Compare and swap</a>, <a href="fetch_and_add.html">Fetch and add</a>, <a href="lock_free_structure.html">Lock-free data structure</a>, <a href="lost_update.html">Lost update</a>, <a href="optimistic_version_check.html">Version check</a>, <a href="wait_freedom.html">Wait-freedom</a></p><p><b>Inside.</b> <span title="">Concurrency and parallel programs</span></p><p><b>Holds.</b> <a href="compare_and_swap.html">Compare and swap</a>, <a href="fetch_and_add.html">Fetch and add</a></p><p><b>Also connected.</b> <a href="atomicity.html">Atomicity</a>, <a href="cache_coherence.html">Cache coherence</a>, <a href="check_then_act.html">Check then act</a>, <a href="function_composition.html">Composition of functions</a>, <a href="consensus.html">Consensus</a>, <a href="interrupt_masking.html">Interrupt masking</a>, <a href="load_store.html">Load and store</a>, <a href="lock.html">Lock</a>, <a href="lost_wakeup.html">Lost wakeup</a>, <a href="mutual_exclusion.html">Mutual exclusion</a>, <a href="optimistic_control.html">Optimistic concurrency control</a>, <a href="peterson_algorithm.html">Peterson's algorithm</a>, <a href="primitive_task.html">Primitive task</a>, <a href="transaction.html">Transaction</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where should six measurements go?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where should six measurements go?</h1>
+<p>The six squares are the places where you measure. Drag them along the range from −1 to 1. The curve shows how uncertain the fitted value will be at each x, before any measurement is made. Its unit is the variance of one measurement divided by six.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve of prediction variance above six movable measurement places"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Determinant of M</th><td id="d"></td></tr><tr><th scope="row">Largest possible</th><td id="b"></td></tr><tr><th scope="row">D-efficiency</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For the straight line, move the squares until the efficiency is 100 percent. Keep them there and switch to the quadratic. What goes wrong, and what is the smallest change that repairs it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[-1,-.6,-.2,.2,.6,1],q=0,k=0,out;
+var P=D.plot('cv',{x:[-1.12,1.12],y:[-5.4,9],ratio:.9,pad:[30,10,12,38]});
+D.buttons('ui',['Straight line','Quadratic curve'],function(v){q=v;draw()},{pick:0,label:'Model'});
+D.buttons('ui',['Spread evenly','Best for this model'],function(v){X=v===0?[-1,-.6,-.2,.2,.6,1]:q?[-1,-1,0,0,1,1]:[-1,-1,-1,1,1,1];A.set(X[k]);draw()});
+D.slider('ui',{id:'k',label:'Which one',min:1,max:6,step:1,value:1,on:function(v){k=v-1;A.set(X[k]);draw()}});
+var A=D.slider('ui',{id:'at',label:'Its place',min:-1,max:1,step:.1,value:X[0],on:function(v){X[k]=rd(v);draw()}});
+function rd(v){return Math.round(Math.max(-1,Math.min(1,v))*10)/10+0}
+function f(x){return q?[1,x,x*x]:[1,x]}
+function inv(M){var n=M.length,a=M.map(function(r,i){return r.concat(r.map(function(_,j){return i===j?1:0}))}),d=1,i,j,p,t;for(i=0;i<n;i++){p=i;for(j=i;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[p][i]))p=j;if(Math.abs(a[p][i])<1e-10)return{d:0,I:null};if(p!==i){t=a[p];a[p]=a[i];a[i]=t;d=-d}d*=a[i][i];t=a[i][i];a[i]=a[i].map(function(v){return v/t});for(j=0;j<n;j++)if(j!==i){t=a[j][i];a[j]=a[j].map(function(v,m){return v-t*a[i][m]})}}return{d:d,I:a.map(function(r){return r.slice(n)})}}
+function dots(){var c={};return X.map(function(x){var n=c[x]=(c[x]||0)+1;return[x,-.75-.85*(n-1)]})}
+function draw(){var p=q?3:2,F=X.map(f),M=f(0).map(function(_,i){return f(0).map(function(_,j){return F.reduce(function(s,v){return s+v[i]*v[j]/6},0)})}),V=inv(M),best=q?4/27:1,G=[],i,mx=[0,-1];
+ function d(x){var v=f(x),s=0;v.forEach(function(a,i){v.forEach(function(b,j){s+=a*b*V.I[i][j]})});return s}
+ if(V.I)for(i=0;i<=200;i++){var x=(i-100)/100,z=d(x);G.push([x,z]);if(z>mx[1]+1e-9)mx=[x,z]}
+ var eff=V.I?Math.pow(V.d/best,1/p):0,top=V.I&&eff>1-1e-9;out={d:V.d,eff:eff,max:V.I?mx[1]:null,at:mx[0],X:X.slice(),G:G,p:p};
+ P.begin().axes([-1,-.5,0,.5,1],[0,3,6,9],'x');P.line([-1.12,0],[1.12,0],D.line,1.5);P.line([-1,p],[1,p],D.orange,2,[7,5]);P.clip();if(V.I)P.path(G,D.blue,3);P.g.restore();
+ dots().forEach(function(w,i){P.dot(w[0],w[1],i===k?D.ink:D.green,5.5,'s')});
+ D.$('d').textContent=D.fmt(V.d,3);D.$('b').textContent=D.fmt(best,3);D.$('e').textContent=V.I?D.pct(eff,1):'0%';
+ D.say('s',!V.I?'These places cannot determine the model. '+(q?'A quadratic needs at least three different places.':'A line needs at least two different places.'):top?'No choice of six places has a larger determinant for this model. The curve touches the dashed line at height '+p+' and never rises above it.':'The fitted value is least certain at x = '+G.filter(function(g){return g[1]>mx[1]-1e-6}).map(function(g){return D.fmt(g[0],2)}).join(' and ')+', where the curve reaches '+D.fmt(mx[1],2)+'. For the best design it never rises above the dashed line at '+p+'.');
+ D.say('w',V.I&&!q&&new Set(X).size===2?'With only two places, a bend in the true curve could not be noticed.':V.I&&mx[1]>9?'Part of the curve lies above the top of the picture.':'The black square is the one that the slider moves.')}
+P.drag({points:dots,move:function(i,x){X[i]=rd(x);k=i;D.$('k').value=i+1;D.$('k').dispatchEvent(new Event('input'))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

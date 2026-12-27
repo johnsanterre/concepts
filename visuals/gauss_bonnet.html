@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Dent it, and add up the curvature</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Dent it, and add up the curvature</h1>
+<p>The outline is a vertical cut through a closed surface that is round about the dashed axis. Solid blue marks positive Gaussian curvature, and dashed orange marks negative. Pull the triangle or the square to change the shape.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Cross-section of a closed surface of revolution, with positive curvature solid and negative curvature dashed, and two handles that change its shape"></canvas><canvas id="cb" aria-label="Bars for the positive part, the negative part and the total of the curvature"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Surface area</th><td id="ar"></td></tr><tr><th scope="row">Positive part</th><td id="ps"></td></tr><tr><th scope="row">Negative part</th><td id="ng"></td></tr><tr><th scope="row">Total curvature</th><td id="tt"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Which of the four numbers can you change by pulling? Make the negative part of the ball as large as you can, and watch what the positive part does. Then switch to the ring. What is different about its total, and what is the reason?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=.35,B=.2,sh=0,out,C=1.1,Q=.5,N=2400,h=1e-4;
+var P=D.plot('cv',{x:[-1.8,1.8],y:[-1.2,1.2],ratio:.68,equal:true}),b=D.plot('cb',{x:[-9,9],y:[0,3],ratio:.36,pad:[72,14,8,36]});
+D.buttons('ui',['Ball','Ring'],function(k){sh=k;draw()},{pick:0,label:'Surface'});
+var sA=D.slider('ui',{id:'a',label:'Top dent',min:0,max:.7,step:.01,value:A,on:function(v){A=v;draw()}}),sB=D.slider('ui',{id:'b',label:'Side groove',min:0,max:.6,step:.01,value:B,on:function(v){B=v;draw()}});
+// the profile curve: distance from the axis and height
+function c(t){var q;if(!sh){q=1-A*Math.exp(-6*(1-Math.cos(t)))-B*Math.exp(-5*Math.pow(Math.cos(t),2));return[q*Math.sin(t),q*Math.cos(t)]}q=Q*(1-A*Math.exp(-6*(1-Math.sin(t)))-B*Math.exp(-6*(1-Math.cos(t))));return[C+q*Math.cos(t),q*Math.sin(t)]}
+function at(t){var m=c(t-h),o=c(t),p=c(t+h),r1=(p[0]-m[0])/2/h,z1=(p[1]-m[1])/2/h,r2=(p[0]-2*o[0]+m[0])/h/h,z2=(p[1]-2*o[1]+m[1])/h/h,s=Math.hypot(r1,z1);
+ // sg makes the sign right for either direction of travel: K = z'(r'z''-r''z')/(r s^4), dA = 2 pi r s dt
+ return{p:o,a:2*Math.PI*o[0]*s,k:2*Math.PI*z1*(r1*z2-r2*z1)/(s*s*s)}}
+function draw(){var T=sh?2*Math.PI:Math.PI,i,q,pos=0,neg=0,ar=0,L=[],w=T/N;for(i=0;i<N;i++){q=at((i+.5)*w);ar+=q.a*w;if(q.k>0)pos+=q.k*w;else neg+=q.k*w;L.push(q)}
+ P.begin();P.line([0,-1.2],[0,1.2],D.line,1.5,[4,4]);
+ [1,-1].forEach(function(m){var seg=[],sg=null;function fl(){if(seg.length>1)P.path(seg,sg?D.blue:D.orange,sg?4:4,null,sg?null:[7,4])}L.forEach(function(e,j){if(j%4&&j!=N-1)return;var g=e.k>=-1e-9,p=[m*e.p[0],e.p[1]];if(sg!==null&&g!==sg){seg.push(p);fl();seg=[]}sg=g;seg.push(p)});if(sh)seg.push([m*L[0].p[0],L[0].p[1]]);fl()});
+ var H=hand();P.dot(H[0][0],H[0][1],D.ink,9,'t');P.dot(H[1][0],H[1][1],D.ink,8,'s');
+ var u=Math.PI,tot=pos+neg;b.begin().axes([-8,-4,0,4,8],[],'in units of \u03c0');[['Positive',pos,D.blue],['Negative',neg,D.orange],['Total',tot,D.ink]].forEach(function(r,j){var y=2.5-j;b.rect(0,y-.28,r[1]/u,y+.28,r[2]);b.text(r[0],-9,y,D.ink,'right',13,-6,0)});b.line([0,0],[0,3],D.line,1.5);
+ out={A:A,B:B,sh:sh,pos:pos,neg:neg,tot:tot,area:ar};function f(v){return D.fmt(v/u,2)+' \u03c0'}D.$('ar').textContent=D.fmt(ar,2);D.$('ps').textContent=f(pos);D.$('ng').textContent=f(neg);D.$('tt').textContent=f(tot);
+ D.say('s',neg<-.005*u?'The surface has saddle-shaped places. Their negative curvature is '+(sh?'balanced exactly by the positive part.':'made up for by extra positive curvature elsewhere.'):'At this setting the surface has no noticeable negative curvature.');
+ D.say('w',sh?'The ring has Euler characteristic 0, so the theorem requires a total of 0.':'The ball has Euler characteristic 2, so the theorem requires a total of 4\u03c0.')}
+function hand(){return sh?[c(Math.PI/2),c(0)]:[c(0),c(Math.PI/2)]}
+P.drag({points:hand,move:function(i,x,y){var v;if(i==0){v=sh?1-y/Q:1-y;A=Math.max(0,Math.min(.7,Math.round(100*v)/100));sA.set(A)}else{v=sh?1-(x-C)/Q:1-x;B=Math.max(0,Math.min(.6,Math.round(100*v)/100));sB.set(B)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

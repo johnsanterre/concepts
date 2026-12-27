@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Count a tree by the way it was built</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Count a tree by the way it was built</h1>
+<p>A tree is a single leaf, or a branch point with a tree on each side. Press a green leaf to turn it into a branch point with two new leaves. Press a blue branch point to look at the two smaller trees that it joins.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A binary tree with round blue branch points and square green leaves"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="n"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Grow a tree with six branch points that is as deep as possible, and another that is as shallow as possible. Which count changes and which does not? Then look at any branch point and explain the "+ 1" in its line.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MAX=6,root,sel,rng=D.rng(5),pos,P=D.plot('cv',{x:[0,1],y:[-6.5,.5],ratio:.84,pad:[16,16,8,8]});
+function leaf(d){return{d:d,l:null,r:null}}
+function split(t){t.l=leaf(t.d+1);t.r=leaf(t.d+1)}
+function cnt(t){if(!t.l)return{a:1,b:0,h:0};var x=cnt(t.l),y=cnt(t.r);return{a:x.a+y.a,b:x.b+y.b+1,h:1+Math.max(x.h,y.h)}}
+function all(t,o){o=o||[];if(t.l)all(t.l,o);o.push(t);if(t.r)all(t.r,o);return o}
+function start(){root=leaf(0);split(root);split(root.l);split(root.l.r);split(root.r);sel=root}
+function path(t,u){return t===u||!!t.l&&(path(t.l,u)||path(t.r,u))}
+D.buttons('ui',['Split a leaf','Next branch point','One leaf','Start again'],function(k){
+ if(k==0){var o=all(root).filter(function(t){return !t.l&&t.d<MAX&&cnt(root).a<24});if(o.length){var t=o[rng.i(o.length)];split(t);sel=t}}
+ else if(k==1){var b=all(root).filter(function(t){return t.l});if(b.length)sel=b[(b.indexOf(sel)+1)%b.length]}
+ else if(k==2){root=leaf(0);sel=root}else start();draw()});
+function pl(n,w){return n+' '+w+(n==1?'':w=='leaf'?'':'s')}
+function lv(n){return n==1?'1 leaf':n+' leaves'}
+function draw(){P.begin();var o=all(root),L=o.filter(function(t){return !t.l}),m=L.length;pos=[];
+ L.forEach(function(t,i){t.x=(i+.5)/m});(function place(t){if(t.l){place(t.l);place(t.r);t.x=(t.l.x+t.r.x)/2}})(root);
+ if(sel.l){var S=all(sel);[[sel.l,'#f7e2d5'],[sel.r,'#e8dcf0']].forEach(function(q){var z=all(q[0]).filter(function(t){return !t.l}),h=.42/m;P.rect(z[0].x-h,-q[0].d+.42,z[z.length-1].x+h,-(q[0].d+cnt(q[0]).h)-.42,q[1])})}
+ o.forEach(function(t){if(t.l){P.line([t.x,-t.d],[t.l.x,-t.d-1],D.gray,2);P.line([t.x,-t.d],[t.r.x,-t.d-1],D.gray,2)}});
+ var r=Math.max(4.5,Math.min(10,P.W/m*.32));
+ o.forEach(function(t){t.l?P.dot(t.x,-t.d,D.blue,r+1,'o',t===sel):P.dot(t.x,-t.d,D.green,r,'s');pos.push(t)});
+ var c=cnt(root);D.say('n',lv(c.a)+', '+pl(c.b,'branch point')+'.');
+ if(sel.l){var x=cnt(sel.l),y=cnt(sel.r);D.say('s','At the outlined point: the left tree has '+lv(x.a)+' and '+pl(x.b,'branch point')+', and the right tree has '+lv(y.a)+' and '+pl(y.b,'branch point')+'. Joined, they have '+x.a+' + '+y.a+' = '+(x.a+y.a)+' leaves and '+x.b+' + '+y.b+' + 1 = '+(x.b+y.b+1)+' branch point'+(x.b+y.b?'s':'')+'.')}
+ else D.say('s','This is the starting object. One leaf and no branch points, so there is one more leaf than there are branch points.');
+ D.say('w','The depth is '+c.h+', so there can be at most '+Math.pow(2,c.h)+(c.h?' leaves':' leaf')+'. '+(c.a==Math.pow(2,c.h)?'This tree has that many.':'This tree has '+c.a+'.'))}
+P.drag({press:function(x,y){var q=null,b=28;pos.forEach(function(t){var d=Math.hypot(P.X(t.x)-P.X(x),P.Y(-t.d)-P.Y(y));if(d<b){b=d;q=t}});if(!q)return;if(!q.l&&q.d<MAX&&cnt(root).a<24)split(q);if(q.l)sel=q;draw()}});
+P.c.style.cursor='pointer';start();window.T={state:function(){function f(t){return t.l?[f(t.l),f(t.r)]:0}return{t:f(root),pos:pos.map(function(t){return{x:P.X(t.x),y:P.Y(-t.d),leaf:!t.l,d:t.d}}),max:MAX}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

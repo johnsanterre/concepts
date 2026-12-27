@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Climbing to the capacity</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Climbing to the capacity</h1>
+<p>A noisy line carries 0 or 1. The blue curve shows the information per use for every choice of how often 1 is sent. Its top is the capacity. The orange line touches the curve at the current choice, and the heights of its two ends are the scores of the two inputs. Drag the point to choose a start, then run the rounds.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve of information against the share of ones, with a tangent line at the current choice"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Score of input 0</th><td id="d0"></td></tr><tr><th scope="row">Score of input 1</th><td id="d1"></td></tr><tr><th scope="row">Capacity is at least</th><td id="lo"></td></tr><tr><th scope="row">Capacity is at most</th><td id="hi"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Why can the top of the curve never lie above the higher end of the orange line? Run rounds until the line looks level. Then make one input much noisier than the other. Is the noisy input ever dropped completely?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=0,b=.5,x=.9,k=0,out,V=D.plot('cv',{x:[0,1],y:[0,1.5],ratio:.85,pad:[36,12,12,40]});
+D.slider('ui',{id:'a',label:'0 turns to 1',min:0,max:.95,step:.05,value:a,on:function(v){a=v;k=0;draw()}});D.slider('ui',{id:'b',label:'1 turns to 0',min:0,max:.95,step:.05,value:b,on:function(v){b=v;k=0;draw()}});
+var S=D.slider('ui',{id:'x',label:'Share of 1',min:.02,max:.98,step:.01,value:x,on:function(v){x=v;k=0;draw()}});
+D.buttons('ui',['One round','Ten rounds'],function(i){for(var j=0;j<(i?10:1);j++){x=step(x).x;k++}S.set(x);draw()});
+function t(w,q){return w>0?w*Math.log2(w/q):0}
+function sc(x){var q=(1-x)*a+x*(1-b);return[t(1-a,1-q)+t(a,q),t(b,1-q)+t(1-b,q)]}
+function info(x){if(x<=0||x>=1)return 0;var d=sc(x);return(1-x)*d[0]+x*d[1]}
+function step(x){var d=sc(x),u=(1-x)*Math.pow(2,d[0]),v=x*Math.pow(2,d[1]);return{x:v/(u+v),lo:Math.log2(u+v),hi:Math.max(d[0],d[1])}}
+function draw(){var d=sc(x),z=step(x),I=info(x),dead=Math.abs(a+b-1)<1e-9,lo=Math.max(0,z.lo),hi=Math.max(0,z.hi);
+ V.begin().axes([0,.25,.5,.75,1],[0,.5,1,1.5],'Share of 1 among the inputs','Bits per use');V.clip();V.line([0,d[0]],[1,d[1]],D.orange,2.5,[7,5]);V.g.restore();V.fn(info,D.blue,3);if(d[0]<=1.5)V.dot(0,d[0],D.orange,7,'s');if(d[1]<=1.5)V.dot(1,d[1],D.orange,7,'s');V.dot(x,I,D.ink,8,'o',true);
+ out={a:a,b:b,x:x,d:d,lo:lo,hi:hi,I:I,k:k};['d0','d1'].forEach(function(i,j){D.$(i).textContent=D.fmt(d[j],4)});D.$('lo').textContent=D.fmt(Math.floor(lo*1e4+1e-6)/1e4,4);D.$('hi').textContent=D.fmt(Math.ceil(hi*1e4-1e-6)/1e4,4);
+ D.say('s',dead?'Both inputs give the same outputs, so the line carries nothing and the capacity is 0.':hi-I<.001?'This choice is within 0.001 bits of the best one.':'Input '+(d[1]>d[0]?1:0)+' has the higher score, so the next round will send it more often.');
+ D.say('w','Now '+D.pct(x,1)+' of the inputs are 1, which gives '+D.fmt(I,4)+' bits per use'+(k?', after '+k+(k>1?' rounds.':' round.'):'.')+(Math.max(d[0],d[1])>1.5?' One end of the orange line is above the picture.':''))}
+function put(v){x=Math.max(.02,Math.min(.98,Math.round(v*100)/100));k=0;S.set(x);draw()}
+V.drag({points:function(){return[[x,out.I]]},move:function(i,v){put(v)},press:put});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T13:02:52-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The dog that wanders to the beach</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>The dog that wanders to the beach</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>This problem is a changed version of <a href="lost_dog_three_places.html">Where to look next for the lost dog</a>. The dog no longer stays where it is but may walk on to the next place between two looks.</p><p>A dog is in the woods, at the farm or at the beach. A search can miss it even in the right place.</p>
+<table><tr><th>Place</th><th>Starting probability</th><th>Chance of finding the dog if it is there</th></tr><tr><td>Woods</td><td>0.60</td><td>0.4</td></tr><tr><td>Farm</td><td>0.25</td><td>0.7</td></tr><tr><td>Beach</td><td>0.15</td><td>0.9</td></tr></table>
+<p>After a failed look, the dog has a 50% chance of moving one place along the route from woods to farm to beach. Otherwise it stays. Once at the beach, it stays there. The first look was in the woods and failed. The dog has had its chance to move. Where should the owner look next?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Count the cases left after the miss and the move</summary><p><strong>Tools.</strong> <a href="../pages/bayes.html">Bayes' rule</a>, <a href="../pages/hidden_markov_model.html">Hidden Markov model</a>, <a href="../pages/entropy.html">Entropy</a></p>
+<p>Start with 200 representative cases. In 120 the dog is in the woods, in 50 it is at the farm and in 30 it is at the beach. A woods search finds 40% of the 120 woods cases, leaving 72. The other 80 cases all remain possible. Then half the 72 move to the farm and half of the original 50 farm cases move to the beach.</p>
+<table><tr><th>Stage</th><th>Woods</th><th>Farm</th><th>Beach</th><th>Total</th></tr><tr><td>Before the look</td><td>120</td><td>50</td><td>30</td><td>200</td></tr><tr><td>After the miss</td><td>72</td><td>50</td><td>30</td><td>152</td></tr><tr><td>After the move</td><td>36</td><td>61</td><td>55</td><td>152</td></tr></table>
+<p>Keeping the surviving cases is <a href="../pages/bayes.html">Bayes' rule</a>. Moving them forward is the prediction step of a <a href="../pages/hidden_markov_model.html">hidden Markov model</a>. Dividing the last row by 152 gives about 24% woods, 40% farm and 36% beach.</p>
+<p>The farm is the most likely place. For one remaining look, multiply each location's probability by its detection rate. The expected numbers of finds out of the 152 cases are \(36(0.4)=14.4\) in the woods, \(61(0.7)=42.7\) at the farm and \(55(0.9)=49.5\) at the beach. So the beach is the best single look, with chance \(49.5/152\approx32.6\%\).</p>
+<p>The failed woods search also illustrates what one clue can do. Before the dog moves, the miss makes its location less certain here: <a href="../pages/entropy.html">entropy</a> increases from about 1.35 to 1.50 bits as the previously dominant location loses weight. A search reduces uncertainty on average over its possible outcomes. A particular outcome can make the distribution more even.</p></details><details><summary>Solution 2: Work backward from the last look</summary><p><strong>Tools.</strong> <a href="../pages/backward_induction.html">Backward induction</a>, <a href="../pages/partial_observability.html">Partial observability</a>, <a href="../pages/convexity.html">Convexity</a></p>
+<p>With two looks left, a dog already on the beach can be searched for later. A dog at the farm might move on before the second look. That is why the best plan can start at the farm even when the best single look is at the beach.</p>
+<p>Suppose the last look is at the beach. Just before the intervening move, the chance it succeeds is 0 from the woods, \(0.5(0.9)=0.45\) from the farm and 0.9 from the beach. Add a farm look first. For a dog then at the farm, the owner has a 0.7 chance of success immediately. If the dog is missed, the later beach look still succeeds with chance 0.45. The combined probability is \(0.7+0.3(0.45)=0.835\). From the woods the plan gives zero and from the beach it gives 0.9.</p>
+<p>That is <a href="../pages/backward_induction.html">backward induction</a>. Value the later part of the plan after a move, then count the immediate finds and the later finds among the misses. Because the true location is hidden, <a href="../pages/partial_observability.html">partial observability</a> makes the owner's current belief the weighting for these values. For farm then beach, the result is</p>
+<div class="math">\[\frac{36(0)+61(0.835)+55(0.9)}{152}\approx0.661.\]</div>
+<p>Code checks all nine two-look plans. Woods then beach gives about 0.601, and beach then farm gives about 0.549. Looking at the beach twice gives about 0.539. Two looks therefore favor farm then beach.</p>
+<p>For three looks, start with the two-look plan and move back one step. After that additional move, its success rates by starting place are \(0.4175\), \(0.8675\) and \(0.9\). A woods look in front increases the woods value to \(0.4+0.6(0.4175)=0.6505\). The current weighted average is about 0.828. Comparing all 27 plans shows that woods, farm, beach is best. The choice of first location depends on how many looks remain.</p>
+<p>For any fixed plan its value is a weighted average of three conditional success rates. The best value over plans is therefore a <a href="../pages/convexity.html">convex</a> function of the current location probabilities. For instance, woods then beach beats farm then beach when \(0.4P(\text{woods})&gt;0.385P(\text{farm})\). Here the woods-to-farm ratio is about \(36/61=0.59\), below the switching value \(0.385/0.4\approx0.96\).</p></details><details><summary>Solution 3: Stay at the beach until the dog arrives</summary><p><strong>Tools.</strong> <a href="../pages/first_step_analysis.html">First-step analysis</a>, <a href="../pages/absorbing_state.html">Absorbing state</a></p>
+<p>If there is no deadline, staying at the beach is a simple policy. Separate the time the dog takes to get there from the looks needed after it arrives.</p>
+<p>Let \(b,f,w\) be the expected numbers of remaining looks when the dog starts at the beach, farm or woods. A beach look at a dog already there takes one step and repeats the same situation with probability 0.1, so \(b=1+0.1b=10/9\). If the dog is at the farm, the first look necessarily misses. With probability one half it moves to the beach, and otherwise the situation repeats. The <a href="../pages/first_step_analysis.html">first-step equations</a> are</p>
+<div class="math">\[f=1+\tfrac12f+\tfrac12b,\qquad
+w=1+\tfrac12w+\tfrac12f.\]</div>
+<p>Thus \(f=2+b\) and \(w=4+b\). Each inland leg adds two looks on average. With the present location probabilities the expected number is approximately 2.86. The dog will reach the beach with probability one, and a succession of independent 90%-effective looks there eventually reaches the <a href="../pages/absorbing_state.html">absorbing state</a> of finding it.</p>
+<p>The average can be lowered by searching inland first. Code checks two examples with the same starting probabilities:</p>
+<table><tr><th>Policy</th><th>Expected looks</th></tr><tr><td>Stay at the beach</td><td>2.86</td></tr><tr><td>Search the farm once, then stay at the beach</td><td>2.63</td></tr><tr><td>Alternate farm and beach for six looks, then stay at the beach</td><td>2.52</td></tr></table>
+<p>For repeated beach searches with detection chance \(q\), the three probabilities of staying in the same unfound state after a look are \(1/2\), \(1/2\) and \(1-q\). The unsuccessful process can only stay in place or move down the route. Its long-run survival ratio per look tends to \(\max(1/2,1-q)\), the largest diagonal entry of its triangular transition matrix. With \(q=0.9\), slow arrivals inland govern the longest waits. With \(q=0.3\), repeated misses at the beach govern them instead.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> identifies the farm as most likely and the beach as best for one look.</li><li><strong>Solution 2</strong> gives farm then beach for two looks, or woods, farm, beach for three.</li><li><strong>Solution 3</strong> gives the expected search length for staying at the beach, with comparisons to two policies that begin at the farm.</li></ul></details><h4>Try a variation</h4><p>A friend can help with one simultaneous look. The searches succeed or fail independently given the dog's location. Where should they look? How does this compare with two consecutive looks?</p><details><summary>Show the answer to the variation</summary><p>Search the farm and the beach. The dog can be in only one of those places, so the two chances add to</p>
+<div class="math">\[\frac{61(0.7)+55(0.9)}{152}\approx0.607.\]</div>
+<p>Two independent looks at the beach would give \(55(1-0.1^2)/152\approx0.358\). Searching farm then beach consecutively gives about 0.661. It can find a dog that was missed at the farm and then moved to the beach.</p></details><h4>Other changes of the same problem</h4><ul><li>The owner no longer looks for the dog but asks its collar yes-or-no questions, and one answer in ten is wrong. <a href="the_collar_that_sometimes_lies.html">The collar that sometimes lies</a> opens information theory.</li></ul><details><summary>Show the code that checks the answers</summary><pre>import numpy as np, itertools
+d = np.array([.4, .7, .9]); prior = np.array([.6, .25, .15]); D = {&quot;W&quot;: 0, &quot;F&quot;: 1, &quot;B&quot;: 2}
+move = lambda a: np.array([[1-a, a, 0], [0, 1-a, a], [0, 0, 1.]]); T, I3 = move(.5), move(0)
+def start(T): w = prior.copy(); w[0] *= .6; return (w/w.sum()) @ T
+def step(b, k, T): c = b.copy(); c[k] *= 1 - d[k]; return c @ T            # belief that is left after a failed look and a move
+def chance(plan, T, b=None):
+    b = start(T) if b is None else b; s = 0
+    for k in plan: s += b[k]*d[k]; b = step(b, k, T)
+    return s
+b = start(T); assert np.allclose(b*.76, [.18, .305, .275]) and np.round(b, 2).tolist() == [.24, .4, .36] and round(b[2]*d[2], 3) == .326
+assert np.allclose(start(I3)*.76, [.36, .25, .15])
+rank = lambda n, T: sorted(((chance(p, T), &quot;&quot;.join(&quot;WFB&quot;[k] for k in p)) for p in itertools.product(range(3), repeat=n)), reverse=True)
+r = rank(2, T); val = {p: v for v, p in r}
+assert [p for _, p in r[:3]] == [&quot;FB&quot;, &quot;WB&quot;, &quot;BF&quot;] and [round(val[p], 3) for p in (&quot;FB&quot;, &quot;WB&quot;, &quot;BF&quot;, &quot;BB&quot;)] == [.661, .601, .549, .539]
+assert rank(1, T)[0][1] == &quot;B&quot; and rank(3, T)[0][1] == &quot;WFB&quot; and round(rank(3, T)[0][0], 3) == .828
+def greedy(n, T):
+    c, out = start(T), []
+    for _ in range(n): k = int(np.argmax(c*d)); out.append(k); c = step(c, k, T)
+    return out
+assert greedy(2, T) == [2, 1]
+for n in range(1, 7): assert np.isclose(chance(greedy(n, I3), I3), rank(n, I3)[0][0])      # a dog that stays: no need to plan ahead
+assert greedy(2, I3) == [1, 0]
+E = np.eye(3); v = lambda p: np.array([chance([D[x] for x in p], T, e) for e in E])
+assert np.allclose(v(&quot;FB&quot;), [0, .835, .9]) and np.allclose(v(&quot;WB&quot;), [.4, .45, .9]) and round(.385/.4, 2) == .96 and round(.18/.305, 2) == .59
+rng = np.random.default_rng(5); plans = [&quot;&quot;.join(p) for p in itertools.product(&quot;WFB&quot;, repeat=2)]; V = np.array([v(p) for p in plans])
+for x in rng.dirichlet((1, 1, 1), 3000): assert ((x @ v(&quot;WB&quot;) &gt;= x @ v(&quot;FB&quot;)) == (x[0] &gt;= .9625*x[1])) and (x[2] &lt; x[0]/4 or max(x @ v(p) for p in (&quot;WW&quot;, &quot;WF&quot;)) &lt;= x @ v(&quot;WB&quot;))
+def mean(plan, T=T, L=600):                   # follow the plan, then stay with its last place
+    c, s = start(T), 0
+    for i in range(L): s += c.sum(); c = step(c, plan[min(i, len(plan)-1)], T)
+    return s
+B = 10/9; assert np.isclose(mean([2]), (.18*(4 + B) + .305*(2 + B) + .275*B)/.76) and round(mean([2]), 2) == 2.86
+assert round(mean([1, 2]), 2) == 2.63 and round(mean([1, 2, 1, 2, 1, 2]), 2) == 2.52
+assert min(mean(p, L=300) for p in itertools.product(range(3), repeat=6)) &gt; 2.52
+c = b.copy()
+for _ in range(200): old = c.sum(); c = step(c, 2, T)
+assert abs(c.sum()/old - .5) &lt; .01 and np.isclose(1/.5 - 1/.75, 2/3)
+def late(q, n=3000):                                                        # after n failed looks at the beach of quality q: factor per look, and the belief just after a failed look
+    c = b.copy()
+    for _ in range(n): f = c*[1, 1, 1-q]; r = f.sum()/c.sum(); c = f @ T; c /= c.sum()
+    return r, f/f.sum()
+assert np.allclose([late(q)[0] for q in (.3, .6, .9, 1)], [.7, .5, .5, .5], atol=1e-3) and np.allclose(late(.9)[1], [0, 8/9, 1/9], atol=1e-3)
+H = lambda x: -(x/x.sum()*np.log2(x/x.sum())).sum(); assert round(H(prior), 2) == 1.35 and round(H(prior*[.6, 1, 1]), 2) == 1.5
+place = rng.choice(3, 400000, p=b); looks = np.zeros(400000); on = np.ones(400000, bool)                       # simulation of the beach rule
+for _ in range(80):
+    looks += on; on &amp;= ~((place == 2) &amp; (rng.random(on.size) &lt; .9)); place = np.minimum(place + (rng.random(on.size) &lt; .5), 2)
+assert abs(looks.mean() - 2.861) &lt; .02
+both = lambda T: start(T)[1]*.7 + start(T)[2]*.9; assert round(both(T), 3) == .607 and round(b[2]*.99, 3) == .358   # variation
+top = lambda T: max(max(sum(start(T)[k]*d[k] for k in p) for p in itertools.combinations(range(3), 2)), max(start(T)*(1 - (1 - d)**2)))
+assert np.isclose(top(T), both(T)) and np.isclose(top(I3), rank(2, I3)[0][0])
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/absorbing_state.html">Absorbing state</a>, <a href="../pages/backward_induction.html">Backward induction</a>, <a href="../pages/bayes.html">Bayes' rule</a>, <a href="../pages/convexity.html">Convexity</a>, <a href="../pages/entropy.html">Entropy</a>, <a href="../pages/first_step_analysis.html">First-step analysis</a>, <a href="../pages/hidden_markov_model.html">Hidden Markov model</a>, <a href="../pages/partial_observability.html">Partial observability</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

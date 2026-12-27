@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fill the table, then walk back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Fill the table, then walk back</h1>
+<p>Each cell holds the best score for the letters above it and to its left. It is the best of three choices: pair the two letters, or put one of them opposite a gap. On the top and left borders fewer choices exist. With the best stretch only, a cell holds the best score of a stretch that ends there, and starting fresh at 0 is a fourth choice. The shaded cells lead back from the answer to the start. Press a cell to see its choices.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of best scores for two sequences with a shaded path back from the answer"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p style="margin-bottom:2px">The alignment on the shaded path:</p><pre id="al" style="font-size:17px;line-height:1.35;margin:0 0 6px;overflow-x:auto"></pre><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Make gaps free, then make them very expensive, and watch the shaded path. When does it hug the diagonal? Then choose the best stretch only and explain why the path may start and stop in the middle.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var W=[['GATC','GTC'],['TTACG','ACGA'],['GCATGCT','GATTACA']],w=0,loc=0,mm=-1,gp=-2,r=2,c=2,F,out,o={x:[0,5],y:[0,6],ratio:.8,pad:[4,4,4,4]},P=D.plot('cv',o);
+D.buttons('ui',W.map(function(p){return p[0]+' and '+p[1]}),function(i){w=i;var n=W[w];r=Math.min(r,n[0].length);c=Math.min(c,n[1].length);draw()},{pick:0,label:'Sequences'});
+D.buttons('ui',['Whole sequences','Best stretch only'],function(i){loc=i;draw()},{pick:0,label:'Kind of alignment'});
+function sg(v){return(v>0?'+':v<0?'\u2212':'')+Math.abs(v)}function nm(v){return(v<0?'\u2212':'')+Math.abs(v)}
+D.slider('ui',{id:'mm',label:'Mismatch',min:-4,max:1,step:1,value:mm,show:sg,on:function(v){mm=v;draw()}});
+D.slider('ui',{id:'gp',label:'Gap',min:-6,max:0,step:1,value:gp,show:sg,on:function(v){gp=v;draw()}});
+function opt(a,b,i,j){var L=[];if(i&&j)L.push([F[i-1][j-1]+(a[i-1]==b[j-1]?2:mm),1,1]);if(i)L.push([F[i-1][j]+gp,1,0]);if(j)L.push([F[i][j-1]+gp,0,1]);return L}
+function draw(){var a=W[w][0],b=W[w][1],n=a.length,m=b.length,i,j,v,L;F=[];for(i=0;i<=n;i++){F.push([]);for(j=0;j<=m;j++){L=opt(a,b,i,j).map(function(q){return q[0]});if(loc)L=i&&j?L.concat(0):[0];F[i][j]=L.length?Math.max.apply(null,L):0}}
+ i=n;j=m;if(loc){i=j=0;for(var u=0;u<=n;u++)for(v=0;v<=m;v++)if(F[u][v]>F[i][j]){i=u;j=v}}
+ var best=F[i][j],on={},A='',B='',sum=0;on[i+','+j]=1;while(loc?F[i][j]>0:i||j){L=opt(a,b,i,j).filter(function(q){return q[0]==F[i][j]})[0];if(L[1]&&L[2])sum+=a[i-1]==b[j-1]?2:mm;else sum+=gp;A=(L[1]?a[i-1]:'-')+' '+A;B=(L[2]?b[j-1]:'-')+' '+B;i-=L[1];j-=L[2];on[i+','+j]=1}
+ o.x=[0,m+2];o.y=[0,n+2];P.begin();var Yy=function(i){return n+1-i-.5},z=Math.max(13,Math.min(20,P.sx*.34));
+ for(i=0;i<=n;i++)for(j=0;j<=m;j++){P.rect(j+1,n-i,j+2,n+1-i,on[i+','+j]?'#dbe8f8':'#fff',D.line,1)}
+ P.rect(c+1,n-r,c+2,n+1-r,null,D.orange,4);
+ for(i=0;i<=n;i++)for(j=0;j<=m;j++)P.text(nm(F[i][j]),j+1.5,Yy(i),D.ink,'center',z,0,0,on[i+','+j]);
+ for(i=1;i<=n;i++)P.text(a[i-1],.5,Yy(i),D.ink,'center',z+1,0,0,1);for(j=1;j<=m;j++)P.text(b[j-1],j+1.5,n+1.5,D.ink,'center',z+1,0,0,1);
+ out={a:a,b:b,F:F,best:best,sum:sum,A:A,B:B,loc:loc,mm:mm,gp:gp,r:r,c:c};
+ var K=[];if(r&&c)K.push('pair '+a[r-1]+' with '+b[c-1]+': '+nm(F[r-1][c-1])+' '+((a[r-1]==b[c-1]?2:mm)<0?'\u2212 ':'+ ')+Math.abs(a[r-1]==b[c-1]?2:mm)+' = '+nm(F[r-1][c-1]+(a[r-1]==b[c-1]?2:mm)));if(r&&(c||!loc))K.push(a[r-1]+' opposite a gap: '+nm(F[r-1][c]+gp));if(c&&(r||!loc))K.push(b[c-1]+' opposite a gap: '+nm(F[r][c-1]+gp));if(loc&&r&&c)K.push('start fresh: 0');if(loc&&!(r&&c))K=[];
+ D.say('s',K.length?'Marked cell: '+K.join('; ')+'.':'Marked cell: no letters are used yet on one side, so the score is 0.');D.say('w',K.length?(K.length>1?'The largest is '+nm(F[r][c])+'.':'There is only this choice.'):'');
+ D.$('al').textContent=A?A+'\n'+B:'(empty)';D.say('t','Its columns add up to '+nm(sum)+', the '+(loc?'largest entry in the table.':'entry in the last corner.'))}
+P.drag({press:function(x,y){var n=W[w][0].length,m=W[w][1].length;c=Math.max(0,Math.min(m,Math.floor(x)-1));r=Math.max(0,Math.min(n,n-Math.floor(y)));R.set(r);C.set(c);draw()}});
+var R=D.slider('ui',{id:'r',label:'Marked row',min:0,max:4,step:1,value:r,on:function(v){r=Math.min(v,W[w][0].length);draw()}}),C=D.slider('ui',{id:'c',label:'Marked column',min:0,max:3,step:1,value:c,on:function(v){c=Math.min(v,W[w][1].length);draw()}});
+var d0=draw;draw=function(){D.$('r').max=W[w][0].length;D.$('c').max=W[w][1].length;d0()};
+window.T={state:function(){return out}};D.ready(function(){draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

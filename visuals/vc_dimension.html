@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can a line make every coloring?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can a line make every coloring?</h1>
+<p>Each point is blue (round) or orange (square). A coloring is possible when some straight line has all the blue points on one side and all the orange points on the other. Drag the points and step through the colorings.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Movable points in two colors, with a separating line when one exists"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Place three points so that a line can make every coloring. Then find a placement of three that fails. With four points, look for a placement in which every coloring works, and study the colorings that stop you.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,lab=1,sel=0,busy=false,out,P0=[[2,2],[8,3],[4,7]],P4=[[2,2],[8,3],[4,7],[7,8]],pts=P0.map(function(p){return p.slice()});
+var P=D.plot('cv',{x:[-.5,10.5],y:[-.5,10.5],ratio:1,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',['Three points','Four points'],function(k){n=k?4:3;pts=(k?P4:P0).map(function(p){return p.slice()});lab=k?6:1;sel=0;L.el.max=Math.pow(2,n)-1;Q.el.max=n;sync();draw()},{pick:0,label:'Number of points'});
+var L=D.slider('ui',{id:'lab',label:'Coloring',min:0,max:7,step:1,value:lab,show:function(v){return(v+1)+'/'+Math.pow(2,n)},on:function(v){lab=v;draw()}});
+D.buttons('ui',['Next impossible coloring','Put them in a row'],function(k){if(k){pts=pts.map(function(p,i){return[1+(n==3?4:2)*i,5]});sync()}else{var N=Math.pow(2,n),i;for(i=1;i<=N;i++)if(!split((lab+i)%N)){lab=(lab+i)%N;break}L.set(lab)}draw()});
+var Q=D.slider('ui',{id:'pt',label:'Point',min:1,max:3,step:1,value:1,on:function(v){sel=v-1;sync();draw()}}),XX=D.slider('ui',{id:'px',label:'Across',min:0,max:10,step:1,value:2,on:function(v){move(sel,v,pts[sel][1])}}),YY=D.slider('ui',{id:'py',label:'Up',min:0,max:10,step:1,value:2,on:function(v){move(sel,pts[sel][0],v)}});
+function sync(){L.set(lab);Q.set(sel+1);XX.set(pts[sel][0]);YY.set(pts[sel][1])}
+function move(i,x,y){x=Math.max(0,Math.min(10,Math.round(x)));y=Math.max(0,Math.min(10,Math.round(y)));sel=i;if(!pts.some(function(p,j){return j!=i&&p[0]==x&&p[1]==y}))pts[i]=[x,y];sync();draw()}
+// The widest separating strip either has its width along the segment between two points, or runs parallel to a segment between two points, so these directions are enough. Whole numbers keep the test exact.
+function split(m){var A=[],B=[],best=null,i,j;pts.forEach(function(p,i){(m>>i&1?B:A).push(p)});if(!A.length||!B.length)return{one:true};
+ for(i=0;i<n;i++)for(j=0;j<n;j++)if(i!=j){var d=[pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]];[d,[-d[1],d[0]]].forEach(function(w){var a=Math.min.apply(0,A.map(function(p){return p[0]*w[0]+p[1]*w[1]})),b=Math.max.apply(0,B.map(function(p){return p[0]*w[0]+p[1]*w[1]})),g=(a-b)/Math.hypot(w[0],w[1]);if(a>b&&(!best||g>best.g))best={g:g,w:w,c:(a+b)/2}})}return best}
+function why(){var c=[0,1].map(function(s){return pts.filter(function(p,i){return(lab>>i&1)==s}).length});return c[0]==1||c[1]==1?'The single '+(c[0]==1?'blue':'orange')+' point lies on the dashed links of the other color or inside the shape they enclose, so no line has it alone on one side.':'The dashed links inside each color meet, so the two colors cannot be put on opposite sides.'}
+function draw(){var N=Math.pow(2,n),k=0,i,q=split(lab);for(i=0;i<N;i++)if(split(i))k++;out={n:n,pts:pts,lab:lab,ok:!!q,count:k};
+ P.begin();for(i=0;i<=10;i++){P.line([i,0],[i,10],D.grid,1);P.line([0,i],[10,i],D.grid,1)}
+ if(q&&q.w){var h=Math.hypot(q.w[0],q.w[1]),u=[q.w[0]/h,q.w[1]/h],o=[u[0]*q.c/h,u[1]*q.c/h];P.clip();P.line([o[0]-30*u[1],o[1]+30*u[0]],[o[0]+30*u[1],o[1]-30*u[0]],D.ink,2.5);P.g.restore()}
+ if(!q)[0,1].forEach(function(s){var a=pts.filter(function(p,i){return(lab>>i&1)==s});a.forEach(function(p,i){a.slice(i+1).forEach(function(r){P.line(p,r,s?D.orange:D.blue,2,[6,5])})})});
+ pts.forEach(function(p,i){P.dot(p[0],p[1],lab>>i&1?D.orange:D.blue,10,lab>>i&1?'s':'o',i==sel)});
+ D.say('s',!q?'No straight line makes this coloring. '+why():q.one?'All the points have one color. Any line that passes beside all of them makes this coloring.':'A line makes this coloring. The one drawn stays as far from the nearest points as possible.');
+ D.say('c','Lines make '+k+' of the '+N+' colorings of these points.');
+ D.say('w',k==N?'These '+(n==3?'three':'four')+' points can be colored in every way, so the VC dimension of straight-line rules in the plane is at least '+n+'.':n==3?'This placement fails. That does not lower the VC dimension, because one good placement of three is enough.':'Every placement of four points fails for some coloring, so the VC dimension of straight-line rules in the plane is less than 4.')}
+P.drag({points:function(){return pts},move:move});window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

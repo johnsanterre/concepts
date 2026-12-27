@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Multiply, rescale, repeat</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Multiply, rescale, repeat</h1>
+<p>The matrix multiplies the blue line by 1 and the orange line by the number you choose. Drag the starting point around the circle, then multiply again and again. After each step the vector is scaled back to length 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Unit circle with two eigenvector lines and the successive vectors of power iteration"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a setting that needs only one step, and one that never settles. Then choose a negative number and explain why the vector jumps from side to side.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var th=30*Math.PI/180,v1=[Math.cos(th),Math.sin(th)],v2=[-v1[1],v1[0]],ang=105,L=.7,xs=[],MAX=30,out,zero=false;
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.35,1.35],ratio:.95,equal:true});
+var S=D.slider('ui',{id:'lam',label:'Orange number',min:-1,max:1,step:.05,value:L,on:function(v){L=v;reset()}}),G=D.slider('ui',{id:'ang',label:'Start angle',min:-180,max:180,step:1,value:ang,show:function(v){return D.fmt(v,0)+'°'},on:function(v){ang=v;reset()}});
+D.buttons('ui',['Multiply once','Multiply 5 times','Start again'],function(k){if(k==2)reset();else{for(var i=0;i<(k?5:1);i++)step();draw()}});
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]}
+function reset(){var a=ang*Math.PI/180;xs=[[Math.cos(a),Math.sin(a)]];if(Math.abs(dot(xs[0],v1))<1e-9){var s=dot(xs[0],v2)>0?1:-1;xs[0]=[s*v2[0],s*v2[1]]}zero=false;draw()}
+var A=function(){return[[v1[0]*v1[0]+L*v2[0]*v2[0],v1[0]*v1[1]+L*v2[0]*v2[1]],[v1[0]*v1[1]+L*v2[0]*v2[1],v1[1]*v1[1]+L*v2[1]*v2[1]]]};
+function step(){if(zero||xs.length>MAX)return;var x=xs[xs.length-1],M=A(),y=[dot(M[0],x),dot(M[1],x)],n=Math.hypot(y[0],y[1]);if(n<1e-9){zero=true;return}y=[y[0]/n,y[1]/n];if(on2()){var s=dot(y,v2)>0?1:-1;y=[s*v2[0],s*v2[1]]}xs.push(y)}
+function on2(){return Math.abs(dot(xs[0],v1))<1e-9}
+function draw(){var g=P.begin().g,k=xs.length-1,x=xs[k],i;
+ g.strokeStyle=D.line;g.lineWidth=1.5;g.beginPath();g.arc(P.X(0),P.Y(0),P.sx,0,7);g.stroke();
+ [[v1,D.blue,'1'],[v2,D.orange,D.fmt(L)]].forEach(function(q){P.line([-1.12*q[0][0],-1.12*q[0][1]],[1.12*q[0][0],1.12*q[0][1]],q[1],2);P.text('× '+q[2],1.23*q[0][0],1.23*q[0][1],q[1],'center',14,0,0,1)});
+ for(i=0;i<k;i++)P.line([0,0],xs[i],'rgba(82,81,78,.28)',1.5).dot(xs[i][0],xs[i][1],i?D.gray:'#fff',i?4:6,'o',i?null:D.ink2);
+ P.line([0,0],x,D.ink,4).dot(x[0],x[1],D.ink,8,'o','#fff');
+ var c=Math.min(1,Math.abs(dot(x,v1))),deg=Math.atan2(Math.abs(dot(x,v2)),c)*180/Math.PI,M=A(),q=x[0]*dot(M[0],x)+x[1]*dot(M[1],x);out={k:k,deg:deg,q:q,zero:zero};
+ D.say('s',(k==0?'Before the first step':'After '+k+(k==1?' step':' steps'))+', the vector is '+D.fmt(deg,2)+'° away from the blue line. Its estimate of the blue number is '+D.fmt(q,4)+'.');
+ var t=Math.abs(L);D.say('w',zero?'The matrix sends this vector to zero, so there is nothing to rescale.':on2()&&t<1e-9?'This start lies exactly on the orange line, and the orange number is 0, so the next multiplication sends it to zero.':on2()?'This start lies exactly on the orange line. It has no blue part to grow, so it stays on that line.':Math.abs(dot(xs[0],v2))<1e-9?'This start lies exactly on the blue line, so it stays there.':1-t<1e-9?(L>0?'Both numbers are 1, so the matrix changes nothing.':'The two numbers have equal size, so neither part can win. The vector jumps between two places.'):deg<.005&&k?'The vector has settled on the blue line, to the accuracy shown.':t<1e-9?'One multiplication removes the orange part completely.':'Each step multiplies the orange part by '+D.fmt(L)+' and the blue part by 1, so the blue part takes over.'+(k>=MAX?' The page stops after '+MAX+' steps.':''))}
+P.drag({points:function(){return[xs[0],xs[xs.length-1]]},move:function(i,x,y){if(Math.hypot(x,y)<.05)return;ang=Math.round(Math.atan2(y,x)*180/Math.PI);G.set(ang);reset()}});
+window.T={state:function(){return{x:xs,L:L,ang:ang,out:out}}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

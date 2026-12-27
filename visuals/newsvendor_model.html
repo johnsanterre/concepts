@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many cakes for one day?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many cakes for one day?</h1>
+<p>Each bar is the chance of one demand, from 0 to 20 cakes. Drag the triangle to choose how many cakes to bake. Blue demands are covered by the stock, and orange ones are not. The curve below is the expected cost of each choice.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the chance of each demand, with a movable marker for the stock"></canvas><canvas id="cc" aria-label="The expected cost as a curve over all stocks, with the chosen stock marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="s"></p><p id="w" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the best stock for equal costs, and then make a missing cake more expensive. Can you predict from the chances alone where the best stock will move? What happens if both costs are doubled?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=6,cu=6,co=2,k=0,out,n=21,i,L=[];
+function norm(f){var a=[],t=0,i;for(i=0;i<n;i++){a.push(f(i));t+=a[i]}return a.map(function(v){return v/t})}
+L=[norm(function(x){return Math.exp(-Math.pow(x-10,2)/18)}),norm(function(x){return (x+.4)*Math.exp(-x/3)}),norm(function(x){return Math.exp(-Math.pow(x-4,2)/5)+.8*Math.exp(-Math.pow(x-16,2)/5)})];
+var P=D.plot('cv',{x:[-.8,20.8],y:[-.03,.24],ratio:.5,pad:[40,10,10,24]}),C=D.plot('cc',{x:[-.8,20.8],y:[0,100],ratio:.42,pad:[40,10,14,38]});
+var A=D.slider('ui',{id:'q',label:'Cakes baked',min:0,max:20,step:1,value:q,on:function(v){q=v;draw()}});
+D.slider('ui',{id:'u',label:'Cost of one missing',min:1,max:12,step:1,value:cu,on:function(v){cu=v;draw()}});
+D.slider('ui',{id:'o',label:'Cost of one left over',min:1,max:12,step:1,value:co,on:function(v){co=v;draw()}});
+D.buttons('ui',['One hump','Mostly small','Two humps'],function(i){k=i;draw()},{pick:0,label:'Shape of the demand'});
+function G(p,q){var s=0;p.forEach(function(v,d){s+=v*(d>q?cu*(d-q):co*(q-d))});return s}
+function draw(){var p=L[k],F=0,g=[],m,i;for(i=0;i<n;i++){g.push(G(p,i));if(i<=q)F+=p[i]}if(q==20)F=1;m=Math.min.apply(null,g);
+ P.begin().axes([0,5,10,15,20],[0,.1,.2],null,null,null,function(v){return D.pct(v)});p.forEach(function(v,d){P.rect(d-.4,0,d+.4,v,d<=q?D.blue:D.orange)});P.line([q+.5,-.0],[q+.5,.235],D.ink,1.5,[5,4]);P.dot(q,-.016,D.ink,8,'t');
+ var top=Math.max.apply(null,g),st=[1,2,5,10,20,50,100].filter(function(s){return top/s<=4.5})[0],t=[];C.o.y=[0,top*1.08];for(i=0;i<=top*1.08;i+=st)t.push(i);
+ C.begin().axes([0,5,10,15,20],t,'expected cost, by cakes baked');C.path(g.map(function(v,i){return[i,v]}),D.gray,2);g.forEach(function(v,i){C.dot(i,v,D.gray,3)});C.dot(q,g[q],D.ink,7);
+ var ch=co*F-cu*(1-F),r=cu/(cu+co);out={q:q,cu:cu,co:co,F:F,g:g,r:r,ch:ch,p:p};
+ D.say('a','With '+q+(q==1?' cake':' cakes')+', the stock is enough with chance '+D.pct(F,1)+'. The critical ratio is '+cu+'/('+cu+' + '+co+') = '+D.pct(r,1)+'.');
+ D.say('s','One more cake would save '+D.fmt(cu*(1-F))+' on average by preventing a shortage, and would cost '+D.fmt(co*F)+' on average as a leftover.');
+ D.say('w',g[q]<=m+1e-9?'No other stock has a lower expected cost.':ch<0?'It pays to bake more.':'This is more than the best stock.')}
+function to(x){q=Math.max(0,Math.min(20,Math.round(x)));A.set(q);draw()}
+P.drag({points:function(){return[[q,-.016]]},move:function(i,x){to(x)},press:to});C.drag({points:function(){return[[q,out.g[q]]]},move:function(i,x){to(x)},press:to});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

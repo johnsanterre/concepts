@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Search only the nearest cells</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Search only the nearest cells</h1>
+<p>Four hundred stored points are divided among twelve centers, the small crosses. Each point belongs to its nearest center. The triangle is a query that wants its ten nearest points. The search reads only the shaded cells. Drag the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Points in twelve cells, a movable query, the cells that were read, and the ten true nearest points marked as found or missed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Green circles are nearest points that were found. Orange squares are nearest points that were missed.</p><p id="s"></p><p id="c"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>With one cell read, find a place where all ten are found and a place where fewer than half are. What do the bad places have in common? Then raise the number of cells until the search can prove that nothing was missed.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=12,M=400,k=10,n=1,q=[4.55,4.1],X=[],C=[],cell,poly,out,r=D.rng(11),i,j;
+function d(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}function cl(v){return Math.max(.1,Math.min(9.9,v))}
+var hub=[];for(i=0;i<9;i++)hub.push([1+8*r(),1+8*r()]);for(i=0;i<M;i++){var h=hub[r.i(9)];X.push(i%3?[cl(h[0]+r.n()*.9),cl(h[1]+r.n()*.9)]:[.1+9.8*r(),.1+9.8*r()])}
+function order(p,A){return A.map(function(a,i){return i}).sort(function(a,b){return d(p,A[a])-d(p,A[b])||a-b})}
+for(i=0;i<K;i++)C.push(X[i*33].slice());for(j=0;j<30;j++){cell=X.map(function(x){return order(x,C)[0]});C=C.map(function(c,i){var m=X.filter(function(x,t){return cell[t]===i});return m.length?[0,1].map(function(e){return m.reduce(function(s,x){return s+x[e]},0)/m.length}):c})}
+cell=X.map(function(x){return order(x,C)[0]});
+poly=C.map(function(c,i){var S=[[0,0],[10,0],[10,10],[0,10]];C.forEach(function(e,j){if(i===j)return;var R=[],g=function(p){return d(p,e)*d(p,e)-d(p,c)*d(p,c)};S.forEach(function(p,t){var u=S[(t+1)%S.length],a=g(p),b=g(u);if(a>=0)R.push(p);if(a*b<0)R.push([p[0]+(u[0]-p[0])*a/(a-b),p[1]+(u[1]-p[1])*a/(a-b)])});S=R});return S});
+/* start at a place where one cell finds only some of the ten */
+(function(){for(var a=6;a<34;a++)for(var b=6;b<34;b++){var p=[a/4,b/4],c=order(p,C)[0],h=order(p,X).slice(0,k).filter(function(t){return cell[t]===c}).length;if(h===4&&d(p,X[order(p,X)[9]])<1){q=p;return}}})();
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:1,pad:[2,2,2,2]});
+D.slider('ui',{id:'n',label:'Cells read',min:1,max:K,step:1,value:n,on:function(v){n=v;draw()}});
+var QX=D.slider('ui',{id:'x',label:'Left-right',min:0,max:10,step:.05,value:q[0],on:function(v){q[0]=v;draw()}}),QY=D.slider('ui',{id:'y',label:'Up-down',min:0,max:10,step:.05,value:q[1],on:function(v){q[1]=v;draw()}});
+function put(x,y){q=[Math.round(Math.max(0,Math.min(10,x))*20)/20,Math.round(Math.max(0,Math.min(10,y))*20)/20];QX.set(q[0]);QY.set(q[1]);draw()}
+function draw(){var o=order(q,C),pr=o.slice(0,n),T=order(q,X).slice(0,k),read=[],F,rk,open;X.forEach(function(x,i){if(pr.indexOf(cell[i])>=0)read.push(i)});
+ F=read.slice().sort(function(a,b){return d(q,X[a])-d(q,X[b])||a-b}).slice(0,k);rk=F.length<k?1/0:d(q,X[F[k-1]]);
+ open=o.slice(n).filter(function(j){return(Math.pow(d(q,C[j]),2)-Math.pow(d(q,C[o[0]]),2))/(2*d(C[j],C[o[0]]))<rk});
+ var hit=T.filter(function(t){return F.indexOf(t)>=0});P.begin();poly.forEach(function(s,i){P.path(s.concat([s[0]]),D.line,1.2,pr.indexOf(i)>=0?'#dbe8f8':'#fff')});
+ X.forEach(function(x,i){P.dot(x[0],x[1],pr.indexOf(cell[i])>=0?D.blue:'#b9b8b0',2.4)});C.forEach(function(c){P.dot(c[0],c[1],D.ink2,4,'x')});
+ T.forEach(function(t){var g=hit.indexOf(t)>=0;P.dot(X[t][0],X[t][1],g?D.green:D.orange,g?5:6,g?'o':'s')});P.dot(q[0],q[1],D.ink,9,'t','#fff');
+ out={n:n,q:q.slice(),X:X,C:C,cell:cell,read:read.length,hit:hit.length,open:open.length};
+ D.say('s',hit.length===k?'All ten nearest points were found, so recall at 10 is 1.':hit.length+' of the ten nearest points were found, so recall at 10 is '+D.fmt(hit.length/k,1)+'.');
+ D.say('c','The query was compared with 12 centers and '+read.length+' points. Exact search compares it with 400.');
+ D.say('b',n===K?'Every cell was read, so nothing can be missing.':F.length<k?'The cells read hold fewer than ten points, so the list is not even full.':open.length?(open.length===1?'One unread cell may come':open.length+' unread cells may come')+' closer than the tenth point found. The search cannot rule '+(open.length===1?'it':'them')+' out.':'Every unread cell is too far away to hold anything closer than the tenth point found. The list is proved complete.')}
+P.drag({points:function(){return[q]},move:function(i,x,y){put(x,y)},press:put});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

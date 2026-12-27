@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A disk with strips</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A disk with strips</h1>
+<p>Start with one disk and glue strips to its rim by their ends. Each boundary loop of the result has its own color. Change where the ends sit, twist a strip, and watch the loops join and split.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A disk with up to three strips attached to its rim, with each boundary loop in its own color"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With two strips and no twist, get one boundary loop instead of three. Then find two different ways to reach a Klein bottle. Can three strips without a twist ever leave exactly one loop?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=2,O=[0,1,0,1],T=[0,0,0],out,C=[D.blue,D.orange,D.green,D.purple],DA=[[],[9,5],[3,4],[12,4,3,4]];
+var P=D.plot('cv',{x:[-2.7,2.7],y:[-2.7,2.7],ratio:1,equal:true});
+var B0=D.buttons('ui',['1 strip','2 strips','3 strips'],function(k){N=k+1;O=[[0,0],[0,1,0,1],[0,1,0,1,2,2]][k];T=[0,0,0];draw()},{pick:1,label:'Number of strips'});
+var B1=D.buttons('ui',['Twist strip 1','Twist strip 2','Twist strip 3'],function(k){T[k]=1-T[k];draw()},{label:'Half twist'});
+var B2=D.buttons('ui',['Swap ends 1 and 2','Swap ends 2 and 3','Swap ends 3 and 4','Swap ends 4 and 5','Swap ends 5 and 6'],function(k){var t=O[k];O[k]=O[k+1];O[k+1]=t;draw()},{label:'Swap neighboring strip ends'});
+function ends(k){var r=[];O.forEach(function(v,i){if(v==k)r.push(i)});return r}
+function draw(){var n=2*N,i,k,g=P.begin().g,ang=function(i){return Math.PI-(i+.5)*2*Math.PI/n},dl=Math.min(.26,Math.PI/n*.55),nx={},E=[];
+ // each strip end i has two corners, i0 first and i1 second in the order of the ends
+ function key(i,s){return i+','+s}function corner(i,s){return ang(i)+(s?-dl:dl)}
+ function join(a,b,pts){var e={a:a,b:b,p:pts};E.push(e);(nx[a]=nx[a]||[]).push(e);(nx[b]=nx[b]||[]).push(e)}
+ for(i=0;i<n;i++){var a=corner(i,1),b=corner((i+1)%n,0);if(b>a)b-=2*Math.PI;var p=[];for(k=0;k<=20;k++){var t=a+(b-a)*k/20;p.push([Math.cos(t),Math.sin(t)])}join(key(i,1),key((i+1)%n,0),p)}
+ var S=[];for(k=0;k<N;k++){var e=ends(k);S.push({k:k,i:e[0],j:e[1],span:e[1]-e[0]})}S.sort(function(a,b){return a.span-b.span||a.i-b.i});
+ S.forEach(function(s,q){var h=.55+q*.42,w=.13;function edge(a,b,h0,h1){var p=[];for(var m=0;m<=60;m++){var u=m/60,v=u*u*(3-2*u),r=1+(h0+(h1-h0)*v)*Math.pow(Math.sin(Math.PI*u),.55),t=a+(b-a)*u;p.push([r*Math.cos(t),r*Math.sin(t)])}return p}
+  var i0=corner(s.i,0),i1=corner(s.i,1),j0=corner(s.j,0),j1=corner(s.j,1),tw=T[s.k];
+  s.out=edge(i0,j1,h+w,h+w);s.inn=edge(i1,j0,h-w,h-w);
+  s.e1=tw?edge(i0,j0,h+w,h-w):s.out;s.e2=tw?edge(i1,j1,h-w,h+w):s.inn;
+  join(key(s.i,0),key(s.j,tw?0:1),s.e1);join(key(s.i,1),key(s.j,tw?1:0),s.e2)});
+ var loops=0;E.forEach(function(e){if(e.c!=null)return;var st=[e];e.c=loops;while(st.length){var f=st.pop();[f.a,f.b].forEach(function(v){nx[v].forEach(function(h){if(h.c==null){h.c=loops;st.push(h)}})})}loops++});
+ g.beginPath();g.arc(P.X(0),P.Y(0),P.sx,0,7);g.fillStyle='#f3efe4';g.fill();
+ S.forEach(function(s){var tw=T[s.k];
+  if(!tw)P.path(s.out.concat(s.inn.slice().reverse()),null,0,'#f3efe4');else{P.path(s.e1.slice(0,31).concat(s.e2.slice(0,31).reverse()),null,0,'#f3efe4');P.path(s.e1.slice(30).concat(s.e2.slice(30).reverse()),null,0,'#e2d8bf')}
+  E.forEach(function(e){if(e.p===s.e1||e.p===s.e2)P.path(e.p,C[e.c%4],4,null,DA[e.c%4])})});
+ E.slice(0,n).forEach(function(e){P.path(e.p,C[e.c%4],4,null,DA[e.c%4])});
+ for(i=0;i<n;i++)P.text(String(O[i]+1),.76*Math.cos(ang(i)),.76*Math.sin(ang(i)),D.ink,'center',14,0,0,1);
+ var tw=T.slice(0,N).some(Boolean),x=1-N,cl=x+loops,name=tw?(['','the projective plane','the Klein bottle','the closed surface made from three projective planes'][2-cl]):['the sphere','the torus'][(2-cl)/2];
+ out={N:N,O:O.slice(),T:T.slice(0,N),loops:loops,chi:x,closed:cl,orientable:!tw,name:name};
+ B1.el.forEach(function(e,i){e.style.display=i<N?'':'none';e.setAttribute('aria-pressed',String(!!T[i]))});B2.el.forEach(function(e,i){e.style.display=i<n-1?'':'none';e.disabled=O[i]===O[i+1]});
+ D.say('s','One disk and '+N+(N>1?' strips':' strip')+': the Euler characteristic is 1 - '+N+' = '+x+'. The boundary has '+loops+(loops>1?' loops.':' loop.'));
+ D.say('w',(tw?'A strip is twisted, so the surface is not orientable. ':'No strip is twisted, so the surface is orientable. ')+'Close '+(loops>1?'each loop':'the loop')+' with a disk, and the result is '+name+', with Euler characteristic '+cl+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

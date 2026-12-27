@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where should the chain be cut?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where should the chain be cut?</h1>
+<p>Every item passes through five layers that take 3, 2, 4, 1 and 2 ms. Two cuts divide the layers among three workers, and each worker owns one stage. Drag the two triangles to move the cuts. The lower picture shows when each worker is busy, and a number in a block says which item it is.</p>
+<div class="wrap"><div><canvas id="ch" aria-label="A strip of five layers with widths equal to their times and two movable cuts"></canvas><canvas id="cv" aria-label="A time chart with one row per stage, in which each block is one item being worked on"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="b"></p></div>
+<p>Orange rows with framed blocks are the slowest stages. Handing over an item takes no time here, and items may wait between stages.</p></div></div>
+<p class="try"><b>Try this</b>Two different places for the cuts give the shortest total time for ten items. Find both. Then compare what the last worker does in the two cases.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=[3,2,4,1,2],E=[0,3,5,9,10,12],c=[2,3],M=10,out;
+var C=D.plot('ch',{x:[0,12],y:[0,3],ratio:.2,pad:[12,12,6,6]}),P=D.plot('cv',{x:[0,96],y:[0,3],ratio:.56,pad:[60,10,10,38]});
+function put(i,v){if(i==0){c[0]=Math.max(1,Math.min(3,v));if(c[1]<=c[0])c[1]=c[0]+1}else{c[1]=Math.max(2,Math.min(4,v));if(c[0]>=c[1])c[0]=c[1]-1}A.set(c[0]);B.set(c[1]);draw()}
+var A=D.slider('ui',{id:'c1',label:'First cut after layer',min:1,max:3,step:1,value:c[0],on:function(v){put(0,v)}});
+var B=D.slider('ui',{id:'c2',label:'Second cut after layer',min:2,max:4,step:1,value:c[1],on:function(v){put(1,v)}});
+D.slider('ui',{id:'m',label:'Items',min:1,max:10,step:1,value:M,on:function(v){M=v;draw()}});
+function stages(a,b){return[E[a],E[b]-E[a],12-E[b]]}
+function near(x){var k=1;for(var i=1;i<5;i++)if(Math.abs(E[i]-x)<Math.abs(E[k]-x))k=i;return k}
+function draw(){var t=stages(c[0],c[1]),mx=Math.max.apply(0,t),F=[0,0,0],bl=[],m,s,best=99,a,b;
+ for(m=1;m<=M;m++)for(s=0;s<3;s++){F[s]=Math.max(F[s],s?F[s-1]:0)+t[s];bl.push({m:m,s:s,a:F[s]-t[s],b:F[s]})}
+ for(a=1;a<4;a++)for(b=a+1;b<5;b++)best=Math.min(best,Math.max.apply(0,stages(a,b)));
+ C.begin();L.forEach(function(v,i){C.rect(E[i],1.05,E[i+1],2.9,'#eef3fa',D.line,1);C.text(v+(v>1?' ms':''),(E[i]+E[i+1])/2,2,D.ink,'center',13)});
+ c.forEach(function(k){C.line([E[k],.8],[E[k],3],D.ink,4);C.dot(E[k],.5,D.ink,9,'t')});
+ P.begin().axes([0,20,40,60,80],[],'time in ms');
+ t.forEach(function(v,s){var y=2.5-s;P.text('Stage '+(s+1),0,y,D.ink,'right',13,-7,-8,v==mx).text(v+' ms',0,y,D.ink2,'right',13,-7,9)});
+ bl.forEach(function(q){var y=2.5-q.s,slow=t[q.s]==mx;P.rect(q.a,y-.34,q.b,y+.34,slow?'#f0b796':q.m%2?'#a9c9ef':'#d5e5f8',slow?D.orange:'#fff',1);if((q.b-q.a)*P.sx>15)P.text(String(q.m),(q.a+q.b)/2,y,D.ink,'center',12)});
+ var T=F[2],sl=[];t.forEach(function(v,i){if(v==mx)sl.push(i+1)});out={t:t,T:T,M:M,mx:mx,slow:sl,best:best,c:c.slice(),blocks:bl};
+ D.say('s',(sl.length>1?'Stages '+sl.join(' and ')+' are the slowest, with '+mx+' ms each. ':'Stage '+sl[0]+' is the slowest, with '+mx+' ms. ')+'In a long stream, one item leaves every '+mx+' ms.');
+ D.say('t',M==1?'A single item takes 12 ms, the same as with one worker. The pipeline gains nothing yet.':M+' items take '+T+' ms. One worker needs '+12*M+' ms, so the speedup is '+D.fmt(12*M/T,2)+'. With these cuts it always stays below '+D.fmt(12/mx,2)+', however many items come.');
+ D.say('b',mx==best?'No other place for the cuts has a faster slowest stage.':'Other cuts have a faster slowest stage.')}
+C.drag({points:function(){return c.map(function(k){return[E[k],.5]})},move:function(i,x){put(i,near(x))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

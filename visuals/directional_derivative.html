@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How steep is your path?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How steep is your path?</h1>
+<p>The upper picture is a map of invented hills, with lines of equal height. You stand at the blue point and walk along the orange arrow. The lower picture is the ground along your path, cut open. Drag the point, and drag the arrow tip to turn.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A contour map of two hills with a blue standing point and an orange arrow showing the walking direction"></canvas><canvas id="c2" aria-label="The height of the ground along the path as a gray curve, with the orange tangent line at the standing point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn the arrow all the way around. How many directions are level, and how do they lie next to the contour line? Find the steepest way up, then turn by 60 degrees. What part of the steepest slope is left?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var H=[[3,1,.6,2],[2,-1.6,-1,1.5]],p=[-.4,.9],th=20,E=3,out;
+var P=D.plot('cv',{x:[-E,E],y:[-2.4,2.4],ratio:.8,equal:true,pad:[4,4,4,4]}),Q=D.plot('c2',{x:[-2,2],y:[-.5,4],ratio:.46,pad:[30,10,10,36]});
+function f(x,y){return H.reduce(function(s,h){return s+h[0]*Math.exp(-((x-h[1])*(x-h[1])+(y-h[2])*(y-h[2]))/h[3])},0)}
+function G(x,y){var g=[0,0];H.forEach(function(h){var e=h[0]*Math.exp(-((x-h[1])*(x-h[1])+(y-h[2])*(y-h[2]))/h[3])*-2/h[3];g[0]+=e*(x-h[1]);g[1]+=e*(y-h[2])});return g}
+var S=D.slider('ui',{id:'ang',label:'Direction',min:0,max:360,step:1,value:th,show:function(v){return D.fmt(v,0)+'°'},on:function(v){th=v;draw()}});
+var X=D.slider('ui',{id:'px',label:'East x',min:-2.5,max:2.5,step:.1,value:p[0],on:function(v){p[0]=v;draw()}}),Y=D.slider('ui',{id:'py',label:'North y',min:-2,max:2,step:.1,value:p[1],on:function(v){p[1]=v;draw()}});
+D.buttons('ui',['Face steepest up','Face level ground'],function(k){var g=G(p[0],p[1]);if(Math.hypot(g[0],g[1])<1e-9)return;th=Math.round((Math.atan2(g[1],g[0])*180/Math.PI+90*k+360)%360);S.set(th);draw()});
+var seg=[];(function(){var N=80,h=2*E/N,i,j,l;for(l=.25;l<3.4;l+=.25)for(i=0;i<N;i++)for(j=0;j<N;j++){var x=-E+i*h,y=-E+j*h,c=[[x,y],[x+h,y],[x+h,y+h],[x,y+h]],v=c.map(function(q){return f(q[0],q[1])-l}),o=[];for(var k=0;k<4;k++){var m=(k+1)%4;if(v[k]<0!==v[m]<0){var t=v[k]/(v[k]-v[m]);o.push([c[k][0]+t*(c[m][0]-c[k][0]),c[k][1]+t*(c[m][1]-c[k][1])])}}for(k=0;k+1<o.length;k+=2)seg.push([o[k],o[k+1],l])}})();
+function B(v){var s=D.fmt(v);return s[0]=='-'?'('+s+')':s}
+function draw(){var r=th*Math.PI/180,u=[Math.cos(r),Math.sin(r)],g=G(p[0],p[1]),d=g[0]*u[0]+g[1]*u[1],z=f(p[0],p[1]),L=Math.hypot(g[0],g[1]);
+ P.begin();P.clip();seg.forEach(function(s){P.line(s[0],s[1],s[2]%1==0?D.gray:D.line,s[2]%1==0?2:1)});P.line([p[0]-9*u[0],p[1]-9*u[1]],[p[0]+9*u[0],p[1]+9*u[1]],D.orange,1,[4,5]);P.g.restore();
+ P.line(p,[p[0]+u[0],p[1]+u[1]],D.orange,5).dot(p[0]+u[0],p[1]+u[1],D.orange,8,'t','#fff').dot(p[0],p[1],D.blue,9,'o','#fff');
+ Q.begin();Q.axes([-2,-1,0,1,2],[0,1,2,3],'distance walked');Q.fn(function(s){return f(p[0]+s*u[0],p[1]+s*u[1])},D.gray,5);Q.clip();Q.line([-2,z-2*d],[2,z+2*d],D.orange,2.5);Q.g.restore();Q.dot(0,z,D.blue,8,'o','#fff');
+ out={p:p.slice(),th:th,d:d,g:g,L:L,z:z};
+ D.say('m','Slope toward the east: '+D.fmt(g[0])+'. Slope toward the north: '+D.fmt(g[1])+'.');
+ D.say('s','Along the arrow, '+B(g[0])+' × '+B(u[0])+' + '+B(g[1])+' × '+B(u[1])+' gives a slope of about '+D.fmt(d)+'.');
+ D.say('w',L<.02?'The ground here is nearly level in every direction.':(Math.abs(d)<.02*L?'This path is level at the start. It runs along the contour line.':d>.999*L?'This is the steepest way up from here.':d<-.999*L?'This is the steepest way down from here.':d>0?'You begin by going up, at '+D.pct(d/L)+' of the steepest slope, which is '+D.fmt(L)+'.':'You begin by going down, at '+D.pct(-d/L)+' of the steepest slope, which is '+D.fmt(L)+'.'))}
+P.drag({points:function(){var r=th*Math.PI/180;return[p,[p[0]+Math.cos(r),p[1]+Math.sin(r)]]},move:function(i,x,y){if(i==0){p=[Math.max(-2.5,Math.min(2.5,x)),Math.max(-2,Math.min(2,y))];X.set(p[0]);Y.set(p[1])}else{th=Math.round((Math.atan2(y-p[1],x-p[0])*180/Math.PI+360)%360);S.set(th)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

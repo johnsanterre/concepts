@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Slice, cluster, connect</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Slice, cluster, connect</h1>
+<p>The points are cut into overlapping bands. In each band, two points are linked when they are at most the joining distance apart, and points connected through links form a cluster. Each cluster becomes one circle in the network, and two circles are joined when their clusters share a point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Data points with the overlapping bands drawn behind them"></canvas></div>
+<div><div id="ui"></div><canvas id="c2" aria-label="Network with one circle for each cluster"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>On the ring, find the fewest bands for which the network still has a loop. Then set the overlap to 0 and explain what happened. Does the letter Y look the same when the bands run the other way?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var sets=[[],[],[]],R=D.rng(4),i,t,a,k=0,n=4,ov=.3,eps=.5,ax=1,out;
+for(i=0;i<48;i++){a=2*Math.PI*i/48;t=1.5+.06*R.n();sets[0].push([t*Math.cos(a),t*Math.sin(a)])}
+for(i=0;i<16;i++){t=i/15;sets[1].push([.04*R.n(),-1.6+1.6*t]);t=(i+1)/16;sets[1].push([1.4*t+.04*R.n(),1.6*t]);sets[1].push([-1.4*t+.04*R.n(),1.6*t])}
+for(i=0;i<30;i++){a=2*Math.PI*i/30;sets[2].push([.8*Math.cos(a)+.03*R.n(),.85+.8*Math.sin(a)]);sets[2].push([.8*Math.cos(a)+.03*R.n(),-.85+.8*Math.sin(a)])}
+var P=D.plot('cv',{x:[-2,2],y:[-2,2],ratio:1,equal:true}),Q=D.plot('c2',{x:[-2,2],y:[-2,2],ratio:.8,equal:true}),C=[D.blue,D.orange,D.green,D.purple];
+D.buttons('ui',['Ring','Letter Y','Figure eight'],function(j){k=j;draw()},{pick:0,label:'Data'});D.buttons('ui',['Slice by height','Slice sideways'],function(j){ax=1-j;draw()},{pick:0,label:'Lens'});
+D.slider('ui',{id:'n',label:'Bands',min:1,max:8,step:1,value:n,on:function(v){n=v;draw()}});D.slider('ui',{id:'ov',label:'Overlap',min:0,max:.5,step:.05,value:ov,show:function(v){return D.pct(v)},on:function(v){ov=v;draw()}});D.slider('ui',{id:'eps',label:'Joining',min:.1,max:1.5,step:.05,value:eps,on:function(v){eps=v;draw()}});
+function cover(X){var v=X.map(function(p){return p[ax]}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v),L=(hi-lo)/(n-(n-1)*ov),o=[];for(var j=0;j<n;j++)o.push([lo+j*L*(1-ov),lo+j*L*(1-ov)+L]);return o}
+function calc(){var X=sets[k],I=cover(X),V=[],E=[];I.forEach(function(b,j){var left=[];X.forEach(function(p,i){if(p[ax]>=b[0]-1e-9&&p[ax]<=b[1]+1e-9)left.push(i)});while(left.length){var c=[left.pop()];for(var q=0;q<c.length;q++)left=left.filter(function(i){if(Math.hypot(X[i][0]-X[c[q]][0],X[i][1]-X[c[q]][1])<=eps){c.push(i);return false}return true});V.push({j:j,c:c,x:c.reduce(function(s,i){return s+X[i][0]},0)/c.length,y:c.reduce(function(s,i){return s+X[i][1]},0)/c.length})}});
+ for(var a=0;a<V.length;a++)for(var b=a+1;b<V.length;b++)if(V[a].c.some(function(i){return V[b].c.indexOf(i)>=0}))E.push([a,b]);var p=V.map(function(_,i){return i}),m=V.length;function r(i){while(p[i]!=i)i=p[i];return i}E.forEach(function(e){var a=r(e[0]),b=r(e[1]);if(a!=b){p[a]=b;m--}});return{I:I,V:V,E:E,pieces:m,loops:E.length-V.length+m}}
+function draw(){out=calc();var X=sets[k];P.begin();out.I.forEach(function(b,j){var c=C[j%4]+'1f';ax?P.rect(-2,b[0],2,b[1],c,C[j%4]):P.rect(b[0],-2,b[1],2,c,C[j%4])});X.forEach(function(p){P.dot(p[0],p[1],D.ink,3.5)});
+ Q.begin();out.E.forEach(function(e){var a=out.V[e[0]],b=out.V[e[1]];Q.line([a.x,a.y],[b.x,b.y],D.gray,2.5)});out.V.forEach(function(v){Q.dot(v.x,v.y,C[v.j%4],5+1.1*Math.sqrt(v.c.length),'o','#fff')});
+ var V=out.V.length,E=out.E.length;D.say('s',X.length+' points became '+V+(V==1?' circle':' circles')+' and '+E+(E==1?' link':' links')+'. The network has '+(out.pieces==1?'one piece':out.pieces+' pieces')+' and '+(out.loops==0?'no loop':out.loops==1?'one loop':out.loops+' loops')+'.');
+ var w=[1,0,2][k];D.say('h',out.pieces==1&&out.loops==w?'The data was drawn as one piece with '+(w==0?'no loop':w==1?'one loop':'two loops')+', and the network agrees.':'The data was drawn as one piece with '+(w==0?'no loop':w==1?'one loop':'two loops')+', so these settings give a different count.')}
+window.T={state:function(){return{n:n,ov:ov,eps:eps,ax:ax,X:sets[k],I:out.I,V:out.V,E:out.E,pieces:out.pieces,loops:out.loops}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

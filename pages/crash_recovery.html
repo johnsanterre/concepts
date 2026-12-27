@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Crash recovery</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Crash recovery</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Crash recovery rebuilds the state of a database from its log by repeating every logged change that is missing from the pages and then undoing the changes of transactions that never committed.</strong></p><p>The power returns. The disk holds a log and a set of pages. Some pages lack committed changes. Others hold changes of transactions that never finished. How do we reach the state in which exactly the committed transactions have happened?</p>
+<p><strong>What is assumed.</strong></p>
+<ul><li><em>Failure:</em> the crash destroyed memory only. The log obeys the rules of <a href="write_ahead_logging.html">Write-ahead logging</a>, and page writes are all or nothing.</li><li><em>Isolation:</em> no transaction overwrites a value that another unfinished transaction wrote. <a href="two_phase_locking.html">Locks</a> on written items, held to the end, ensure this.</li></ul>
+<p>Every page stores the number (LSN) of the last log record applied to it. Recovery then has three passes.</p>
+<ol><li><strong>Analysis.</strong> Read the log forward. Transactions with a commit record are <em>winners</em>, and unfinished ones are <em>losers</em>.</li><li><strong>Redo.</strong> Read forward again. Apply a record exactly when its number is larger than the number on the page, and then store the record's number there. This is done for losers too. Afterwards the pages are as they were at the end of the surviving log.</li><li><strong>Undo.</strong> Read backward and restore the old value for each change of a loser. Each restoration is itself logged, as a <em>compensation record</em> that says which change it cancels.</li></ol>
+<p><strong>Why redo is safe to repeat.</strong> The page number says which records the page already contains. A second pass finds nothing to do.</p>
+<p><strong>Why undo is right.</strong> By the isolation assumption, once a loser changed an item, no other transaction changed it before the crash. So the old value in the loser's first change of that item is the last committed value, and going backward ends with it.</p>
+<p><strong>Transactions rolled back before the crash.</strong> A rollback in normal running also writes a compensation record for each change it cancels, and keeps its locks until it is done. Redo repeats the changes and the compensations, and undo skips every cancelled change. So nothing is undone a second time, which matters because others may have changed the item since.</p>
+<p><strong>A crash during recovery.</strong> Start again. Compensation records already on disk are redone like any other record, and the changes they cancel are skipped in the undo pass. So finished undo work is not done twice.</p>
+<p><strong>Checkpoints.</strong> To avoid reading the log from its beginning, the system regularly records which transactions are active and which changed pages are not yet on disk. Redo can start at the oldest change that may be missing from a page.</p></div><div class="txt"><h4>Example</h4><p>Three items lie on three pages: \(X=10\), \(Y=5\), \(Z=1\), all with page number 0. The log is</p>
+<ul><li>1: \(T_1\) sets \(X\) from 10 to 20</li><li>2: \(T_2\) sets \(Y\) from 5 to 6</li><li>3: \(T_1\) commits</li><li>4: \(T_2\) sets \(Z\) from 1 to 9</li></ul>
+<p>Only \(Y\)'s page was written before the crash, so the disk has \(X=10\) (0), \(Y=6\) (2), \(Z=1\) (0).</p>
+<ul><li><strong>Analysis.</strong> \(T_1\) is a winner and \(T_2\) a loser.</li><li><strong>Redo.</strong> Record 1: \(1&gt;0\), so \(X=20\). Record 2: \(2&gt;2\) is false, skip. Record 4: \(4&gt;0\), so \(Z=9\).</li><li><strong>Undo.</strong> Record 4: \(Z=1\), logged as 5. Record 2: \(Y=5\), logged as 6.</li></ul>
+<p>The result is \(X=20\), \(Y=5\), \(Z=1\), which is \(T_1\) alone.</p><h4>Where it goes wrong</h4><p><strong>Allowing dirty writes.</strong> Let \(T_2\) set \(X\) from 10 to 20, and let \(T_1\) then set it from 20 to 30 and commit. \(T_2\) is a loser, and undoing it restores 10. The committed 30 is gone. The isolation assumption was broken. The same harm is done without any crash, if \(T_2\) is rolled back by restoring its old value.</p>
+<p><strong>Redoing "add 5" without looking at the page number.</strong> Setting a value twice does no harm. Adding twice does.</p><h4>Try it</h4><p>Take the example, but suppose that recovery crashes after record 5 is in the log and before any page is written. What does the second recovery do?</p><details><summary>Show the solution</summary><p>Redo applies 1 (\(X=20\)), skips 2, applies 4 (\(Z=9\)), and applies the compensation record 5 (\(Z=1\)). In the undo pass, change 4 is already cancelled by 5, so only change 2 is undone: \(Y=5\), logged as 6. The result is again \(20, 5, 1\).</p></details><h4>Check</h4><div class="q"><p>Why does redo also apply changes of transactions that will be undone?</p><button type="button">They may turn out to have committed</button><p class="why" role="status" hidden>Not this one. Analysis has already settled that from the log.</p><button type="button" data-ok=1>Undo then starts from one known state, the pages at the end of the log</button><p class="why" role="status" hidden>Right. It need not ask which loser changes had reached the disk.</p><button type="button">Their changes must be kept</button><p class="why" role="status" hidden>Not this one. The undo pass removes them.</p></div><h4>How it connects</h4><ul><li><a href="write_ahead_logging.html">Write-ahead logging</a>: It guarantees that the old value of every change found on a page, and the new value of every confirmed change, is in the log.</li><li><a href="state_machine_replication.html">State machine replication</a>: Redo is the same principle on one machine: the same start and the same deterministic steps in the same order give the same state.</li><li><a href="distributed_commit.html">Distributed commit</a>: A site that crashed after promising to commit finds a transaction in its log that is neither winner nor loser, and must ask the coordinator.</li><li><a href="induction.html">Mathematical induction</a>: That redo reaches the state at the end of the log is proved by induction on the number of records read.</li><li><a href="idempotent_arrow.html">Idempotent arrow</a>: A completed redo pass, seen as a map on disk states for a fixed log, gives the same result done twice as done once.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+def recover(log, disk, stop=None):         # stop: crash after that many new log records, pages unwritten
+    d = {k: list(v) for k, v in disk.items()}; log = list(log)
+    win = {r[1] for r in log if r[0] == &quot;c&quot;}
+    for n, r in enumerate(log, 1):
+        if r[0] in &quot;uk&quot; and n &gt; d[r[2]][1]: d[r[2]] = [r[4], n]
+    cancelled = {r[5] for r in log if r[0] == &quot;k&quot;}; new = 0
+    for n in range(len(log), 0, -1):
+        r = log[n-1]
+        if r[0] == &quot;u&quot; and r[1] not in win and n not in cancelled:
+            if stop is not None and new == stop: return log, disk
+            log.append((&quot;k&quot;, r[1], r[2], r[4], r[3], n)); new += 1
+            d[r[2]] = [r[3], len(log)]
+    return log, d
+L = [(&quot;u&quot;,1,&quot;X&quot;,10,20),(&quot;u&quot;,2,&quot;Y&quot;,5,6),(&quot;c&quot;,1),(&quot;u&quot;,2,&quot;Z&quot;,1,9)]
+D = {&quot;X&quot;:[10,0],&quot;Y&quot;:[6,2],&quot;Z&quot;:[1,0]}
+val = lambda d: {k: v[0] for k, v in d.items()}
+l1, d1 = recover(L, D); assert val(d1) == {&quot;X&quot;:20,&quot;Y&quot;:5,&quot;Z&quot;:1} and len(l1) == 6
+l2, d2 = recover(L, D, 1); assert len(l2) == 5 and d2 == D
+l3, d3 = recover(l2, d2); assert val(d3) == val(d1) and len(l3) == 6
+bad = [(&quot;u&quot;,2,&quot;X&quot;,10,20),(&quot;u&quot;,1,&quot;X&quot;,20,30),(&quot;c&quot;,1)]
+assert val(recover(bad, {&quot;X&quot;:[10,0]})[1])[&quot;X&quot;] == 10
+random.seed(1)
+for _ in range(3000):                      # write locks held to the end, random page writes
+    mem = {k:[0,0] for k in &quot;XYZ&quot;}; disk = {k:[0,0] for k in &quot;XYZ&quot;}; good = dict.fromkeys(&quot;XYZ&quot;,0)
+    lock = {}; log = []; live = [1,2,3]
+    for _ in range(12):
+        if not live: break
+        t = random.choice(live); k = random.choice(&quot;XYZ&quot;); a = random.random()
+        if a &lt; .2:
+            log.append((&quot;c&quot;,t)); live.remove(t)
+            for q in [q for q in lock if lock[q] == t]: good[q] = mem[q][0]; del lock[q]
+        elif a &lt; .3:                       # rollback before the crash, with compensation records
+            for n in range(len(log), 0, -1):
+                r = log[n-1]
+                if r[0] == &quot;u&quot; and r[1] == t: log.append((&quot;k&quot;,t,r[2],r[4],r[3],n)); mem[r[2]] = [r[3], len(log)]
+            live.remove(t)
+            for q in [q for q in lock if lock[q] == t]: assert mem[q][0] == good[q]; del lock[q]
+        elif a &lt; .75 and lock.get(k, t) == t:
+            lock[k] = t; v = random.randrange(100)
+            log.append((&quot;u&quot;,t,k,mem[k][0],v)); mem[k] = [v, len(log)]
+        else: disk[k] = list(mem[k])
+    s = random.choice([None,0,1,2]); l, d = recover(log, disk, s)
+    l, d = recover(l, d); assert val(d) == good
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="transaction.html">Transaction</a>, <a href="write_ahead_logging.html">Write-ahead logging</a></p><p><b>Inside.</b> <span title="">Inside a database</span></p><p><b>Also connected.</b> <a href="atomicity.html">Atomicity</a>, <a href="buffer_pool.html">Buffer pool</a>, <a href="crash_consistency.html">Crash consistency</a>, <a href="distributed_commit.html">Distributed commit</a>, <a href="durability.html">Durability</a>, <a href="free_space_map.html">Free-space map</a>, <a href="idempotent_arrow.html">Idempotent arrow</a>, <a href="idempotent_retry.html">Idempotent retry</a>, <a href="log_structured_storage.html">Log-structured storage</a>, <a href="induction.html">Mathematical induction</a>, <a href="message_log.html">Message log</a>, <a href="state_machine_replication.html">State machine replication</a>, <a href="two_phase_locking.html">Two-phase locking</a>, <a href="write_ahead_logging.html">Write-ahead logging</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

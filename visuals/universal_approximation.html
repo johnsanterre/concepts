@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Bending a wire along a curve</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Bending a wire along a curve</h1>
+<p>The dashed curve is the target on the white region from 0 to 1. The solid line is a network with one hidden layer. Its bends are placed at equal steps and its weights are set by a formula, not by training. Drag the triangle to compare the two at one place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed target curve and a solid line of straight pieces made by the network, with one place marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="b"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For the smooth curve, double the number of units a few times. By what factor does the largest gap shrink each time once it is small? Is it the same factor for the corner? What happens at the jump, and what happens in the gray margins?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,k=0,at=.2,J=.437,out;
+var F=[function(x){return .5+.4*Math.sin(2*Math.PI*x)},function(x){return .9-1.8*Math.abs(x-J)},function(x){return x<J?.2:.8}];
+var P=D.plot('cv',{x:[-.25,1.25],y:[-.35,1.25],ratio:.8,pad:[34,10,10,38]});
+D.buttons('ui',['Smooth','Corner','Jump'],function(i){k=i;draw()},{pick:0,label:'Target'});
+D.slider('ui',{id:'n',label:'Units',min:1,max:64,step:1,value:n,on:function(v){n=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Place x',min:-.25,max:1.25,step:.01,value:at,on:function(v){at=v;draw()}});
+function draw(){var f=F[k],h=1/n,c=f(0),w=[],i,last=0;for(i=0;i<n;i++){var s=(f((i+1)/n)-f(i/n))/h;w.push(s-last);last=s}
+ function g(x){var y=c,i;for(i=0;i<n;i++)y+=w[i]*Math.max(0,x-i/n);return y}
+ var e=0,N=4000,x;for(i=0;i<=N;i++){x=i/N;e=Math.max(e,Math.abs(g(x)-f(x)))}if(k==1)e=Math.max(e,Math.abs(g(J)-f(J)));if(k==2)e=Math.max(e,Math.abs(g(J)-.2),Math.abs(g(J)-.8));
+ P.begin();P.rect(-.25,-.35,0,1.25,'#f0efea').rect(1,-.35,1.25,1.25,'#f0efea');P.axes([0,.25,.5,.75,1],[0,.5,1],'input x','output');
+ if(k==2){P.path([[-.25,.2],[J,.2]],D.ink,2.5,null,[7,5]).path([[J,.8],[1.25,.8]],D.ink,2.5,null,[7,5])}else P.fn(f,D.ink,2.5,[7,5]);
+ var q=[[-.25,g(-.25)]];for(i=0;i<=n;i++)q.push([i/n,g(i/n)]);q.push([1.25,g(1.25)]);P.clip();P.path(q,D.blue,3);if(n<=32)for(i=0;i<n;i++)P.dot(i/n,g(i/n),D.blue,4);P.line([at,f(at)],[at,g(at)],D.orange,3);P.g.restore();P.dot(at,-.27,D.ink,9,'t');
+ var bd=k==0?.4*4*Math.PI*Math.PI*h*h/8:k==1?1.8*h/2:null;out={e:e,bd:bd,n:n,k:k,g:g(at),f:f(at),end:g(1.25),w:w};
+ D.say('s','With '+n+(n==1?' unit':' units')+', the largest gap between 0 and 1 is '+D.fmt(e,4)+'.');
+ D.say('b',k==2?'The target jumps by 0.6. The largest gap of any continuous curve near the jump is at least 0.3, so no number of units brings it below 0.3.':'The '+(k?'steepness':'curvature')+' of the target guarantees a gap of at most '+D.fmt(bd,4)+' for this spacing.');
+ D.say('w','At x = '+D.fmt(at)+' the target is '+D.fmt(f(at),3)+' and the network gives '+D.fmt(g(at),3)+'.'+(at<0||at>1?' This place is outside the region, where nothing is guaranteed.':''))}
+function mv(x){at=Math.max(-.25,Math.min(1.25,Math.round(x*100)/100));A.set(at);draw()}
+P.drag({points:function(){return[[at,-.27]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

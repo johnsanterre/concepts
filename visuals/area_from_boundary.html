@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Area from a walk around the edge</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Area from a walk around the edge</h1>
+<p>Walk along the five sides in order, starting at corner 1. Each side makes a triangle with the post, the black square. Blue triangles count as plus, because that side runs counterclockwise around the post. Orange ones count as minus. Drag the corners or the post.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A five-sided closed path with a post, and signed triangles from the post to the sides walked so far"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Side</th><th scope="col">Half of x dy - y dx</th><th scope="col">Total so far</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the post far outside, then inside. Which numbers change and which one stays? Then make the path cross itself so that the final total is 0.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,a,b,col,w){var g=P.g,x=P.X(b[0]),y=P.Y(b[1]),L=Math.hypot(x-P.X(a[0]),y-P.Y(a[1])),t=Math.atan2(y-P.Y(a[1]),x-P.X(a[0])),s=Math.min(11,L);P.line(a,b,col,w);if(L<1)return;g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x-s*Math.cos(t-.45),y-s*Math.sin(t-.45));g.lineTo(x-s*Math.cos(t+.45),y-s*Math.sin(t+.45));g.closePath();g.fill()}
+var S={f:[[2,2],[6,2],[7,5],[4,7],[2,5]],e:[[1,2],[4,4.5],[8,2],[8,7],[1,7]]},V,post=[0,0],k=5,out;
+S.e=[[1,2],[8,7],[8,2],[4,4.5],[1,7]];V=S.f.map(function(p){return p.slice()});
+var P=D.plot('cv',{x:[-1,9],y:[-1,8],ratio:.9,equal:true,pad:[24,8,8,36]});
+D.slider('ui',{id:'k',label:'Sides walked',min:0,max:5,step:1,value:5,on:function(v){k=v;draw()}});
+var A=D.slider('ui',{id:'px',label:'Post x',min:-1,max:9,step:.5,value:0,on:function(v){post[0]=v;draw()}}),B=D.slider('ui',{id:'py',label:'Post y',min:-1,max:8,step:.5,value:0,on:function(v){post[1]=v;draw()}});
+D.buttons('ui',['Field','Crossed path','Walk backward'],function(q){if(q==2)V=[V[0]].concat(V.slice(1).reverse());else V=S[q?'e':'f'].map(function(p){return p.slice()});draw()});
+function cr(a,b,c){return(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])}
+function on(a,b,p){return cr(a,b,p)==0&&(p[0]-a[0])*(p[0]-b[0])+(p[1]-a[1])*(p[1]-b[1])<=0}
+function meet(a,b,c,d){var s=Math.sign;if(on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b))return true;return s(cr(a,b,c))*s(cr(a,b,d))<0&&s(cr(c,d,a))*s(cr(c,d,b))<0}
+function simple(){for(var i=0;i<5;i++){var a=V[i],b=V[(i+1)%5],c=V[(i+2)%5];if(on(a,b,c)||on(b,c,a))return false;if(meet(a,b,c,V[(i+3)%5]))return false}return true}
+function draw(){var T=[],t=0,i,h='';for(i=0;i<5;i++)T.push(cr(post,V[i],V[(i+1)%5])/2);
+ P.begin().axes([0,2,4,6,8],[0,2,4,6,8],'x','y');
+ for(i=0;i<5;i++){t+=i<k?T[i]:0;h+='<tr><th scope="row">'+(i+1)+' to '+((i+1)%5+1)+'</th><td>'+(i<k?D.fmt(T[i],3):'')+'</td><td>'+(i<k?D.fmt(t,3):'')+'</td></tr>';if(i<k&&T[i])P.path([post,V[i],V[(i+1)%5],post],T[i]>0?D.blue:D.orange,1,T[i]>0?'rgba(42,120,214,.2)':'rgba(194,87,26,.3)')}
+ for(i=0;i<5;i++)i<k?arrow(P,V[i],V[(i+1)%5],D.ink,3):P.line(V[i],V[(i+1)%5],D.line,2,[5,5]);
+ V.forEach(function(p,i){P.dot(p[0],p[1],'#fff',10,'o',D.ink);P.text(String(i+1),p[0],p[1],D.ink,'center',12)});P.dot(post[0],post[1],D.ink,8,'s');
+ D.$('tb').innerHTML=h;var sm=simple();out={V:V,post:post,k:k,T:T,total:t,simple:sm};
+ D.say('s',k<5?'The walk is not finished. The total so far is '+D.fmt(t,3)+', and it depends on where the post stands.':sm?(t>0?'The walk keeps the inside on the left, so the final total '+D.fmt(t,3)+' is the enclosed area.':'The walk keeps the inside on the right, so the final total '+D.fmt(t,3)+' is minus the enclosed area.'):'The path crosses or touches itself. The final total '+D.fmt(t,3)+' adds each enclosed piece times the number of counterclockwise turns the path makes around it.');
+ D.say('w',k==5?'Moving the post changes the separate terms but not this final total.':'')}
+var R=function(v){return Math.round(v*2)/2};
+P.drag({points:function(){return V.concat([post])},move:function(i,x,y){if(i<5)V[i]=[R(x),R(y)];else{post=[R(x),R(y)];A.set(post[0]);B.set(post[1])}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

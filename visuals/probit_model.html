@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A hidden score and a threshold</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A hidden score and a threshold</h1>
+<p>A lamp flashes. Each flash produces a hidden score, which varies from flash to flash along the bell curve. The flash is seen when the score passes the threshold at 0. Only the share of flashes seen is ever recorded, and the lower picture plots it against brightness. Drag the round marker in the lower picture, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bell curve of hidden scores with the part above the threshold shaded"></canvas><canvas id="cw" aria-label="Chance that a flash is seen against brightness, with a movable marker"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Press "Start values", note the lower curve, and then press "Start values doubled". What changed above, and what changed below? Now change only the noise. Which numbers could an experiment with yes or no answers never tell you?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=2.5,a=-2,b=1,z=1,out;
+var P=D.plot('cv',{x:[-10,10],y:[0,.9],ratio:.42,pad:[14,14,24,38]}),Q=D.plot('cw',{x:[0,5],y:[0,1],ratio:.46,pad:[40,14,14,38]});
+function f(t){return Math.exp(-t*t/2)/Math.sqrt(2*Math.PI)}
+// normal area by Simpson's rule on [0,|t|]
+function F(t){var u=Math.min(Math.abs(t),12),n=400,h=u/n,s=f(0)+f(u),i;for(i=1;i<n;i++)s+=(i%2?4:2)*f(i*h);s=s*h/3;return t<0?.5-s:.5+s}
+var SX=D.slider('ui',{id:'x',label:'Brightness',min:0,max:5,step:.1,value:x,on:function(v){x=v;draw()}});
+var SA=D.slider('ui',{id:'a',label:'Score at brightness 0',min:-4,max:0,step:.25,value:a,on:function(v){a=v;draw()}});
+var SB=D.slider('ui',{id:'b',label:'Gain per unit',min:0,max:2,step:.125,value:b,on:function(v){b=v;draw()}});
+var SZ=D.slider('ui',{id:'z',label:'Noise (SD)',min:.5,max:2,step:.25,value:z,on:function(v){z=v;draw()}});
+D.buttons('ui',['Start values','Start values doubled'],function(k){a=k?-4:-2;b=k?2:1;z=k?2:1;SA.set(a);SB.set(b);SZ.set(z);draw()});
+function draw(){var m=a+b*x,p=F(m/z),pts,i,t,lo=0,hi=10;
+ P.begin().axes([-10,-5,0,5,10],[],'hidden score');P.clip();if(true){pts=[[lo,0]];for(i=0;i<=200;i++){t=lo+(hi-lo)*i/200;pts.push([t,f((t-m)/z)/z])}pts.push([hi,0]);P.path(pts,null,0,'rgba(42,120,214,.3)')}P.g.restore();
+ P.fn(function(t){return f((t-m)/z)/z},D.blue,3);P.line([0,0],[0,.86],D.orange,2.5);P.text('threshold',0,.9,D.orange,'center',13,0,-10);
+ Q.begin().axes([0,1,2,3,4,5],[0,.25,.5,.75,1],'brightness');Q.fn(function(t){return F((a+b*t)/z)},D.ink,2.5);Q.line([x,0],[x,p],D.line,1.5);Q.dot(x,p,D.blue,8,'o','#fff');
+ out={x:x,a:a,b:b,z:z,m:m,p:p,pa:a/z,pb:b/z};
+ var r=Math.round(100*p),rt=r===0?'fewer than 1 in 100':r===100?'more than 99 in 100':'about '+r+' in 100';
+ D.say('s','At brightness '+D.fmt(x,1)+' the hidden score averages '+D.fmt(m,2)+' and varies with standard deviation '+D.fmt(z,2)+'. In the long run '+rt+' of these flashes are seen.');
+ D.say('w','The answers reveal only the ratios to the noise: constant '+D.fmt(a/z,2)+' and slope '+D.fmt(b/z,2)+'. Any settings with these two ratios draw the same lower curve.'+(b===0?' With no gain, brightness makes no difference.':''))}
+Q.drag({points:function(){return[[x,out.p]]},move:function(i,v){x=Math.round(v*10)/10;SX.set(x);draw()},press:function(v){x=Math.max(0,Math.min(5,Math.round(v*10)/10));SX.set(x);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

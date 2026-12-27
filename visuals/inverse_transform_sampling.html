@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Random heights become random values</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Random heights become random values</h1>
+<p>Pick a random height u between 0 and 1, go across to the graph of F, and go down to a value. Draw many heights and watch the values pile up below. You can also drag the round point to choose a height yourself.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The graph of a cumulative distribution function with a path from a height across to the graph and down to a value"></canvas><canvas id="c2" aria-label="Bars with the share of the drawn values in each interval, with outlines for the exact probabilities"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Before you press anything, look at the graph of F for two groups. Where will no value ever land, and what does the graph look like there? Draw 500 and check.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var k=0,u=.5,X=[],out,r=D.rng(7),P=D.plot('cv',{x:[0,10],y:[0,1.04],ratio:.62,pad:[38,14,12,38]}),R=D.plot('c2',{x:[0,10],y:[0,.62],ratio:.4,pad:[38,14,12,38]});
+D.$('c2').style.cursor='default';D.$('c2').style.touchAction='auto';
+var Z=[[1.5,.5],[4.5,.8],[8.5,1]];
+function F(x){if(x<0)return 0;if(k===0)return x/(1+x);if(k===1)return x<1?0:x<3?.3*(x-1):x<7?.6:x<9?.6+.2*(x-7):1;return x<1.5?0:x<4.5?.5:x<8.5?.8:1}
+function Q(u){if(k===0)return u/(1-u);if(k===1)return u<=.6?1+u/.3:7+(u-.6)/.2;return u<=.5?1.5:u<=.8?4.5:8.5}
+D.buttons('ui',['Long tail','Two groups','Three prizes'],function(i){k=i;X=[];r=D.rng(7);u=.5;draw()},{pick:0,label:'Distribution'});
+function go(n){for(var i=0;i<n;i++){do{u=r()}while(u<=0);X.push(Q(u))}draw()}
+D.buttons('ui',['Draw 1','Draw 500','Start over'],function(i){if(i===2){X=[];r=D.rng(7);u=.5;draw()}else go(i?500:1)});
+function bin(i){return X.filter(function(x){return x>=i&&x<i+1}).length}
+function draw(){var q=Q(u),i,c,n=X.length,B=[],E=[];P.begin().axes([0,2,4,6,8,10],[0,.2,.4,.6,.8,1],'value x');P.text('F(x)',0,1.04,D.ink2,'left',12,14,10);
+ if(k===0)P.fn(F,D.blue,3);else if(k===1)P.path([[0,0],[1,0],[3,.6],[7,.6],[9,1],[10,1]],D.blue,3);else{var a=0,x=0;Z.forEach(function(z){P.line([x,a],[z[0],a],D.blue,3).line([z[0],a],[z[0],z[1]],D.blue,1.5,[4,4]).dot(z[0],z[1],D.blue,5);x=z[0];a=z[1]});P.line([x,1],[10,1],D.blue,3)}
+ if(q<=10)P.line([0,u],[q,u],D.orange,2.5).line([q,u],[q,0],D.orange,2.5).dot(q,.034,D.orange,7,'t');else P.line([0,u],[10,u],D.orange,2.5);
+ P.dot(0,u,D.ink,9,'o','#fff');
+ R.begin().axes([0,2,4,6,8,10],[0,.2,.4,.6],'value x');
+ for(i=0;i<10;i++){c=bin(i);B.push(c);E.push(k===2?(i===1?.5:i===4?.3:i===8?.2:0):F(i+1)-F(i));if(c)R.rect(i+.08,0,i+.92,Math.min(.62,c/n),'rgba(194,87,26,.55)');if(E[i]>1e-9)R.rect(i+.08,0,i+.92,E[i],null,D.ink,1.5)}
+ var big=X.filter(function(x){return x>=10}).length;out={k:k,u:u,q:q,n:n,B:B,E:E,big:big};
+ D.say('s','The height u = '+D.fmt(u,3)+(q>10?' leads to the value '+D.fmt(q,1)+', off the right side of the picture.':' leads to the value '+D.fmt(q,2)+'.'));
+ var m=0;for(i=0;i<10;i++)if(E[i]>E[m]+1e-9)m=i;
+ D.say('w',n?D.fmt(n,0)+(n===1?' value':' values')+' drawn. Between '+m+' and '+(m+1)+' the share is '+D.fmt(B[m]/n,3)+', and the exact probability is '+D.fmt(E[m],3)+'.'+(k===0?' '+(big?D.fmt(big,0)+(big===1?' value was':' values were')+' 10 or more and '+(big===1?'is':'are')+' not in the bars.':'No value was 10 or more so far.'):''):'No values are drawn yet. The outlined bars show the exact probability of each interval.')}
+function pick(y){u=Math.max(.001,Math.min(.999,Math.round(y*1000)/1000));draw()}
+P.drag({points:function(){return[[0,u]]},move:function(i,x,y){pick(y)},press:function(x,y){pick(y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

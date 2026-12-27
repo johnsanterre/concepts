@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fill the glass from the fountain</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Fill the glass from the fountain</h1>
+<p>A file has six pieces. Each row is a packet that was caught, and its filled squares show which pieces were added together in it. Peeling takes a packet with one unknown piece, learns that piece, and removes it from every other packet. Click a row to lose that packet.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of packets by pieces, with a filled square where a packet contains a piece that is still unknown"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Packets held</th><td id="n"></td></tr><tr><th scope="row">Independent ones</th><td id="rk"></td></tr><tr><th scope="row">Pieces learned</th><td id="kn"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Peel until nothing more is possible. If it is stuck, is the information missing, or only the method? Then lose packets one at a time. Does it matter which ones you lose, or only how many?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=6,MAX=12,caught=8,mode=0,seed=1,V,lost={},known=0,r,out;
+var P=D.plot('cv',{x:[0,8],y:[0,13.4],ratio:1.02,pad:[4,4,4,4]});
+var C=D.slider('ui',{id:'c',label:'Caught',min:0,max:MAX,step:1,value:caught,on:function(v){caught=v;known=0;draw()}});
+D.buttons('ui',['Few pieces each','Coin flips'],function(k){mode=k;gen();draw()},{pick:0,label:'How packets are mixed'});
+D.buttons('ui',['Peel one step','Peel to the end','Put pieces back'],function(k){if(k===2)known=0;else if(k===1){while(step());}else step();draw()});
+D.buttons('ui',['Lose one packet','Restore all','New stream'],function(k){if(k===0){var h=held();if(h.length)lost[h[r.i(h.length)]]=1;known=0}else if(k===1){lost={};known=0}else{seed++;gen()}draw()});
+function bits(v){var n=0;while(v){n+=v&1;v>>=1}return n}
+function gen(){r=D.rng(seed*7+mode);V=[];lost={};known=0;for(var i=0;i<MAX;i++){var v=0,j;if(mode)for(j=0;j<K;j++){if(r()<.5)v|=1<<j}else{var u=r(),d=u<.25?1:u<.75?2:3,o=r.shuffle([0,1,2,3,4,5]);for(j=0;j<d;j++)v|=1<<o[j]}V.push(v)}}
+function held(){var h=[];for(var i=0;i<caught;i++)if(!lost[i])h.push(i);return h}
+function rank(L){var b=[];L.forEach(function(x){b.forEach(function(y){x=Math.min(x,x^y)});if(x)b.push(x)});return b.length}
+function next(){var h=held(),i;for(i=0;i<h.length;i++)if(bits(V[h[i]]&~known)===1)return h[i];return -1}
+function step(){var i=next();if(i<0)return false;known|=V[i]&~known;return true}
+function draw(){var h=held(),R=rank(h.map(function(i){return V[i]})),nx=next(),kn=bits(known),i,j,y;
+ P.begin();for(j=0;j<K;j++){P.rect(1.55+j,12.35,2.35+j,13.15,known>>j&1?D.green:'#fff',D.ink2,1.5);P.text(String(j+1),1.95+j,12.75,known>>j&1?'#fff':D.ink,'center',13,0,0,true)}
+ for(i=0;i<caught;i++){y=11.5-i;if(i===nx)P.rect(.05,y-.45,7.95,y+.45,'rgba(42,120,214,.13)');P.text(String(i+1),.75,y,lost[i]?D.line:D.ink2,'right',12);
+  if(lost[i]){P.line([1.4,y],[7.6,y],D.line,1.5);continue}
+  for(j=0;j<K;j++){var on=V[i]>>j&1,k=known>>j&1;if(on&&!k)P.rect(1.6+j,y-.35,2.3+j,y+.35,i===nx?D.blue:D.ink2);else if(on)P.rect(1.6+j,y-.35,2.3+j,y+.35,'#fff',D.green,1.5);else P.dot(1.95+j,y,D.line,1.8)}}
+ D.say('n',String(h.length));D.say('rk',R+' of '+K);D.say('kn',kn+' of '+K);out={V:V.slice(0,caught),held:h,rank:R,known:known,next:nx,mode:mode};
+ D.say('s',kn===K?'All six pieces are known. The file is rebuilt.':nx>=0?'Packet '+(nx+1)+' has exactly one unknown piece, so peeling can go on.':h.length?'No packet has exactly one unknown piece, so peeling is stuck.':'No packets are held.');
+ D.say('w',R===K?(kn===K?'':nx<0?'The information is all there, though: solving the equations together would give every piece.':'The packets hold enough information for the whole file.'):'The packets do not determine the whole file, whatever method is used.')}
+P.drag({press:function(x,y){var i=Math.round(11.5-y);if(i>=0&&i<caught){if(lost[i])delete lost[i];else lost[i]=1;known=0;draw()}}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

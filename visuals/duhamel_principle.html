@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What is left of every release</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What is left of every release</h1>
+<p>A rod with cold ends starts at 0 degrees and is heated from inside. The source always has the shape of a single sine arch, strongest at the middle, so every release keeps that shape while it fades. Drag the tops of the bars to choose how strongly the source heats in each half unit of time. In the units used here, a release fades by the factor e to the power minus its age, so only the dark part is left now. The lower picture is the temperature at the middle of the rod.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars of source strength over time, with the part that is left now drawn dark"></canvas><canvas id="cu" aria-label="Temperature at the middle of the rod over time, with a marker at the present time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Build a source whose temperature curve rises to a level and then stays flat. Then find a source that makes the temperature at time 3 the same with as little total release as you can. When should it act?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=12,H=.5,PRE=[[2,2,2,2,2,2,2,2,2,2,2,2],[3,3,0,0,0,0,3,3,0,0,0,0],[0,0,4,0,0,0,0,0,0,0,0,0]],s=PRE[1].slice(),out;
+var P=D.plot('cv',{x:[0,6],y:[0,4.4],ratio:.42,pad:[42,14,12,36]}),R=D.plot('cu',{x:[0,6],y:[0,4.4],ratio:.42,pad:[42,14,12,36]});
+var T=D.slider('ui',{id:'t',label:'Time now',min:0,max:6,step:.05,value:3,on:draw}),J=D.slider('ui',{id:'j',label:'Bar to change',min:1,max:N,step:1,value:1,show:function(v){return'bar '+v},on:function(v){G.set(s[v-1]);draw()}}),G=D.slider('ui',{id:'g',label:'Its strength',min:0,max:4,step:.1,value:s[0],on:function(v){s[J.get()-1]=v;draw()}});
+D.buttons('ui',['Steady','On and off','One burst'],function(k){s=PRE[k].slice();G.set(s[J.get()-1]);draw()},{label:'Sources'});
+// exact integral over each bar of strength times exp(-(t-tau))
+function part(i,t){var a=i*H,b=Math.min(t,a+H);return b<=a?0:s[i]*(Math.exp(b-t)-Math.exp(a-t))}
+function u(t){var q=0;for(var i=0;i<N;i++)q+=part(i,t);return q}
+function draw(){var t=T.get(),tot=0,i,k,v=u(t);for(i=0;i<N;i++)tot+=s[i]*Math.max(0,Math.min(H,t-i*H));out={t:t,s:s.slice(),u:v,tot:tot};
+ P.begin();P.axes([0,1,2,3,4,5,6],[0,1,2,3,4],'time of release','source strength');
+ for(i=0;i<N;i++){var a=i*H,b=Math.min(t,a+H);P.rect(a,0,a+H,s[i],'#f6e3d6',D.orange,1);if(b>a&&s[i]>0){var q=[[a,0]];for(k=0;k<=10;k++){var x=a+(b-a)*k/10;q.push([x,s[i]*Math.exp(x-t)])}q.push([b,0]);P.path(q,null,0,D.blue)}}
+ P.line([t,0],[t,4.4],D.ink,1.5,[5,4]);for(i=0;i<N;i++)P.dot((i+.5)*H,s[i],D.orange,5,'s',i===J.get()-1?D.ink:'#fff');
+ R.begin();R.axes([0,1,2,3,4,5,6],[0,1,2,3,4],'time','degrees at the middle');R.fn(u,D.blue,3);R.line([t,0],[t,4.4],D.ink,1.5,[5,4]);R.dot(t,v,D.blue,8,'o',true);
+ D.say('m','Temperature at the middle now: '+D.fmt(v)+' degrees.');
+ D.say('s',tot<1e-9?'Nothing has been released yet, so the rod is still at 0 degrees.':'The releases so far would add up to '+D.fmt(tot)+' degrees if nothing were lost. The dark area is what is left, '+D.pct(v/tot)+' of it, and its size is the temperature now.');
+ D.say('w','The part of a bar to the right of the dashed line has not been released yet, so it does not count.')}
+P.drag({points:function(){return s.map(function(v,i){return[(i+.5)*H,v]})},move:function(i,x,y){s[i]=Math.round(Math.max(0,Math.min(4,y))*10)/10;J.set(i+1);G.set(s[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

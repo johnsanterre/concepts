@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One stack answers for every cache size</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One stack answers for every cache size</h1>
+<p>The requests run from left to right along the top. Under each one stand the blocks seen before it, with the most recently used on top. A cache of C lines that evicts the least recently used block holds exactly the blocks above the thick line. Drag the thick line to change C, and tap a request to look at it. The numbers at the left count the places below the top.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row of requests, and under each request the stack of blocks seen before it, cut by a movable line at the size of the cache"></canvas><canvas id="cu" aria-label="The number of misses for each cache size from 1 to 5, with the present size marked"></canvas></div>
+<div><div id="ui"></div><p>Shaded: in the cache just before the request. Framed: the block that is requested. The row d gives the reuse distance, and under it a circle is a hit and a cross is a miss.</p><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first list, find the size after which more room is no help, and say what kind of misses remain. Then take the loop. Why does its curve stay flat and drop only once? Change one request of the loop and see which distances move.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var PAGE='abcbacca',LOOP='abcdabcdabcd',tr=PAGE.split(''),C=2,j=7,out,CMAX=5;
+var P=D.plot('cv',{x:[-1.6,8],y:[-7.6,1],ratio:.78,pad:[4,8,4,4]}),Q=D.plot('cu',{x:[.6,5.4],y:[0,8.8],ratio:.42,pad:[40,14,24,38]});
+var A=D.slider('ui',{id:'c',label:'Lines C',min:1,max:CMAX,step:1,value:C,on:function(v){C=v;draw()}}),J=D.slider('ui',{id:'j',label:'Look at',min:1,max:8,step:1,value:j+1,on:function(v){j=v-1;draw()}});
+D.buttons('ui',['Change this request'],function(){tr[j]='abcde'['abcde'.indexOf(tr[j])+1]||'a';draw()});
+D.buttons('ui',['Eight requests','Loop of four'],function(k){tr=(k?LOOP:PAGE).split('');J.el.max=tr.length;j=tr.length-1;J.set(j+1);draw()});
+function run(){var st=[],a=[];tr.forEach(function(b){var d=st.indexOf(b);a.push({b:b,st:st.slice(),d:d<0?Infinity:d});if(d>=0)st.splice(d,1);st.unshift(b)});return a}
+function miss(a,c){return a.filter(function(q){return q.d>=c}).length}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var a=run(),n=a.length,i,k,q,M=[];for(k=1;k<=CMAX;k++)M.push(miss(a,k));P.o.x[1]=n;P.begin();P.rect(j+.03,1,j+.97,-7.55,'#f3f1ea');
+ for(i=0;i<n;i++){q=a[i];P.text(q.b,i+.5,.5,D.ink,'center',17,0,0,true);for(k=0;k<q.st.length;k++)P.rect(i+.1,-k-.1,i+.9,-k-.9,k<C?'#cfe1f6':'#fff',q.st[k]==q.b?(k<C?D.blue:D.orange):D.line,q.st[k]==q.b?3:1).text(q.st[k],i+.5,-k-.5,k<C?D.ink:D.gray,'center',14);
+  P.text(q.d==Infinity?'\u221e':q.d,i+.5,-5.75,D.ink,'center',15);if(q.d<C)P.dot(i+.5,-6.9,D.blue,7);else P.dot(i+.5,-6.9,D.orange,6,'x')}
+ P.text('d',-.5,-5.75,D.ink,'center',15,0,0,true);for(k=0;k<5;k++)P.text(k,-.5,-k-.5,D.gray,'center',12);P.line([-1.25,-C],[n,-C],D.ink,4);P.dot(-1.25,-C,D.ink,9,'o');
+ Q.o.y[1]=n*1.1;Q.begin().axes([1,2,3,4,5],n>8?[0,4,8,12]:[0,2,4,6,8],'lines C');Q.text('misses',.6,n*1.1,D.ink2,'left',12,0,-12);Q.path(M.map(function(m,i){return[i+1,m]}),D.blue,2.5);M.forEach(function(m,i){Q.dot(i+1,m,i+1==C?D.orange:D.blue,i+1==C?9:5,'o',i+1==C)});
+ q=a[j];var last=j-1;while(last>=0&&tr[last]!=q.b)last--;var ab=q.st.slice(0,q.d==Infinity?0:q.d),first=M[CMAX-1];out={C:C,j:j,tr:tr.join(''),d:a.map(function(z){return z.d==Infinity?-1:z.d}),M:M,first:first};
+ var h='Request '+(j+1)+' asks for '+q.b+'. ';
+ D.say('s',q.d==Infinity?h+'It is the first use of '+q.b+', so d is infinite and the request misses at every size.':h+(q.d?'Since its last use, '+(q.d==1?'one other block was requested: ':q.d+' different other blocks were requested: ')+list(ab.slice().sort())+'.':'No other block was requested since its last use.')+' So d = '+q.d+', and with C = '+C+' the request '+(q.d<C?'hits, because d is less than C.':'misses, because d is not less than C.'));
+ D.say('t','With C = '+C+' there are '+M[C-1]+' misses in '+n+' requests. '+first+(first==1?' of them is a first use.':' of them are first uses.'));
+ var g=C<CMAX?M[C-1]-M[C]:0;D.say('u',M[C-1]==first?'Only first uses miss now. More lines cannot remove them.':g?'One more line would turn '+g+(g==1?' miss into a hit.':' misses into hits.'):'One more line would not help, because no request has d = '+C+'.')}
+P.drag({points:function(){return[[-1.25,-C]]},move:function(i,x,y){C=Math.max(1,Math.min(CMAX,Math.round(-y)));A.set(C);draw()},press:function(x,y){if(x<0||Math.abs(y+C)<.15)return;j=Math.max(0,Math.min(tr.length-1,Math.floor(x)));J.set(j+1);draw()}});
+function mc(x){C=Math.max(1,Math.min(CMAX,Math.round(x)));A.set(C);draw()}Q.drag({points:function(){return[[C,out.M[C-1]]]},move:function(i,x){mc(x)},press:mc});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

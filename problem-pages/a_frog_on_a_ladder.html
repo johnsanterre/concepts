@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T12:10:10-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A frog on a ladder</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>A frog on a ladder</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>A video-game frog starts at rung 1 of a twelve-rung ladder. Each hop goes up one rung with probability \(1/3\) and down with probability \(2/3\), independently of previous hops. Rung 12 wins the game. Rung 0 ends it without a win.</p>
+<p>Mia watched fifty games and saw no wins. She wants to know the win probability. If she estimates it by simulation, she wants a standard error about 10% of the probability. How can she do that without running hundreds of thousands of games?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Solve for the win probability at each rung</summary><p>Let \(h_i\) be the probability of reaching rung 12 before rung 0, starting at \(i\). The endpoints give \(h_0=0\) and \(h_{12}=1\). By <a href="../pages/first_step_analysis.html">first-step analysis</a>, any interior rung satisfies</p>
+<div class="math">\[
+h_i=\tfrac13h_{i+1}+\tfrac23h_{i-1}.
+\]</div>
+<p>Rearranging gives \(h_{i+1}-h_i=2(h_i-h_{i-1})\). If the first step in probability is \(h_1=a\), the subsequent differences are \(2a,4a,\ldots\). Summing the <a href="../pages/geometric_series.html">geometric series</a> gives \(h_i=(2^i-1)a\). Since \(h_{12}=1\), the result is</p>
+<div class="math">\[
+h_i=\frac{2^i-1}{4095},\qquad h_1=\frac1{4095}.
+\]</div>
+<p>That is about one win in 4,095 games. Fifty games yield no win with probability \((1-1/4095)^{50}\approx0.988\). It takes about 2,839 independent games for the chance of seeing at least one win to exceed one half.</p>
+<p>This is a <a href="../pages/gambler_ruin.html">gambler's ruin</a> calculation. It also describes the frog's movement given that it wins. To hop up from \(i\) and then win has probability \((1/3)h_{i+1}\). Dividing by the win probability \(h_i\) gives the <a href="../pages/conditional_probability.html">conditional probability</a> of going up among wins:</p>
+<div class="math">\[
+\Pr(i\to i+1\mid\text{win},i)=\frac{h_{i+1}}{3h_i}.
+\]</div>
+<p>This equals 1 at rung 1, \(7/9\) at rung 2, and approaches \(2/3\) as the rung increases. The conditioned motion is another <a href="../pages/markov_chain.html">Markov chain</a>, with a mean of about 27 hops from rung 1 to a win. By comparison, eleven straight upward hops have probability \(1/177147\), about 43 times smaller than the total win probability.</p></details><details><summary>Solution 2: Swap the up and down probabilities</summary><p>For the simulation only, set the up probability to \(2/3\) and the down probability to \(1/3\). Every successful path from rung 1 to rung 12 has eleven more upward hops than downward hops. If it has \(d\) down hops, its probability under the original game divided by its probability under the modified game is</p>
+<div class="math">\[
+\frac{(1/3)^{d+11}(2/3)^d}{(2/3)^{d+11}(1/3)^d}=2^{-11}.
+\]</div>
+<p>The ratio is the same for every winning path. By this <a href="../pages/change_of_measure.html">change of measure</a>, the original win probability is the new win probability \(q\) multiplied by \(2^{-11}\). An <a href="../pages/importance_sampling.html">importance sampling</a> estimate counts wins in the modified game and divides the fraction by 2,048.</p>
+<p>Solving the calculation from Solution 1 with the probabilities swapped gives \(q=2048/4095\), about one half. With \(m\) games the relative standard error is \(\sqrt{(1-q)/(mq)}\). Taking \(m=100\) gives about 10%. In the original game the same formula uses \(1/4095\) in place of \(q\), requiring about <strong>409,400 games</strong> for the same relative standard error. This is a comparison of sampling variability.</p>
+<p>Because the weight of every winning path is the same, the conditional distribution of the path given a win is identical in the two games. Mia can use wins from the modified simulation to see which rungs a typical winning path revisits. This works for a ladder of any height \(H\), with win weights \(2^{-(H-1)}\). With rung-dependent hop probabilities, the weight would generally depend on the full path.</p></details><details><summary>Solution 3: Estimate each step of the climb separately</summary><p>Suppose Mia can save and restart the game at any rung, using fresh randomness for each restart. Let \(p_k\) be the chance of reaching rung \(k+1\) from rung \(k\) before falling to zero. A player who wins must pass through the stages in order, and by the <a href="../pages/markov_property.html">Markov property</a> the chance of future success at a first arrival depends only on the current rung. Therefore</p>
+<div class="math">\[
+P(\text{win})=p_1p_2\cdots p_{11}.
+\]</div>
+<p>For each \(k\), start \(m\) independent games on rung \(k\), stopping at \(k+1\) or zero. Estimate \(p_k\) by the fraction \(\hat p_k\) that reach \(k+1\). Multiply the fractions from independently simulated stages. The product is unbiased because its expectation is the product of the expected fractions.</p>
+<p>The exact relative <a href="../pages/variance.html">Variance</a> follows from multiplying second moments:</p>
+<div class="math">\[
+\frac{\operatorname{Var}(\prod_k\hat p_k)}{(\prod_k p_k)^2}
+=\prod_{k=1}^{11}\left(1+\frac{1-p_k}{m p_k}\right)-1.
+\]</div>
+<p>The first-order approximation is \(\sum_k(1-p_k)/(m p_k)\). Applying Solution 1 with the top at \(k+1\) gives \(p_k=(2^k-1)/(2^{k+1}-1)\). The probabilities start at \(1/3,3/7,7/15\) and approach \(1/2\). The product cancels to \(1/4095\). The first-order variance is about \(12.61/m\). Using the exact variance, <strong>1,267 runs per stage</strong> are enough for relative standard error at most 10%, about 13,937 short runs total.</p>
+<p>For <a href="../pages/splitting_simulation.html">splitting</a> into \(n\) equal stages of success chance \(p\), the exact factor is \((1+(1-p)/(mp))^n-1\). At fixed relative accuracy and fixed \(p\), the required \(m\) grows proportionally to \(n\). Since \(P=p^n\), the total run count \(nm\) grows like \((\log(1/P))^2\). The rung must represent the state well enough for these restarts. If, for example, earlier hops changed the frog's fatigue, a saved state would also have to include that fatigue and reflect the distribution of first arrivals at the rung.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> gives the exact probability when the hop rule is known.</li><li><strong>Solution 2</strong> estimates the same probability efficiently when the simulation can change the hop probabilities.</li><li><strong>Solution 3</strong> estimates the chance from independent stage runs when games can be restarted at chosen rungs.</li></ul></details><h4>Try a variation</h4><p>Move the top to rung 24. What changes about the probability and the three methods?</p><details><summary>Show the answer to the variation</summary><p>The exact probability is \(1/(2^{24}-1)\), about one in 16.8 million. With swapped probabilities every win weighs \(2^{-23}\), and the modified win probability remains near one half. About 100 games still give 10% relative standard error. The splitting method has 23 stages, with first-order variance about \(24.61/m\). The exact 10% threshold is 2,473 runs per stage, about 56,879 short runs. Direct counting averages about 1.68 billion games to reach the same relative standard error.</p></details><h4>Change the problem a little</h4><p>One changed fact can make another branch of mathematics the natural one.</p><ul><li>The single ladder is replaced by a network of platforms, so that a win can come about by several routes, and a dial makes all difficult jumps rarer at once. <a href="a_frog_with_many_routes.html">A frog with many routes</a> opens shortest paths and tropical algebra.</li></ul><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+from fractions import Fraction as F
+def ladder(top, up):                                                  # exact chances of a win from rungs 1..top-1, and mean number of hops
+    n = top - 1; A = np.eye(n); b = np.zeros(n); b[-1] = up
+    for i in range(n):
+        if i &lt; n - 1: A[i, i + 1] -= up
+        if i &gt; 0: A[i, i - 1] -= 1 - up
+    return np.linalg.solve(A, b), np.linalg.solve(A, np.ones(n))
+h, hops = ladder(12, 1/3); assert np.allclose(h*4095, [2**i - 1 for i in range(1, 12)]) and round(3.0**11*h[0]) == 43
+assert (1 - 1/4095)**2800 &gt; .5 &gt; (1 - 1/4095)**2900 and abs(1/ladder(12, .4)[0][0] - 257) &lt; 1
+H = np.r_[0, h, 1]; upwin = np.array([H[i + 1]/H[i]/3 for i in range(1, 12)])
+assert np.isclose(upwin[0], 1) and np.isclose(upwin[1], 7/9) and all(.666 &lt; u &lt; .68 for u in upwin[4:])
+W = np.eye(11) - np.diag(upwin[:-1], 1) - np.diag(1 - upwin[1:], -1); assert abs(np.linalg.solve(W, np.ones(11))[0] - 27) &lt; .05
+q, hops2 = ladder(12, 2/3); assert np.isclose(q[0], 2048/4095) and np.isclose(q[0]/2048, 1/4095)          # solution 2
+assert abs((1 - q[0])/q[0]*100 - 100) &lt; .1 and abs(4094/.01 - 409400) &lt; 1 and abs(409400/100 - 4094) &lt; 1 and abs(409400*hops[0]/(100*hops2[0]) - 800) &lt; 20
+for up in (.2, .3, .45): assert np.isclose(ladder(12, up)[0][0], (up/(1 - up))**11*ladder(12, 1 - up)[0][0])
+assert abs(ladder(100, 2/3)[0][0] - .5) &lt; 1e-6
+rng = np.random.default_rng(8)
+def play(start, top, up, n):                                          # play n games at once; returns wins and total hops
+    x = np.full(n, start); total = 0
+    while True:
+        on = (x &gt; 0) &amp; (x &lt; top)
+        if not on.any(): return (x == top).mean(), total
+        total += on.sum(); x[on] += np.where(rng.random(on.sum()) &lt; up, 1, -1)
+est = np.array([play(1, 12, 2/3, 100)[0]/2048 for _ in range(400)])*4095; assert abs(est.mean() - 1) &lt; .02 and abs(est.std() - .10) &lt; .015
+p = [F(2**k - 1, 2**(k + 1) - 1) for k in range(1, 12)]; assert abs(np.prod([float(x) for x in p])*4095 - 1) &lt; 1e-9 and all(F(1, 3) &lt;= x &lt; F(1, 2) for x in p)     # solution 3
+v = sum((1 - x)/x for x in p); assert abs(float(v) - 12.6) &lt; .01 and all(1 &lt; (1 - x)/x &lt;= 2 for x in p)
+e3 = []; th = []
+for _ in range(60):
+    r = [play(k, k + 1, 1/3, 1260) for k in range(1, 12)]; e3.append(np.prod([a for a, _ in r])*4095); th.append(sum(b for _, b in r))
+assert abs(np.mean(e3) - 1) &lt; .05 and .07 &lt; np.std(e3) &lt; .13 and abs(np.mean(th) - 107000) &lt; 1500 and abs(409400*hops[0] - 1.22e6) &lt; 1e4
+n = np.log2(1e6); assert 38000 &lt; n*n/.01 &lt; 41000                      # one in a million with stages of one half
+v24 = sum((2**(k + 1) - 2**k)/(2**k - 1) for k in range(1, 24)); assert abs(v24 - 24.6) &lt; .02 and abs(23*v24*100 - 57000) &lt; 500 and abs(1/ladder(24, 1/3)[0][0] - (2**24 - 1)) &lt; 1 and abs((2**24)*100 - 1.7e9) &lt; 3e7
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/change_of_measure.html">Change of measure</a>, <a href="../pages/conditional_probability.html">Conditional probability</a>, <a href="../pages/first_step_analysis.html">First-step analysis</a>, <a href="../pages/gambler_ruin.html">Gambler's ruin</a>, <a href="../pages/geometric_series.html">Geometric series</a>, <a href="../pages/importance_sampling.html">Importance sampling</a>, <a href="../pages/markov_chain.html">Markov chain</a>, <a href="../pages/markov_property.html">Markov property</a>, <a href="../pages/splitting_simulation.html">Multilevel splitting</a>, <a href="../pages/variance.html">Variance</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

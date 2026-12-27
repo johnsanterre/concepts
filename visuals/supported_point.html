@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which weights choose this offer?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which weights choose this offer?</h1>
+<p>Each of five offers has two costs, and both should be small. The weight w goes to the first cost and 1&nbsp;&minus;&nbsp;w to the second. Drag offer C. The thick gray line is the lower left edge of the hull. On the thin black line, every place has the weighted sum of the winner. The strips below show which weights make each offer a winner.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five offers plotted by their two costs, the lower left edge of their hull, and the line of the smallest weighted sum"></canvas><canvas id="bar" aria-label="Two strips over the weights from 0 to 1, one for the offers A, B, D and E and one for offer C, showing where each wins"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="who"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise cost 2 of C by one half, and then lower it to one half below its start. What happens to the strip of C each time? Then find another place where C wins for one weight only.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// all costs are kept in halves and the weight in hundredths, so every comparison is between whole numbers
+var O={A:[2,16],B:[4,10],C:[8,6],D:[10,4],E:[16,2]},N=['A','B','C','D','E'],w=50,out;
+var P=D.plot('cv',{x:[0,9],y:[0,10],ratio:.9,pad:[28,10,12,38]}),B=D.plot('bar',{x:[0,1],y:[0,2.3],ratio:.3,pad:[58,14,12,36]});
+D.slider('ui',{id:'w',label:'Weight w',min:0,max:1,step:.01,value:.5,on:function(v){w=Math.round(100*v);draw()}});
+var S1=D.slider('ui',{id:'c1',label:'C, cost 1',min:.5,max:8.5,step:.5,value:4,on:function(v){O.C[0]=Math.round(2*v);draw()}}),S2=D.slider('ui',{id:'c2',label:'C, cost 2',min:.5,max:8.5,step:.5,value:3,on:function(v){O.C[1]=Math.round(2*v);draw()}});
+function put(x,y){O.C=[x,y].map(function(v){return Math.max(1,Math.min(17,Math.round(2*v)))});S1.set(O.C[0]/2);S2.set(O.C[1]/2);draw()}
+D.buttons('ui',['Put C back'],function(){put(4,3)});
+function dom(p,q){return p[0]<=q[0]&&p[1]<=q[1]&&(p[0]<q[0]||p[1]<q[1])}
+// the weights at which q wins: each other offer gives one inequality w(dx-dy) <= -dy
+function range(q){var lo=[0,1],hi=[1,1],bad=false;N.forEach(function(n){var a=O[q][0]-O[n][0],b=O[q][1]-O[n][1],d=a-b;if(d===0){if(b>0)bad=true}else if(d>0){if(-b*hi[1]<hi[0]*d)hi=[-b,d]}else if(b*lo[1]>lo[0]*-d)lo=[b,-d]});var c=lo[0]*hi[1]-hi[0]*lo[1];return bad||c>0?null:{lo:lo[0]/lo[1],hi:hi[0]/hi[1],one:c===0}}
+function list(a){return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+// the part of the segment from p to r that is below C in both costs
+function under(p,r){var t0=0,t1=1,i,d,e;for(i=0;i<2;i++){d=r[i]-p[i];e=O.C[i]-p[i];if(d===0){if(e<=0)return null}else if(d>0)t1=Math.min(t1,e/d);else t0=Math.max(t0,e/d)}return t1-t0>1e-9?[t0,t1].map(function(t){return[(p[0]+t*(r[0]-p[0]))/2,(p[1]+t*(r[1]-p[1]))/2]}):null}
+function draw(){var c=O.C,sums=N.map(function(n){return w*O[n][0]+(100-w)*O[n][1]}),m=Math.min.apply(0,sums),win=N.filter(function(n,i){return sums[i]===m}),R={},kind,by,same,mix=null,pair,i,j;
+ N.forEach(function(n){R[n]=N.some(function(k){return dom(O[k],O[n])})?null:range(n)});by=N.filter(function(n){return dom(O[n],c)});same=N.filter(function(n){return n!=='C'&&O[n][0]===c[0]&&O[n][1]===c[1]})[0];
+ kind=by.length?'dominated':same?'same':!R.C?'unsupported':R.C.one?'edge':'corner';
+ if(kind==='unsupported')for(i=0;i<5;i++)for(j=i+1;j<5;j++){var u=under(O[N[i]],O[N[j]]);if(u&&N[i]!=='C'&&N[j]!=='C'&&(!mix||Math.hypot(u[0][0]-u[1][0],u[0][1]-u[1][1])>Math.hypot(mix[0][0]-mix[1][0],mix[0][1]-mix[1][1]))){mix=u;pair=[N[i],N[j]]}}
+ P.begin().axes([0,2,4,6,8],[2,4,6,8],'first cost','second cost');P.clip();
+ if(kind==='unsupported')P.rect(0,0,c[0]/2,c[1]/2,'rgba(194,87,26,.10)');
+ P.path(N.filter(function(n){return R[n]}).map(function(n){return O[n]}).sort(function(a,b){return a[0]-b[0]||b[1]-a[1]}).map(function(p){return[p[0]/2,p[1]/2]}),D.line,5);
+ var W=w/100,M=m/200;if(w===0)P.line([0,M],[9,M],D.ink,2);else if(w===100)P.line([M,0],[M,10],D.ink,2);else P.line([(M+(1-W)*1)/W,-1],[(M-(1-W)*10)/W,10],D.ink,2);
+ if(mix)P.line(mix[0],mix[1],D.green,5);P.g.restore();
+ N.forEach(function(n){var p=O[n],k=n==='C',near=k?N.some(function(q){var a=O[q][0]-c[0],b=O[q][1]-c[1];return q!=='C'&&a>=0&&a<=2&&b>=-1&&b<=2}):(c[0]-p[0]>=0&&c[0]-p[0]<=2&&c[1]-p[1]>=-1&&c[1]-p[1]<=2);
+  P.dot(p[0]/2,p[1]/2,k?D.orange:D.blue,k?9:7,k?'s':'o',win.indexOf(n)>=0);P.text(n,p[0]/2,p[1]/2,k?D.orange:D.ink,'center',15,(near&&!(same===n))?-15:15,(near&&!(same===n))?14:-14,true)});
+ B.begin();[0,.25,.5,.75,1].forEach(function(v){B.line([v,0],[v,2.3],D.grid,1);B.text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});B.text('weight w',1,0,D.ink2,'right',12,0,25);
+ B.text('A,B,D,E',0,1.75,D.ink2,'right',12,-8);B.text('C',0,.6,D.orange,'right',14,-8,0,true);
+ N.forEach(function(n){var r=R[n],y=n==='C'?.6:1.75;if(!r)return;if(r.one||(r.hi-r.lo)*B.sx<4){B.rect((r.lo+r.hi)/2-4/B.sx,y-.42,(r.lo+r.hi)/2+4/B.sx,y+.42,n==='C'?D.orange:D.blue);return}
+  B.rect(r.lo+1/B.sx,y-.42,r.hi-1/B.sx,y+.42,n==='C'?'rgba(194,87,26,.25)':'rgba(42,120,214,.20)',n==='C'?D.orange:D.blue);if((r.hi-r.lo)*B.sx>18){var z=(r.lo+r.hi)/2;if(Math.abs(z-W)*B.sx<9)z+=(z<W?-1:1)*Math.min(11,(r.hi-r.lo)*B.sx/2-7)/B.sx;B.text(n,z,y,D.ink,'center',13,0,0,true)}});
+ B.line([W,0],[W,2.3],D.ink,2);B.dot(W,2.3,D.ink,5,'o');
+ var f=function(v){return D.fmt(v,3)},C='C = ('+f(c[0]/2)+', '+f(c[1]/2)+')',rr=R.C;
+ out={w:W,C:[c[0]/2,c[1]/2],kind:kind,win:win,sum:M,R:R,pair:pair,mix:mix};
+ D.say('s',kind==='dominated'?C+' is not efficient. '+list(by)+(by.length>1?' are each':' is')+' at least as good in both costs and better in one.':
+  kind==='same'?C+' has the same costs as '+same+', so the two win together.':
+  kind==='unsupported'?C+' is efficient but not supported. No weight makes it a winner, because some mixtures of '+pair[0]+' and '+pair[1]+' (green) are lower in both costs.':
+  kind==='edge'?C+' is supported by one weight only, w = '+(Math.abs(rr.lo*1000-Math.round(rr.lo*1000))<1e-9?'':'about ')+f(rr.lo)+'. It lies inside an edge of the hull and ties there with both ends.':
+  C+' is supported and is a corner of the hull. It wins for every w from '+f(rr.lo)+' to '+f(rr.hi)+(Math.abs(rr.lo*1000-Math.round(rr.lo*1000))+Math.abs(rr.hi*1000-Math.round(rr.hi*1000))>1e-9?' (rounded).':'.'));
+ D.say("who",'At w = '+f(W)+', '+(win.length>1?list(win)+' tie with':win[0]+' alone has')+' the smallest weighted sum, '+D.fmt(M,4)+'.')}
+P.drag({points:function(){return[[O.C[0]/2,O.C[1]/2]]},move:function(i,x,y){put(x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One stray point in a ring</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One stray point in a ring</h1>
+<p>Twelve points stand on a circle of radius 1. The square is a stray thirteenth point, and you can drag it. Two points are joined when their distance is at most the scale, and three points that are all joined fill a triangle. The table shows the scales at which the longest-lasting loop opens and fills.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve points on a circle and one movable stray point, with lines between points closer than the scale"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Opens</th><th scope="col">Fills</th><th scope="col">Length</th></tr><tr><th scope="row">Ring alone</th><td id="a1"></td><td id="a2"></td><td id="a3"></td></tr><tr><th scope="row">Points in use</th><td id="b1"></td><td id="b2"></td><td id="b3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the stray along a line from the center to the ring and beyond. Where does it shorten the longest loop the most? Then turn on the density rule. Where can the stray stand and still be kept?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[],i,sx=0,sy=0,r=.8,rule=0,out;for(i=0;i<12;i++)R.push([Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
+var P=D.plot('cv',{x:[-1.7,1.7],y:[-1.7,1.7],ratio:1,pad:[10,10,10,10]});
+D.slider('ui',{id:'r',label:'Scale',min:.1,max:2,step:.05,value:r,on:function(v){r=v;draw()}});
+var A=D.slider('ui',{id:'sx',label:'Stray, across',min:-1.6,max:1.6,step:.05,value:0,on:function(v){sx=v;draw()}});
+var B=D.slider('ui',{id:'sy',label:'Stray, up',min:-1.6,max:1.6,step:.05,value:0,on:function(v){sy=v;draw()}});
+var U=D.slider('ui',{id:'rule',label:'Density rule (0 off, 1 on)',min:0,max:1,step:1,value:0,on:function(v){rule=v;draw()}});
+function dist(a,b){return Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])*1e9)/1e9}
+function longest(Q){var n=Q.length,S=[],i,j,k,ix={},low={},best=[0,0];
+ for(i=0;i<n;i++)for(j=i+1;j<n;j++){S.push([dist(Q[i],Q[j]),1,[i,j]]);for(k=j+1;k<n;k++)S.push([Math.max(dist(Q[i],Q[j]),dist(Q[i],Q[k]),dist(Q[j],Q[k])),2,[i,j,k]])}
+ S.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});S.forEach(function(s,q){ix[s[2].join()]=q});
+ S.forEach(function(s){if(s[1]<2)return;var t=s[2],c={},m;[[t[0],t[1]],[t[0],t[2]],[t[1],t[2]]].forEach(function(e){c[ix[e.join()]]=1});
+  function top(){var z=Object.keys(c);return z.length?Math.max.apply(null,z):-1}
+  m=top();while(m>=0&&low[m]){Object.keys(low[m]).forEach(function(e){if(c[e])delete c[e];else c[e]=1});m=top()}
+  if(m>=0){low[m]=c;if(s[0]-S[m][0]>best[1]-best[0]+1e-12)best=[S[m][0],s[0]]}});return best}
+function d3(p){var d=R.map(function(q){return Math.pow(dist(p,q),2)}).sort(function(a,b){return a-b});return Math.sqrt((d[0]+d[1])/3)}
+var base=longest(R);
+function draw(){var st=[sx,sy],v=d3(st),keep=!rule||v<=.5,Q=keep?R.concat([st]):R,L=longest(Q),i,j;
+ P.begin();for(i=0;i<Q.length;i++)for(j=i+1;j<Q.length;j++)if(dist(Q[i],Q[j])<=r+1e-9)P.line(Q[i],Q[j],i<12&&j<12?D.blue:D.orange,1.5);
+ R.forEach(function(p){P.dot(p[0],p[1],D.blue,6)});P.dot(sx,sy,keep?D.orange:D.line,9,'s');
+ var a=base[1]-base[0],b=L[1]-L[0];out={L:L,base:base,v:v,keep:keep,r:r,x:sx,y:sy};
+ function t(q,z){D.$(q).textContent=z.toFixed(3)}t('a1',base[0]);t('a2',base[1]);t('a3',a);t('b1',L[0]);t('b2',L[1]);t('b3',b);
+ D.say('s',!keep?'The density rule leaves the stray out, so the ring is measured alone.':b<a-5e-4?'The stray shortens the longest loop by '+(a-b).toFixed(3)+'.':b>a+5e-4?'The stray makes the longest loop last longer by '+(b-a).toFixed(3)+'.':'The stray leaves the length of the longest loop unchanged to within 0.0005.');
+ D.say('w','The density number of the stray is '+v.toFixed(3)+'. It uses the stray and its two nearest ring points. The rule keeps points with a number of at most 0.5.')}
+function put(x,y){sx=Math.round(Math.max(-1.6,Math.min(1.6,x))*20)/20;sy=Math.round(Math.max(-1.6,Math.min(1.6,y))*20)/20;A.set(sx);B.set(sy);draw()}
+P.drag({points:function(){return[[sx,sy]]},move:function(i,x,y){put(x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

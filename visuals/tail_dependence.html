@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Do the extremes strike together?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Do the extremes strike together?</h1>
+<p>Two rivers, compared by rank from 0 (lowest) to 1 (highest). All three models have the same overall agreement between ranks, measured by Kendall tau. The upper picture shows 1500 simulated years. The lower one shows the chance that the second river is above level u, given that the first one is. Its horizontal axis counts how rare the level is. The normal model is the solid blue line, Gumbel is dashed orange, and the shared storm is dotted green.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Scatter of rank pairs with the upper right corner marked"></canvas><canvas id="ch" aria-label="Conditional chance against rarity for three models, with a movable marker" style="margin-top:10px"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chance at this level</th><th scope="col">Limit</th></tr><tr><th scope="row">Normal</th><td id="c0"></td><td>0%</td></tr><tr><th scope="row">Gumbel</th><td id="c1"></td><td id="l1"></td></tr><tr><th scope="row">Shared storm</th><td id="c2"></td><td id="l2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with common floods, one year in 2, and make them rarer. Which curves level off, and which keeps falling? Then look at the scatter for each model. Could you tell the models apart from a few dozen years?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function ph(z){return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)}
+function Phi(z){if(z<-8)return 0;if(z>8)return 1;var s=z,t=z,i;for(i=3;i<260;i+=2){t*=z*z/i;s+=t}return Math.min(1,Math.max(0,.5+ph(z)*s))}
+var M=0,tau=.5,e=1,out,N=1500,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.8,equal:true,pad:[38,10,10,38]}),Q=D.plot('ch',{x:[.3,3],y:[0,1],ratio:.5,pad:[42,24,12,38]}),names=['Normal','Gumbel','Shared storm'],cols=[D.blue,D.orange,D.green],pts;
+D.buttons('ui',names,function(i){M=i;gen();draw()},{pick:0,label:'Model'});
+D.slider('ui',{id:'tau',label:'Kendall tau',min:.1,max:.8,step:.05,value:tau,on:function(v){tau=v;gen();draw()}});
+var A=D.slider('ui',{id:'e',label:'One year in',min:.3,max:3,step:.05,value:e,show:function(v){return D.fmt(yr(v),yr(v)<10?1:0)},on:function(v){e=v;draw()}});
+function yr(v){return Math.pow(10,v)}
+function inv(u){var a=-9,b=9,i,c;for(i=0;i<60;i++){c=(a+b)/2;Phi(c)<u?a=c:b=c}return c}
+function chi(j,q){var u=1-q;if(j==1)return(1-2*u+Math.pow(u,Math.pow(2,1-tau)))/q;if(j==2){var w=Math.sqrt(1+3*tau)-1;return w+(1-w)*q}
+ var r=Math.sin(Math.PI*tau/2),d=Math.sqrt(1-r*r),a=inv(u),n=300,h=7/n,s=0,i,x;for(i=0;i<=n;i++){x=a+i*h;s+=(i==0||i==n?1:i%2?4:2)*ph(x)*Phi((r*x-a)/d)}return s*h/3/q}
+function gen(){var R=D.rng(12),i,x,y,u,r=Math.sin(Math.PI*tau/2),al=1-tau,w=Math.sqrt(1+3*tau)-1,T,E,S;pts=[];for(i=0;i<N;i++){if(M==0){x=R.n();y=r*x+Math.sqrt(1-r*r)*R.n();pts.push([Phi(x),Phi(y)])}else if(M==1){T=Math.PI*R();E=-Math.log(1-R());S=Math.sin(al*T)/Math.pow(Math.sin(T),1/al)*Math.pow(Math.sin((1-al)*T)/E,(1-al)/al);x=Math.exp(-Math.pow(-Math.log(1-R())/S,al));y=Math.exp(-Math.pow(-Math.log(1-R())/S,al));pts.push([x,y])}else{u=R();pts.push([u,R()<w?u:R()])}}}
+function draw(){var q=1/yr(e),u=1-q,a=0,b=0;P.begin().axes([0,.5,1],[0,.5,1],'rank of river 1','');P.rect(u,u,1,1,'rgba(194,87,26,.16)');pts.forEach(function(z){var i=z[0]>u,j=i&&z[1]>u;a+=i;b+=j;P.dot(z[0],z[1],j?D.orange:'rgba(42,120,214,.4)',j?3:1.8,j?'s':'o')});P.rect(u,u,1,1,null,D.orange,2);P.line([u,0],[u,1],D.line,1.2,[4,4]);
+ Q.begin().axes([1,2,3],[0,.25,.5,.75,1],'one year in ...','',function(v){return D.fmt(yr(v),0)},function(v){return D.pct(v)});[0,1,2].forEach(function(j){var L=[],i,x;for(i=0;i<=54;i++){x=.3+i*.05;L.push([x,chi(j,1/yr(x))])}Q.path(L,cols[j],j==M?4:1.6,null,j==0?[]:j==1?[9,4]:[3,3])});var c=[0,1,2].map(function(j){return chi(j,q)});Q.line([e,0],[e,1],D.ink,1.2,[4,4]);Q.dot(e,c[M],cols[M],8,'o',true);
+ var lim=[0,2-Math.pow(2,1-tau),Math.sqrt(1+3*tau)-1];out={M:M,tau:tau,q:q,c:c,lim:lim,a:a,b:b,pts:pts};c.forEach(function(v,j){D.say('c'+j,D.pct(v,1))});D.say('l1',D.pct(lim[1],1));D.say('l2',D.pct(lim[2],1));
+ D.say('s','In these 1500 simulated years, river 1 is above the level '+a+' times, and river 2 is above it in '+b+' of those.');
+ D.say('w',M==0?'In the normal model the chance keeps falling toward zero as the level gets rarer.':'In this model the chance levels off at '+D.pct(lim[M],1)+'. That limit is the tail dependence.')}
+function mv(x){e=Math.max(.3,Math.min(3,Math.round(x*20)/20));A.set(e);draw()}
+Q.drag({points:function(){return[[e,out.c[M]]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

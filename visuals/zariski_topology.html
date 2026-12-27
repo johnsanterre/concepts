@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which curves pass through these points?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which curves pass through these points?</h1>
+<p>The marked points lie on the parabola y = x², drawn dashed. The thin curves are zero sets of six polynomials of the chosen degree or less, picked at random from all that vanish at every marked point. Drag the points along the parabola, or change how many there are.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed parabola with marked points and six random curves through all of the points"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>For degree 2, find the smallest number of points that forces every curve to contain the whole parabola. Does it matter where the points are? Do the same for degree 3. What would infinitely many points do to polynomials of every degree?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=[-1.6,-.8,.4,1.2,1.8,-1.2,0,-.4,.8],k=3,d=2,seed=3,C,out,P=D.plot('cv',{x:[-2.6,2.6],y:[-1.4,5],ratio:1,pad:[30,8,8,26]}),cols=[D.orange,D.green,D.purple,'#b0367a','#7a6a00','#3f6f8f'];
+D.slider('ui',{id:'k',label:'Points',min:1,max:9,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['Degree 2','Degree 3'],function(j){d=j+2;draw()},{pick:0,label:'Largest degree'});
+var A=D.buttons('ui',['Move the points','Six other curves'],function(j){if(j)seed++;else{var r=D.rng(seed*7+11+(moves++)),a=[],i;for(i=-20;i<=20;i+=2)a.push(i/10);T=r.shuffle(a).slice(0,9)}draw()});var moves=0;
+function mon(){var m=[],i,j;for(i=0;i<=d;i++)for(j=0;i+j<=d;j++)m.push([i,j]);return m}
+function val(c,m,x,y){var s=0;for(var i=0;i<m.length;i++)s+=c[i]*Math.pow(x,m[i][0])*Math.pow(y,m[i][1]);return s}
+function nul(){var m=mon(),R=T.slice(0,k).map(function(t){return m.map(function(e){return Math.pow(t,e[0]+2*e[1])})}),pc=[],r=0,used={},n=m.length,i,j,q;
+ while(r<R.length){var b=0,bi=-1,bj=-1;for(i=r;i<R.length;i++)for(j=0;j<n;j++)if(!used[j]&&Math.abs(R[i][j])>b){b=Math.abs(R[i][j]);bi=i;bj=j}if(b<1e-9)break;q=R[r];R[r]=R[bi];R[bi]=q;var pv=R[r][bj];R[r]=R[r].map(function(v){return v/pv});for(i=0;i<R.length;i++)if(i!=r){var h=R[i][bj];R[i]=R[i].map(function(v,z){return v-h*R[r][z]})}used[bj]=1;pc.push(bj);r++}
+ var B=[];for(j=0;j<n;j++)if(!used[j]){var v=m.map(function(){return 0});v[j]=1;pc.forEach(function(p,i){v[p]=-R[i][j]});B.push(v)}return{m:m,B:B}}
+function contour(c,m,col){var g=P.g,n=84,X=P.o.x,Y=P.o.y,V=[],i,j;for(i=0;i<=n;i++){V.push([]);for(j=0;j<=n;j++)V[i].push(val(c,m,X[0]+(X[1]-X[0])*i/n,Y[0]+(Y[1]-Y[0])*j/n))}
+ g.strokeStyle=col;g.lineWidth=1.6;g.beginPath();for(i=0;i<n;i++)for(j=0;j<n;j++){var q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],e=[];for(var s=0;s<4;s++){var a=q[s],b=q[(s+1)%4],u=V[a[0]][a[1]],w=V[b[0]][b[1]];if((u>0)!=(w>0)){var t=u/(u-w);e.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}}for(s=0;s+1<e.length;s+=2){g.moveTo(P.X(X[0]+(X[1]-X[0])*e[s][0]/n),P.Y(Y[0]+(Y[1]-Y[0])*e[s][1]/n));g.lineTo(P.X(X[0]+(X[1]-X[0])*e[s+1][0]/n),P.Y(Y[0]+(Y[1]-Y[0])*e[s+1][1]/n))}}g.stroke()}
+function draw(){var N=nul(),r=D.rng(seed),i;C=[];for(i=0;i<6;i++){var w=N.B.map(function(){return r.n()}),v=N.m.map(function(_,j){var s=0;N.B.forEach(function(b,z){s+=w[z]*b[j]});return s}),L=Math.hypot.apply(null,v);C.push(v.map(function(z){return z/L}))}
+ P.begin().axes([-2,-1,0,1,2],[-1,0,1,2,3,4]);P.clip();C.forEach(function(c,i){contour(c,N.m,cols[i])});P.fn(function(x){return x*x},D.ink,2.5,[7,6]);P.g.restore();T.slice(0,k).forEach(function(t){P.dot(t,t*t,D.blue,8,'o',true)});
+ var all=k>=2*d+1;out={k:k,d:d,dim:N.B.length,C:C,m:N.m,T:T.slice(0,k),all:all,px:T.slice(0,k).map(function(t){return[P.X(t),P.Y(t*t)]}),one:P.sx};
+ D.say('a','The polynomials of degree at most '+d+' that vanish at '+(k==1?'this point':'these '+k+' points')+' form a space of dimension '+N.B.length+'.');
+ D.say('s',!all?'Some of these polynomials are not zero on the whole parabola. Equations of this degree can still tell the marked points from the rest of the curve.':d==2?'Only multiples of y - x² by a number are left. All six curves are the parabola itself.':'Every polynomial that is left is y - x² times a polynomial of degree at most 1. Each curve is the parabola together with whatever that second factor adds, usually a line.')}
+P.drag({points:function(){return T.slice(0,k).map(function(t){return[t,t*t]})},move:function(i,x){var t=Math.round(Math.max(-2,Math.min(2,x))*10)/10;if(T.every(function(u,j){return j==i||Math.abs(u-t)>.05})){T[i]=t;draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

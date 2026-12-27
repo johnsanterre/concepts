@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Correct the line only when it is wrong</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Correct the line only when it is wrong</h1>
+<p>Circles should be on the shaded side of the line, and squares on the other side. The perceptron visits the points in order. The ring marks the point it will visit next. If that point is on the wrong side or exactly on the line, its position times its label is added to the weights, and its label is added to the intercept. Click a point to change its label and start again.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight points of two kinds, the current dividing line with its positive side shaded, and a ring around the next point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Go one point at a time and watch which corrections spoil a point that was right before. Then click one point to change its label and run to the end. For which points does it still finish?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[[2.5,0.5],[0.5,2.5],[-1.5,-1.5],[-3,1.5],[1,-2.5],[-2.5,3],[-2.5,0],[-1,3]],Y0=[1,1,-1,-1,-1,1,-1,1],Y=Y0.slice(),w,b,i,clean,ups,steps,last,LIM=200;
+var P=D.plot('cv',{x:[-3.6,3.6],y:[-3.6,3.6],ratio:1,equal:true});
+function reset(){w=[0,0];b=0;i=0;clean=0;ups=0;steps=0;last=null}
+function sc(p){return w[0]*p[0]+w[1]*p[1]+b}
+function step(){if(clean>=X.length)return false;var p=X[i],s=sc(p),bad=Y[i]*s<=0,old=Y[i]*s;if(bad){w=[w[0]+Y[i]*p[0],w[1]+Y[i]*p[1]];b+=Y[i];ups++;clean=0}else clean++;last={i:i,s:s,bad:bad,old:old,now:Y[i]*sc(p)};i=(i+1)%X.length;steps++;return true}
+D.buttons('ui',['Next point','Next correction'],function(k){if(k==0)step();else{var u=ups,c=0;while(ups==u&&step()&&c++<99);}draw()});
+D.buttons('ui',['Run to the end','Start again'],function(k){if(k==0){var c=0;while(c++<LIM*X.length&&step());}else reset();draw()});
+D.buttons('ui',['Original labels'],function(){Y=Y0.slice();reset();draw()});
+function name(j){return (Y[j]>0?'circle':'square')+' at ('+D.fmt(X[j][0],1)+', '+D.fmt(X[j][1],1)+')'}
+function draw(){P.begin();var a,c,h=.12,g=P.g;for(a=-3.6;a<3.6-1e-9;a+=h)for(c=-3.6;c<3.6-1e-9;c+=h)if(w[0]*(a+h/2)+w[1]*(c+h/2)+b>0)P.rect(a,c,a+h,c+h,'#dfeaf8');
+ var n=Math.hypot(w[0],w[1]);if(n>0){var q=[-b*w[0]/n/n,-b*w[1]/n/n],t=[-w[1]/n*12,w[0]/n*12];P.clip();P.line([q[0]-t[0],q[1]-t[1]],[q[0]+t[0],q[1]+t[1]],D.ink,2.5);g.restore()}
+ var wrong=0;X.forEach(function(p,j){if(Y[j]*sc(p)<=0)wrong++;P.dot(p[0],p[1],Y[j]>0?D.blue:D.orange,8,Y[j]>0?'o':'s');if(j==i&&clean<X.length){g.beginPath();g.arc(P.X(p[0]),P.Y(p[1]),15,0,7);g.strokeStyle=D.ink;g.lineWidth=2;g.stroke()}});
+ var done=clean>=X.length;
+ D.say('s',done?'Finished. The last '+X.length+' visits, one to each point, needed no correction.':steps>=LIM*X.length?'After '+Math.floor(steps/X.length)+' passes it is still making corrections. If no line separates the two kinds, it never stops.':!last?'All the weights are zero, so every point ties. The first visit must cause a correction.':last.bad?'The '+name(last.i)+(last.s===0?' was exactly on the line':' was on the wrong side')+'. The correction raised its margin from '+D.fmt(last.old)+' to '+D.fmt(last.now)+(last.now>0?', and it is now right.':', and that is still not enough.'):'The '+name(last.i)+' was on the correct side, so nothing changed.');
+ D.say('w','Weights ('+D.fmt(w[0],1)+', '+D.fmt(w[1],1)+'), intercept '+D.fmt(b,0)+'.');D.say('n','Corrections so far: '+ups+'. Points now on the wrong side or on the line: '+wrong+'.');
+ window.T.o={w:w.slice(),b:b,ups:ups,steps:steps,done:done,wrong:wrong,Y:Y.slice(),i:i,last:last}}
+window.T={state:function(){return window.T.o}};
+P.drag({points:function(){return[]},press:function(x,y){var k=-1,m=.5;X.forEach(function(p,j){var d=Math.hypot(p[0]-x,p[1]-y);if(d<m){m=d;k=j}});if(k>=0){Y[k]=-Y[k];reset();draw()}}});P.c.style.cursor='pointer';
+reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

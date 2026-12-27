@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Four keys and everything between them</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Four keys and everything between them</h1>
+<p>The squares are the four keys: a height of the ball at times 0, 1, 2 and 3. All other heights are computed. The ball on the right moves up and down as the time runs, and its pale copies are 0.1 seconds apart. Drag a key up or down, or drag the triangle to change the time. The green strokes show the slope at each key. A neighbor slope is that of the line through the keys on both sides, and an end key uses its only neighbor.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Height against time through four movable keys, and beside it the ball at the chosen time with pale copies 0.1 seconds apart"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Suppose that height 4 is a ceiling. Which choices keep the ball from passing through it, and what does each do to the velocity? Then set all four keys to different heights and play each choice. At which one do you notice the keys?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[0,4,4,0],t=1.5,M=1,out,CX=3.62;
+var P=D.plot('cv',{x:[-.12,4],y:[-1.4,6.4],ratio:.86,pad:[28,8,10,38]});
+D.buttons('ui',['Straight lines','Neighbor slopes','Zero slopes'],function(k){M=k;draw()},{pick:1,label:'Between the keys'});
+var T=D.slider('ui',{id:'t',label:'Time',min:0,max:3,step:.05,value:t,on:function(v){A.stop();t=v;draw()}});
+var U=p.map(function(v,i){return D.slider('ui',{id:'p'+i,label:'Key at '+i,min:0,max:5,step:.5,value:v,on:function(v){p[i]=v;draw()}})});
+var A=D.play(function(){t=Math.min(3,Math.round(20*t+1)/20);T.set(t);draw();if(t>=3)return false},50);
+D.buttons('ui',['Play from the start'],function(){A.stop();t=0;T.set(0);draw();A.start()});
+function slopes(){return M==2?[0,0,0,0]:[p[1]-p[0],(p[2]-p[0])/2,(p[3]-p[1])/2,p[3]-p[2]]}
+function at(i,u,m){return M==0?(1-u)*p[i]+u*p[i+1]:(2*u*u*u-3*u*u+1)*p[i]+(u*u*u-2*u*u+u)*m[i]+(3*u*u-2*u*u*u)*p[i+1]+(u*u*u-u*u)*m[i+1]}
+function vel(i,u,m){return M==0?p[i+1]-p[i]:(6*u*u-6*u)*p[i]+(3*u*u-4*u+1)*m[i]+(6*u-6*u*u)*p[i+1]+(3*u*u-2*u)*m[i+1]}
+function pos(x,m){var i=Math.min(2,Math.floor(x+1e-9));return at(i,x-i,m)}
+function draw(){var m=slopes(),i=Math.min(2,Math.floor(t+1e-9)),u=t-i,y=at(i,u,m),k=Math.round(t),key=Math.abs(t-k)<1e-9,c=[],j;
+ P.begin();[0,1,2,3].forEach(function(v){P.line([v,-1.4],[v,6.4],D.grid,1);P.text(v,v,-1.4,D.ink2,'center',12,0,10)});[0,2,4,6].forEach(function(v){P.line([0,v],[3.12,v],D.grid,1);P.text(v,-.12,v,D.ink2,'right',12,-5,0)});P.text('time in seconds',3.12,-1.4,D.ink2,'right',12,0,26);P.text('height',0,6.4,D.ink2,'left',12,6,8);
+ P.rect(3.24,-1.4,4,6.4,'#f7f6f2');
+ for(j=0;j<=300;j++)c.push([j/100,pos(j/100,m)]);P.line([t,-1.4],[t,5.9],D.line,1.5);P.path(c,D.blue,3);
+ for(j=0;j<=30;j++){P.g.globalAlpha=.16;P.dot(CX,pos(j/10,m),D.orange,7)}P.g.globalAlpha=1;
+ P.line([t,y],[CX,y],D.orange,1.2,[3,4]);if(M)[0,1,2,3].forEach(function(i){var d=.22;P.line([i-(i?d:0),p[i]-(i?d:0)*m[i]],[i+(i<3?d:0),p[i]+(i<3?d:0)*m[i]],D.green,2)});
+ p.forEach(function(v,i){P.dot(i,v,'#fff',7,'s',D.ink)});P.dot(t,y,D.orange,5);P.dot(CX,y,D.orange,9);P.dot(t,-1.15,D.ink,8,'t');
+ var lo=Math.min(p[i],p[i+1]),hi=Math.max(p[i],p[i+1]),e=1e-9;
+ // highest and lowest value of the whole motion: keys and the roots of each velocity
+ var top=Math.max.apply(null,p),bot=Math.min.apply(null,p),mx=top,mn=bot;if(M)for(j=0;j<3;j++){var a=6*p[j]+3*m[j]-6*p[j+1]+3*m[j+1],b=-6*p[j]-4*m[j]+6*p[j+1]-2*m[j+1],q=m[j],R=[],d=b*b-4*a*q;if(Math.abs(a)<1e-12){if(Math.abs(b)>1e-12)R=[-q/b]}else if(d>=0)R=[(-b+Math.sqrt(d))/2/a,(-b-Math.sqrt(d))/2/a];R.forEach(function(r){if(r>0&&r<1){var z=at(j,r,m);mx=Math.max(mx,z);mn=Math.min(mn,z)}})}
+ D.say('s',key?'At time '+k+' the ball is at its key, at height '+D.fmt(y,3)+'.':'At time '+D.fmt(t)+' the ball is at height '+D.fmt(y,3)+', '+(y>hi+e?'above both keys around it.':y<lo-e?'below both keys around it.':lo==hi?'the same height as both keys around it.':Math.min(y-lo,hi-y)<e?'level with one of the keys around it.':'between the heights of the keys around it.'));
+ var over=mx>top+e,under=mn<bot-e;D.say('w',over&&under?'The motion rises to '+D.fmt(mx,3)+' and sinks to '+D.fmt(mn,3)+', past the highest and the lowest key.':over?'The motion rises to '+D.fmt(mx,3)+', above the highest key.':under?'The motion sinks to '+D.fmt(mn,3)+', below the lowest key.':'The motion never leaves the range of the keys.');
+ var J=[1,2].map(function(i){return[vel(i-1,1,m),vel(i,0,m)]}),jump=J.map(function(q){return Math.abs(q[0]-q[1])>1e-9}),w;
+ function one(i){return'at time '+(i+1)+' from '+D.fmt(J[i][0])+' to '+D.fmt(J[i][1])}
+ if(jump[0]&&jump[1])w='The velocity jumps '+one(0)+', and '+one(1)+'.';else if(jump[0]||jump[1])w='The velocity jumps '+one(jump[0]?0:1)+'.';else w=M==2?'The velocity has no jump. The ball comes to rest for a moment at every key.':'The velocity has no jump. It is '+D.fmt(J[0][0])+' at time 1 and '+D.fmt(J[1][0])+' at time 2.';D.say('v',w);
+ out={p:p.slice(),t:t,M:M,y:y,mx:mx,mn:mn,m:m,J:J,on:A.on}}
+P.drag({points:function(){return[[t,-1.15]].concat(p.map(function(v,i){return[i,v]}))},move:function(i,x,y){if(!i){A.stop();t=Math.round(20*Math.max(0,Math.min(3,x)))/20;T.set(t)}else{p[i-1]=Math.round(2*Math.max(0,Math.min(5,y)))/2;U[i-1].set(p[i-1])}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

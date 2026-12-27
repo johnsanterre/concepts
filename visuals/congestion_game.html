@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Eight people, three servers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Eight people, three servers</h1>
+<p>Each person downloads from one server and waits as long as its line says. The wait depends only on how many people use the server. Drag a person to another column, or use the buttons. The lower picture keeps two numbers after every switch.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three columns of people, one for each server, with the waiting time above each"></canvas><canvas id="hist" aria-label="The potential and the total waiting time after each switch"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="e"></p><table><tr><th></th><th scope="col">Now</th></tr><tr><th scope="row">Potential</th><td id="phi"></td></tr><tr><th scope="row">Total wait</th><td id="tot"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Make only switches that shorten the wait of the person who moves. Can you keep going forever? Then look for the arrangement with the smallest total wait. Would everybody stay there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['A','B','C'],n=[8,0,0],last=null,H,name=['2 per person','4, plus 1 per person','always 10'];
+function c(r,k){return r==0?2*k:r==1?k+4:10}
+function phi(n){var s=0,r,k;for(r=0;r<3;r++)for(k=1;k<=n[r];k++)s+=c(r,k);return s}
+function tot(n){return n[0]*c(0,n[0])+n[1]*c(1,n[1])+n[2]*c(2,n[2])}
+function better(){var o=[],a,b;for(a=0;a<3;a++)for(b=0;b<3;b++)if(a!=b&&n[a]&&c(b,n[b]+1)<c(a,n[a]))o.push([a,b,c(b,n[b]+1)-c(a,n[a])]);return o}
+function reset(a){n=a.slice();last=null;H=[[phi(n),tot(n)]]}
+function move(a,b){if(a==b||!n[a])return;var o=c(a,n[a]),p=phi(n),t=tot(n);n[a]--;n[b]++;last={a:a,b:b,from:o,to:c(b,n[b]),dphi:phi(n)-p,dtot:tot(n)-t};H.push([phi(n),tot(n)]);draw()}
+var P=D.plot('cv',{x:[0,3],y:[0,10.6],ratio:.72,pad:[6,6,6,6]}),Q=D.plot('hist',{x:[0,12],y:[30,140],ratio:.5,pad:[34,12,12,38]}),ghost=null;
+var B=D.buttons('ui',['A to B','A to C','B to A','B to C','C to A','C to B'],function(k){var m=[[0,1],[0,2],[1,0],[1,2],[2,0],[2,1]][k];move(m[0],m[1])});
+var G=D.buttons('ui',['Make one improving switch'],function(){var o=better();if(o.length){var m=o[(H.length*7)%o.length];move(m[0],m[1])}});
+D.buttons('ui',['All start on A','All start on C','Start at 3, 3, 2'],function(k){reset([[8,0,0],[0,0,8],[3,3,2]][k]);draw()});
+function pts(){var o=[],r,k;for(r=0;r<3;r++)for(k=0;k<n[r];k++)o.push([r+.5,1.75+k*.86,r]);return o}
+function chg(v){return v>0?'rises by '+v:v<0?'falls by '+(-v):'does not change'}
+function draw(){var r;P.begin();for(r=0;r<3;r++){P.rect(r+.06,1.15,r+.94,8.55,'#f6f5f1');P.text('Server '+N[r],r+.5,.75,D.ink,'center',14,0,0,1);P.text(name[r],r+.5,.2,D.ink2,'center',P.W<340?10:12);P.text(n[r]?'wait '+c(r,n[r]):'empty',r+.5,9.3,D.ink,'center',15,0,0,1)}
+ pts().forEach(function(p,i){if(!ghost||ghost.i!=i)P.dot(p[0],p[1],[D.blue,D.orange,D.green][p[2]],P.sy*.36,['o','s','t'][p[2]])});if(ghost)P.dot(ghost.x,ghost.y,D.purple,P.sy*.4,'o',true);
+ var L=H.slice(-13),o=H.length-L.length;Q.begin().axes([0,3,6,9,12],[40,80,120],'last switches','',function(v){return D.fmt(v+o)});Q.path(L.map(function(h,i){return[i,h[1]]}),D.orange,2,null,[6,4]);Q.path(L.map(function(h,i){return[i,h[0]]}),D.blue,3);L.forEach(function(h,i){Q.dot(i,h[1],D.orange,4,'s');Q.dot(i,h[0],D.blue,4)});
+ Q.dot(5.1,133,D.orange,4,'s');Q.text('total wait',5.1,133,D.ink2,'left',12,9);Q.dot(8.9,133,D.blue,4);Q.text('potential',8.9,133,D.ink2,'left',12,9);
+ D.say('s',last?'One person moved from '+N[last.a]+' to '+N[last.b]+'. Their own wait went from '+last.from+' to '+last.to+'. The potential '+chg(last.dphi)+', exactly like the mover\u2019s wait. The total wait '+chg(last.dtot)+'.':'Nobody has moved yet.');
+ var b=better();D.say('e',b.length?'Not at rest: a person on '+N[b[0][0]]+' would wait '+(-b[0][2])+' less on '+N[b[0][1]]+'.':'At rest: no single person can shorten their own wait by switching.');D.$('phi').textContent=phi(n);D.$('tot').textContent=tot(n);
+ B.el.forEach(function(e,k){e.disabled=!n[[0,0,1,1,2,2][k]]});G.el[0].disabled=!b.length}
+P.drag({points:function(){return pts()},move:function(i,x,y){var p=pts()[i];if(!p)return;ghost={i:i,x:x,y:y,r:p[2]};draw()},done:function(){if(!ghost)return;var a=ghost.r,b=Math.min(2,Math.floor(ghost.x));ghost=null;if(a!=b)move(a,b);else draw()}});
+window.T={state:function(){return{n:n.slice(),phi:phi(n),tot:tot(n),last:last,rest:!better().length}}};reset(n);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

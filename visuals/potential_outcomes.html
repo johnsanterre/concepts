@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two worlds, one visible</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:pointer}td,th{padding:4px 6px}th[scope=row]{text-align:left;font-weight:400}</style></head><body><main>
+<h1>Two worlds, one visible</h1>
+<p>Each lump of dough could be rested overnight or baked at once. It has one height in each world, but it can be baked only once. Choose which loaves to rest, by clicking a column or pressing its button. The figures are invented.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six loaves, each with a height if rested and a height if not rested. The height that was seen is filled and the other is hidden or hollow."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Seen: rested minus not rested</th><td id="d"></td></tr><tr><th scope="row">Effect on the rested loaves</th><td id="att"></td></tr><tr><th scope="row">Difference already there</th><td id="gap"></td></tr><tr><th scope="row">True average effect, all six</th><td id="ate"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With both worlds shown, find three loaves to rest so that the seen difference is as far above the truth as possible, and then as far below as possible. Then draw at random many times. Where does the average of the draws settle?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDEF'.split(''),y1=[12,11,13,9,8,7],y0=[9,10,9,8,8,10],T=[1,1,1,0,0,0],show=false,draws=[],r=D.rng(11);
+var P=D.plot('cv',{x:[.4,6.6],y:[5,14.5],ratio:.8,pad:[34,8,10,48]});
+var who=D.buttons('ui',N,function(k){T[k]=1-T[k];draw()},{label:'Loaves to rest'});
+var see=D.buttons('ui',['Show the hidden world'],function(){show=!show;draw()});
+D.buttons('ui',['Draw 3 at random','Draw 200 times'],function(k){for(var j=0;j<(k?200:1);j++){var a=r.shuffle([0,1,2,3,4,5]);T=[0,0,0,0,0,0];a.slice(0,3).forEach(function(i){T[i]=1});draws.push(calc().d)}draw()});
+function mean(a){return a.length?a.reduce(function(p,q){return p+q},0)/a.length:NaN}
+function pick(v,t){return v.filter(function(_,i){return T[i]===t})}
+function calc(){var a=mean(pick(y1,1)),b=mean(pick(y0,0)),c=mean(pick(y0,1));return{d:a-b,att:a-c,gap:c-b,ate:mean(y1)-mean(y0)}}
+function sg(v){return isFinite(v)?(v>.0005?'+':'')+D.fmt(v):'none'}
+function draw(){var c=calc();P.begin();P.axes([],[6,8,10,12,14],'','height in cm');
+ for(var i=0;i<6;i++){var x=i+1,on=T[i];
+  [[y1[i],1,-.17,D.blue,'o'],[y0[i],0,.17,D.orange,'s']].forEach(function(q){var seen=q[1]===on;if(seen)P.dot(x+q[2],q[0],q[3],9,q[4]);else if(show)P.dot(x+q[2],q[0],'#fff',8,q[4],q[3]);else P.text('?',x+q[2],5.6,D.gray,'center',16,0,0,1)});
+  P.text(N[i],x,5,D.ink,'center',14,0,14,1);P.text(on?'rested':'not',x,5,D.ink2,'center',12,0,32)}
+ who.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(!!T[i]));b.setAttribute('aria-label','Loaf '+N[i]+', '+(T[i]?'rested':'not rested'))});see.el[0].textContent=show?'Hide the hidden world':'Show the hidden world';
+ D.say('d',sg(c.d));D.say('att',show?sg(c.att):'hidden');D.say('gap',show?sg(c.gap):'hidden');D.say('ate',show?sg(c.ate):'hidden');
+ D.say('s',!isFinite(c.d)?'Every loaf is in the same world, so there is nothing to compare it with.':!show?'Blue circles are rested loaves and orange squares are not. A question mark is a height that nobody can see.':Math.abs(c.d-c.ate)<.005?'The seen difference happens to equal the true average effect.':'The seen difference is '+D.fmt(Math.abs(c.d-c.ate))+' cm '+(c.d>c.ate?'above':'below')+' the true average effect. The first row is the sum of the next two.');
+ D.say('w',draws.length?'Random draws so far: '+draws.length+'. Their seen differences average '+D.fmt(mean(draws))+'.':'No random draws yet.')}
+P.c.addEventListener('click',function(e){var b=P.c.getBoundingClientRect(),k=Math.round(P.inv(e.clientX-b.left,0)[0])-1;if(k>=0&&k<6){T[k]=1-T[k];draw()}});
+window.T={state:function(){return{T:T,y1:y1,y0:y0,c:calc(),n:draws.length,m:mean(draws),show:show}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

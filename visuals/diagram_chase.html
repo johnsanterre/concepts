@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Follow one element through the diagram</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Follow one element through the diagram</h1>
+<p>Both rows are exact: multiply by n, then keep the remainder on division by n. Every map down multiplies by k. Start with a remainder c and follow the orange path backwards to B, down, and backwards again. Many numbers in B have remainder c. Does it matter which one you choose?</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A diagram with two rows of three groups. An orange path starts at C, goes left to B, down to the lower B, and left to the lower A"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="tb"></table><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep c fixed and move only the choice of b. Which column of the table changes, and which one does not? Then find a value of c for which the chase cannot be finished. What does the map down from C do to that c?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,k=2,c=2,t=0,st=3,out,P=D.plot('cv',{x:[0,10],y:[0,6.4],ratio:.66});
+var X=[1.5,5,8.5],T=4.9,B=1.5;
+D.buttons('ui',['Start','Lift to B','Push down','Pull back'],function(i){st=i;draw()},{pick:3,label:'How far to follow the element'});
+D.slider('ui',{id:'n',label:'n',min:2,max:6,step:1,value:n,on:function(v){n=v;C.el.max=n-1;if(c>n-1)c=n-1;C.set(c);draw()}});
+D.slider('ui',{id:'k',label:'k',min:1,max:6,step:1,value:k,on:function(v){k=v;draw()}});
+var C=D.slider('ui',{id:'c',label:'c',min:0,max:3,step:1,value:c,on:function(v){c=v;draw()}});
+D.slider('ui',{id:'t',label:'Choice of b',min:-2,max:2,step:1,value:t,show:function(v){return String(c+n*v)},on:function(v){t=v;draw()}});
+function mod(a,m){return((a%m)+m)%m}
+function chase(u){var b=c+n*u,d=k*b,ok=mod(d,n)===0;return{b:b,d:d,ok:ok,a:ok?d/n:null,cls:ok?mod(d/n,k):null}}
+function arrow(x0,y0,x1,y1,col,w){P.line([x0,y0],[x1,y1],col,w);var g=P.g,a=Math.atan2(P.Y(y1)-P.Y(y0),P.X(x1)-P.X(x0)),x=P.X(x1),y=P.Y(y1),r=5+w;g.fillStyle=col;g.beginPath();g.moveTo(x+2*Math.cos(a),y+2*Math.sin(a));g.lineTo(x-r*1.6*Math.cos(a-.45),y-r*1.6*Math.sin(a-.45));g.lineTo(x-r*1.6*Math.cos(a+.45),y-r*1.6*Math.sin(a+.45));g.fill()}
+function draw(){var r=chase(t),i;out={r:r,all:[-2,-1,0,1,2].map(chase)};P.begin();
+ var s=P.W<420?12:14;
+ [T,B].forEach(function(y){arrow(X[0]+.75,y,X[1]-.75,y,D.gray,2);arrow(X[1]+.75,y,X[2]-.75,y,D.gray,2)});
+ for(i=0;i<3;i++)arrow(X[i],T-.6,X[i],B+.65,D.gray,2);
+ var up=y=>y===T?.55:-.55;[T,B].forEach(function(y){P.text('times '+n,(X[0]+X[1])/2,y+up(y),D.ink2,'center',s);P.text('remainder',(X[1]+X[2])/2,y+up(y),D.ink2,'center',s)});
+ [0,2].forEach(function(i){P.text('times '+k,X[i],3.2,D.ink2,i?'right':'left',s,i?-9:9,0)});P.text('times '+k,X[1],3.2,D.ink2,'left',s,9,0);
+ if(st>0)arrow(X[2]-.75,T-.25,X[1]+.75,T-.25,D.orange,4);
+ if(st>1)arrow(X[1]-.3,T-.6,X[1]-.3,B+.65,D.orange,4);
+ if(st>2&&r.ok)arrow(X[1]-.75,B+.25,X[0]+.75,B+.25,D.orange,4);
+ var val=[[null,st>0?r.b:null,c],[st>2&&r.ok?r.a:null,st>1?r.d:null,st>1?mod(r.d,n):null]],nm=[['A','B','C'],["A'","B'","C'"]];
+ [T,B].forEach(function(y,j){for(i=0;i<3;i++){var v=val[j][i];P.text(nm[j][i]+(i<2?' = Z':' = Z/'+n),X[i],y+(j?-1.05:1.05),D.ink,'center',s,0,0,1);P.dot(X[i],y,v===null?'#fff':D.blue,P.W<420?16:20,'o',v===null?D.line:D.blue);P.text(v===null?'':String(v),X[i],y,'#fff','center',s+1,0,0,1)}});
+ var h='<tr><th scope="col">b</th><th scope="col">k times b</th><th scope="col">a\'</th><th scope="col">a\' mod k</th></tr>';out.all.forEach(function(q,j){h+='<tr'+(j===t+2?' style="font-weight:650;background:#f6e6dc"':'')+'><td>'+q.b+'</td><td>'+q.d+'</td><td>'+(q.ok?q.a:'none')+'</td><td>'+(q.ok?q.cls:'none')+'</td></tr>'});D.$('tb').innerHTML=h;
+ D.say('s',st===0?'The element c = '+c+' sits in C.':st===1?'The number b = '+r.b+' has remainder '+c+' on division by '+n+', so it is one lift of c.':st===2?'Pushing b down gives '+k+' times '+r.b+', which is '+r.d+'. Its remainder on division by '+n+' is '+mod(r.d,n)+'.':r.ok?'Since '+r.d+' is '+n+' times '+r.a+', the chase ends at a\' = '+r.a+'.':'The chase stops, because '+r.d+' is not a multiple of '+n+'.');
+ D.say('w',r.ok?(k===1?'With k = 1 every whole number is a multiple of k, so the final class is always 0.':'Every choice of b gives the same remainder of a\' on division by k = '+k+'. That remainder is the value of the connecting map at c.'):'The map down from C sends c = '+c+' to '+mod(k*c,n)+', which is not 0. The connecting map is defined only where that value is 0.')}
+window.T={state:function(){return{n:n,k:k,c:c,t:t,st:st,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

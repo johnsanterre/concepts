@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The spread that gives away the cause</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The spread that gives away the cause</h1>
+<p>Here X is the cause: Y is a curve in X plus noise of constant spread. Slide a thin strip over the picture in each direction and compare how wide the cloud is inside it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Scatter of Y against X with one upright strip and one level strip"></canvas></div>
+<div><div id="ui"></div><canvas id="sp" aria-label="Spread inside the strip, for every strip position, in both directions"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the bend to zero, then raise it slowly. When do the two lines on the right stop looking alike? Then make the noise very small. Is the difference easier or harder to see?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=D.rng(5),Z=[],i,bend=.5,sd=.7,q=.2,out;for(i=0;i<700;i++)Z.push([r.n(),r.n()]);
+var P=D.plot('cv',{x:[-3,3],y:[-6,6],ratio:.92,pad:[32,10,10,36]}),S=D.plot('sp',{x:[-2,2],y:[0,1.2],ratio:.6,pad:[36,10,10,36]});
+D.slider('ui',{id:'bend',label:'Bend',min:0,max:1,step:.05,value:.5,on:function(v){bend=v;draw()}});D.slider('ui',{id:'sd',label:'Noise',min:.2,max:1.2,step:.1,value:.7,on:function(v){sd=v;draw()}});D.slider('ui',{id:'pos',label:'Strips',min:-2,max:2,step:.1,value:.2,on:function(v){q=v;draw()}});
+function f(x){return x+bend*x*x*x}
+// spread of X at a fixed y, by summing the exact density over a fine grid
+function back(y){var a=0,b=0,c=0,m=-1e9,L=[];for(var x=-5;x<=5;x+=.005){var l=-x*x/2-Math.pow((y-f(x))/sd,2)/2;L.push([x,l]);if(l>m)m=l}L.forEach(function(e){var w=Math.exp(e[1]-m);a+=w;b+=w*e[0];c+=w*e[0]*e[0]});return{m:b/a,s:Math.sqrt(Math.max(0,c/a-b*b/a/a))}}
+function draw(){var pts=Z.map(function(z){return[z[0],f(z[0])+sd*z[1]]}),cur=[],y=2*q,h=back(y),lo=9,hi=0;for(var t=-2;t<=2.001;t+=.1){var v=back(2*t).s;cur.push([t,v]);lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ out={bend:bend,sd:sd,pos:q,fwd:sd,back:h.s,mean:h.m,lo:lo,hi:hi};
+ P.begin().axes([-3,-2,-1,0,1,2,3],[-6,-4,-2,0,2,4,6],'X','Y');P.clip();P.rect(q-.08,-6,q+.08,6,'rgba(42,120,214,.16)').rect(-3,y-.16,3,y+.16,'rgba(194,87,26,.16)');pts.forEach(function(e){P.dot(e[0],e[1],'rgba(82,81,78,.4)',2.4)});P.line([q,f(q)-sd],[q,f(q)+sd],D.blue,6).line([h.m-h.s,y],[h.m+h.s,y],D.orange,6);P.g.restore();
+ S.begin().axes([-2,-1,0,1,2],[0,.4,.8,1.2],'strip position','spread in the strip');S.path([[-2,sd],[2,sd]],D.blue,3).path(cur,D.orange,3,null,[7,4]).dot(q,sd,D.blue,6).dot(q,h.s,D.orange,6,'s');
+ D.say('s','At the strips shown, Y spreads by '+D.fmt(sd)+' around the curve (blue, solid), and X spreads by '+D.fmt(h.s)+' at a fixed Y (orange, dashed). Spread means one standard deviation.');
+ D.say('w',bend==0?'With a straight line, a Gaussian cause and Gaussian noise, both spreads are constant. The picture does not reveal the direction.':'Over all the strips, the blue spread never changes. The orange one runs from '+D.fmt(lo)+' to '+D.fmt(hi)+', so only X to Y looks like a curve plus independent noise.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

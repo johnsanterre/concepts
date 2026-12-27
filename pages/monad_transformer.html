@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Monad transformer</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Monad transformer</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A monad transformer turns any monad into a new one that has one more effect, together with a map that carries old programs into the new monad.</strong></p><p>A program withdraws money from an account. It uses a changing balance, and it can fail. The <a href="state_monad.html">State monad</a> handles the first effect and the <a href="maybe_monad.html">Maybe monad</a> handles the second. To have both, one effect must be put on top of the other, and the order decides what a failure does to the balance.</p>
+<p>A <strong>monad transformer</strong> is a construction \(\mathcal T\) that takes any <a href="categorical_monad.html">monad</a> \(M\) and returns a monad \(\mathcal TM\), with a natural map</p>
+<div class="math">\[\text{lift}:MX\to(\mathcal TM)X\]</div>
+<p>that respects wrapping and sequencing. In symbols, lift is a map of monads: \(\text{lift}\circ\eta=\eta\), and lifting a joined program equals joining the lifted ones. Old programs keep their meaning in the larger setting.</p>
+<p>Two standard transformers on sets, with \(X+1\) for \(X\cup\{\text{nothing}\}\) and \(S\) a set of states:</p>
+<div class="math">\[\text{add failure: } X\mapsto M(X+1),\qquad \text{add state: } X\mapsto\big(S\to M(X\times S)\big).\]</div>
+<p><strong>Why a recipe is needed.</strong> Two monads \(M\) and \(N\) do not give a monad \(MN\) in general. To flatten \(MNMN\), the middle layers must change places. For failure there is always a way: \((MX)+1\to M(X+1)\) sends "nothing" to \(\eta(\text{nothing})\). For state, the new state is passed from one step to the next inside \(M\). Each transformer has its own such argument, which works for every \(M\).</p>
+<p><strong>The two orders.</strong> Start from no effects and add both.</p>
+<ul><li><strong>State over failure:</strong> \(S\to(X\times S)+1\). A failed program returns nothing, not even a state.</li><li><strong>Failure over state:</strong> \(S\to(X+1)\times S\). A failed program still returns a state.</li></ul></div><div class="txt"><h4>Example</h4><p>The balance is 50. The step "withdraw 30" fails if the balance is below 30, and otherwise subtracts 30. The program is</p>
+<blockquote>try (withdraw 30, then withdraw 30); if that fails, return "declined".</blockquote>
+<p><strong>State over failure.</strong> The first withdrawal gives the state 20. The second fails, so the whole attempt is "nothing". The alternative starts from the state that the attempt was given, 50. Result: ("declined", 50). The failed attempt has been rolled back.</p>
+<p><strong>Failure over state.</strong> The first withdrawal gives the state 20. The second fails and returns (nothing, 20). The alternative continues from 20. Result: ("declined", 20). The money of the first withdrawal is gone.</p>
+<p>The text of the program is the same in both cases. The order of the two layers decided the answer.</p><h4>Where it goes wrong</h4><p><strong>Treating the order as a detail.</strong> For failure with a log or with state, the two orders give different monads. For a bank, only one of them is acceptable without extra care.</p>
+<p><strong>The naive list transformer.</strong> The formula \(X\mapsto M(\text{List }X)\), with "run each item in turn and join the results", is not a monad for every \(M\). Let \(M\) record a log. Start with the list \([1,2]\). Step \(f\) logs \(f_i\) on item \(i\), and step \(g\) logs \(g_i\).</p>
+<ul><li>Grouped as (start, then \(f\)), then \(g\): the log is \(f_1f_2g_1g_2\).</li><li>Grouped as start, then (\(f\), then \(g\)): the log is \(f_1g_1f_2g_2\).</li></ul>
+<p>Associativity fails, because the order of log entries matters. If \(M\) is commutative, so that independent steps can be exchanged as in a <a href="strong_monad.html">commutative monad</a>, the formula does give a monad.</p><h4>Try it</h4><p>Let \(S=\{0,1\}\) and let \(X\) have one element. Count the elements of \(S\to(X\times S)+1\) and of \(S\to(X+1)\times S\). Then name a program that the second type can express and the first cannot.</p><details><summary>Show the solution</summary><p>For the first type, each state has \(1\cdot2+1=3\) possible outcomes, so there are \(3^2=9\) programs. For the second, each state has \(2\cdot2=4\) outcomes, so there are \(4^2=16\).</p>
+<p>"Set the state to 1, and then fail" is \(s\mapsto(\text{nothing},1)\) in the second type. It differs there from "set the state to 0, and then fail". In the first type both are \(s\mapsto\text{nothing}\).</p></details><h4>Check</h4><div class="q"><p>A service writes to a log and may fail. After a failure the log must still be readable. Values with a log are pairs (log, value). Which type fits?</p><button type="button" data-ok=1>(log, value or nothing)</button><p class="why" role="status" hidden>Right. A failure sits inside the pair, and the log stays beside it.</p><button type="button">(log, value) or nothing</button><p class="why" role="status" hidden>Not this one. A failure replaces the whole pair, so the log is lost.</p><button type="button">Either, because both contain the same two effects</button><p class="why" role="status" hidden>Not this one. The first keeps the log after a failure and the second does not.</p><button type="button">Neither, because monads cannot be combined</button><p class="why" role="status" hidden>Not this one. Failure can be added to every monad on sets.</p></div><h4>How it connects</h4><ul><li><a href="distributive_law_monads.html">Distributive law between monads</a>: The failure transformer comes from a law that exchanges maybe with \(M\), for every \(M\). The state transformer wraps \(M\) on both sides and does not come from such a law.</li><li><a href="monad_from_adjunction.html">Monad from an adjunction</a>: Composing the adjunction between \(X\times S\) and \(S\to X\) around \(M\) gives \(S\to M(X\times S)\), which explains the state transformer.</li><li><a href="transaction.html">Transaction</a>: State over failure behaves like all-or-nothing execution, because a failed attempt leaves no trace in the state.</li><li><a href="algebraic_effects.html">Algebraic effects and handlers</a>: There the program is written once with named operations, and the order in which handlers are applied plays the part of the order of the layers.</li><li><a href="natural_transformation.html">Natural transformation</a>: Lift is a natural transformation \(M\to\mathcal TM\) that also respects the two monad structures.</li><li><a href="mutable_state.html">Mutable state</a>: Ordinary programs with exceptions and a shared store usually behave like failure over state, since a caught exception does not undo assignments.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+N=None
+# state over failure: s -&gt; None or (x,s)
+def bA(p,k): return lambda s:(lambda r:N if r is N else k(r[0])(r[1]))(p(s))
+def orA(p,q): return lambda s:(lambda r:q(s) if r is N else r)(p(s))
+wA=lambda n:lambda s:(n,s-n) if s&gt;=n else N
+retA=lambda x:lambda s:(x,s)
+assert orA(bA(wA(30),lambda _:wA(30)),retA(&#x27;declined&#x27;))(50)==(&#x27;declined&#x27;,50)
+# failure over state: s -&gt; (None or (&#x27;j&#x27;,x), s)
+def bB(p,k):
+    def h(s): v,t=p(s); return (N,t) if v is N else k(v[1])(t)
+    return h
+def orB(p,q):
+    def h(s): v,t=p(s); return q(t) if v is N else (v,t)
+    return h
+wB=lambda n:lambda s:((&#x27;j&#x27;,n),s-n) if s&gt;=n else (N,s)
+retB=lambda x:lambda s:((&#x27;j&#x27;,x),s)
+assert bB(wB(30),lambda _:wB(30))(50)==(N,20)
+assert orB(bB(wB(30),lambda _:wB(30)),retB(&#x27;declined&#x27;))(50)==((&#x27;j&#x27;,&#x27;declined&#x27;),20)
+# naive list transformer over a log
+def bind(m,k):
+    log,xs=m; out=[]
+    for x in xs: l,ys=k(x); log=log+l; out+=ys
+    return log,out
+f=lambda i:([f&#x27;f{i}&#x27;],[i]); g=lambda i:([f&#x27;g{i}&#x27;],[i]); m=([],[1,2])
+assert bind(bind(m,f),g)[0]==[&#x27;f1&#x27;,&#x27;f2&#x27;,&#x27;g1&#x27;,&#x27;g2&#x27;] and bind(m,lambda i:bind(f(i),g))[0]==[&#x27;f1&#x27;,&#x27;g1&#x27;,&#x27;f2&#x27;,&#x27;g2&#x27;]
+# the same formula over a commutative log (a running total) is associative
+def bindc(m,k):
+    t,xs=m; r=[k(x) for x in xs]; return t+sum(a for a,_ in r),[y for _,ys in r for y in ys]
+KC=[lambda x:(x,[x,x+1]),lambda x:(3,[]),lambda x:(2*x,[x])]
+for mc in ((1,[1,2]),(0,[]),(5,[3])):
+    for k1,k2 in product(KC,repeat=2): assert bindc(bindc(mc,k1),k2)==bindc(mc,lambda x:bindc(k1(x),k2))
+X=[&#x27;x&#x27;];S=[0,1]
+assert len(list(product([N]+list(product(X,S)),repeat=2)))==9 and len(list(product(product(X+[N],S),repeat=2)))==16
+# failure over M: associativity and lift checked with M = log
+E=lambda k:lambda v:([],N) if v is N else k(v[1])
+def bw(m,k): l,x=m; l2,y=k(x); return l+l2,y
+bT=lambda m,k:bw(m,E(k)); lift=lambda m:(m[0],(&#x27;j&#x27;,m[1]))
+K=[lambda x:([&#x27;a&#x27;],(&#x27;j&#x27;,x+1)),lambda x:([&#x27;b&#x27;],N),lambda x:([],(&#x27;j&#x27;,2*x))]
+for m in (([&#x27;c&#x27;],(&#x27;j&#x27;,1)),([&#x27;d&#x27;],N)):
+    for k in K:
+        for h in K: assert bT(bT(m,k),h)==bT(m,lambda x:bT(k(x),h))
+u=([&#x27;c&#x27;],4); k=lambda x:([&#x27;z&#x27;],x*x); assert lift(bw(u,k))==bT(lift(u),lambda x:lift(k(x)))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="kleisli_category.html">Kleisli category</a>, <a href="maybe_monad.html">Maybe monad</a>, <a href="categorical_monad.html">Monad</a>, <a href="state_monad.html">State monad</a></p><p><b>Leads to.</b> <a href="lift_of_an_effect.html">Lift</a></p><p><b>Inside.</b> <a href="categorical_monad.html">Monad</a></p><p><b>Holds.</b> <a href="lift_of_an_effect.html">Lift</a></p><p><b>Also connected.</b> <a href="algebraic_effects.html">Algebraic effects and handlers</a>, <a href="commutative_monad.html">Commutative monad</a>, <a href="distributive_law_monads.html">Distributive law between monads</a>, <a href="monad_from_adjunction.html">Monad from an adjunction</a>, <a href="mutable_state.html">Mutable state</a>, <a href="natural_transformation.html">Natural transformation</a>, <a href="strong_monad.html">Strong monad</a>, <a href="transaction.html">Transaction</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

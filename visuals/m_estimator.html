@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where do the pulls balance?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where do the pulls balance?</h1>
+<p>Each data point pulls the estimate toward itself. The curve shows the total pull at every candidate place, scaled to fit the picture. Above the line the total pull is to the right, and below it to the left. Drag the points along the bottom, or drag the orange triangle, your candidate.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve of total pull over candidate places, with its balance points, eight movable data points and a movable candidate"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p>Green circles are balance points that hold: a small step away brings a pull back, so the total loss has a local minimum there. Gray squares are balance points that do not hold. A hollow data point has no pull on your candidate.</p>
+<p class="try"><b>Try this</b>With the biweight pull, which fades to zero at distance k, find a k that gives two green circles. Which two pulls can never give two separate ones? Then make k as large as it goes. What happens to the biweight answer, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[0,.5,.9,1.3,1.8,6.2,6.6,7.1],k=2.5,q=2,c=3.5,out,LO=-2,HI=10;
+function psi(u){var a=Math.abs(u);return q==0?u:q==1?Math.max(-k,Math.min(k,u)):a>=k?0:u*Math.pow(1-u*u/k/k,2)}
+function rho(u){var a=Math.abs(u);return q==0?u*u/2:q==1?(a<=k?u*u/2:k*a-k*k/2):a>=k?k*k/6:k*k/6*(1-Math.pow(1-u*u/k/k,3))}
+function sum(f,t){var s=0;X.forEach(function(x){s+=f(x-t)});return s}
+function roots(){var n=6000,R=[],last=0,at=0,i,t,v,g,a,b,m,z;for(i=0;i<=n;i++){t=LO+(HI-LO)*i/n;v=sum(psi,t);g=Math.abs(v)<1e-9?0:v>0?1:-1;if(!g)continue;if(last&&g!=last){a=at;b=t;z=b-a>2.5*(HI-LO)/n;if(!z)for(var j=0;j<50;j++){m=(a+b)/2;v=sum(psi,m);if((v>0?1:-1)==last)a=m;else b=m}m=(a+b)/2;R.push({t:m,hold:last>0,flat:z,loss:sum(rho,m)})}last=g;at=t}return R}
+var P=D.plot('cv',{x:[LO,HI],y:[-1.35,1.1],ratio:.78,pad:[12,12,10,38]});
+D.buttons('ui',['Mean: pull grows','Huber: pull stops growing at k','Biweight: pull fades at k'],function(j){q=j;draw()},{pick:2,label:'Kind of pull'});
+D.slider('ui',{id:'k',label:'Distance k',min:.5,max:12,step:.1,value:k,on:function(v){k=v;draw()}});
+var C=D.slider('ui',{id:'c',label:'Candidate',min:LO,max:HI,step:.05,value:c,on:function(v){c=v;draw()}});
+function draw(){var A=[],i,t,mx=0,R=roots();for(i=0;i<=600;i++){t=LO+(HI-LO)*i/600;A.push([t,sum(psi,t)]);mx=Math.max(mx,Math.abs(A[i][1]))}mx=mx||1;
+ P.begin().axes([-2,0,2,4,6,8,10],[],'place');P.line([LO,0],[HI,0],D.ink2,1.5);P.path(A.map(function(a){return[a[0],a[1]/mx]}),D.blue,3.5);
+ var F=sum(psi,c);P.line([c,-1.02],[c,F/mx],D.orange,1.5,[5,5]);R.forEach(function(r){P.dot(r.t,0,r.hold?D.green:D.gray,7,r.hold?'o':'s')});P.dot(c,-1.02,D.orange,9,'t');
+ X.forEach(function(x){var z=q==2&&Math.abs(x-c)>=k;P.dot(x,-1.24,z?'#fff':D.ink,6,'o',D.ink)});
+ var H=R.filter(function(r){return r.hold}),b=null;H.forEach(function(r){if(!b||r.loss<b.loss-1e-9)b=r});var tie=H.filter(function(r){return r.loss<b.loss+1e-6}).length>1;
+ out={k:k,q:q,c:c,X:X.slice(),F:F,R:R,best:b?b.t:null,mean:X.reduce(function(s,x){return s+x/X.length},0)};
+ D.say('r','At your candidate, '+D.fmt(c,2)+', the total pull is '+D.fmt(F,2)+(Math.abs(F)<.005?', which is zero or close to it.':F>0?', to the right.':', to the left.'));
+ D.say('s',H.length==1?(H[0].flat?'The total loss has one lowest stretch, and its middle is ':'There is one balance point that holds, at ')+D.fmt(H[0].t,2)+'. The mean is '+D.fmt(out.mean,2)+'.':'There are '+H.length+' balance points that hold: '+H.map(function(r){return D.fmt(r.t,2)}).join(', ')+'. A search that walks along the pull can stop at any of them.');
+ D.say('w',H.length<2?'':tie?'At least two of them share the smallest total loss.':'The smallest total loss is at '+D.fmt(b.t,2)+'.')}
+P.drag({points:function(){return X.map(function(x){return[x,-1.24]}).concat([[c,-1.02]])},move:function(i,x){if(i<X.length)X[i]=Math.max(-1,Math.min(9,Math.round(x*20)/20));else{c=Math.round(x*20)/20;C.set(c)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

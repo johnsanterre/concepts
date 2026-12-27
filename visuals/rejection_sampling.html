@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Keep the darts under the hill</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Keep the darts under the hill</h1>
+<p>Two thousand darts land evenly in the box below the orange ceiling. A dart under the curve is kept (blue circle), and a dart above it is discarded (gray cross). The lower picture shows where the kept darts landed. Drag the orange square to move the ceiling.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve with two humps, a movable ceiling, and darts kept or discarded"></canvas><canvas id="ch" aria-label="Bars for the positions of the kept darts, with the target curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Expected</th><th scope="col">These darts</th></tr><tr><th scope="row">Share kept</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Left of 0.5</th><td id="l1"></td><td id="l2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the lowest ceiling that still gives the right distribution. Then go lower. The program would run without complaint, so what in the lower picture shows that something is wrong?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=2000,M=3,seed=2,G=2000,x=[],F=[],i,sum=0,Q,out;
+function raw(t){return 7*Math.exp(-Math.pow((t-.3)/.07,2)/2)+3*Math.exp(-Math.pow((t-.72)/.12,2)/2)}
+for(i=0;i<G;i++){x.push((i+.5)/G);F.push(raw(x[i]));sum+=F[i]/G}
+function f(t){return raw(t)/sum}var top=0,left=0;F=F.map(function(v,j){v/=sum;top=Math.max(top,v);if(x[j]<.5)left+=v/G;return v});
+var P=D.plot('cv',{x:[0,1],y:[0,6.4],ratio:.6,pad:[30,18,10,30]}),B=D.plot('ch',{x:[0,1],y:[0,4.6],ratio:.42,pad:[30,18,10,38]});
+function gen(){var r=D.rng(seed),k;Q=[];for(k=0;k<N;k++)Q.push([r(),r()])}
+var A=D.slider('ui',{id:'m',label:'Ceiling',min:.5,max:6,step:.05,value:M,on:function(v){M=v;draw()}});
+D.buttons('ui',['New darts'],function(){seed++;gen();draw()});
+function draw(){var kept=[],h=[],k,c=0,cl=0,nl=0;for(k=0;k<20;k++)h.push(0);
+ P.begin().axes([0,.25,.5,.75,1],[0,1,2,3,4,5,6]);
+ Q.forEach(function(q){var ok=q[1]*M<=f(q[0]);if(ok){kept.push(q[0]);h[Math.min(19,Math.floor(q[0]*20))]++;if(q[0]<.5)nl++}
+  if(ok)P.dot(q[0],q[1]*M,'rgba(42,120,214,.6)',1.8);else{P.line([q[0]-.004,q[1]*M-.02],[q[0]+.004,q[1]*M+.02],'rgba(138,136,127,.6)',1);P.line([q[0]-.004,q[1]*M+.02],[q[0]+.004,q[1]*M-.02],'rgba(138,136,127,.6)',1)}});
+ P.fn(f,D.ink,2.5);P.line([0,M],[1,M],D.orange,3);P.dot(1,M,D.orange,8,'s',true);
+ F.forEach(function(v,j){var g=Math.min(v,M);c+=g/G;if(x[j]<.5)cl+=g/G});
+ B.begin().axes([0,.25,.5,.75,1],[0,1,2,3,4],'position of kept darts');h.forEach(function(n,j){B.rect(j/20,0,(j+1)/20,kept.length?n/kept.length*20:0,'rgba(42,120,214,.35)',D.blue,1)});B.fn(f,D.ink,2.5);
+ var low=M<top;out={M:M,top:top,exact:c/M,share:kept.length/N,left:cl/c,true_left:left,obs:kept.length?nl/kept.length:0,n:kept.length,low:low};
+ function t(a,b){D.$(a).textContent=D.pct(b,1)}t('a1',out.exact);t('a2',out.share);t('l1',out.left);t('l2',out.obs);
+ D.say('s',low?'The ceiling cuts off the top of the curve. Kept darts follow the cut curve, rescaled, and not the target.':'The ceiling is above the whole curve. Kept darts are exact draws from the target.');
+ D.say('w',low?'The target has '+D.pct(left,1)+' of its probability to the left of 0.5. This ceiling gives '+D.pct(out.left,1)+'.':'On average '+D.fmt(M,2)+' darts are thrown for each one kept.')}
+P.drag({points:function(){return[[1,M]]},move:function(i,a,y){M=Math.round(Math.max(.5,Math.min(6,y))*20)/20;A.set(M);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

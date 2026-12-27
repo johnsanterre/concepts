@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Bring the arrow back and compare</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Bring the arrow back and compare</h1>
+<p>The gray arrows are a field Y. A current X carries the point p to the orange point in time t. The arrow of Y found there is brought back to p by the current. How it differs from the arrow of Y at p, divided by t, tends to the Lie derivative as t goes to 0. Drag the purple point p, or change t.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A field of arrows, a point carried by a current, and the arrow brought back to the start"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Along x</th><th scope="col">Along y</th></tr><tr><th scope="row">Y at p (green)</th><td id="y0"></td><td id="y1"></td></tr><tr><th scope="row">Brought back (blue)</th><td id="b0"></td><td id="b1"></td></tr><tr><th scope="row">Difference divided by t</th><td id="q0"></td><td id="q1"></td></tr><tr><th scope="row">Lie derivative at p</th><td id="l0"></td><td id="l1"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>With the rotation and the constant field, the arrows never change from place to place. Why is the Lie derivative not zero? Then find a pair of X and Y for which it is zero at every p.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[1,.4],t=.6,f=0,k=0,out;
+var P=D.plot('cv',{x:[-3,3],y:[-2.6,2.6],ratio:.92,equal:true,pad:[30,8,8,28]});
+D.buttons('ui',['X: rotation','X: stretch along x'],function(i){f=i;draw()},{pick:0,label:'The current X'});
+D.buttons('ui',['Y: constant','Y: radial','Y: vertical, size x'],function(i){k=i;draw()},{pick:0,label:'The field Y'});
+D.slider('ui',{id:'t',label:'Time t',min:.02,max:1,step:.02,value:t,on:function(v){t=v;draw()}});
+var A=D.slider('ui',{id:'px',label:'p along x',min:-1.5,max:1.5,step:.1,value:p[0],on:function(v){p[0]=v;draw()}}),B=D.slider('ui',{id:'py',label:'p along y',min:-1.5,max:1.5,step:.1,value:p[1],on:function(v){p[1]=v;draw()}});
+// both currents are linear, so the same map moves points and arrows
+function flow(t,v){return f?[Math.exp(t)*v[0],v[1]]:[v[0]*Math.cos(t)-v[1]*Math.sin(t),v[0]*Math.sin(t)+v[1]*Math.cos(t)]}
+function X(v){return f?[v[0],0]:[-v[1],v[0]]}
+function Y(q){return k==0?[1,0]:k==1?[q[0],q[1]]:[0,q[0]]}
+function DY(v){return k==0?[0,0]:k==1?v:[0,v[0]]}
+function lie(q){var a=DY(X(q)),b=X(Y(q));return[a[0]-b[0],a[1]-b[1]]}
+function arrow(q,v,col,w,s){var a=[q[0]+s*v[0],q[1]+s*v[1]],L=Math.hypot(v[0],v[1])*s*P.sx;if(L<1.5)return;P.line(q,a,col,w);var h=Math.min(10,L*.5)*(w>2?1:.6),th=Math.atan2(-v[1],v[0]),g=P.g,x=P.X(a[0]),y=P.Y(a[1]);g.beginPath();g.moveTo(x+2*Math.cos(th),y+2*Math.sin(th));g.lineTo(x-h*Math.cos(th-.5),y-h*Math.sin(th-.5));g.lineTo(x-h*Math.cos(th+.5),y-h*Math.sin(th+.5));g.closePath();g.fillStyle=col;g.fill()}
+function draw(){var q=flow(t,p),v=Y(q),b=flow(-t,v),y=Y(p),d=[(b[0]-y[0])/t,(b[1]-y[1])/t],l=lie(p),i,j,C=[];
+ P.begin().axes([-2,0,2],[-2,0,2]);P.clip();for(i=-2;i<=2;i++)for(j=-2;j<=2;j++)arrow([i,j],Y([i,j]),D.line,1.5,.4);
+ for(i=0;i<=40;i++)C.push(flow(t*i/40,p));P.path(C,D.orange,2,null,[5,4]);
+ arrow(q,v,D.orange,3.5,1);arrow(p,y,D.green,5.5,1);arrow(p,b,D.blue,2.8,1);P.dot(q[0],q[1],D.orange,6,'s');P.dot(p[0],p[1],D.purple,8);P.g.restore();
+ out={p:p.slice(),t:t,f:f,k:k,q:q,back:b,quot:d,lie:l};[['y',y],['b',b],['q',d],['l',l]].forEach(function(r){[0,1].forEach(function(i){D.$(r[0]+i).textContent=D.fmt(r[1][i],3)})});
+ var e=Math.hypot(d[0]-l[0],d[1]-l[1]),z=Math.hypot(l[0],l[1]);
+ D.say('s',k==1?'The two arrows at p agree for every t. This current and the radial field commute, so the Lie derivative is zero everywhere.':z<1e-9?'The Lie derivative is zero at this p, though it is not zero at every point.':'The quotient misses the Lie derivative by '+D.fmt(e,3)+' at this t. A smaller t brings them closer.')}
+P.drag({points:function(){return[p]},move:function(i,x,y){function c(v){return Math.max(-1.5,Math.min(1.5,Math.round(v*10)/10))}p=[c(x),c(y)];A.set(p[0]);B.set(p[1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

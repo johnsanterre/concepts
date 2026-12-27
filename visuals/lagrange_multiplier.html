@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The best point on a trail</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The best point on a trail</h1>
+<p>The dark oval is a trail, the set of points where g = x²/16 + y²/4 equals 1. The thin lines join points where the goal f has equal value. Move along the trail and look for the largest and smallest f. Drag the black point, or use the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="An oval trail over a contour map of the goal, with the gradients of the goal and of the constraint at a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a place where f is largest on the trail. What do the blue contour and the trail do there? What do the two arrows do? Move a little to each side and see what changes.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// the line f = c, found by checking the sides of small squares
+function contour(P,f,c,col,w){var o=P.o,n=70,g=P.g,dx=(o.x[1]-o.x[0])/n,dy=(o.y[1]-o.y[0])/n,i,j;g.strokeStyle=col;g.lineWidth=w;g.beginPath();
+ for(i=0;i<n;i++)for(j=0;j<n;j++){var x=o.x[0]+i*dx,y=o.y[0]+j*dy,q=[[x,y],[x+dx,y],[x+dx,y+dy],[x,y+dy]],z=q.map(function(p){return f(p[0],p[1])-c}),h=[];
+  for(var k=0;k<4;k++){var a=z[k],b=z[(k+1)%4];if((a<0)!==(b<0)){var t=a/(a-b),r=q[(k+1)%4];h.push([q[k][0]+t*(r[0]-q[k][0]),q[k][1]+t*(r[1]-q[k][1])])}}
+  for(k=0;k+1<h.length;k+=2){g.moveTo(P.X(h[k][0]),P.Y(h[k][1]));g.lineTo(P.X(h[k+1][0]),P.Y(h[k+1][1]))}}g.stroke()}
+function arrow(P,a,b,col,w,dash){P.line(a,b,col,w,dash);var g=P.g,x=P.X(b[0]),y=P.Y(b[1]),t=Math.atan2(y-P.Y(a[1]),x-P.X(a[0]));g.fillStyle=col;g.beginPath();g.moveTo(x+8*Math.cos(t),y+8*Math.sin(t));g.lineTo(x+7*Math.cos(t+2.3),y+7*Math.sin(t+2.3));g.lineTo(x+7*Math.cos(t-2.3),y+7*Math.sin(t-2.3));g.closePath();g.fill()}
+
+var F=[{n:'x + 2y',f:function(x,y){return x+2*y},g:function(){return[1,2]},l:[-8,-6,-4,-2,0,2,4,6,8]},{n:'x y',f:function(x,y){return x*y},g:function(x,y){return[y,x]},l:[-10,-8,-6,-4,-2,0,2,4,6,8,10]},{n:'x² + y²',f:function(x,y){return x*x+y*y},g:function(x,y){return[2*x,2*y]},l:[1,4,7,10,13,16,19,22]}],k=0,a=100,out;
+var P=D.plot('cv',{x:[-5.6,5.6],y:[-4,4],ratio:.72,equal:true});
+var pick=D.buttons('ui',F.map(function(q){return'f = '+q.n}),function(i){k=i;draw()},{pick:0,label:'Goal'});
+var S=D.slider('ui',{id:'pos',label:'Position',min:0,max:360,step:1,value:a,show:function(v){return D.fmt(v,0)+'°'},on:function(v){a=v;draw()}});
+function at(d){d*=Math.PI/180;return[4*Math.cos(d),2*Math.sin(d)]}
+function draw(){P.begin();var q=F[k],p=at(a),v=q.f(p[0],p[1]),g=q.g(p[0],p[1]),h=[p[0]/8,p[1]/2],t=[-4*Math.sin(a*Math.PI/180),2*Math.cos(a*Math.PI/180)],n=Math.hypot(t[0],t[1]),s=(g[0]*t[0]+g[1]*t[1])/n,all=[],i;
+ q.l.forEach(function(c){contour(P,q.f,c,D.line,1)});contour(P,q.f,v+1e-9,D.blue,2.5);
+ for(i=0;i<=360;i++)all.push(at(i));P.path(all,D.ink,3);
+ var m=Math.hypot(g[0],g[1]),r=Math.hypot(h[0],h[1]);arrow(P,p,[p[0]+1.5*h[0]/r,p[1]+1.5*h[1]/r],D.orange,3,[6,5]);if(m>1e-9)arrow(P,p,[p[0]+1.05*g[0]/m,p[1]+1.05*g[1]/m],D.blue,4);P.dot(p[0],p[1],D.ink,7,'o','#fff');
+ var z=all.map(function(e){return q.f(e[0],e[1])}),hi=Math.max.apply(0,z),lo=Math.min.apply(0,z),best=Math.abs(s)<1e-9,lam=(g[0]*h[0]+g[1]*h[1])/(r*r);out={v:v,s:s,best:best,lam:best?lam:null,hi:hi,lo:lo,g:g,h:h};
+ D.say('s','Here f = '+D.fmt(v)+'. Slope of f along the trail, turning left around the oval: '+D.fmt(s)+'.');
+ D.say('w',best?'The slope along the trail is zero, and f is at its '+(Math.abs(v-hi)<1e-9?'largest':'smallest')+' value on the trail. The blue contour only touches the trail. The gradient of f (solid) is '+D.fmt(lam)+' times the gradient of g (dashed), so λ = '+D.fmt(lam)+'.':'The blue contour crosses the trail, and the two gradients point along different lines. Moving '+(s>0?'left (counterclockwise)':'right (clockwise)')+' makes f larger.')}
+P.drag({points:function(){return[at(a)]},move:function(i,x,y){a=(Math.round(Math.atan2(y/2,x/4)*180/Math.PI)+360)%360;S.set(a);draw()}});
+window.T={state:function(){return{k:k,a:a,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How often to save</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.2em 1fr 4.4em}th{font-weight:600}</style></head><body><main>
+<h1>How often to save</h1>
+<p>A long training run saves its state after every τ minutes of work. Saving often costs time. Saving rarely means that more work is redone after a failure. Drag the round point to change the interval between saves.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Extra time against the interval between saves: a falling curve for saving, a rising line for redoing, and their sum, with a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Extra time</th></tr><tr><th scope="row" style="color:#2a78d6">Saving, C/τ (dashed)</th><td id="c1"></td></tr><tr><th scope="row" style="color:#c2571a">Redoing, τ/(2M) (dotted)</th><td id="c2"></td></tr><tr><th scope="row">Sum (solid)</th><td id="c3"></td></tr><tr><th scope="row">Exact value</th><td id="c4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the lowest point of the solid curve. What is true of the other two curves there? Then use four times as many machines. What happens to the best interval?</p>
+<p>Each machine fails on average once in 40,000 minutes, at a constant rate, and any failure stops the run. M is the mean time between failures of the whole run. Extra time is a share of the useful work. The exact value counts an immediate restart from the last save.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NS=[25,50,100,200,400],j=2,C=2,t=10,out;
+var P=D.plot('cv',{x:[0,200],y:[0,.4],ratio:.86,pad:[46,14,48,42]});
+var S=D.slider('ui',{id:'t',label:'Interval τ',min:5,max:200,step:1,value:t,show:function(v){return v+' min'},on:function(v){t=v;draw()}});
+D.slider('ui',{id:'c',label:'One save, C',min:.5,max:8,step:.5,value:C,show:function(v){return v+' min'},on:function(v){C=v;draw()}});
+D.slider('ui',{id:'n',label:'Machines',min:0,max:4,step:1,value:j,show:function(v){return NS[v]},on:function(v){j=v;draw()}});
+function put(x){t=Math.round(Math.max(5,Math.min(200,x)));S.set(t);draw()}
+function draw(){var M=40000/NS[j],b=Math.sqrt(2*C*M),low=Math.sqrt(2*C/M),a=C/t,r=t/(2*M),sum=a+r,ex=M*(Math.exp((t+C)/M)-1)/t-1,top=[.1,.2,.4,.8,1.6].filter(function(v){return v>=3.2*low})[0]||1.6,i,ys=[];
+ P.o.y[1]=top;for(i=0;i<=4;i++)ys.push(top*i/4);P.begin().axes([0,40,80,120,160,200],ys,null,null,null,function(v){return D.pct(v,1)});
+ P.text('extra time',0,top,D.ink2,'left',12,-38,-35);P.text('minutes of work between saves',200,0,D.ink2,'right',12,0,29);
+ P.line([b,0],[b,top],D.gray,1.5,[2,4]);P.text('least at '+D.fmt(b,1)+' min',b,top,D.ink,b>150?'right':b<45?'left':'center',13,b<45?-4:0,-14,true);
+ P.fn(function(x){return x>0?C/x:NaN},D.blue,2.5,[8,5]);P.fn(function(x){return x/(2*M)},D.orange,2.5,[2,4]);P.fn(function(x){return x>0?C/x+x/(2*M):NaN},D.ink,3.5);
+ var over=sum>top;P.line([t,0],[t,Math.min(sum,top)],D.line,1.5);if(a<=top)P.dot(t,a,D.blue,5,'s','#fff');if(r<=top)P.dot(t,r,D.orange,5,'t','#fff');P.dot(t,over?top*.97:sum,D.ink,8,over?'t':'o','#fff');
+ out={M:M,C:C,t:t,a:a,r:r,sum:sum,ex:ex,b:b,low:low,top:top,over:over};
+ function s(i,v){D.$(i).textContent=D.pct(v,2)}s('c1',a);s('c2',r);s('c3',sum);s('c4',ex);
+ var gap=sum/low;
+ D.say('s',(gap<1.005?'This interval gives the smallest sum, to within half a percent. Saving and redoing cost about the same.':t<b?'Saving costs more than redoing here. A longer interval would make the sum smaller.':'Redoing costs more than saving here. A shorter interval would make the sum smaller.')+(over?' The sum is above the top of the chart.':''));
+ D.say('w','The run fails about once in '+D.fmt(M,0)+' minutes. '+(ex>1.1*sum?'The sum is clearly below the exact value, because the save and the interval are not short enough beside that time.':'The sum is close to the exact value.'))}
+P.drag({points:function(){return[[t,Math.min(out.sum,out.top*.97)]]},move:function(i,x){put(x)},press:function(x){put(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

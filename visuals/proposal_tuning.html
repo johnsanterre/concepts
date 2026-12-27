@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Steps too small, steps too large</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Steps too small, steps too large</h1>
+<p>A Metropolis sampler walks on the bell curve with mean 0 and standard deviation 1. The top picture is its path over 300 proposals, starting at 0. An orange cross marks a refused proposal, where the walker stays put. The lower picture compares all the positions with the target curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Path of the sampler over 300 proposals"></canvas><canvas id="hi" aria-label="Histogram of the visited positions with the target curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Long run</th><th scope="col">This run</th></tr><tr><th scope="row">Accepted</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Mean squared jump</th><td id="j1"></td><td id="j2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the step size with the largest long-run mean squared jump. What share of proposals does it refuse? Then find two very different step sizes that explore equally badly, and explain why each one does.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var s=.2,seed=3,N=300,out,L=4;
+var P=D.plot('cv',{x:[0,300],y:[-4,4],ratio:.5,pad:[30,16,10,38]}),H=D.plot('hi',{x:[-4,4],y:[0,1],ratio:.42,pad:[30,16,10,38]});
+D.slider('ui',{id:'st',label:'Step size',min:-1.5,max:1.5,step:.05,value:Math.round(Math.log10(s)*20)/20,show:function(v){return D.fmt(Math.pow(10,v),2)},on:function(v){s=Math.pow(10,v);draw()}});
+D.buttons('ui',['New random numbers'],function(){seed++;draw()});
+s=Math.pow(10,Math.round(Math.log10(s)*20)/20);
+function acc(s){return 2/Math.PI*Math.atan(2/s)}
+// long-run mean of (step squared x chance of acceptance). For a proposed move d from the bell curve, the chance is 2*Phi(-|d|/2).
+function phi(z){return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)}
+// integral over d of d^2 * N(d;0,s^2) * 2 Phi(-|d|/2), in closed form
+function jump(s){return 2*s*s/Math.PI*(Math.atan(2/s)-2*s/(4+s*s))}
+var best=0,bs=0;for(var q=-30;q<=30;q++){var c=Math.pow(10,q/20);if(jump(c)>best){best=jump(c);bs=c}}
+function run(){var r=D.rng(seed),x=0,X=[0],R=[],a=0,j=0,t,y;for(t=1;t<=N;t++){y=x+s*r.n();if(r()<Math.exp((x*x-y*y)/2)){j+=(y-x)*(y-x);x=y;a++}else R.push([t,x]);X.push(x)}return{X:X,R:R,a:a/N,j:j/N}}
+function draw(){var o=run(),e=jump(s),b=[],i,top=0;
+ P.begin().axes([0,100,200,300],[-4,-2,0,2,4],'proposal number','position');P.clip();var pts=[];o.X.forEach(function(v,t){if(t)pts.push([t,o.X[t-1]]);pts.push([t,v])});P.path(pts,D.blue,1.8);var M=o.R.length>150?2:3;o.R.forEach(function(p){P.g.strokeStyle=D.orange;P.g.lineWidth=1.2;var u=P.X(p[0]),v=P.Y(p[1]);P.g.beginPath();P.g.moveTo(u-M,v-M);P.g.lineTo(u+M,v+M);P.g.moveTo(u+M,v-M);P.g.lineTo(u-M,v+M);P.g.stroke()});P.g.restore();
+ for(i=0;i<20;i++)b.push(0);o.X.forEach(function(v){var k=Math.floor((v+4)/.4);if(k>=0&&k<20)b[k]++});b=b.map(function(c){return c/(N+1)/.4});top=Math.max(.5,Math.max.apply(null,b)*1.08);H.o.y=[0,top];
+ H.begin().axes([-4,-2,0,2,4],[],'position');b.forEach(function(v,k){if(v)H.rect(-4+.4*k,0,-3.6+.4*k,v,'rgba(42,120,214,.35)',D.blue,1)});H.fn(phi,D.ink,2.5,[7,5]);
+ out={s:s,acc:acc(s),jump:e,ra:o.a,rj:o.j,best:bs,X:o.X,ref:o.R.length};
+ D.$('a1').textContent=D.pct(acc(s),1);D.$('a2').textContent=D.pct(o.a,1);D.$('j1').textContent=D.fmt(e,3);D.$('j2').textContent=D.fmt(o.j,3);
+ D.say('s',Math.abs(s-bs)<1e-9?'No other setting of this slider has a larger long-run mean squared jump.':'The long-run mean squared jump is '+D.pct(e/best,e/best<.1||e/best>.99?1:0)+' of the best that this slider can reach. '+(s<bs?'Larger':'Smaller')+' steps would raise it.');
+ D.say('w',s<bs?(acc(s)>.8?'Most proposals are accepted, and most of them hardly move the walker.':'The walker moves often, but its steps are shorter than they could be.'):Math.abs(s-bs)<1e-9?'More than half of the proposals are refused here, and that is a price worth paying.':(acc(s)<.2?'Most proposals land far out in a tail and are refused, so the path has long flat stretches.':'The jumps are longer, but too many of them are refused.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

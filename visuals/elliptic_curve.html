@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Adding points with a line</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Adding points with a line</h1>
+<p>The curve is the set of real points with y² = x³ + ax + b. Draw the line through P and Q, find where it meets the curve a third time, and reflect that point across the horizontal axis. The result is called P + Q. Drag P and Q along the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cubic curve with points P and Q, the line through them, the third intersection and its mirror image P plus Q"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a position where P + Q is the point at infinity. Then put Q on P: which line is used now? On the curve with two pieces, put both points on the closed piece. Where does the sum land, and where does it land when only one of them is there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=[{a:-3,b:3},{a:-4,b:1}],k=0,ip=120,iq=60,pts,out;
+function f(x){return x*x*x+K[k].a*x+K[k].b}
+function root(l,h){for(var i=0;i<80;i++){var m=(l+h)/2;if((f(l)<0)===(f(m)<0))l=m;else h=m}return(l+h)/2}
+// points along the curve: the closed piece (if any), then the open piece from bottom to top. Both lists are symmetric in the axis.
+function build(){var i,A=[],e;pts=[];if(k===1){var u=root(-3,-1),v=root(0,1);e=root(1,3);for(i=0;i<80;i++){var c=2*Math.PI*i/80,x=(u+v)/2+(v-u)/2*Math.cos(c);pts.push({x:x,y:(i===0||i===40)?0:(i<40?1:-1)*Math.sqrt(Math.max(0,f(x))),o:1})}}else e=root(-3,-1);
+ for(i=-60;i<=60;i++){var s=i/60*Math.sqrt(3.6-e),X=e+s*s;pts.push({x:X,y:i===0?0:(i<0?-1:1)*Math.sqrt(Math.max(0,f(X))),o:0})}}
+build();
+var P=D.plot('cv',{x:[-3.2,4.2],y:[-6.6,6.6],ratio:1.1,pad:[6,6,6,6]});
+var R=D.buttons('ui',['One piece','Two pieces'],function(i){k=i;build();ip=k?0:18;iq=k?110:80;lim();draw()},{pick:0,label:'Curve'});
+var A=D.slider('ui',{id:'p',label:'Move P',min:0,max:120,step:1,value:0,show:function(){return''},on:function(v){ip=v;draw()}}),B=D.slider('ui',{id:'q',label:'Move Q',min:0,max:120,step:1,value:0,show:function(){return''},on:function(v){iq=v;draw()}});
+D.buttons('ui',['Put Q on P','Put Q opposite P'],function(i){iq=i?mirror(ip):ip;lim();draw()});
+function mirror(i){return k?(i<80?(80-i)%80:80+120-(i-80)):120-i}
+function lim(){[A,B].forEach(function(s){s.el.max=pts.length-1});A.set(ip);B.set(iq)}
+ip=18;iq=80;lim();
+function add(p,q){var m;if(Math.abs(p.x-q.x)<1e-9){if(Math.abs(p.y+q.y)<1e-9)return null;m=(3*p.x*p.x+K[k].a)/(2*p.y)}else m=(q.y-p.y)/(q.x-p.x);var x=m*m-p.x-q.x;return{m:m,x:x,y:m*(p.x-x)-p.y}}
+function inside(s){return s.x<4.1&&Math.abs(s.y)<6.5}
+function num(v){return D.fmt(v,2)}
+function draw(){var p=pts[ip],q=pts[iq],s=add(p,q),g=P.begin().g;out={a:K[k].a,b:K[k].b,p:p,q:q,s:s};
+ P.line([-3.2,0],[4.2,0],D.line,1).line([0,-6.6],[0,6.6],D.line,1);
+ var pc=k?[pts.slice(0,80).concat([pts[0]]),pts.slice(80)]:[pts];pc.forEach(function(l){P.path(l.map(function(t){return[t.x,t.y]}),D.ink,2.5)});
+ var e=pts[pts.length-1].x,far=[],i;for(i=0;i<=20;i++){var x=e+(4.2-e)*i/20;far.push([x,Math.sqrt(f(x))])}P.clip();P.path(far,D.ink,2.5);P.path(far.map(function(t){return[t[0],-t[1]]}),D.ink,2.5);
+ if(s){P.line([-4,p.y+s.m*(-4-p.x)],[5,p.y+s.m*(5-p.x)],D.gray,1.8);P.line([s.x,s.y],[s.x,-s.y],D.green,1.8,[5,5])}else P.line([p.x,-7],[p.x,7],D.gray,1.8);g.restore();
+ function lab(t,o,c,sh){P.dot(o.x,o.y,c,8,sh,'#fff');
+  // put the name in the corner that is farthest from the curve and from the lines
+  var w=t.length*8,best=-1,at,X=P.X(o.x),Y=P.Y(o.y);[[1,-1],[-1,-1],[1,1],[-1,1]].forEach(function(d){var m=1e9;[0,.5,1].forEach(function(u){var x=X+d[0]*(12+u*w),y=Y+d[1]*14;pts.forEach(function(r){m=Math.min(m,Math.hypot(P.X(r.x)-x,P.Y(r.y)-y))});if(s){var a=-s.m*P.sy/P.sx;m=Math.min(m,Math.abs(a*(x-P.X(p.x))-(y-P.Y(p.y)))/Math.hypot(a,1),Math.abs(x-P.X(s.x)))}else m=Math.min(m,Math.abs(x-P.X(p.x)));if(x<8||x>P.W-8||y<10||y>P.H-10)m=-.5});if(m>best){best=m;at=d}});
+  P.text(t,o.x,o.y,c,at[0]>0?'left':'right',14,12*at[0],14*at[1],1)}
+ if(s&&inside(s)){P.dot(s.x,-s.y,'#fff',6,'o',D.green);lab('P + Q',s,D.green,'t')}
+ if(ip===iq)lab('P = Q',p,D.blue,'o');else{lab('Q',q,D.orange,'s');lab('P',p,D.blue,'o')}
+ D.say('m','P = ('+num(p.x)+', '+num(p.y)+') and Q = ('+num(q.x)+', '+num(q.y)+').');
+ if(!s)D.say('s','The line is vertical. It meets the curve nowhere else, so P + Q is O, the point at infinity. Q is the negative of P.');
+ else D.say('s',(ip===iq?'P and Q are the same point, so the line is the tangent there. ':'')+'The third meeting point is ('+num(s.x)+', '+num(-s.y)+')'+(inside(s)?', drawn as a ring':'')+'. Its mirror image is P + Q = ('+num(s.x)+', '+num(s.y)+').'+(inside(s)?'':' Both lie outside the picture.'));
+ var on=k?p.o+q.o:0;D.say('w',s&&k?(on===2?'Both points are on the closed piece, and the sum is on the open piece.':on===1?'One point is on the closed piece, and the sum is on the closed piece.':'Both points are on the open piece, and so is the sum.'):'')}
+P.drag({points:function(){return[pts[ip],pts[iq]].map(function(t){return[t.x,t.y]})},move:function(i,x,y){var b=1e9,j=0;pts.forEach(function(t,n){var d=Math.hypot(P.X(t.x)-P.X(x),P.Y(t.y)-P.Y(y));if(d<b){b=d;j=n}});if(i)iq=j;else ip=j;lim();draw()}});
+window.T={state:function(){return{k:k,ip:ip,iq:iq,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

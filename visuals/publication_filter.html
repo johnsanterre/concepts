@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What stays in the drawer</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What stays in the drawer</h1>
+<p>Each mark is one honest simulated study. Large studies, with a small standard error, are at the top. A study to the right of the slanted line is a significant gain and is always published. The others are published only as often as you allow. Drag the triangle to set the true effect.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Funnel of studies: estimate across, standard error down, published studies as blue dots and unpublished ones as gray crosses"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Effect</th><td></td></tr><tr><th scope="row">True (dashed)</th><td id="t"></td></tr><tr><th scope="row">All 300, combined</th><td id="a"></td></tr><tr><th scope="row">Published, combined (solid)</th><td id="p"></td></tr></table><p id="c" style="margin-top:8px"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the true effect to zero and publish none of the other results. What do the published studies seem to show? Then find how much of the drawer must be opened before the published average is close to the truth. Which studies were distorted most, the large or the small?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var th=.2,q=.1,seed=2,M=300,Z=[],out,P=D.plot('cv',{x:[-1,1.6],y:[-.52,0],ratio:.86,pad:[36,10,26,38]});
+var A=D.slider('ui',{id:'th',label:'True effect',min:0,max:.8,step:.02,value:th,on:function(v){th=v;draw()}});
+D.slider('ui',{id:'q',label:'Others published',min:0,max:1,step:.05,value:q,show:function(v){return D.pct(v)},on:function(v){q=v;draw()}});
+D.buttons('ui',['300 new studies'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed);Z=[];for(var i=0;i<M;i++)Z.push([.05+.45*Math.sqrt(r()),r.n(),r()])}
+function comb(a){var w=0,y=0;a.forEach(function(s){w+=1/(s.s*s.s);y+=s.y/(s.s*s.s)});return a.length?y/w:NaN}
+function mean(a){var t=0;a.forEach(function(s){t+=s.y/a.length});return t}
+function draw(){var S=Z.map(function(z){var y=th+z[0]*z[1],g=y>1.96*z[0];return{s:z[0],y:y,sig:g,pub:g||z[2]<q}}),p=S.filter(function(s){return s.pub}),a=comb(S),b=comb(p),L=p.filter(function(s){return s.s<.25}),H=p.filter(function(s){return s.s>=.25});
+ P.begin().axes([-1,-.5,0,.5,1,1.5],[-.5,-.4,-.3,-.2,-.1,0],'estimate','',null,function(v){return D.fmt(-v,1)});P.clip();P.line([0,0],[1.96*.52,-.52],D.gray,1.5);S.forEach(function(s){if(!s.pub)P.g.globalAlpha=.55,P.g.lineWidth=1,cross(s)});P.g.globalAlpha=1;p.forEach(function(s){P.dot(s.y,-s.s,'rgba(42,120,214,.75)',3.6)});P.line([th,0],[th,-.52],D.ink,2.5,[7,5]);if(p.length)P.line([b,0],[b,-.52],D.orange,3);P.g.restore();P.dot(th,0,D.ink,9,'t');P.text('standard error',-1,0,D.ink2,'left',12,-30,-16);
+ out={th:th,q:q,S:S,all:a,pub:b,n:p.length};D.$('t').textContent=D.fmt(th);D.$('a').textContent=D.fmt(a,3);D.$('p').textContent=p.length?D.fmt(b,3):'none';
+ D.say('c',p.length+' of 300 studies are published, and '+(300-p.length)+' stay in the drawer.');
+ D.say('s',p.length==300?'Everything is published, so the published record and the full record agree.':L.length>4&&H.length>4?'The plain average of the published estimates is '+D.fmt(mean(H))+' for studies with standard error of 0.25 or more, and '+D.fmt(mean(L))+' for the more precise ones.':'Too few studies of one size are published to compare small and large ones.')}
+function cross(s){var g=P.g,x=P.X(s.y),y=P.Y(-s.s),r=3;g.strokeStyle=D.gray;g.beginPath();g.moveTo(x-r,y-r);g.lineTo(x+r,y+r);g.moveTo(x+r,y-r);g.lineTo(x-r,y+r);g.stroke()}
+P.drag({points:function(){return[[th,0]]},move:function(i,x){th=Math.max(0,Math.min(.8,Math.round(x*50)/50));A.set(th);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

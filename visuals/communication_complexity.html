@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every bit cuts the table</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every bit cuts the table</h1>
+<p>Alice knows the row, Bob knows the column, and each cell holds the answer. One bit from Alice splits the rows of the chosen block in two. One bit from Bob splits its columns. A conversation may stop in a block when all its answers are equal. Tap a block to choose it, then cut it.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="A four by four table of zeros and ones, divided into blocks by the bits sent so far"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>Finish the table for "Equal?" with as few bits as you can in the worst case. Then look at the four cells on the diagonal. Can two of them ever share a finished block? Which of the four questions can be finished with 2 bits?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[['Equal?',function(x,y){return x==y}],['Row larger?',function(x,y){return x>y}],['Shared hour?',function(x,y){return(x&y)>0}],['Odd total?',function(x,y){return(x+y)%2==1}]],BEST=[3,3,3,2],q=0,B,sel,hist,out,part=0;
+var P=D.plot('cv',{x:[-.75,4.1],y:[-.1,4.75],ratio:1,equal:true,pad:[4,4,4,4]});
+var qb=D.buttons('ui',F.map(function(f){return f[0]}),function(k){q=k;reset()},{pick:0,label:'Question'});
+var sl=D.slider('ui',{id:'part',label:'Cut into',min:0,max:2,step:1,value:0,show:function(v){return['halves','odd/even','1 + rest'][v]},on:function(v){part=v;draw()}});
+var cb=D.buttons('ui',['Alice sends a bit','Bob sends a bit'],function(k){cut(k)}),ub=D.buttons('ui',['Undo','Start again'],function(k){if(k)reset();else if(hist.length){B=hist.pop();sel=0;draw()}});
+function reset(){B=[{r:[0,1,2,3],c:[0,1,2,3],n:0}];sel=0;hist=[];draw()}
+function val(x,y){return F[q][1](x,y)?1:0}
+function mono(b){var v=val(b.r[0],b.c[0]);return b.r.every(function(x){return b.c.every(function(y){return val(x,y)==v})})}
+function split(a){var h=Math.ceil(a.length/2);if(part==2)return[a.slice(0,1),a.slice(1)];if(part==1){var o=[a.filter(function(v){return v%2==0}),a.filter(function(v){return v%2==1})];if(o[0].length&&o[1].length)return o}return[a.slice(0,h),a.slice(h)]}
+function can(k){var b=B[sel];return !mono(b)&&(k?b.c:b.r).length>1}
+function cut(k){if(!can(k))return;var b=B[sel],s=split(k?b.c:b.r),N=s.map(function(a){return k?{r:b.r,c:a,n:b.n+1}:{r:a,c:b.c,n:b.n+1}});hist.push(B);B=B.slice(0,sel).concat(N,B.slice(sel+1));var i=B.findIndex(function(z){return!mono(z)});if(mono(B[sel])&&i>=0)sel=i;draw()}
+var COL=['#dce9f9','#f7e3d6','#dcefe2','#eadff2','#f4efc9','#d9eeee','#f3dbe4','#e6e6e0'];
+function draw(){P.begin();var i;for(i=0;i<4;i++){P.text(i,-.22,3.5-i,D.ink,'center',14,0,0,true);P.text(i,i+.5,4.2,D.ink,'center',14,0,0,true)}P.text('Bob',2,4.55,D.ink2,'center',13);P.text('Alice',-.3,4.2,D.ink2,'center',13);
+ B.forEach(function(b,k){b.r.forEach(function(x){b.c.forEach(function(y){P.rect(y,3-x,y+1,4-x,mono(b)?COL[k%8]:'#fff','#fff',1)})})});
+ B.forEach(function(b,k){b.r.forEach(function(x){b.c.forEach(function(y){[[x-1,y,y,4-x,y+1,4-x],[x+1,y,y,3-x,y+1,3-x],[x,y-1,y,3-x,y,4-x],[x,y+1,y+1,3-x,y+1,4-x]].forEach(function(e){if(b.r.indexOf(e[0])<0||b.c.indexOf(e[1])<0)P.line([e[2],e[3]],[e[4],e[5]],D.ink2,1.5)})})})});
+ if(!mono(B[sel]))B[sel].r.forEach(function(x){B[sel].c.forEach(function(y){P.rect(y+.09,3-x+.09,y+.91,4-x-.09,null,D.blue,2.5)})});
+ for(var x=0;x<4;x++)for(var y=0;y<4;y++)P.text(val(x,y),y+.5,3.5-x,D.ink,'center',18,0,0,true);
+ var un=B.filter(function(b){return!mono(b)}).length,m=Math.max.apply(0,B.map(function(b){return b.n}));
+ cb.el[0].disabled=!can(0);cb.el[1].disabled=!can(1);ub.el[0].disabled=!hist.length;
+ out={q:q,B:B,un:un,max:m,sel:sel,mono:B.map(mono)};
+ D.say('s',(B.length==1?'There is 1 block':'There are '+B.length+' blocks')+', and '+(un?un+(un==1?' still mixes':' still mix')+' both answers.':'each holds a single answer. The conversation is complete.'));
+ D.say('w','The longest conversation so far uses '+m+(m==1?' bit':' bits')+', and '+m+(m==1?' bit allows':' bits allow')+' at most '+Math.pow(2,m)+(m?' blocks.':' block.'));
+ D.say('h',un?'The outlined block is the one that the next bit will cut.':m==BEST[q]?'No protocol for this question has a smaller worst case.':'Another protocol finishes this question with '+BEST[q]+' bits in the worst case.')}
+P.drag({points:function(){return[]},press:function(x,y){var c=Math.floor(x),r=3-Math.floor(y);if(c<0||c>3||r<0||r>3)return;var i=B.findIndex(function(b){return b.r.indexOf(r)>=0&&b.c.indexOf(c)>=0});if(!mono(B[i])){sel=i;draw()}}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two walkers who never met</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two walkers who never met</h1>
+<p>Two walkers each add a random step every minute. Their steps are independent, so nothing connects them. The first picture shows their heights over time. The second plots one walker against the other, with the least-squares line.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Heights of two independent random walks over time"></canvas><canvas id="sc" aria-label="Scatter plot of one walker against the other with a fitted line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><tr><th></th><th scope="col">Heights</th><th scope="col">Steps</th></tr><tr><th scope="row">Correlation, this pair</th><td id="r1"></td><td id="r2"></td></tr><tr><th scope="row">Usual t statistic</th><td id="t1"></td><td id="t2"></td></tr><tr><th scope="row">Of 400 pairs, called significant</th><td id="p1"></td><td id="p2"></td></tr></table><p style="margin-top:8px">"Significant" means that t is beyond 1.96 in size. An honest test would do that for about 5% of unrelated pairs.</p></div></div></div>
+<p class="try"><b>Try this</b>Before you move the length slider, guess whether a longer record makes the false alarms for heights rarer. Then explain why the same slider hardly changes the column for steps.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=100,seed=37,mode=0,W,T,out;
+var P=D.plot('cv',{x:[0,100],y:[-20,20],ratio:.5,pad:[34,10,10,34]}),Q=D.plot('sc',{x:[-1,1],y:[-1,1],ratio:.62,pad:[34,10,10,34]});
+D.buttons('ui',['Compare heights','Compare steps'],function(k){mode=k;draw()},{pick:0,label:'What to compare'});
+D.slider('ui',{id:'n',label:'Minutes',min:20,max:1000,step:20,value:n,on:function(v){n=v;gen();tally();draw()}});
+D.buttons('ui',['New pair of walkers'],function(){seed++;gen();draw()});
+function pair(r,n){var a=[],b=[],x=[],y=[],s=0,t=0,i;for(i=0;i<n;i++){a.push(r.n());b.push(r.n());s+=a[i];t+=b[i];x.push(s);y.push(t)}return{a:a,b:b,x:x,y:y}}
+function fit(x,y){var n=x.length,mx=0,my=0,i,u=0,v=0,w=0;for(i=0;i<n;i++){mx+=x[i]/n;my+=y[i]/n}for(i=0;i<n;i++){u+=(x[i]-mx)*(x[i]-mx);v+=(y[i]-my)*(y[i]-my);w+=(x[i]-mx)*(y[i]-my)}var r=w/Math.sqrt(u*v);return{r:r,b:w/u,a:my-w/u*mx,t:r*Math.sqrt((n-2)/(1-r*r))}}
+function gen(){W=pair(D.rng(1000+seed),n)}
+function tally(){var r=D.rng(77),i,h=0,s=0,p;for(i=0;i<400;i++){p=pair(r,n);if(Math.abs(fit(p.x,p.y).t)>1.96)h++;if(Math.abs(fit(p.a,p.b).t)>1.96)s++}T={h:h,s:s}}
+function rng(a){var lo=Math.min.apply(null,a),hi=Math.max.apply(null,a),d=(hi-lo)*.06||1;return[lo-d,hi+d]}
+function ticks(r){var d=r[1]-r[0],q=Math.pow(10,Math.floor(Math.log10(d/3))),s=[1,2,5,10].map(function(k){return k*q}).filter(function(k){return d/k<=5.5})[0],a=[],v=Math.ceil(r[0]/s)*s;for(;v<=r[1]+1e-9;v+=s)a.push(Math.abs(v)<1e-9?0:v);return a}
+function draw(){var F=fit(W.x,W.y),G=fit(W.a,W.b),x=mode?W.a:W.x,y=mode?W.b:W.y,f=mode?G:F,o=P.o,q=Q.o;o.x=[0,n];o.y=rng([0].concat(W.x,W.y));P.begin().axes([0,n/2,n],ticks(o.y),'minute');
+P.path([[0,0]].concat(W.x.map(function(v,i){return[i+1,v]})),D.blue,2);P.path([[0,0]].concat(W.y.map(function(v,i){return[i+1,v]})),D.orange,2,null,[6,3]);
+q.x=rng(x);q.y=rng(y);Q.begin().axes(ticks(q.x),ticks(q.y),mode?'step of solid walker':'height of solid walker');x.forEach(function(v,i){Q.dot(v,y[i],'rgba(82,81,78,.45)',3)});Q.fn(function(v){return f.a+f.b*v},D.ink,2.5);
+out={n:n,mode:mode,F:F,G:G,T:T,W:W};D.$('r1').textContent=D.fmt(F.r);D.$('r2').textContent=D.fmt(G.r);D.$('t1').textContent=D.fmt(F.t,1);D.$('t2').textContent=D.fmt(G.t,1);D.$('p1').textContent=T.h+' ('+D.pct(T.h/400)+')';D.$('p2').textContent=T.s+' ('+D.pct(T.s/400)+')';
+D.say('s','The solid and the dashed walker are independent. For their '+(mode?'steps':'heights')+', the usual test calls the slope '+(Math.abs(f.t)>1.96?'significant, which is a false alarm.':'not significant, which is right for this pair.'))}
+window.T={state:function(){return out}};gen();tally();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

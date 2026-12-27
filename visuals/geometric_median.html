@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The point with the smallest total distance</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The point with the smallest total distance</h1>
+<p>Five people stand at the blue points. The orange triangle is their geometric median, the place with the smallest total distance to all five. The gray square is the mean. Drag any blue point, and watch which of the two follows it. The short thick lines at the median all have the same length, one for each person who is not standing there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five movable points, their geometric median and their mean"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Total distance</th></tr><tr><th scope="row">From the median</th><td id="fm"></td></tr><tr><th scope="row">From the mean</th><td id="fa"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Send person A as far away as you can and compare how far the triangle and the square move. Then place the points so that the median sits exactly on one person. Why can it stay there while you move the others a little?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[[7,3],[-3,1],[-1,-3],[2,-2],[1,3]],p,k=0,out,nm='ABCDE',P=D.plot('cv',{x:[-10,10],y:[-8,8],ratio:.8,equal:true,pad:[6,6,6,6]});
+var K=D.buttons('ui',['A','B','C','D','E'],function(i){k=i;A.set(p[k][0]);B.set(p[k][1]);draw()},{pick:0,label:'Person to move with the sliders'});
+var A=D.slider('ui',{id:'x',label:'Left or right',min:-9.5,max:9.5,step:.1,value:7,on:function(v){p[k][0]=v;draw()}}),B=D.slider('ui',{id:'y',label:'Down or up',min:-7.5,max:7.5,step:.1,value:3,on:function(v){p[k][1]=v;draw()}});
+D.buttons('ui',['Start again'],function(){reset();draw()});
+function reset(){p=S0.map(function(a){return a.slice()});k=0;K.set(0);A.set(p[0][0]);B.set(p[0][1])}
+function F(x,y){return p.reduce(function(s,a){return s+Math.hypot(a[0]-x,a[1]-y)},0)}
+function pull(x,y){var s=[0,0],c=0;p.forEach(function(a){var d=Math.hypot(a[0]-x,a[1]-y);if(d<1e-9)c++;else{s[0]+=(a[0]-x)/d;s[1]+=(a[1]-y)/d}});return{s:s,c:c}}
+// first test each data point, then Weiszfeld steps started below the best data point
+function med(){var i,q,b=0,x,y,n,d,X,Y,W,r;for(i=0;i<5;i++){q=pull(p[i][0],p[i][1]);if(Math.hypot(q.s[0],q.s[1])<=q.c+1e-9)return{m:p[i].slice(),at:i};if(F(p[i][0],p[i][1])<F(p[b][0],p[b][1]))b=i}
+ q=pull(p[b][0],p[b][1]);r=Math.hypot(q.s[0],q.s[1]);d=1;do{x=p[b][0]+d*q.s[0]/r;y=p[b][1]+d*q.s[1]/r;d/=2}while(F(x,y)>=F(p[b][0],p[b][1])&&d>1e-12);
+ for(n=0;n<20000;n++){X=Y=W=0;for(i=0;i<5;i++){d=1/Math.max(1e-12,Math.hypot(p[i][0]-x,p[i][1]-y));X+=d*p[i][0];Y+=d*p[i][1];W+=d}X/=W;Y/=W;d=Math.hypot(X-x,Y-y);x=X;y=Y;if(d<1e-11)break}return{m:[x,y],at:-1}}
+function draw(){var g=med(),m=g.m,a=[0,0];p.forEach(function(q){a[0]+=q[0]/5;a[1]+=q[1]/5});P.begin();p.forEach(function(q){P.line(m,q,D.line,1.2)});
+ p.forEach(function(q){var d=Math.hypot(q[0]-m[0],q[1]-m[1]);if(d>1e-6){P.line(m,[m[0]+1.6*(q[0]-m[0])/d,m[1]+1.6*(q[1]-m[1])/d],D.orange,3)}});
+ P.dot(a[0],a[1],D.gray,8,'s',D.ink);p.forEach(function(q,i){P.dot(q[0],q[1],D.blue,8,'o',i==k?D.ink:0);P.text(nm[i],q[0],q[1],D.ink,'center',14,q[0]>9?-16:16,q[1]>7?14:-12,1)});P.dot(m[0],m[1],D.orange,8,'t',D.ink);
+ var f=F(m[0],m[1]),h=F(a[0],a[1]),z=pull(m[0],m[1]),L=Math.hypot(z.s[0],z.s[1]);out={p:p,m:m,at:g.at,a:a,f:f,h:h,L:L,c:z.c};D.$('fm').textContent=D.fmt(f,3);D.$('fa').textContent=D.fmt(h,3);
+ D.say('s',g.at>=0?'The median is at person '+nm[g.at]+'. The unit pulls of the people elsewhere add up to a length of '+D.fmt(L,2)+', which is not more than '+z.c+', the number of people standing there.':'The median is not at any person. The five unit pulls cancel.');
+ D.say('w','The median is at ('+D.fmt(m[0],2)+', '+D.fmt(m[1],2)+') and the mean at ('+D.fmt(a[0],2)+', '+D.fmt(a[1],2)+').')}
+P.drag({points:function(){return p},move:function(i,x,y){k=i;K.set(i);p[i]=[Math.round(Math.max(-9.5,Math.min(9.5,x))*10)/10,Math.round(Math.max(-7.5,Math.min(7.5,y))*10)/10];A.set(p[i][0]);B.set(p[i][1]);draw()}});
+window.T={state:function(){return JSON.parse(JSON.stringify(out))}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

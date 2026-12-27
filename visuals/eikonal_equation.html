@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When does the fire arrive?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When does the fire arrive?</h1>
+<p>A grass fire starts at the triangle and spreads at 2 meters per minute. In the marked patch it has a different speed. Each colored band is the ground that burns in 3 minutes. Drag the fire or the house, shown as a square.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Map of arrival times of a fire, with a patch of different speed and the fastest path to the house"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the patch slow and find a position for the house where two paths arrive together. What do the bands look like there? Then make the patch fast. Does the best path still try to avoid it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=120,H0=.5,W=N+1,src=[8,28],tgt=[54,33],R=[24,14,40,46],U,out;
+var P=D.plot('cv',{x:[0,60],y:[0,60],ratio:1,equal:true,pad:[30,10,10,34]});
+var F=D.slider('ui',{id:'f',label:'Speed in the patch (m/min)',min:.2,max:6,step:.1,value:.5,on:go}),T=D.slider('ui',{id:'t',label:'Time (minutes)',min:0,max:60,step:1,value:21,on:draw});
+D.buttons('ui',['Run time from zero'],function(){T.set(0);A.start();draw()});
+var A=D.play(function(){if(T.get()>=60)return false;T.set(T.get()+1);draw()},70);
+function sp(x,y){return x>R[0]&&x<R[2]&&y>R[1]&&y<R[3]?F.get():2}
+function direct(a,b){var n=400,s=0,i,q;for(i=0;i<n;i++){q=(i+.5)/n;s+=1/sp(a[0]+q*(b[0]-a[0]),a[1]+q*(b[1]-a[1]))}return s/n*Math.hypot(a[0]-b[0],a[1]-b[1])}
+// fast marching: finish the earliest point, then update its four neighbors
+function march(){U=new Float64Array(W*W).fill(Infinity);var done=new Uint8Array(W*W),H=[],i,j,k;
+ function push(t,k){var i=H.length,p;H.push([t,k]);while(i&&H[p=(i-1)>>1][0]>H[i][0]){var z=H[p];H[p]=H[i];H[i]=z;i=p}}
+ function pop(){var r=H[0],e=H.pop(),i=0,c;if(H.length){H[0]=e;while((c=2*i+1)<H.length){if(c+1<H.length&&H[c+1][0]<H[c][0])c++;if(H[c][0]>=H[i][0])break;var z=H[c];H[c]=H[i];H[i]=z;i=c}}return r}
+ for(j=0;j<W;j++)for(i=0;i<W;i++)if(Math.hypot(i*H0-src[0],j*H0-src[1])<=2.5){U[j*W+i]=direct(src,[i*H0,j*H0]);push(U[j*W+i],j*W+i)}
+ function at(i,j){return i<0||j<0||i>N||j>N?Infinity:U[j*W+i]}
+ while(H.length){var q=pop();k=q[1];if(done[k])continue;done[k]=1;i=k%W;j=(k-i)/W;[[i+1,j],[i-1,j],[i,j+1],[i,j-1]].forEach(function(c){var x=c[0],y=c[1],m=y*W+x;if(x<0||y<0||x>N||y>N||done[m])return;
+  var a=Math.min(at(x-1,y),at(x+1,y)),b=Math.min(at(x,y-1),at(x,y+1)),g=H0/sp(x*H0,y*H0),t=Math.abs(a-b)>=g?Math.min(a,b)+g:(a+b+Math.sqrt(2*g*g-(a-b)*(a-b)))/2;if(t<U[m]){U[m]=t;push(t,m)}})}}
+function val(x,y){x=Math.max(0,Math.min(N,x/H0));y=Math.max(0,Math.min(N,y/H0));var i=Math.min(N-1,Math.floor(x)),j=Math.min(N-1,Math.floor(y)),a=x-i,b=y-j;return(1-b)*((1-a)*U[j*W+i]+a*U[j*W+i+1])+b*((1-a)*U[j*W+W+i]+a*U[j*W+W+i+1])}
+function path(){var p=[tgt.slice()],x=tgt[0],y=tgt[1],n=0;while(Math.hypot(x-src[0],y-src[1])>1.6&&n++<400){var v=val(x,y),b=0,bx,by;for(var k=0;k<48;k++){var a=k*Math.PI/24,X=x+1.2*Math.cos(a),Y=y+1.2*Math.sin(a);if(X<0||Y<0||X>60||Y>60)continue;var d=v-val(X,Y);if(d>b){b=d;bx=X;by=Y}}if(!b)break;x=bx;y=by;p.push([x,y])}p.push(src.slice());return p}
+function go(){march();draw()}
+function draw(){var t=T.get(),g=P.begin().g,i,j,m=2,c=['#f3c9a8','#e39a68'];
+ P.rect(0,0,60,60,'#eef4ea');for(i=0;i<60*m;i++)for(j=0;j<60*m;j++){var v=val((i+.5)/m,(j+.5)/m);if(v<=t){g.fillStyle=c[Math.floor(v/3)%2];g.fillRect(P.X(i/m),P.Y((j+1)/m),P.sx/m+.6,P.sy/m+.6)}}
+ P.axes([],[],'','');[0,20,40,60].forEach(function(v){P.text(v,v,0,D.ink2,'center',12,0,10).text(v,0,v,D.ink2,'right',12,-5,0)});P.text('meters',60,0,D.ink2,'right',12,0,25);
+ P.rect(R[0],R[1],R[2],R[3],null,D.ink2,2);var p=path(),a=val(tgt[0],tgt[1]),s=direct(src,tgt),L=0;for(i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+ P.path(p,D.blue,3);P.dot(src[0],src[1],D.ink,9,'t','#fff').dot(tgt[0],tgt[1],D.blue,9,'s','#fff');
+ var inside=p.some(function(q){return q[0]>R[0]+1&&q[0]<R[2]-1&&q[1]>R[1]+1&&q[1]<R[3]-1});out={a:a,s:s,src:src,tgt:tgt,L:L,inside:inside,f:F.get(),U:Array.from(U)};
+ D.say('s','The fire '+(a<=t?'has reached the house. It arrived':'has not reached the house. It will arrive')+' after about '+D.fmt(a,1)+' minutes, along the blue path.');
+ D.say('w','Going straight would take '+D.fmt(s,1)+' minutes. '+(a<s-.8?'The bent path is faster. It '+(inside?'passes through the patch.':F.get()>2?'uses the edge of the fast patch.':'goes around the patch.'):'The straight path is as good as any, within the error of this map.')+' The map uses a grid of half a meter, so times can be off by about half a minute, and by more inside a very slow patch.');}
+P.drag({points:function(){return[src,tgt]},move:function(i,x,y){var q=i?tgt:src;q[0]=Math.max(1,Math.min(59,x));q[1]=Math.max(1,Math.min(59,y));if(!i)march();draw()}});
+window.T={state:function(){return out}};D.ready(go);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

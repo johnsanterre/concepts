@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One bump per observation</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One bump per observation</h1>
+<p>Each observation gets one bump, upward or downward, with a height that the method computes. The thin curves are the bumps. The thick curve is their sum, which is the kernel ridge fit. The red-brown sticks show what the fit leaves unexplained. Drag any observation.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight movable observations, one thin bump for each, and the thick fitted curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chosen point</th></tr><tr><th scope="row">Observed</th><td id="o"></td></tr><tr><th scope="row">Fitted</th><td id="f"></td></tr><tr><th scope="row">Left over</th><td id="r"></td></tr><tr><th scope="row">Height of its bump</th><td id="h"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Divide what is left over by the height of the bump, for several points. What do you get? Then make the penalty tiny and the width small, and after that the width large. Which setting needs the tallest bumps, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[-3.4,-2.5,-1.6,-.9,.2,1.1,2,3.3],Y=[-.6,.9,1.7,.8,-.9,-1.2,.3,1.6],X0=X.slice(),Y0=Y.slice(),n=8,sg=.8,lg=-1,pk=2,out;
+var P=D.plot('cv',{x:[-6,6],y:[-3,3],ratio:.72,pad:[30,10,10,38]});
+D.slider('ui',{id:'sg',label:'Width of the bumps',min:.1,max:3,step:.1,value:sg,on:function(v){sg=v;draw()}});
+D.slider('ui',{id:'lg',label:'Penalty',min:-3,max:2,step:.25,value:lg,show:function(v){v=Math.pow(10,v);return v<.01?v.toFixed(4):v<1?v.toFixed(3):v.toFixed(1)},on:function(v){lg=v;draw()}});
+var K=D.slider('ui',{id:'pk',label:'Chosen point',min:1,max:8,step:1,value:pk+1,on:function(v){pk=v-1;H.set(Y[pk]);draw()}}),H=D.slider('ui',{id:'hy',label:'Its observed value',min:-2.8,max:2.8,step:.1,value:Y[pk],on:function(v){Y[pk]=v;draw()}});
+D.buttons('ui',['Put the points back'],function(){X=X0.slice();Y=Y0.slice();H.set(Y[pk]);draw()});
+function k(a,b){return Math.exp(-(a-b)*(a-b)/(2*sg*sg))}
+function chol(A,b){var L=A.map(function(r){return r.map(function(){return 0})}),i,j,m,s,z=[],x=[];for(i=0;i<n;i++)for(j=0;j<=i;j++){s=A[i][j];for(m=0;m<j;m++)s-=L[i][m]*L[j][m];L[i][j]=i==j?Math.sqrt(s):s/L[j][j]}for(i=0;i<n;i++){s=b[i];for(m=0;m<i;m++)s-=L[i][m]*z[m];z[i]=s/L[i][i]}for(i=n-1;i>=0;i--){s=z[i];for(m=i+1;m<n;m++)s-=L[m][i]*x[m];x[i]=s/L[i][i]}return x}
+function draw(){var lam=Math.pow(10,lg),A=X.map(function(a,i){return X.map(function(b,j){return k(a,b)+(i==j?lam:0)})}),al=chol(A,Y);function f(x){var s=0;al.forEach(function(a,i){s+=a*k(x,X[i])});return s}
+ P.begin().axes([-6,-3,0,3,6],[-2,0,2],'x','y');P.line([-6,0],[6,0],D.line,1.5);al.forEach(function(a,i){P.fn(function(x){return a*k(x,X[i])},i==pk?D.purple:'rgba(120,60,160,.35)',i==pk?2.5:1.3)});P.fn(f,D.blue,3.5);
+ X.forEach(function(x,i){P.line([x,Y[i]],[x,f(x)],D.orange,3)});X.forEach(function(x,i){P.dot(x,Y[i],D.ink,i==pk?8:6,'o',i==pk?D.purple:0)});
+ var fit=X.map(f),mx=0,top=0;al.forEach(function(a,i){if(Math.abs(a)>Math.abs(al[top]))top=i});mx=Math.abs(al[top]);var my=Math.max.apply(null,Y.map(Math.abs)),rs=0,ys=0;Y.forEach(function(v,i){rs+=(v-fit[i])*(v-fit[i]);ys+=v*v});var left=ys>1e-12?rs/ys:0;
+ out={lam:lam,sg:sg,X:X.slice(),Y:Y.slice(),al:al,fit:fit,far:[f(-6),f(6)],left:left,mx:mx};
+ D.$('o').textContent=D.fmt(Y[pk],3);D.$('f').textContent=D.fmt(fit[pk],3);D.$('r').textContent=D.fmt(Y[pk]-fit[pk],3);D.$('h').textContent=D.fmt(al[pk],3);
+ D.say('s','Over all eight points, the squares of what is left over add up to '+D.fmt(100*left,1)+' percent of the squares of the observations.');
+ D.say('t',ys<1e-12?'All observations are zero, so every bump is flat.':mx>3*my?'The tallest bump has height '+D.fmt(mx,1)+', far more than any observation. Large overlapping bumps of opposite sign are canceling.':'The tallest bump has height '+D.fmt(mx,2)+'. The largest observation has size '+D.fmt(my,2)+'.')}
+P.drag({points:function(){return X.map(function(x,i){return[x,Y[i]]})},move:function(i,x,y){pk=i;K.set(i+1);X[i]=Math.max(-5.5,Math.min(5.5,x));Y[i]=Math.max(-2.8,Math.min(2.8,y));H.set(Y[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

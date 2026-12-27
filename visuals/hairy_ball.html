@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to comb the ball</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to comb the ball</h1>
+<p>Every hair must lie flat on the ball. The combing starts as a spin around the axis. Add a push in one fixed direction, and look for a setting with no bald spot. Drag the ball to turn it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A ball covered with short hairs that follow a tangent field, with rings around the bald spots"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Increase the push slowly from 0. Where do the two bald spots go? Is there a setting with only one, and what is its index? The indices always have the same total. What is it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var out,view=[25,20],P=D.plot('cv',{x:[-1.12,1.12],y:[-1.12,1.12],ratio:.9,equal:true}),H=[],n=420,i;for(i=0;i<n;i++){var z=1-2*(i+.5)/n,q=i*2.399963229,r=Math.sqrt(1-z*z);H.push([r*Math.cos(q),r*Math.sin(q),z])}
+var K=D.slider('ui',{id:'k',label:'Push',min:0,max:2,step:.05,value:.4,on:draw}),TU=D.slider('ui',{id:'turn',label:'Turn ball',min:-180,max:180,step:1,value:25,show:function(v){return D.fmt(v,0)+'°'},on:draw}),TI=D.slider('ui',{id:'tilt',label:'Tilt ball',min:-90,max:90,step:1,value:25,show:function(v){return D.fmt(v,0)+'°'},on:draw});
+D.buttons('ui',['Bring a bald spot to the front'],function(){var z=out.z[seen++%out.z.length].p;TU.set(Math.round(Math.atan2(z[0],z[1])*180/Math.PI));TI.set(Math.round(Math.asin(z[2])*180/Math.PI));draw()});var seen=0;
+function v(p,k){var d=k*p[0];return[-p[1]+k-d*p[0],p[0]-d*p[1],-d*p[2]]}
+function zeros(k){if(Math.abs(k-1)<1e-9)return[[0,1,0]];if(k<1){var h=Math.sqrt(1-k*k);return[[0,k,h],[0,k,-h]]}var x=Math.sqrt(k*k-1)/k;return[[x,1/k,0],[-x,1/k,0]]}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function cr(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function index(p,k){var e=Math.abs(p[2])<.8?[0,0,1]:[1,0,0],d=dot(e,p);e=e.map(function(x,i){return x-d*p[i]});d=Math.hypot(e[0],e[1],e[2]);e=e.map(function(x){return x/d});var f=cr(p,e),last=null,tot=0;for(var i=0;i<=720;i++){var t=i*Math.PI/360,c=Math.cos(.08),s=Math.sin(.08),q=p.map(function(x,j){return c*x+s*(Math.cos(t)*e[j]+Math.sin(t)*f[j])}),w=v(q,k),a=Math.atan2(dot(w,f),dot(w,e));if(last!=null){var g=a-last;while(g>Math.PI)g-=2*Math.PI;while(g<-Math.PI)g+=2*Math.PI;tot+=g}last=a}return Math.round(tot/2/Math.PI)}
+function draw(){var k=K.get(),a=TU.get()*Math.PI/180,b=TI.get()*Math.PI/180,R=[Math.cos(a),-Math.sin(a),0],F=[Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b)];
+ // F points to the viewer, U is up, R is right on the screen
+ var U=[-Math.sin(a)*Math.sin(b),-Math.cos(a)*Math.sin(b),Math.cos(b)];R=cr(U,F);var g=P.begin().g;g.fillStyle='#f4f3ee';g.strokeStyle=D.line;g.lineWidth=1.5;g.beginPath();g.arc(P.X(0),P.Y(0),P.sx,0,7);g.fill();g.stroke();
+ H.forEach(function(p){if(dot(p,F)<.04)return;var w=v(p,k),L=Math.hypot(w[0],w[1],w[2]),m=.105*Math.min(1,L/.45)/(L||1),e=p.map(function(x,i){return x+m*w[i]}),A=[dot(p,R),dot(p,U)],B=[dot(e,R),dot(e,U)];P.line(A,B,D.blue,2);P.dot(A[0],A[1],D.ink2,1.8)});
+ var Z=zeros(k).map(function(p){return{p:p,i:index(p,k),front:dot(p,F)>=0,s:[dot(p,R),dot(p,U)]}});
+ Z.forEach(function(z){g.strokeStyle=D.orange;g.lineWidth=z.front?3.5:2;g.setLineDash(z.front?[]:[4,4]);g.beginPath();g.arc(P.X(z.s[0]),P.Y(z.s[1]),13,0,7);g.stroke();g.setLineDash([])});
+ var tot=Z.reduce(function(s,z){return s+z.i},0),fr=Z.filter(function(z){return z.front}).length;out={k:k,z:Z,tot:tot,res:Z.map(function(z){return Math.hypot.apply(0,v(z.p,k))}),frame:[R,U,F]};
+ D.say('s',(Z.length==1?'There is one bald spot, with index '+Z[0].i+'.':'There are two bald spots, each with index '+Z[0].i+'.')+' The total is '+tot+'.');
+ D.say('w',(fr==Z.length?(fr==1?'It is':'Both are')+' on the side that you see.':fr?'One is on the side that you see, and the dashed ring marks the other one, behind the ball.':(Z.length==1?'It is':'Both are')+' behind the ball, at the dashed '+(Z.length==1?'ring.':'rings.'))+(k==0?' With no push, they are the ends of the axis.':''))}
+var at=null,c=P.c;c.addEventListener('pointerdown',function(e){at=[e.clientX,e.clientY,TU.get(),TI.get()];c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',function(e){if(!at)return;var t=at[2]+(e.clientX-at[0])*.5;TU.set(((t+180)%360+360)%360-180);TI.set(Math.max(-90,Math.min(90,at[3]+(e.clientY-at[1])*.5)));draw()});['pointerup','pointercancel'].forEach(function(n){c.addEventListener(n,function(){at=null})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

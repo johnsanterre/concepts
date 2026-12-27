@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One slow machine is enough</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:7em 1fr 3em}canvas{cursor:default}#ui .row{margin-top:10px}</style></head><body><main>
+<h1>One slow machine is enough</h1>
+<p>Each column is one step of a computation, and each small cell is one machine in that step. A machine takes 100 ms, or 300 ms when it is slow (orange cell). The next step starts only when enough machines have answered. The marks above the columns show which steps were delayed.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Forty steps as columns of machines, slow machines in orange, with a mark above every delayed step"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">These 40 steps</th></tr><tr><th scope="row">A machine is slow</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">A step is delayed</th><td id="d1"></td><td id="d2"></td></tr><tr><th scope="row">Mean machine time</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Mean step time</th><td id="t1"></td><td id="t2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with one machine and add more. At how many machines is a step more likely delayed than not? Then add spares one at a time. Which spare helps the most?</p>
+<p>The times are invented, and the delays are independent of one another. With spares, a step goes on when as many machines have answered as are needed.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=40,R=110,N=100,p=.01,k=0,seed=7,U,out;
+var P=D.plot('cv',{x:[0,T],y:[0,1],ratio:.86,pad:[12,12,52,30]});
+D.slider('ui',{id:'n',label:'Machines needed',min:1,max:100,step:1,value:N,on:function(v){N=v;draw()}});
+D.slider('ui',{id:'p',label:'Chance of slow',min:0,max:.1,step:.005,value:p,show:function(v){return D.pct(v,1)},on:function(v){p=v;draw()}});
+D.slider('ui',{id:'k',label:'Spare machines',min:0,max:10,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['Another 40 steps'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),t,i;U=[];for(t=0;t<T;t++){U.push([]);for(i=0;i<R;i++)U[t].push(r())}}
+// chance that more than k of n machines are slow, by adding one machine at a time
+function late(n,k,p){var q=[1],i,j;for(i=0;i<n;i++){q.push(0);for(j=q.length-1;j>=0;j--)q[j]=q[j]*(1-p)+(j?q[j-1]*p:0);if(q.length>k+1)q.length=k+1}return Math.max(0,1-q.reduce(function(a,b){return a+b},0))}
+function pc(v){return v>0&&v<.0005?'under 0.1%':v<1&&v>.9995?'over 99.9%':D.pct(v,1)}
+function draw(){var n=N+k,g=P.g,t,i,slow=0,del=0,c,x,h,w,y;P.begin();h=P.sy/n;w=P.sx;var gx=w>8?1.5:1,gy=h>5?1:h>3?.6:.3;
+ for(t=0;t<T;t++){c=0;for(i=0;i<n;i++){var b=U[t][i]<p;c+=b;x=P.X(t);y=P.Y(0)-(i+1)*h;g.fillStyle=b?D.orange:'#dfe7ef';g.fillRect(x,y,w-gx,h-gy)}slow+=c;if(c>k){del++;mark(P.X(t)+(w-gx)/2,true)}else mark(P.X(t)+(w-gx)/2,false)}
+ function mark(x,late){var r=late?Math.min(5,w*.42):1.5;g.fillStyle=late?D.orange:D.gray;g.fillRect(x-r,P.Y(1)-12-r,2*r,2*r)}
+ P.text('delayed steps: '+del+' of '+T,0,1,D.ink,'left',13,0,-36,true);P.text('step 1',0,0,D.ink2,'left',12,0,15);P.text('step '+T,T,0,D.ink2,'right',12,0,15);P.text(n+(n>1?' machines':' machine')+' in each step',T/2,0,D.ink2,'center',12,0,15);
+ out={N:N,k:k,p:p,late:late(n,k,p),slow:slow,del:del,n:n};
+ out.mean=100+200*out.late;var q=slow/(n*T);
+ function s(i,v){D.$(i).textContent=v}s('m1',pc(p));s('m2',pc(q));s('d1',pc(out.late));s('d2',pc(del/T));s('a1',D.fmt(100+200*p,1)+' ms');s('a2',D.fmt(100+200*q,1)+' ms');s('t1',D.fmt(out.mean,1)+' ms');s('t2',D.fmt(100+200*del/T,1)+' ms');
+ var r=out.late/p;
+ D.say('s',p===0?'No machine is ever slow, so no step is delayed.':n==1?'With one machine, a step is delayed exactly when that machine is slow.':k===0?'One slow machine among '+N+' is enough to delay a step. A step is delayed '+D.fmt(r,1)+' times as often as a single machine is slow.':'A step is delayed only when at least '+(k+1)+' of the '+n+' machines are slow.');
+ var z=late(N,0,p);D.say('w',p===0?'':k===0?(N==1?'':'Slow turns add '+D.fmt(200*p,1)+'% to the mean time of a machine and '+D.fmt(200*out.late,1)+'% to the mean time of a step.'):'Without the spare'+(k>1?'s':'')+', '+pc(z)+' of steps would be delayed. With '+(k>1?'them':'it')+', '+pc(out.late)+' are.');
+}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

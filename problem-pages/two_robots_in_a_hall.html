@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T07:57:54-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Two robots in a hall</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>Two robots in a hall</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>Two identical robots move along separate rails in a four-meter hall. Their positions from the middle are \(p,q\in[-2,2]\). They should end two meters apart, symmetrically around the center. The program uses</p>
+<div class="math">\[m=\frac{p+q}2,\qquad d=\frac{p-q}2,\qquad E=m^2+\tfrac12(d^2-1)^2.\]</div>
+<p>Once each second, both robots move by \(-0.1\) times the partial derivative of \(E\) with respect to their own position. What happens if they start at the same spot one meter from the center, or if they start one millimeter apart?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Use the symmetry of an exact tie</summary><p>Let \(F(p,q)\) give the two positions after one update. Exchanging the robots before the update exchanges the outputs. This is <a href="../pages/equivariance.html">Equivariance</a> under swapping. If \(p=q\), the input is fixed by the swap, so the output is fixed too. Equal positions are a <a href="../pages/state_invariant.html">state invariant</a>.</p>
+<p>With \(d=0\) both position derivatives equal \(m\). The common position is multiplied by 0.9 each second. Thus <strong>the robots move toward the center together and never separate</strong>. The same argument applies to any deterministic rule with the same information and initial state for both robots. Similar symmetry motivates random <a href="../pages/weight_initialization.html">weight initialization</a> for identical units in a neural network.</p></details><details><summary>Solution 2: Calculate how a small separation grows</summary><p>The two derivatives are \(m+d(d^2-1)\) and \(m-d(d^2-1)\). After simultaneous updates,</p>
+<div class="math">\[m_{t+1}=0.9m_t,\qquad d_{t+1}=d_t(1.1-0.1d_t^2).\]</div>
+<p>The <a href="../pages/hessian_matrix.html">Hessian</a> at \(m=d=0\) has curvatures \(2\) and \(-2\) in these coordinates, so this point is a <a href="../pages/saddle_point.html">Saddle point</a>. The midpoint moves inward while a small separation grows.</p>
+<p>For small \(d\), its growth is approximately a <a href="../pages/geometric_sequence.html">Geometric sequence</a> with multiplier 1.1. Starting one millimeter apart means \(|d_0|=0.0005\) meters. Reaching \(|d|=0.5\) meters requires a factor of 1,000, which takes about \(\log(1000)/\log(1.1)=72.5\) seconds in the linear approximation. The exact recurrence grows more slowly near the threshold. <strong>The robots first reach a separation of at least one meter after 74 seconds.</strong></p></details><details><summary>Solution 3: Determine the outcome for every starting pair</summary><p>For \(|d|\le2\), the factor \(1.1-0.1d^2\) is always positive. Hence the sign of \(d\) stays fixed. For \(0&lt;d&lt;1\), \(f(d)=d(1.1-0.1d^2)&gt;d\). For \(1&lt;d\le2\), \(f(d)&lt;d\). Also,</p>
+<div class="math">\[f(d)-1=(d-1)(1-0.1d-0.1d^2).\]</div>
+<p>The second factor is positive on \([0,2]\), so an update stays on the same side of 1. The <a href="../pages/monotone_sequence_recursion.html">monotone sequence</a> converges to the fixed point 1 for \(d&gt;0\). By odd symmetry it converges to \(-1\) for \(d&lt;0\). The midpoint converges to zero.</p>
+<p>Thus every distinct pair approaches one of the desired arrangements. The exact ties lie on the diagonal \(p=q\), a <a href="../pages/measure_zero_set.html">set of area zero</a>. Independent uniform starting positions have probability zero of landing on that diagonal.</p></details><details><summary>Solution 4: Add independent movement noise to break a tie</summary><p>Suppose each move also has an independent normal slip of standard deviation 1 millimeter for each robot. The slip of \(d\) has variance \(1/2\) in square millimeters. Near the tie, the approximate recurrence is \(d_{t+1}=1.1d_t+\xi_t\). By the <a href="../pages/variance_of_sum.html">variance formula for independent sums</a>, from \(d_0=0\) this gives</p>
+<div class="math">\[\operatorname{Var}(d_t)=\tfrac12\frac{1.21^t-1}{0.21}.\]</div>
+<p>The <a href="../pages/normal_distribution.html">normal approximation</a> puts the time at which the probability of \(|d_t|\ge500\) mm reaches one half at about 65 seconds. Simulation of the full noisy recurrence gives a median first crossing of about 67 seconds. The two choices of which robot is on the right at that crossing have equal probability by symmetry.</p>
+<p>Near either target arrangement the derivative of the \(d\) update is 0.8, so the local linear model damps further slips. Its stationary variance for \(d\) is approximately \(0.5/(1-0.8^2)=1.39\) square millimeters. This describes fluctuations near an arrangement.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> explains why a perfectly symmetric deterministic start remains tied.</li><li><strong>Solution 2</strong> gives the growth rate and crossing time from a small known separation.</li><li><strong>Solution 3</strong> proves convergence for every distinct start.</li><li><strong>Solution 4</strong> shows how independent slips can create a separation from a tie.</li></ul></details><h4>Try a variation</h4><p>Robot A uses step size 0.1 and robot B uses 0.09, with no slips. Do the robots separate from the same starting position?</p><details><summary>Show the answer to the variation</summary><p>At \(p=q=m\), both gradients equal \(m\). Their first positions are \(0.9m\) and \(0.91m\). When \(m=1\) meter, they separate by one centimeter on the first step, and iterating the unequal updates gives a one-meter separation after 34 seconds. At \(m=0\), both gradients are zero and both robots stay at the center.</p></details><h4>Change the problem a little</h4><p>One changed fact can make another branch of mathematics the natural one.</p><ul><li>The corridor is no longer a straight hall but a closed ring, so a robot that keeps going comes back to where it was, and each robot now has its own post, A at the door and B opposite. <a href="two_robots_on_a_ring.html">Two robots on a ring</a> opens topology of landscapes (Morse theory).</li></ul><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+def slopes(p, q): m, d = (p + q)/2, (p - q)/2; return m + d*(d*d - 1), m - d*(d*d - 1)
+E = lambda p, q: ((p + q)/2)**2 + .5*(((p - q)/2)**2 - 1)**2
+def seconds(p, q, a=.1, b=.1, gap=1.):
+    n = 0
+    while abs(p - q) &lt; gap and n &lt; 5000: u, v = slopes(p, q); p, q = p - a*u, q - b*v; n += 1
+    return n, p, q
+h = 1e-6; rng = np.random.default_rng(3)
+for _ in range(20):                                                   # the slopes are right, and m, d follow the two rules
+    p, q = rng.uniform(-2, 2, 2); u, v = slopes(p, q)
+    assert np.allclose([(E(p + h, q) - E(p - h, q))/(2*h), (E(p, q + h) - E(p, q - h))/(2*h)], [u, v], atol=1e-6)
+    m, d = (p + q)/2, (p - q)/2; P, Q = p - .1*u, q - .1*v; assert np.isclose((P + Q)/2, .9*m) and np.isclose((P - Q)/2, d*(1.1 - .1*d*d))
+n, p, q = seconds(1., 1.); assert n == 5000 and p == q and abs(p) &lt; 1e-9 and E(p, q) == .5                      # solution 1
+spots = np.array([0., 1., 2.])[[0, 0, 0, 1, 1, 1, 1, 2, 2, 2]]                                                  # ten robots, any rule that treats all alike
+for _ in range(50): spots = spots + .1*np.array([np.sin(3*x) + np.mean(np.tanh(x - spots)) for x in spots])
+assert len(set(np.round(spots, 9))) &lt;= 3
+assert seconds(1.0005, .9995)[0] == 74 and seconds(1.00005, .99995)[0] == 98 and seconds(1.005, .995)[0] == 50   # solution 2
+assert abs(np.log(1000)/np.log(1.1) - 72.5) &lt; .05 and abs(np.log(10)/np.log(1.1) - 24.2) &lt; .05 and E(1, 1) == 1.5
+d, n = .0005, 0
+while d &lt;= .995: d = d*(1.1 - .1*d*d); n += 1
+assert n == 74 + 27
+d = .0005
+for _ in range(50): d = d*(1.1 - .1*d*d)
+assert abs(2*d - .12) &lt; .005
+f = lambda d: d*(1.1 - .1*d*d)
+curv = lambda g: (g(1e-3) - 2*g(0) + g(-1e-3))/1e-6; assert abs(curv(lambda t: E(t, t)) - 2) &lt; 1e-3 and abs(curv(lambda t: E(t, -t)) + 2) &lt; 1e-3
+top = lambda r: max(np.abs(np.linalg.eigvalsh([[3*t*t/2, 1 - 3*t*t/2], [1 - 3*t*t/2, 3*t*t/2]])).max() for t in np.linspace(-r, r, 401))    # curvature in p and q
+assert np.isclose(top(2), 11) and top(1.41) &lt; 5 and np.isclose(top(0), 1)
+D = np.linspace(-2, 2, 4001); D = D[np.abs(D) &gt; 1e-9]; X = D.copy()                                              # solution 3: every start
+assert np.all((1.1 - .1*D*D) &gt; .69) and abs((11/3)**.5 - 1.91) &lt; .01 and np.all((f(np.linspace(1.92, 2, 50)) &gt; 1.39) &amp; (f(np.linspace(1.92, 2, 50)) &lt; 1.41))
+for _ in range(400): X = f(X)
+assert np.allclose(X, np.sign(D)) and abs(1 - (1 - .001/4)**2 - .0005) &lt; 1e-6
+U = np.abs(rng.uniform(-2, 2, 400000) - rng.uniform(-2, 2, 400000))/2; far = []
+for t in range(1, 61):
+    U = np.where(U &lt; .5, f(U), 1.); far += [(U &lt; .5).mean()]
+assert abs(far[39]/far[49] - 1.1**10) &lt; .3
+N = 40000; d = np.zeros(N); t = np.zeros(N)                                                                      # solution 4
+for n in range(1, 400):
+    d = f(d) + rng.normal(0, .001*np.sqrt(.5), N); t[(t == 0) &amp; (np.abs(d) &gt;= .5)] = n
+    if n == 20: assert abs(d.var()*1e6/(.5*(1.21**20 - 1)/.21) - 1) &lt; .03
+assert abs(np.median(t) - 67) &lt;= 1 and abs((d &gt; 0).mean() - .5) &lt; .012 and abs(np.abs(d).std()*1000 - 1.18) &lt; .03
+assert abs(np.percentile(t, 1) - 52) &lt;= 2 and abs(np.percentile(t, 99) - 107) &lt;= 4
+assert round((.5/.21)**.5, 2) == 1.54 and round(np.log(500/(.6745*(.5/.21)**.5))/np.log(1.1)) == 65
+n, p, q = seconds(1., 1., .1, .09); assert q &gt; p and n == 34                                            # the variation
+assert all(abs(abs(p - q) - 1) &lt; .2 and k &lt; 5000 for k, p, q in (seconds(w, w, .1, .09) for w in np.linspace(-2, 2, 40)))
+n, p, q = seconds(0., 0., .1, .09); assert p == q == 0 and n == 5000
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/equivariance.html">Equivariance</a>, <a href="../pages/geometric_sequence.html">Geometric sequence</a>, <a href="../pages/hessian_matrix.html">Hessian matrix</a>, <a href="../pages/state_invariant.html">Invariants</a>, <a href="../pages/normal_distribution.html">Normal distribution</a>, <a href="../pages/monotone_sequence_recursion.html">Recursively defined sequences</a>, <a href="../pages/saddle_point.html">Saddle point</a>, <a href="../pages/measure_zero_set.html">Sets of measure zero</a>, <a href="../pages/variance_of_sum.html">Variance of a sum</a>, <a href="../pages/weight_initialization.html">Weight initialization</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

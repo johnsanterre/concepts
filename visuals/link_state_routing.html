@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One note reaches everyone</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One note reaches everyone</h1>
+<p>One router writes a note about its links and sends it on all of them. A router that sees the note for the first time keeps it and sends it on every link except the one it came by. A router that already has it does nothing. Move the time, and tap a link in the picture to remove it or bring it back.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four routers and their links, with copies of the note traveling along the links; routers that have the note are filled"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Router</th><th scope="col">Links</th><th scope="col">Copies sent</th><th scope="col">First from</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p>Each small square is one copy in flight. Every link takes 1 unit of time, except A to B, which you can slow down. If two first copies arrive together, one of them counts as the first. No copy is lost.</p>
+<p class="try"><b>Try this</b>Slow the link from A to B until B hears the news from someone else. What happens to the total number of copies? Then remove links one at a time. When is there exactly one copy per link, and what do you risk with so few links?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['A','B','C','D'],XY=[[1.5,6.5],[8.5,6.5],[8.5,1.5],[1.5,1.5]],E=[[0,1],[1,2],[2,3],[0,3],[0,2],[1,3]],on=[1,1,1,1,1,0],a=0,t=1.5,slow=1,out;
+var P=D.plot('cv',{x:[0,10],y:[0,8],ratio:.8});
+var T=D.slider('ui',{id:'t',label:'Time',min:0,max:2,step:.25,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'slow',label:'A to B takes',min:1,max:5,step:.5,value:slow,on:function(v){slow=v;draw()}});
+D.buttons('ui',['From A','From B','From C','From D'],function(i){a=i;draw()},{pick:0,label:'Author of the note'});
+var B=D.buttons('ui',E.map(function(e){return N[e[0]]+N[e[1]]}),function(i){toggle(i)},{label:'Links that work'});
+function toggle(i){on[i]=1-on[i];draw()}
+function flood(){var q=[],all=[],got=[null,null,null,null],id=0;function send(u,skip,now){E.forEach(function(e,i){if(!on[i]||e[0]!=u&&e[1]!=u)return;var v=e[0]==u?e[1]:e[0];if(v===skip)return;var c={u:u,v:v,t0:now,t1:now+(i==0?slow:1),id:id++};q.push(c);all.push(c)})}
+ got[a]={t:0,from:null};send(a,null,0);while(q.length){q.sort(function(x,y){return x.t1-y.t1||x.id-y.id});var c=q.shift();if(got[c.v])continue;got[c.v]={t:c.t1,from:c.u};send(c.v,c.u,c.t1)}return{all:all,got:got}}
+function draw(){var F=flood(),end=0,deg=[0,0,0,0],sent=[0,0,0,0],m=0,i;F.all.forEach(function(c){end=Math.max(end,c.t1)});t=Math.min(t,end);T.el.max=end;T.el.disabled=!end;T.set(t);
+ E.forEach(function(e,i){B.el[i].setAttribute('aria-pressed',String(!!on[i]));if(on[i]){deg[e[0]]++;deg[e[1]]++;m++}});
+ P.begin();E.forEach(function(e,i){var p=XY[e[0]],q=XY[e[1]];P.line(p,q,on[i]?D.gray:D.grid,on[i]?3:2,on[i]?null:[4,6])});
+ var fly=0;F.all.forEach(function(c){if(c.t0>t)return;sent[c.u]++;if(c.t1<=t)return;fly++;var f=.12+.76*(t-c.t0)/(c.t1-c.t0),p=XY[c.u],q=XY[c.v],x=P.X(p[0]+(q[0]-p[0])*f),y=P.Y(p[1]+(q[1]-p[1])*f),l=Math.hypot(P.X(q[0])-P.X(p[0]),P.Y(q[1])-P.Y(p[1])),ux=(P.X(q[0])-P.X(p[0]))/l,uy=(P.Y(q[1])-P.Y(p[1]))/l,g=P.g;x-=uy*11;y+=ux*11;g.fillStyle=g.strokeStyle=D.orange;g.fillRect(x-6,y-6,12,12);g.lineWidth=2.5;g.beginPath();g.moveTo(x+ux*8,y+uy*8);g.lineTo(x+ux*19,y+uy*19);g.stroke();g.beginPath();g.moveTo(x+ux*23,y+uy*23);g.lineTo(x+ux*15-uy*5,y+uy*15+ux*5);g.lineTo(x+ux*15+uy*5,y+uy*15-ux*5);g.fill()});
+ var have=[];N.forEach(function(n,u){var h=F.got[u]&&F.got[u].t<=t;if(h)have.push(n);P.dot(XY[u][0],XY[u][1],h?D.blue:'#fff',19,'o',h?D.blue:D.gray);P.text(n,XY[u][0],XY[u][1],h?'#fff':D.ink,'center',16,0,0,1);P.text(h?(u==a?'author':'has it'):'not yet',XY[u][0],XY[u][1],D.ink2,'center',13,0,u<2?-33:33)});
+ D.$('tb').innerHTML=N.map(function(n,u){var h=F.got[u]&&F.got[u].t<=t;return'<tr><th scope="row">'+n+'</th><td>'+deg[u]+'</td><td>'+sent[u]+'</td><td>'+(u==a?'author':h?N[F.got[u].from]:'not yet')+'</td></tr>'}).join('');
+ var tot=F.all.length,now=sent.reduce(function(x,y){return x+y}),R=[0,1,2,3].filter(function(u){return F.got[u]}),n=R.length,e2=E.filter(function(e,i){return on[i]&&F.got[e[0]]}).length,miss=N.filter(function(x,u){return!F.got[u]});
+ function cp(v){return v+(v==1?' copy':' copies')}
+ D.say('s',!tot?N[a]+' has no working link, so its note goes nowhere.':t<end?cp(now)+' sent so far, '+fly+' still in flight. '+(have.length==1?'Only '+have[0]+' has the note.':have.length==4?'All four routers already have the note.':have.slice(0,-1).join(', ')+' and '+have[have.length-1]+' have the note.'):'Nothing is in flight anymore. '+cp(tot)+(tot==1?' was':' were')+' sent in all.');
+ D.say('w',miss.length?(tot?'No working path leads to '+miss.join(' or ')+'. Among the '+n+' routers that can be reached there '+(e2==1?'is 1 link':'are '+e2+' links')+', and the total is 2 \u00d7 '+e2+' \u2212 '+(n-1)+' = '+(2*e2-n+1)+'.':'The other three must learn about '+N[a]+' in another way.'):'With '+m+' links and 4 routers, the total is always 2 \u00d7 '+m+' \u2212 3 = '+(2*m-3)+', whichever copy comes first.');
+ out={t:t,end:end,a:a,on:on.slice(),slow:slow,sent:sent,now:now,fly:fly,tot:tot,have:have.join(''),from:F.got.map(function(g){return g&&g.from!=null?N[g.from]:''}),at:F.got.map(function(g){return g?g.t:-1}),px:E.map(function(e){return[P.X(XY[e[0]][0]*.7+XY[e[1]][0]*.3),P.Y(XY[e[0]][1]*.7+XY[e[1]][1]*.3)]})}}
+P.drag({press:function(x,y){var q=[P.X(x),P.Y(y)],b=22,k=-1;E.forEach(function(e,i){var p=[P.X(XY[e[0]][0]),P.Y(XY[e[0]][1])],r=[P.X(XY[e[1]][0]),P.Y(XY[e[1]][1])],dx=r[0]-p[0],dy=r[1]-p[1],f=((q[0]-p[0])*dx+(q[1]-p[1])*dy)/(dx*dx+dy*dy);if(f<.08||f>.92)return;var d=Math.hypot(p[0]+f*dx-q[0],p[1]+f*dy-q[1]);if(d<b){b=d;k=i}});if(k>=0)toggle(k)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

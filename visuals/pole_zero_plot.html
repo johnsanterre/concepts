@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A filter from four marks</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A filter from four marks</h1>
+<p>The circles are zeros and the crosses are poles, each with its mirror image. Drag them. The black square walks around the unit circle, from the slowest wave at the right to the fastest at the left. The lower picture shows how much each wave is made larger or smaller, in decibels: 0 is unchanged, and 20 is ten times as large.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The complex plane with the unit circle, a pair of zeros, a pair of poles and a point walking on the circle"></canvas><canvas id="cg" aria-label="Gain in decibels against frequency from 0 to 180 degrees per sample"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Distances to zeros, multiplied</th><td id="a"></td></tr><tr><th scope="row">Distances to poles, multiplied</th><td id="b"></td></tr><tr><th scope="row">Gain, first over second</th><td id="g"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Remove the wave at 90 degrees and change the waves at 70 and 110 degrees as little as you can, with a stable filter. Then move the poles outside the circle. Does the lower picture warn you?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var st={zr:1,za:90,pr:.7,pa:90,at:70},out,R=Math.PI/180;
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.35,1.35],ratio:.8,equal:true}),G=D.plot('cg',{x:[0,180],y:[-40,40],ratio:.42,pad:[38,12,10,38]});
+var N=[['at','Walk to',0,180,1],['pr','Pole size',0,1.2,.05],['pa','Pole angle',0,180,1],['zr','Zero size',0,1.3,.05],['za','Zero angle',0,180,1]],C={};
+N.forEach(function(q){C[q[0]]=D.slider('ui',{id:q[0],label:q[1],min:q[2],max:q[3],step:q[4],value:st[q[0]],on:function(v){st[q[0]]=v;draw()}})});
+function pt(r,a){return[r*Math.cos(a*R),r*Math.sin(a*R)]}
+function dd(m,w){var z=pt(1,w);return Math.hypot(z[0]-m[0],z[1]-m[1])*Math.hypot(z[0]-m[0],z[1]+m[1])}
+function same(){return Math.abs(st.pr-st.zr)<1e-9&&(Math.abs(st.pa-st.za)<1e-9||st.pr<1e-9)}
+function gain(w){if(same())return 1;var b=dd(pt(st.pr,st.pa),w);return b<1e-9?NaN:dd(pt(st.zr,st.za),w)/b}
+function draw(){var z=pt(st.zr,st.za),p=pt(st.pr,st.pa),e=pt(1,st.at),i,a=[],c=[];
+ P.begin();P.line([-1.35,0],[1.35,0],D.line,1).line([0,-1.35],[0,1.35],D.line,1);for(i=0;i<=120;i++)a.push(pt(1,3*i));P.path(a,D.gray,2);
+ [1,-1].forEach(function(s){P.line(e,[z[0],s*z[1]],D.blue,1.5,[5,4]);P.line(e,[p[0],s*p[1]],D.orange,1.5,[5,4])});
+ [1,-1].forEach(function(s){P.dot(z[0],s*z[1],'#fff',8,'o',D.blue);P.dot(p[0],s*p[1],D.orange,7,'x')});P.dot(e[0],e[1],D.ink,7,'s');
+ G.begin().axes([0,45,90,135,180],[-40,-20,0,20,40],'degrees per sample','decibels');for(i=0;i<=720;i++){var g=gain(i/4);if(g===g)c.push([i/4,g<1e-6?-200:20*Math.log10(g)])}
+ G.clip();G.path(c,D.ink,2.5);G.line([st.at,-40],[st.at,40],D.gray,1.5,[4,4]);G.g.restore();var h=gain(st.at);if(h===h&&h>0){var y=20*Math.log10(h);if(Math.abs(y)<=40)G.dot(st.at,y,D.ink,6,'s')}
+ out={a:dd(z,st.at),b:dd(p,st.at),g:h,stable:st.pr<1};D.$('a').textContent=D.fmt(out.a,3);D.$('b').textContent=D.fmt(out.b,3);D.$('g').textContent=D.fmt(h,3);
+ D.say('s',h!==h?'The walking point is on a pole, so this wave has no gain.':h<1e-9?'The walking point is on a zero. This wave is removed completely.':h<.9995?'This wave comes out smaller.':h>1.0005?'This wave comes out larger.':'This wave keeps its size, to three decimals.');
+ var can=same();
+ D.say('w',can?'The poles and zeros coincide and cancel, so on paper the filter passes every wave unchanged.'+(out.stable?'':' A real device would still hold the unstable motion.'):out.stable?'Both poles are inside the circle. Run forward in time, this filter is stable.':'At least one pole is not inside the circle. Run forward in time, this filter is not stable, and the lower picture does not describe an output that settles.')}
+function put(i,x,y){var s=i<2?'z':'p',r=Math.min(s=='z'?1.3:1.2,Math.round(Math.hypot(x,y)*20)/20),a=Math.round(Math.atan2(Math.abs(y),x)/R);if(i%2==0?y<0:y>0)a=x>0?0:180;st[s+'r']=r;st[s+'a']=a;C[s+'r'].set(r);C[s+'a'].set(a);draw()}
+P.drag({points:function(){var z=pt(st.zr,st.za),p=pt(st.pr,st.pa);return[z,[z[0],-z[1]],p,[p[0],-p[1]],pt(1,st.at)]},move:function(i,x,y){if(i<4)return put(i,x,y);st.at=y<0?(x>0?0:180):Math.round(Math.atan2(y,x)/R);C.at.set(st.at);draw()}});
+function go(x){st.at=Math.max(0,Math.min(180,Math.round(x)));C.at.set(st.at);draw()}G.drag({points:function(){return[]},press:go});
+window.T={state:function(){return Object.assign({},st,out)}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

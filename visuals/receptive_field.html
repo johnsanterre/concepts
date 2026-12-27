@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What one output can see</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What one output can see</h1>
+<p>The square at the top is one output. Each line leads down to a value that it reads, layer by layer, until the row of 63 inputs. The bars below count the paths from each input to the output. Drag the triangle to ask about one input.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One output above, joined by lines through the layers to a row of 63 inputs, with a bar for the number of paths from each input"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="h"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Reach at least 31 inputs with four layers and leave no input in the span unread. Then find a setting where the span is wide and some inputs inside it can never matter. If every filter weight is 1 and no activation is used, which inputs count most?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=63,L=3,k=3,st=1,dil=0,at=31,out;
+var P=D.plot('cv',{x:[-1.5,63.5],y:[-1.75,4.3],ratio:.8,pad:[4,4,6,6]});
+D.slider('ui',{id:'L',label:'Layers',min:1,max:4,step:1,value:L,on:function(v){L=v;draw()}});
+D.slider('ui',{id:'k',label:'Filter length',min:2,max:3,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'st',label:'First stride',min:1,max:2,step:1,value:st,on:function(v){st=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Input',min:1,max:N,step:1,value:at+1,on:function(v){at=v-1;draw()}});
+D.buttons('ui',['Dilation 1','Dilation 2','Doubling 1, 2, 4, 8'],function(i){dil=i;draw()},{pick:0,label:'Dilation of the layers'});
+function dl(l){return dil==0?1:dil==1?2:Math.pow(2,l)}
+function draw(){var r=[1],j=[1],l,m;for(l=0;l<L;l++){r.push(r[l]+(k-1)*dl(l)*j[l]);j.push(j[l]*(l==0?st:1))}
+ var R=r[L],a=Math.floor((N-R)/2),lev=[],E=[],cur={};cur[a]=1;lev[L]=cur;
+ for(l=L-1;l>=0;l--){var nx={};E[l]=[];Object.keys(lev[l+1]).forEach(function(i){for(m=0;m<k;m++){var q=+i+m*dl(l)*j[l];nx[q]=(nx[q]||0)+lev[l+1][i];E[l].push([+i,q])}});lev[l]=nx}
+ var ct=[],i,tot=0,mx=0,rd=0;for(i=0;i<N;i++){ct.push(lev[0][i]||0);tot+=ct[i];mx=Math.max(mx,ct[i]);if(ct[i])rd++}
+ function H(l){return 4*l/L}function C(l,i){return i+(r[l]-1)/2}
+ P.begin();P.rect(a-.5,-1.35,a+R-.5,-.22,'#eef4fc');for(l=0;l<L;l++)E[l].forEach(function(e){P.line([C(l+1,e[0]),H(l+1)],[C(l,e[1]),H(l)],'rgba(42,120,214,.35)',1)});
+ for(i=0;i<N;i++){P.rect(i-.4,-.13,i+.4,.13,ct[i]?D.blue:'#e1e0d9');if(ct[i])P.rect(i-.4,-1.3,i+.4,-1.3+ct[i]/mx,D.orange)}
+ for(l=1;l<=L;l++)Object.keys(lev[l]).forEach(function(i){P.dot(C(l,+i),H(l),l==L?D.ink:D.blue,l==L?8:3.5,l==L?'s':'o')});
+ P.dot(at,-1.52,D.ink,8,'t');
+ out={R:R,read:rd,count:ct,tot:tot,at:at,a:a,j:j};
+ D.say('s','The span is '+R+' inputs wide.');
+ D.say('h',rd==R?'Every input in the span is read.':'Only '+rd+' of them are read. The other '+(R-rd)+' fall in the gaps.');
+ var c=ct[at];D.say('w','Input '+(at+1)+(c?' reaches the output by '+c+(c==1?' path':' paths')+' out of '+tot+'. With all filter weights equal to 1 and no activation between the layers, it enters the output with weight '+c+'.':at<a||at>=a+R?' lies outside the span. No change there can affect this output, whatever the weights are.':' lies inside the span and is never read. No change there can affect this output, whatever the weights are.'))}
+function mv(x){at=Math.max(0,Math.min(N-1,Math.round(x)));A.set(at+1);draw()}
+P.drag({points:function(){return[[at,-1.52]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

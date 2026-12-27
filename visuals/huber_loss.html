@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Limit how hard one reading can pull</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Limit how hard one reading can pull</h1>
+<p>Five instruments measure one quantity. The slanted line shows how hard each reading pulls on the Huber estimate: in proportion to its error, up to the limit delta. Drag a reading left or right. The estimate settles where the pulls to the left and to the right balance.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five readings placed on a curve of pull against value, with the mean, the median and the Huber estimate marked below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Mean (square)</th><td id="m"></td></tr><tr><th scope="row">Median (triangle)</th><td id="d"></td></tr><tr><th scope="row">Huber (circle)</th><td id="h"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the far reading still farther away and watch the three estimates. Then bring it back slowly. At what point does the Huber estimate begin to follow it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y=[10,11,12,13,34],de=3,out,sel=4;
+var P=D.plot('cv',{x:[0,40],y:[-25,21],ratio:.8,pad:[34,10,10,38]});
+D.slider('ui',{id:'de',label:'Limit delta',min:.5,max:20,step:.5,value:de,on:function(v){de=v;draw()}});
+var F=D.slider('ui',{id:'far',label:'Last moved reading',min:0,max:40,step:.5,value:34,on:function(v){Y[sel]=v;draw()}});
+D.buttons('ui',['First readings again'],function(){Y=[10,11,12,13,34];sel=4;F.set(34);draw()});
+function clip(r){return Math.max(-de,Math.min(de,r))}
+function est(){var a=Math.min.apply(null,Y),b=Math.max.apply(null,Y),i,m,s;for(i=0;i<80;i++){m=(a+b)/2;s=0;Y.forEach(function(y){s+=clip(y-m)});if(s>0)a=m;else b=m}return(a+b)/2}
+function draw(){var c=est(),me=Y.reduce(function(a,b){return a+b})/5,md=Y.slice().sort(function(a,b){return a-b})[2];
+ P.begin().axes([0,10,20,30,40],[-20,-10,0,10,20],'reading','');P.text('pull on the estimate',0,21,D.ink2,'left',12,6,8);P.line([0,0],[40,0],D.line,1.5);P.fn(function(x){return clip(x-c)},D.green,2.5);
+ P.line([c,0],[c,-23],D.green,1.5,[5,4]);Y.forEach(function(y,i){var r=clip(y-c),cl=Math.abs(y-c)>de+1e-7;P.line([y,0],[y,r],cl?D.orange:D.blue,3);P.dot(y,r,cl?D.orange:D.blue,7,cl?'t':'o',i==sel)});
+ P.dot(me,-23,D.purple,6,'s');P.dot(md,-20.6,D.ink,6,'t');P.dot(c,-23,D.green,6,'o',D.ink);
+ var k=Y.filter(function(y){return Math.abs(y-c)>de+1e-7});out={Y:Y.slice(),de:de,c:c,mean:me,med:md,clipped:k.length};D.$('m').textContent=D.fmt(me);D.$('d').textContent=D.fmt(md);D.$('h').textContent=D.fmt(c);
+ D.say('s',k.length==0?'No reading is beyond the limit, so the Huber estimate equals the mean.':k.length==1?'The reading '+D.fmt(k[0],1)+' (orange) is beyond the limit. It pulls with force '+D.fmt(de,1)+', and moving it farther out changes nothing.':k.length+' readings (orange) are beyond the limit. Each pulls with force '+D.fmt(de,1)+', however far out it is.');
+ D.say('w',Math.abs(me-md)<.05?'The mean and the median nearly agree here.':'The estimate is '+D.fmt(Math.abs(c-md))+' from the median and '+D.fmt(Math.abs(c-me))+' from the mean.')}
+P.drag({points:function(){var c=est();return Y.map(function(y){return[y,clip(y-c)]})},move:function(i,x){sel=i;Y[i]=Math.round(x*2)/2;F.set(Y[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

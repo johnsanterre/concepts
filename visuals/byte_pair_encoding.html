@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Build a vocabulary by merging pairs</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Build a vocabulary by merging pairs</h1>
+<p>Each box is one unit of the training text. The buttons list the neighboring pairs with their counts, the most frequent first. Press one to merge that pair everywhere. Byte pair encoding always takes the first pair in this list. The shaded word at the bottom was not in the training text. It is cut by the same merges, in the same order.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Training words drawn as rows of boxes, one box per unit, with a new word below"></canvas></div>
+<div><div id="ui"></div><div class="row" id="pairs" role="group" aria-label="Pairs to merge"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>With the cat text, always take the first pair in the list and count the units after two merges. Start over and find two merges that leave fewer units. What did the most frequent pair destroy?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var TX=[{w:[['banana',1],['bandana',1]],n:'anana'},{w:[['cat',3],['ate',3],['cab',2],['ten',2]],n:'acetate'},{w:[['aaaa',3],['aab',2]],n:'aaaab'}],t=0,M=[],out;
+var P=D.plot('cv',{x:[0,10],y:[0,6],ratio:.8,pad:[4,4,4,4]});
+D.buttons('ui',['banana text','cat text','aaaa text'],function(k){t=k;M=[];draw()},{pick:0,label:'Training text'});
+D.buttons('ui',['Undo','Start over'],function(k){if(k)M=[];else M.pop();draw()});
+function rep(u,p){var o=[],i=0;while(i<u.length)if(i+1<u.length&&u[i]===p[0]&&u[i+1]===p[1]){o.push(u[i]+u[i+1]);i+=2}else o.push(u[i++]);return o}
+function cut(w,M){return M.reduce(rep,w.split(''))}
+function pairs(M){var L=[],I={};TX[t].w.forEach(function(e){var u=cut(e[0],M),i,k;for(i=0;i+1<u.length;i++){k=u[i]+' '+u[i+1];if(!(k in I)){I[k]=L.length;L.push({p:[u[i],u[i+1]],c:0,o:L.length})}L[I[k]].c+=e[1]}});return L.sort(function(a,b){return b.c-a.c||a.o-b.o})}
+function size(M){return TX[t].w.reduce(function(s,e){return s+e[1]*cut(e[0],M).length},0)}
+function row(u,y,col,lab){var g=P.g,x=lab?50:8,W=(P.W-x-10)/TX[t].len,h=Math.min(34,P.H/7.5),Y=P.Y(y);u.forEach(function(s){var w=W*s.length;g.fillStyle=s.length>1?col[1]:col[0];g.strokeStyle=D.ink2;g.lineWidth=1.5;g.fillRect(x+2,Y-h/2,w-4,h);g.strokeRect(x+2,Y-h/2,w-4,h);g.fillStyle=D.ink;g.font='600 16px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x+w/2,Y+1);x+=w});if(lab)P.text(lab,0,y,D.ink2,'left',13,4,0)}
+function draw(){var X=TX[t],L=pairs(M),G=[],i,q;X.len=Math.max.apply(0,X.w.map(function(e){return e[0].length}).concat(X.n.length));
+ P.begin();X.w.forEach(function(e,j){row(cut(e[0],M),5.5-j,['#fff','#c5daf4'],e[1]+' x')});var nw=cut(X.n,M);P.line([0,1.45],[10,1.45],D.line,1);P.text('New word',0,1.12,D.ink2,'left',13,4,0);row(nw,.5,['#f1eee6','#f0cfb4'],' ');
+ for(i=0;i<M.length;i++){q=pairs(G);if(q.length)G.push(q[0].p)}
+ var u=size(M),gu=size(G),letters={};X.w.forEach(function(e){e[0].split('').forEach(function(c){letters[c]=1})});var names=Object.keys(letters);M.forEach(function(p){if(names.indexOf(p.join(''))<0)names.push(p.join(''))});
+ var B=D.$('pairs');B.innerHTML='';L.slice(0,6).forEach(function(e){var b=document.createElement('button');b.type='button';b.textContent=e.p.join(' + ')+' ('+e.c+')';b.onclick=function(){M.push(e.p);draw()};B.appendChild(b)});
+ out={u:u,gu:gu,m:M.length,names:names,nw:nw,top:L.length?L[0].p.join('+'):null,c:L.length?L[0].c:0};
+ D.say('s','The training text has '+u+' units after '+M.length+(M.length==1?' merge':' merges')+'. The vocabulary has '+names.length+' entries: '+names.join(', ')+'.');
+ D.say('w',!M.length?'Nothing is merged yet, so every letter is its own unit.':u==gu?(JSON.stringify(M)===JSON.stringify(G)?'These are the merges that byte pair encoding makes.':'Your merges differ from those of byte pair encoding, and they leave the same number of units.'):u<gu?'Your merges leave '+u+' units. Taking the most frequent pair each time leaves '+gu+', so the greedy rule is not the best here.':'Your merges leave '+u+' units. Taking the most frequent pair each time leaves only '+gu+'.');
+ D.say('v','The new word is cut into '+nw.length+(nw.length==1?' token: ':' tokens: ')+nw.join(', ')+'.'+(L.length?'':' No pairs are left to merge.'))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

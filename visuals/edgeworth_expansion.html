@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What the bell curve misses</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What the bell curve misses</h1>
+<p>Add n independent exponential times and standardize the total. The solid curve is the exact chance of being below x, minus the normal value. It is multiplied by the square root of n, so that its shape stays visible as n grows. The dashed curve is the predicted error. Drag the triangle to read one place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The error of the normal approximation and its predicted shape, with a movable place"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Chance below x</th><th scope="col">Miss</th></tr><tr><th scope="row">Exact</th><td id="e"></td><td></td></tr><tr><th scope="row">Normal</th><td id="v0"></td><td id="m0"></td></tr><tr><th scope="row">One correction</th><td id="v1"></td><td id="m1"></td></tr><tr><th scope="row">Two corrections</th><td id="v2"></td><td id="m2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Increase n. Which curve moves, and toward what? At which two places does the first correction do nothing? Then find an n and a place where two corrections do worse than one.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=5,x=2,two=0,left=0,out,P=D.plot('cv',{x:[-4,4],y:[-.22,.22],ratio:.78,pad:[44,10,10,38]});
+D.slider('ui',{id:'n',label:'Terms n',min:1,max:60,step:1,value:n,on:function(v){n=v;draw()}});
+var A=D.slider('ui',{id:'x',label:'Place x',min:-3.5,max:3.5,step:.1,value:x,show:function(v){return D.fmt(v,1)},on:function(v){x=v;draw()}});
+D.buttons('ui',['One correction','Two corrections'],function(k){two=k;draw()},{pick:0,label:'Dashed curve'});
+D.buttons('ui',['Long right tail','Long left tail'],function(k){left=k;draw()},{pick:0,label:'Shape of one term'});
+function phi(t){return Math.exp(-t*t/2)/Math.sqrt(2*Math.PI)}
+function Phi(t){var a=Math.abs(t),s=a,q=a,i;for(i=1;i<200;i++){q*=a*a/(2*i+1);s+=q}var v=.5+phi(a)*s;return t<0?1-v:v}
+function G(t){var y=n+t*Math.sqrt(n);if(y<=0)return 0;var s=0,l=-y,j;for(j=0;j<n;j++){s+=Math.exp(l);l+=Math.log(y/(j+1))}return 1-s}
+function F(t){return left?1-G(-t):G(t)}
+function c1(t){return-phi(t)*(left?-2:2)/(6*Math.sqrt(n))*(t*t-1)}function c2(t){return-phi(t)/n*(6/24*(t*t*t-3*t)+4/72*(Math.pow(t,5)-10*t*t*t+15*t))}
+function draw(){var r=Math.sqrt(n);P.begin().axes([-4,-3,-2,-1,0,1,2,3,4],[-.2,-.1,0,.1,.2],'x');P.line([-4,0],[4,0],D.line,1.5);P.line([x,-.22],[x,.22],D.line,1.5);
+ P.fn(function(t){return r*(F(t)-Phi(t))},D.blue,3.5);P.fn(function(t){return r*(c1(t)+two*c2(t))},D.orange,2.5,[7,5]);P.dot(x,-.205,D.ink,9,'t');
+ var e=F(x),v=[Phi(x),Phi(x)+c1(x),Phi(x)+c1(x)+c2(x)],d=v.map(function(q){return Math.abs(q-e)}),big=[0,0,0],i,t,f;for(i=-400;i<=400;i++){t=i/100;f=F(t)-Phi(t);big[0]=Math.max(big[0],Math.abs(f));big[1]=Math.max(big[1],Math.abs(f-c1(t)));big[2]=Math.max(big[2],Math.abs(f-c1(t)-c2(t)))}
+ out={n:n,x:x,e:e,v:v,d:d,big:big,left:left,two:two};function sm(q){return q<5e-6?'under 0.00001':q.toFixed(5)}
+ D.$('e').textContent=e.toFixed(5);[0,1,2].forEach(function(k){D.$('v'+k).textContent=v[k].toFixed(5);D.$('m'+k).textContent=sm(d[k])});
+ var N=['the normal value','one correction','two corrections'],b=0;if(d[1]<d[b]-1e-12)b=1;if(d[2]<d[b]-1e-12)b=2;
+ D.say('s',(Math.abs(Math.abs(x)-1)<1e-9?'At this place the first correction is zero. ':'')+(v[1]<0||v[2]<0||v[1]>1||v[2]>1?'Here a corrected value leaves the range from 0 to 1, so it cannot be a chance. ':'')+'The closest to the exact chance here is '+N[b]+'.');
+ D.say('w','Largest miss between -4 and 4: '+big[0].toFixed(4)+' for the normal curve, '+big[1].toFixed(4)+' with one correction, '+big[2].toFixed(4)+' with two.')}
+function go(v){x=Math.max(-3.5,Math.min(3.5,Math.round(v*10)/10));A.set(x);draw()}
+P.drag({points:function(){return[[x,-.205]]},move:function(i,v){go(v)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

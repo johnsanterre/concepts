@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One lamp for the whole room</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One lamp for the whole room</h1>
+<p>Drag the lamp. Lit floor is yellow, and dark floor is gray. The dots are people. With the last slider they all walk straight toward the lamp.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A room seen from above with a movable lamp, its lit region, and people as dots"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In each room, find every lamp position that leaves nothing dark. What shape do these positions form? Then put the lamp in a bad place and let the people walk. Who leaves the room?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[[[0,0],[4,2],[0,4],[1,2]],[[0,0],[4,0],[4,1.5],[1.5,1.5],[1.5,4],[0,4]],[[0,0],[4,0],[4,4],[3,4],[3,1],[1,1],[1,4],[0,4]],[]],i;
+for(i=0;i<10;i++){var q=Math.PI/2+i*Math.PI/5,m=i%2?.95:2.15;R[3].push([2+m*Math.cos(q),1.85+m*Math.sin(q)])}
+var k=0,L=[.9,1.1],s=0,show=false,out,P=D.plot('cv',{x:[-.4,4.4],y:[-.4,4.4],ratio:1,equal:true});
+D.buttons('ui',['Dart','L','U','Star'],function(j){k=j;L=[[.9,1.1],[.7,3],[2,.5],[2,3.4]][j].slice();X.set(L[0]);Y.set(L[1]);draw()},{pick:0,label:'Room'});
+var X=D.slider('ui',{id:'lx',label:'Lamp across',min:0,max:4,step:.05,value:L[0],on:function(v){L[0]=v;draw()}}),Y=D.slider('ui',{id:'ly',label:'Lamp up',min:0,max:4,step:.05,value:L[1],on:function(v){L[1]=v;draw()}});
+D.slider('ui',{id:'st',label:'Walk',min:0,max:1,step:.05,value:0,show:function(v){return D.pct(v)},on:function(v){s=v;draw()}});
+D.buttons('ui',['Hide good positions','Show good positions'],function(j){show=!!j;draw()},{pick:0,label:'Good lamp positions'});
+function side(a,b,p){return((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1])}
+function onEdge(V,p){return V.some(function(a,i){var b=V[(i+1)%V.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/l/l;return Math.abs(side(a,b,p))<1e-9&&u>-1e-9&&u<1+1e-9})}
+function inside(V,p){if(onEdge(V,p))return true;var c=false,n=V.length;for(var i=0,j=n-1;i<n;j=i++){var a=V[i],b=V[j];if((a[1]>p[1])!=(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function center(V,p){return V.every(function(a,i){return side(a,V[(i+1)%V.length],p)>=-1e-9})}
+function area(V){var t=0;V.forEach(function(a,i){var b=V[(i+1)%V.length];t+=(a[0]*b[1]-a[1]*b[0])/2});return t}
+function kernel(V){var K=[[-9,-9],[9,-9],[9,9],[-9,9]];V.forEach(function(a,i){var b=V[(i+1)%V.length],o=[];K.forEach(function(p,j){var q=K[(j+1)%K.length],u=side(a,b,p),v=side(a,b,q);if(u>=-1e-9)o.push(p);if((u>1e-9&&v<-1e-9)||(u<-1e-9&&v>1e-9)){var w=u/(u-v);o.push([p[0]+w*(q[0]-p[0]),p[1]+w*(q[1]-p[1])])}});K=o});return K}
+function hit(V,p,a){var d=[Math.cos(a),Math.sin(a)],best=99;V.forEach(function(A,i){var B=V[(i+1)%V.length],e=[B[0]-A[0],B[1]-A[1]],den=d[0]*e[1]-d[1]*e[0];if(Math.abs(den)<1e-12)return;var w=[A[0]-p[0],A[1]-p[1]],r=(w[0]*e[1]-w[1]*e[0])/den,u=(w[0]*d[1]-w[1]*d[0])/den;if(r>1e-7&&u>=-1e-9&&u<=1+1e-9&&r<best)best=r});return best<99?[p[0]+best*d[0],p[1]+best*d[1]]:p}
+function lit(V,p){var T=[];V.forEach(function(v){var a=Math.atan2(v[1]-p[1],v[0]-p[0]);T.push(a-1e-6,a+1e-6)});T.sort(function(a,b){return a-b});return T.map(function(a){return hit(V,p,a)})}
+function people(V){var o=[],a,b;for(a=.12;a<4.2;a+=.36)for(b=-.24;b<4.2;b+=.36)if(inside(V,[a,b])&&!onEdge(V,[a,b]))o.push([a,b]);return o}
+function draw(){var V=R[k],In=inside(V,L)&&!onEdge(V,L),on=inside(V,L),C=on&&center(V,L),K=kernel(V),W=In?lit(V,L):null,f=C?1:In?Math.max(0,Math.min(1,area(W)/area(V))):null,lost=0,N=people(V);P.begin();
+ P.path(V.concat([V[0]]),null,0,'#d5d4ce');if(C)P.path(V,null,0,'#fbe9a6');else if(W)P.path(W,null,0,'#fbe9a6');if(show&&K.length>2)P.path(K.concat([K[0]]),D.green,2,'rgba(47,125,79,.28)',[5,4]);P.path(V.concat([V[0],V[1]]),D.ink,2.5);
+ N.forEach(function(p){var q=[(1-s)*p[0]+s*L[0],(1-s)*p[1]+s*L[1]],ok=inside(V,q);if(!ok)lost++;ok?P.dot(q[0],q[1],D.blue,3):P.dot(q[0],q[1],D.orange,4,'x')});P.dot(L[0],L[1],D.ink,9,'t');
+ out={L:L,center:C,inRoom:on,f:f,lost:lost,n:N.length,K:K,ka:K.length>2?area(K):0};
+ D.say('s',!on?'The lamp is outside the room.':C?'Every part of the floor is lit. This lamp position is a center.':f==null?'The lamp stands on a wall, and part of the floor is dark.':'Part of the floor is dark. About '+(f>.99?'99':D.fmt(100*f,0))+'% is lit, so this lamp position is not a center.');
+ D.say('w',(lost?lost+' of the '+N.length+' people are outside the room at this moment (crosses).':'None of the '+N.length+' people is outside the room at this moment.')+(show&&out.ka==0?' This room has no good lamp position.':''))}
+P.drag({points:function(){return[L]},move:function(i,x,y){L=[Math.max(0,Math.min(4,x)),Math.max(0,Math.min(4,y))];X.set(L[0]);Y.set(L[1]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Process creation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Process creation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Process creation is the kernel's work of giving a new program run its own identity, memory and open files, often by copying the process that asked.</strong></p><p>A command interpreter is asked to run a sorting program and to put its output in a file. The sorting program knows nothing about files and only writes to its standard output. Somebody must connect that output to the file <em>before</em> the program starts and <em>after</em> its process exists. The way processes are created decides who can do this.</p>
+<p>There are two common designs.</p>
+<ul><li><strong>Build from a program.</strong> One request names a program and lists every setting: where output goes, which files stay open, whose rights apply. The kernel builds a fresh process.</li><li><strong>Copy, then replace.</strong> One request (<code>fork</code>) copies the calling process. A second (<code>exec</code>) replaces the program inside the calling process and keeps its identity and, by default, most of its open files.</li></ul>
+<p>The second design leaves a gap between the two requests. In that gap the child is still running the parent's code, so ordinary code can prepare the child: open the file, connect it to standard output, give up rights. No long list of settings is needed. The price is that the parent is copied only to be thrown away.</p>
+<p><strong>Why the copy is cheap.</strong> The kernel need not copy the memory. It copies the <a href="page_table.html">page table</a> and marks the writable private pages as shared and read-only. A page is duplicated when somebody first writes to it, which is <a href="copy_on_write.html">copy on write</a>. If the child replaces its program at once, few pages are ever copied. Copying the table still takes time that grows with the memory in use.</p>
+<p><strong>What is copied and what is shared.</strong> Private memory behaves as a copy. An open file does not. Parent and child hold separate numbers that refer to <em>one</em> open-file record in the kernel, and that record contains the current position. If one of them reads, the position moves for both.</p>
+<p>A process created this way has exactly one creator, so the processes form a <a href="tree_graph.html">tree</a> rooted at the first process.</p></div><div class="txt"><h4>Example</h4><p>A file holds <code>abcdef</code>. This program uses direct reads with no buffer.</p>
+<pre>n = 2
+f = open file
+read n bytes          # gets &quot;ab&quot;
+r = fork()
+if r == 0:            # child
+    n = 3
+    read n bytes, then exit
+wait for the child
+read n bytes
+</pre>
+<p>The child sets its own <code>n</code> to 3 and reads <code>cde</code>. The parent waits. Its <code>n</code> is still 2, because memory was copied. It asks for 2 bytes and gets only <code>f</code>, because the shared position is already at 5 and one byte is left.</p>
+<p><strong>Counting pages.</strong> Suppose the parent has 1000 private pages, and the child writes to 3 of them before it replaces its program, while the parent writes to none. A full copy would duplicate 1000 pages. Copy on write duplicates 3.</p><h4>Where it goes wrong</h4><p><strong>Forking with text still in a buffer.</strong> A library may hold output in the program's memory. The fork copies that memory, so both processes later send the same text. Flush before the fork.</p>
+<p><strong>Forking a process with several threads.</strong> On Unix-like systems the child has only the thread that called <code>fork</code>. If another thread held a lock at that moment, the child's copy of the lock stays held and no thread exists to release it. The safe course is to replace the program soon, and to do very little before that.</p>
+<p><strong>Ignoring failure.</strong> Creation can fail when memory or the allowed number of processes runs out. The returned value must be tested.</p><h4>Try it</h4><p>A program puts the text <code>hi</code> in its library's output buffer, which is not flushed. It then calls <code>fork</code> twice in a row, and every resulting process ends normally, which flushes its buffer. How many times does <code>hi</code> appear? What changes if the buffer is flushed before the first fork?</p><details><summary>Show the solution</summary><p>After the first fork there are 2 processes, each with <code>hi</code> in its own buffer. After the second there are 4. Each flushes when it ends, so <code>hi</code> appears 4 times, although the program asked for it once.</p>
+<p>If the buffer is flushed first, <code>hi</code> goes to the kernel once and every copied buffer is empty. It appears 1 time.</p></details><h4>Check</h4><div class="q"><p>After a fork, a child reads 10 bytes from a file that its parent had opened before the fork. What does the parent notice?</p><button type="button">Nothing, because everything is copied</button><p class="why" role="status" hidden>Not this one. The memory is, but both refer to one open-file record.</p><button type="button" data-ok=1>Its next direct read starts 10 bytes further on</button><p class="why" role="status" hidden>Right. The position belongs to the shared record in the kernel.</p><button type="button">The 10 bytes have vanished from the file</button><p class="why" role="status" hidden>Not this one. Reading an ordinary file moves a position and removes nothing.</p></div><h4>How it connects</h4><ul><li><a href="copy_on_write.html">Copy on write</a>: Creation by copying is practical because pages stay shared until one side writes, so a private page that neither side writes is never copied.</li><li><a href="exit_status.html">Exit status</a>: Creation starts the parent and child relation, and it usually ends when the parent collects the child's exit status.</li><li><a href="buffered_io.html">Buffered input and output</a>: A buffer is ordinary memory, so a fork duplicates the bytes that wait in it.</li><li><a href="thread.html">Thread</a>: Creating a thread adds a flow of control inside the same memory, while creating a process separates the memory.</li><li><a href="pipe_channel.html">Pipe</a>: A pipe opened before a fork is held by both processes, which is how a parent and child get a private channel.</li><li><a href="tree_graph.html">Trees as graphs</a>: With one creator for each process after the first, \(n\) processes are joined by \(n-1\) creation links, if finished ones are counted too.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import os, tempfile
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, &quot;f&quot;); open(p, &quot;w&quot;).write(&quot;abcdef&quot;)
+    f = os.open(p, os.O_RDONLY); r, w = os.pipe()
+    n = 2; assert os.read(f, n) == b&quot;ab&quot;
+    k = os.fork()
+    if k == 0:
+        n = 3; os.write(w, os.read(f, n)); os._exit(0)
+    os.waitpid(k, 0)
+    assert os.read(r, 10) == b&quot;cde&quot; and n == 2 and os.read(f, n) == b&quot;f&quot;
+
+def appear(flush_first):                 # a buffer in memory, two forks, flush at the end
+    r, w = os.pipe(); top = os.fork()
+    if top == 0:
+        buf = b&quot;hi&quot;
+        if flush_first: os.write(w, buf); buf = b&quot;&quot;
+        kids = []
+        for _ in range(2):
+            k = os.fork()
+            if k == 0: kids = []
+            else: kids.append(k)
+        if buf: os.write(w, buf)
+        for k in kids: os.waitpid(k, 0)
+        os._exit(0)
+    os.close(w); os.waitpid(top, 0); out = b&quot;&quot;
+    while (b := os.read(r, 64)): out += b
+    return out.count(b&quot;hi&quot;)
+assert appear(False) == 4 and appear(True) == 1
+
+pages = {i: [i, 2] for i in range(1000)}; child = dict(pages); copies = 0
+for i in (5, 9, 700, 9):                 # child writes, page 9 twice
+    if child[i][1] == 2: child[i][1] = 1; child[i] = [i, 1]; copies += 1
+assert copies == 3
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="running_process.html">Process</a></p><p><b>Leads to.</b> <a href="exit_status.html">Exit status</a></p><p><b>Inside.</b> <a href="running_process.html">Process</a></p><p><b>Also connected.</b> <a href="buffered_io.html">Buffered input and output</a>, <a href="copy_on_write.html">Copy on write</a>, <a href="page_table.html">Page table</a>, <a href="pipe_channel.html">Pipe</a>, <a href="thread.html">Thread</a>, <a href="tree_graph.html">Trees as graphs</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

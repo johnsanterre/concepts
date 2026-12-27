@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>True here, true next door</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>True here, true next door</h1>
+<p>Each circle is a world, and p is true in the filled ones. The box □p means that p is true in every world an arrow leads to. The diamond ◇p means that p is true in at least one of them. A green square beside a world shows that the chosen formula is true there. Tap worlds to change p, or to draw and erase arrows. The number keys 1 to 4 do the same.</p>
+<div class="wrap"><div><canvas id="cv" tabindex="0" aria-label="Four worlds joined by arrows, with a mark at each world where the formula is true"></canvas></div>
+<div><div id="ui"></div><label class="pick"><span>Formula</span><select id="fm"></select></label><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Erase every arrow out of one world. What happens to □p and ◇p there? Then choose □p → p and look for arrows with which it stays true in every world, however you change p.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[[-1,1],[1,1],[1,-1],[-1,-1]],V=[0,1,1,0],A=[[0,1,0,1],[0,0,1,0],[0,0,0,0],[0,0,0,1]],mode=0,from=null,at=0,f=0;
+var P=D.plot('cv',{x:[-2,2],y:[-1.9,1.9],ratio:.92,equal:true});
+function box(S){return A.map(function(r){return r.every(function(e,j){return!e||S[j]})?1:0})}
+function dia(S){return A.map(function(r){return r.some(function(e,j){return e&&S[j]})?1:0})}
+function imp(S,T){return S.map(function(s,i){return!s||T[i]?1:0})}
+var F=[['□p',function(p){return box(p)},1,'p',function(p){return p}],['◇p',function(p){return dia(p)},2,'p',function(p){return p}],['□□p',function(p){return box(box(p))},1,'□p',box],['□◇p',function(p){return box(dia(p))},1,'◇p',dia],['◇□p',function(p){return dia(box(p))},2,'□p',box],
+ ['□p → p',function(p){return imp(box(p),p)},0,'□p',box,'p',function(p){return p}],['□p → □□p',function(p){return imp(box(p),box(box(p)))},0,'□p',box,'□□p',function(p){return box(box(p))}],['p → □◇p',function(p){return imp(p,box(dia(p)))},0,'p',function(p){return p},'□◇p',function(p){return box(dia(p))}]];
+F.forEach(function(q,i){var o=document.createElement('option');o.value=i;o.textContent=q[0];D.$('fm').appendChild(o)});D.$('fm').onchange=function(){f=+this.value;draw()};
+var M=D.buttons('ui',['Change p','Draw arrows'],function(k){mode=k;from=null;draw()},{pick:0,label:'What a tap does'});
+D.buttons('ui',['Clear the arrows'],function(){A=A.map(function(){return[0,0,0,0]});from=null;draw()});
+function tap(i){at=i;if(!mode)V[i]=1-V[i];else if(from===null)from=i;else{A[from][i]=1-A[from][i];at=from;from=null}draw()}
+function valid(q){for(var m=0;m<16;m++){if(!q[1]([m&1,m>>1&1,m>>2&1,m>>3&1]).every(Boolean))return false}return true}
+function list(a){a=a.map(function(i){return i+1});return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function head(x,y,a,g){g.fillStyle=D.ink2;g.beginPath();g.moveTo(x,y);g.lineTo(x-11*Math.cos(a-.4),y-11*Math.sin(a-.4));g.lineTo(x-11*Math.cos(a+.4),y-11*Math.sin(a+.4));g.closePath();g.fill()}
+function draw(){var g=P.begin().g,R=21,q=F[f],T=q[1](V),i,j;
+ for(i=0;i<4;i++)for(j=0;j<4;j++)if(A[i][j]){var a=[P.X(X[i][0]),P.Y(X[i][1])],b=[P.X(X[j][0]),P.Y(X[j][1])];g.strokeStyle=D.ink2;g.lineWidth=2;
+  if(i===j){var o=Math.atan2(a[1]-P.Y(0),a[0]-P.X(0)),c=[a[0]+27*Math.cos(o),a[1]+27*Math.sin(o)];g.beginPath();g.arc(c[0],c[1],15,o-2.2,o+2.2);g.stroke();var ex=c[0]+15*Math.cos(o+2.2),ey=c[1]+15*Math.sin(o+2.2);head(ex,ey,o+2.2+Math.PI/2-.25,g)}
+  else{var d=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/d,(b[1]-a[1])/d],s=7,n=[-u[1]*s,u[0]*s],x0=a[0]+u[0]*R+n[0],y0=a[1]+u[1]*R+n[1],x1=b[0]-u[0]*(R+3)+n[0],y1=b[1]-u[1]*(R+3)+n[1];g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-u[0]*8,y1-u[1]*8);g.stroke();head(x1,y1,Math.atan2(u[1],u[0]),g)}}
+ for(i=0;i<4;i++){P.dot(X[i][0],X[i][1],V[i]?D.blue:'#fff',R,'o',i===from?D.orange:D.ink);P.text(String(i+1),X[i][0],X[i][1],V[i]?'#fff':D.ink,'center',16,0,0,1);
+  var px=X[i][0]+(X[i][0]>0?1:-1)*38/P.sx;if(T[i])P.dot(px,X[i][1],D.green,8,'s')}
+ var nb=[];A[at].forEach(function(e,j){if(e)nb.push(j)});var w='At world '+(at+1)+', '+q[0]+' is '+(T[at]?'true':'false')+'. ';
+ if(q[2]){var S=q[4](V),yes=nb.filter(function(j){return S[j]}),no=nb.filter(function(j){return!S[j]});
+  if(!nb.length)w+=q[2]===1?'No arrow leaves it, so there is no world where '+q[3]+' could fail.':'No arrow leaves it, so there is no world where '+q[3]+' could hold.';
+  else w+='Its arrows lead to '+list(nb)+', and '+q[3]+' is '+(!no.length?'true '+(nb.length>1?'at all of them':'there'):!yes.length?'false '+(nb.length>1?'at all of them':'there'):'true at '+list(yes)+' and false at '+list(no))+'.'}
+ else{var L=q[4](V)[at],K=q[6](V)[at];w+=!L?'The part before the arrow, '+q[3]+', is false here, so nothing is claimed.':'The part before the arrow, '+q[3]+', is true here, and the part after it, '+q[5]+', is '+(K?'true too.':'false.')}
+ D.say('s',mode&&from!==null?'Now tap the world where the arrow from '+(from+1)+' should end. Tap '+(from+1)+' again for an arrow to itself. An arrow that is already there is erased.':w);
+ var ok=valid(q);D.say('w',ok?'With these arrows '+q[0]+' is true in every world, whatever p is.':'With these arrows some choice of p makes '+q[0]+' false in some world.');
+ var re=A.every(function(r,i){return r[i]}),sy=true,tr=true,k;for(i=0;i<4;i++)for(j=0;j<4;j++){if(A[i][j]&&!A[j][i])sy=false;for(k=0;k<4;k++)if(A[i][j]&&A[j][k]&&!A[i][k])tr=false}
+ D.say('z',f===5?(re?'Every world has an arrow to itself.':'Some world has no arrow to itself.'):f===6?(tr?'Two arrows in a row can always be replaced by one.':'Somewhere two arrows in a row cannot be replaced by one.'):f===7?(sy?'Every arrow has an arrow going back.':'Some arrow has no arrow going back.'):'');
+ out={V:V.slice(),A:A.map(function(r){return r.slice()}),T:T,f:f,valid:ok,at:at,from:from,xy:X.map(function(v){return[P.X(v[0]),P.Y(v[1])]})}}
+var out;P.c.style.cursor='pointer';
+P.c.addEventListener('click',function(e){var r=P.c.getBoundingClientRect(),a=e.clientX-r.left,b=e.clientY-r.top;X.forEach(function(v,i){if(Math.hypot(P.X(v[0])-a,P.Y(v[1])-b)<32)tap(i)})});
+P.c.addEventListener('keydown',function(e){if(/^[1-4]$/.test(e.key)){tap(+e.key-1);e.preventDefault()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

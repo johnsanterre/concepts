@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Measure a curve by throwing lines</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Measure a curve by throwing lines</h1>
+<p>Random straight lines cross the large circle, and we only count how often each one crosses the wire inside it. From the counts alone, the page estimates the length of the wire. Drag the squares to bend the wire. The picture shows the first 40 lines at most.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A bent wire with movable corners inside a circle, random straight lines across the circle, and small rings where they cross the wire"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><td>Crossings counted</td><td id="c1"></td></tr><tr><td>Average per line</td><td id="a1"></td></tr><tr><td>Length from the count</td><td id="e1"></td></tr><tr><td>True length</td><td id="l1"></td></tr><tr><td>Lines that hit the wire</td><td id="h1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>The straight wire and the crumpled wire have the same length. Compare how many lines hit them, and compare the average number of crossings. Then use more lines. Which of the two numbers knows the length?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=3,PER=2*Math.PI*R,NS=[10,30,100,300,1000,3000,10000],k=2,seed=5,TH,PP,out,P=D.plot('cv',{x:[-3.2,3.2],y:[-3.2,3.2],ratio:1,equal:true}),W;
+function straight(){W=[0,1,2,3,4,5].map(function(i){return[-2.5+i,0]})}
+function crumple(){var a=[.2,2.6,4.9,1.3,3.7],p=[[0,0]],i,mx=0,my=0;for(i=0;i<5;i++)p.push([p[i][0]+Math.cos(a[i]*1.0),p[i][1]+Math.sin(a[i])]);p.forEach(function(q){mx+=q[0]/6;my+=q[1]/6});W=p.map(function(q){return[q[0]-mx,q[1]-my]})}
+function bent(){W=[[-2.2,-1.2],[-1.4,1.3],[-.2,-.6],[.8,1.7],[1.5,-.3],[2.3,.9]]}
+D.slider('ui',{id:'n',label:'Lines',min:0,max:6,step:1,value:k,show:function(v){return D.fmt(NS[v],0)},on:function(v){k=v;draw()}});
+D.buttons('ui',['New lines','Straight wire','Crumpled wire','Bent wire'],function(i){if(!i){seed++;gen()}else[straight,crumple,bent][i-1]();draw()});
+function gen(){var r=D.rng(seed),i;TH=[];PP=[];for(i=0;i<10000;i++){TH.push(Math.PI*r());PP.push(R*(2*r()-1))}}
+function side(i,q){return q[0]*Math.cos(TH[i])+q[1]*Math.sin(TH[i])-PP[i]>0}
+function draw(){var n=NS[k],i,j,c,s=0,s2=0,h=0,L=0,m,sd,e,X=[];for(j=0;j<5;j++)L+=Math.hypot(W[j+1][0]-W[j][0],W[j+1][1]-W[j][1]);
+ for(i=0;i<n;i++){c=0;for(j=0;j<5;j++)if(side(i,W[j])!=side(i,W[j+1])){c++;if(i<40){var A=W[j],B=W[j+1],co=Math.cos(TH[i]),si=Math.sin(TH[i]),u=A[0]*co+A[1]*si-PP[i],w=B[0]*co+B[1]*si-PP[i],q=u/(u-w);X.push([A[0]+q*(B[0]-A[0]),A[1]+q*(B[1]-A[1])])}}s+=c;s2+=c*c;if(c)h++}
+ m=s/n;sd=Math.sqrt(Math.max(0,s2/n-m*m)*n/(n-1));e=PER/2*sd/Math.sqrt(n);
+ P.begin();var a=[],t;for(i=0;i<=120;i++){t=2*Math.PI*i/120;a.push([R*Math.cos(t),R*Math.sin(t)])}P.path(a,D.gray,2);
+ for(i=0;i<Math.min(n,40);i++){var co2=Math.cos(TH[i]),si2=Math.sin(TH[i]),l=Math.sqrt(R*R-PP[i]*PP[i]),p=PP[i];P.line([p*co2-l*si2,p*si2+l*co2],[p*co2+l*si2,p*si2-l*co2],'rgba(82,81,78,.35)',1.2)}
+ P.path(W,D.blue,4);X.forEach(function(q){P.dot(q[0],q[1],'#fff',4,'o',D.orange)});W.forEach(function(q){P.dot(q[0],q[1],D.blue,7,'s')});
+ out={n:n,cross:s,m:m,est:PER/2*m,L:L,hit:h/n,e:e,W:W.map(function(q){return q.slice()}),shown:X.length};
+ D.$('c1').textContent=D.fmt(s,0);D.$('a1').textContent=D.fmt(m,3);D.$('e1').textContent=D.fmt(PER/2*m,2);D.$('l1').textContent=D.fmt(L,2);D.$('h1').textContent=D.pct(h/n,1);
+ D.say('s','The estimate is '+D.fmt(PER/2,2)+' (half the way around the circle) times the average per line. It misses the true length by '+D.fmt(Math.abs(PER/2*m-L),2)+'.');
+ D.say('w',s?'Judged by the spread of the counts, a miss of about '+D.fmt(e,2)+' is typical for '+D.fmt(n,0)+' lines.':'None of these lines crosses the wire, so this count says only that the wire is not long.')}
+P.drag({points:function(){return W},move:function(i,x,y){var h=Math.hypot(x,y);if(h>2.9){x*=2.9/h;y*=2.9/h}W[i]=[x,y];draw()}});
+bent();gen();window.T={state:function(){return out},wire:function(w){W=w;draw()}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

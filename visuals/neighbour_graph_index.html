@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Walk along the links</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Walk along the links</h1>
+<p>Forty stored points are joined by links. The search starts at the ringed point and wants the point nearest to the triangle. It sees only the points linked to those it has explored. It keeps a short list of the best points seen, and stops when it has explored every point on the list. Drag the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Forty linked points, a movable query, the points explored by the search, its answer and the true nearest point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Blue points were explored. The green circle is the answer when it is right. If the answer is wrong, it is an orange square, and the true nearest point is a purple cross.</p><p id="s"></p><p id="c"></p><p id="g"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep only the best 1 and find a place where the search stops at a wrong point. Look at the links of that point. Why did it stop there? Then find two different ways to repair the search. What does each one cost?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=40,X=[],r=D.rng(5),i,j,k,G=[],mode=0,L=1,q=[7,7],start,out;function d(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+while(X.length<M){var c=[.4+9.2*r(),.4+9.2*r()];if(X.every(function(x){return d(x,c)>.7}))X.push(c)}
+start=0;X.forEach(function(x,i){if(x[0]+x[1]<X[start][0]+X[start][1])start=i});
+function blank(){return X.map(function(){return{}})}function lists(A){return A.map(function(a){return Object.keys(a).map(Number)})}
+var A=blank();X.forEach(function(x,i){X.map(function(y,j){return j}).filter(function(j){return j!==i}).sort(function(a,b){return d(x,X[a])-d(x,X[b])}).slice(0,3).forEach(function(j){A[i][j]=A[j][i]=1})});G.push(lists(A));
+/* the links that make the walk exact: two points are joined when a circle through them and a third point holds no other point */
+A=blank();for(i=0;i<M;i++)for(j=i+1;j<M;j++)for(k=j+1;k<M;k++){var a=X[i],b=X[j],e=X[k],z=2*(a[0]*(b[1]-e[1])+b[0]*(e[1]-a[1])+e[0]*(a[1]-b[1]));if(Math.abs(z)<1e-12)continue;var s=[a,b,e].map(function(p){return p[0]*p[0]+p[1]*p[1]}),o=[(s[0]*(b[1]-e[1])+s[1]*(e[1]-a[1])+s[2]*(a[1]-b[1]))/z,(s[0]*(e[0]-b[0])+s[1]*(a[0]-e[0])+s[2]*(b[0]-a[0]))/z],R=d(o,a);if(X.every(function(x,t){return t===i||t===j||t===k||d(x,o)>R}))[[i,j],[j,k],[i,k]].forEach(function(p){A[p[0]][p[1]]=A[p[1]][p[0]]=1})}
+G.push(lists(A));
+function search(q,g,L){var best=[start],done=[],seen={},x;seen[start]=1;function by(a,b){return d(q,X[a])-d(q,X[b])||a-b}for(;;){x=best.filter(function(b){return done.indexOf(b)<0})[0];if(x===undefined)return{ans:best[0],done:done,seen:Object.keys(seen).length};done.push(x);g[x].forEach(function(y){if(!seen[y]){seen[y]=1;best.push(y)}});best=best.sort(by).slice(0,L)}}
+function near(q){var b=0;X.forEach(function(x,i){if(d(q,x)<d(q,X[b]))b=i});return b}
+function score(g,L){var h=0,a,b,p;for(a=0;a<20;a++)for(b=0;b<20;b++){p=[.25+a/2,.25+b/2];if(d(p,X[search(p,g,L).ans])<=d(p,X[near(p)])+1e-12)h++}return h}
+(function(){for(var a=19;a>=0;a--)for(var b=19;b>=0;b--){var p=[.25+a/2,.25+b/2],t=search(p,G[0],1);if(t.ans!==near(p)&&t.done.length>3&&d(p,X[near(p)])<.6){q=p;return}}})();
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:1,pad:[2,2,2,2]});
+D.buttons('ui',['Each to its 3 nearest','All links that are needed'],function(v){mode=v;draw()},{pick:0,label:'Links'});
+D.slider('ui',{id:'L',label:'Keep best',min:1,max:12,step:1,value:L,on:function(v){L=v;draw()}});
+var QX=D.slider('ui',{id:'x',label:'Left-right',min:0,max:10,step:.05,value:q[0],on:function(v){q[0]=v;draw()}}),QY=D.slider('ui',{id:'y',label:'Up-down',min:0,max:10,step:.05,value:q[1],on:function(v){q[1]=v;draw()}});
+function put(x,y){q=[Math.round(Math.max(0,Math.min(10,x))*20)/20,Math.round(Math.max(0,Math.min(10,y))*20)/20];QX.set(q[0]);QY.set(q[1]);draw()}
+function draw(){var g=G[mode],t=search(q,g,L),T=near(q),right=d(q,X[t.ans])<=d(q,X[T])+1e-12,h=score(g,L),links=0;P.begin();
+ g.forEach(function(n,i){n.forEach(function(j){if(j>i){links++;P.line(X[i],X[j],D.line,1.3)}})});t.done.forEach(function(i){g[i].forEach(function(j){P.line(X[i],X[j],'#8db5e6',2)})});
+ X.forEach(function(x,i){P.dot(x[0],x[1],t.done.indexOf(i)>=0?D.blue:'#a5a49c',4.5)});P.dot(X[start][0],X[start][1],t.done.length?D.blue:D.gray,6,'o',true);
+ P.dot(X[t.ans][0],X[t.ans][1],right?D.green:D.orange,8,right?'o':'s');if(!right)P.dot(X[T][0],X[T][1],D.purple,8,'x');P.dot(q[0],q[1],D.ink,9,'t','#fff');
+ out={X:X,g:g,q:q.slice(),L:L,start:start,ans:t.ans,T:T,seen:t.seen,done:t.done,h:h,right:right,mode:mode};
+ D.say('s',right?'The search found the nearest point.':'The search stopped at a wrong point. '+(L===1?'Every point linked to it is farther from the triangle, so it had nowhere better to go.':'Every point on its list was explored, and none of them led to the nearest one.'));
+ D.say('c','It compared the triangle with '+t.seen+' of the 40 points. The network has '+links+' links.');
+ D.say('g','Placed at each of 400 spots spread over the square, the triangle gets the right answer '+(h===400?'every time':h+' times')+' with these settings.')}
+P.drag({points:function(){return[q]},move:function(i,x,y){put(x,y)},press:put});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

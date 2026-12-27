@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A property that every move keeps</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A property that every move keeps</h1>
+<p>A token starts at (0, 0). Each move adds (2, &minus;1), (&minus;1, 2) or (1, 1) to its position. The claim is that it never reaches the target (3, 1). Choose a property, then drag the ring to any shaded square and see where its three moves lead.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of positions. Squares with the chosen property are shaded, and three arrows show the moves from the ring"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><tr><td style="text-align:left">Holds at the start</td><td id="t1"></td></tr><tr><td style="text-align:left">Kept by every move</td><td id="t2"></td></tr><tr><td style="text-align:left">Excludes the target</td><td id="t3"></td></tr></table><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>The first property is true of every position the token can reach. Find a shaded square from which one move breaks it. Can the token ever stand on that square? Then find the property that gets three times yes.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var lo=-4,hi=6,M=[[2,-1],[-1,2],[1,1]],key=function(x,y){return x+','+y},mod=function(a){return((a%3)+3)%3},T=[3,1],k=0,p=[1,0];
+var near={};near[key(3,1)]=1;M.forEach(function(m){near[key(3-m[0],1-m[1])]=1});
+var I=[['Not at (3, 1)',function(x,y){return!(x===3&&y===1)}],['Nor one move before it',function(x,y){return!near[key(x,y)]}],['x \u2212 y divisible by 3',function(x,y){return mod(x-y)===0}],['x = y',function(x,y){return x===y}]];
+// positions the token can reach: every move raises x + y by 1 or 2, so a search up to x + y = 12 is complete for this window
+var R={};(function(){var q=[[0,0]];R[key(0,0)]=1;while(q.length){var a=q.pop();M.forEach(function(m){var x=a[0]+m[0],y=a[1]+m[1];if(x+y<=2*hi&&!R[key(x,y)]){R[key(x,y)]=1;q.push([x,y])}})}})();
+var P=D.plot('cv',{x:[lo-.5,hi+.5],y:[lo-.5,hi+.5],ratio:1,equal:true,pad:[22,4,4,22]});
+var B=D.buttons('ui',I.map(function(q){return q[0]}),function(i){k=i;draw()},{pick:0,label:'Property'});
+var X=D.slider('ui',{id:'px',label:'Ring x',min:lo,max:hi,step:1,value:p[0],on:function(v){p[0]=v;draw()}}),Y=D.slider('ui',{id:'py',label:'Ring y',min:lo,max:hi,step:1,value:p[1],on:function(v){p[1]=v;draw()}});
+function esc(){var x,y,n=0;for(x=lo;x<=hi;x++)for(y=lo;y<=hi;y++)if(I[k][1](x,y))M.forEach(function(m){if(!I[k][1](x+m[0],y+m[1]))n++});return n}
+function arrow(a,b,c,dash){P.line(a,b,c,2.5,dash);var g=P.g,x=P.X(b[0]),y=P.Y(b[1]),t=Math.atan2(y-P.Y(a[1]),x-P.X(a[0]));g.fillStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(x-11*Math.cos(t-.42),y-11*Math.sin(t-.42));g.lineTo(x-11*Math.cos(t+.42),y-11*Math.sin(t+.42));g.closePath();g.fill()}
+function pt(a){return'('+a.join(', ').replace(/-/g,'\u2212')+')'}
+function draw(){var f=I[k][1],x,y;P.begin();
+ for(x=lo;x<=hi;x++)for(y=lo;y<=hi;y++){P.rect(x-.5,y-.5,x+.5,y+.5,f(x,y)?'#dbe8f8':'#fff',D.grid,1)}
+ for(x=lo;x<=hi;x+=2){P.text(D.fmt(x),x,lo-.5,D.ink2,'center',12,0,11);P.text(D.fmt(x),lo-.5,x,D.ink2,'right',12,-5,0)}
+ for(x=lo;x<=hi;x++)for(y=lo;y<=hi;y++)if(R[key(x,y)])P.dot(x,y,D.blue,3.5);
+ P.dot(T[0],T[1],D.orange,6,'x');
+ var here=f(p[0],p[1]),out=[];P.clip();M.forEach(function(m){var q=[p[0]+m[0],p[1]+m[1]],bad=here&&!f(q[0],q[1]);if(bad)out.push(q);arrow(p,q,bad?D.orange:here?D.green:D.gray,bad?[6,4]:null)});P.g.restore();
+ var g=P.g;g.strokeStyle=D.ink;g.lineWidth=3;g.fillStyle='#fff';g.beginPath();g.arc(P.X(p[0]),P.Y(p[1]),9,0,7);g.fill();g.stroke();
+ var reach=!!R[key(p[0],p[1])],n=esc(),st=f(0,0),ex=!f(T[0],T[1]);
+ D.say('s',!here?'The ring is on '+pt(p)+', which does not have the property. Its moves test nothing.':out.length?'From '+pt(p)+' the property is lost by moving to '+out.map(pt).join(' and ')+'. '+(reach?'The token can reach '+pt(p)+', so the property is false for some position it reaches.':'The token can never reach '+pt(p)+', but the property does not say so.'):'From '+pt(p)+' all three moves keep the property.');
+ D.say('t1',st?'yes':'no');D.say('t2',n?'no':'yes');D.say('t3',ex?'yes':'no');
+ var brk=false;Object.keys(R).forEach(function(r){var a=r.split(',').map(Number);if(!f(a[0],a[1]))brk=true});
+ D.say('w',!n?'Each move changes x \u2212 y by 3, by \u22123 or by 0, so no square anywhere loses the property. It is an invariant, and the target is out of reach.':brk?'This property says too much. Some positions that the token does reach, shown as dots without shading, do not have it.':'True of every position the token reaches, but a proof that steps from shaded square to shaded square fails. In this window '+n+' moves lead out of the shading.');
+ window.T={state:function(){return{k:k,p:p,out:out,n:n,brk:brk,reach:reach,R:Object.keys(R)}}}}
+P.drag({points:function(){return[p]},move:function(i,x,y){p=[Math.round(x),Math.round(y)].map(function(v){return Math.max(lo,Math.min(hi,v))});X.set(p[0]);Y.set(p[1]);draw()},press:function(x,y){x=Math.round(x);y=Math.round(y);if(x>=lo&&x<=hi&&y>=lo&&y<=hi){p=[x,y];X.set(x);Y.set(y);draw()}}});
+D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

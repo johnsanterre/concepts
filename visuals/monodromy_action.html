@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three roots that trade places</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three roots that trade places</h1>
+<p>Lower picture: the three solutions w of w&sup3; &minus; 3w = z. Upper picture: the number z, which starts at 0. Drag z, or send it around a loop, and the roots follow without jumping. At the two crosses two roots would merge, so z must stay out of the gray disks.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The z plane with a movable point and two forbidden disks at 2 and minus 2"></canvas><canvas id="cw" aria-label="The three roots with their trails"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make a loop that exchanges only two roots. Then make one that moves all three. Do the two loops &ldquo;around 2, then around &minus;2&rdquo; and &ldquo;around &minus;2, then around 2&rdquo; have the same effect?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var z=[0,0],q=Math.sqrt(3),w,trail,way,todo=[],out,col=[D.blue,D.orange,D.green],sh=['o','s','t'],nm=['circle','square','triangle'],HOLE=.25;
+var P=D.plot('cv',{x:[-4.4,4.4],y:[-3.7,3.7],ratio:.84,equal:true}),W=D.plot('cw',{x:[-2.9,2.9],y:[-1.9,1.9],ratio:.66,equal:true});
+var B=D.buttons('ui',['Around 2','Around \u22122','Around both','Start again'],function(k){finish();if(k===3)return reset();if(z[0]||z[1])reset();var i,a;trail=[[],[],[]];way=[[0,0]];
+ if(k<2){var s=k?-1:1;for(i=1;i<=240;i++){a=2*Math.PI*i/240;todo.push([s*(2-2*Math.cos(a)),-s*2*Math.sin(a)])}}
+ else{for(i=1;i<=60;i++)todo.push([0,3.4*i/60]);for(i=1;i<=360;i++){a=Math.PI/2+2*Math.PI*i/360;todo.push([3.4*Math.cos(a),3.4*Math.sin(a)])}for(i=59;i>=0;i--)todo.push([0,3.4*i/60])}
+ todo[todo.length-1]=[0,0];run.start();draw()});
+var run=D.play(function(){for(var i=0;i<3&&todo.length;i++)step(todo.shift());draw();return todo.length>0},25);
+function finish(){run.stop();while(todo.length)step(todo.shift())}
+function reset(){z=[0,0];w=[[-q,0],[0,0],[q,0]];trail=[[],[],[]];way=[[0,0]];todo=[];draw()}
+function newton(u,t){for(var k=0;k<6;k++){var a=u[0],b=u[1],a2=a*a-b*b,b2=2*a*b,g=[a2*a-b2*b-3*a-t[0],a2*b+b2*a-3*b-t[1]],h=[3*a2-3,3*b2],m=h[0]*h[0]+h[1]*h[1];u=[a-(g[0]*h[0]+g[1]*h[1])/m,b-(g[1]*h[0]-g[0]*h[1])/m]}return u}
+// walk straight to t in short steps; refuse if the way crosses a forbidden disk
+function step(t){var d=Math.hypot(t[0]-z[0],t[1]-z[1]),n=Math.max(1,Math.ceil(d/.01)),i,p,s=z,bad=[2,-2].some(function(e){var a=t[0]-s[0],b=t[1]-s[1],u=d?Math.max(0,Math.min(1,((e-s[0])*a-s[1]*b)/(d*d))):0;return Math.hypot(s[0]+u*a-e,s[1]+u*b)<HOLE});if(bad)return false;
+ for(i=1;i<=n;i++){p=[s[0]+(t[0]-s[0])*i/n,s[1]+(t[1]-s[1])*i/n];w=w.map(function(u){return newton(u,p)})}z=t;way.push(t);w.forEach(function(u,j){trail[j].push(u)});return true}
+function order(){return[0,1,2].sort(function(a,b){return w[a][0]-w[b][0]})}
+function draw(){P.begin().axes([-4,-2,0,2,4],[-2,0,2]);[2,-2].forEach(function(e){P.g.beginPath();P.g.arc(P.X(e),P.Y(0),HOLE*P.sx,0,7);P.g.fillStyle='#dddcd4';P.g.fill();P.dot(e,0,D.orange,5,'x')});P.path(way,D.blue,1.5);P.dot(0,0,'rgba(0,0,0,0)',11,'o',true);P.dot(z[0],z[1],D.ink,7);
+ W.begin();W.line([-2.9,0],[2.9,0],D.grid,1).line([0,-1.9],[0,1.9],D.grid,1);[-q,0,q].forEach(function(v){W.dot(v,0,'rgba(0,0,0,0)',12,'o',D.line)});trail.forEach(function(t,j){if(t.length)W.path(t,col[j],1.5)});w.forEach(function(u,j){W.dot(u[0],u[1],col[j],8,sh[j])});
+ var home=!z[0]&&!z[1],o=order(),f=[0,1,2].filter(function(j){return o[j]===j}).length;out={z:z,w:w,home:home,order:o,fixed:f,busy:todo.length>0};
+ if(!home){D.say('s','z is on its way. Bring it back to the ring at 0 to compare the roots with their starting places.');D.say('w','Whatever the way, there are three different roots now.');return}
+ D.say('s','z is at 0. From left to right the roots are '+o.map(function(j){return nm[j]}).join(', ')+'. At the start they were circle, square, triangle.');
+ D.say('w',f===3?'Every root is at its own starting place.':f===1?'Two roots have traded places, and the '+nm[o.filter(function(v,j){return v===j})[0]]+' is at its own place.':'All three roots have moved, in one cycle of length three.')}
+P.drag({points:function(){return[z]},move:function(i,a,b){if(todo.length)finish();var t=Math.hypot(a,b)<.15?[0,0]:[a,b];step(t);draw()}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

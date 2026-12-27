@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where the closed-loop poles go</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where the closed-loop poles go</h1>
+<p>A loop has open-loop transfer function K G(s) and negative feedback. The upper picture is the complex plane. Crosses are the open-loop poles, a ring is an open-loop zero, and the gray paths show where the closed-loop poles can be. The orange dots are the closed-loop poles at the gain you choose. Drag a dot along its path, or use the slider. The lower picture is the response to a step from 0 to 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Complex plane with paths of the closed-loop poles and movable dots at the present gain"></canvas><canvas id="c2" aria-label="Step response of the closed loop over twelve seconds"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="f" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For three poles, find the gain at which the response first begins to swing, and the gain at which the swings no longer die out. Then choose the zero on the right. Where does one path end, and what does the response do first?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function roots(p){var n=p.length-1,z=[],k,i,j,a,b,c,d,q,m;for(i=0;i<n;i++)z.push([Math.pow(.9,i)*3*Math.cos(1+2.1*i),Math.pow(.9,i)*3*Math.sin(1+2.1*i)]);
+ for(k=0;k<400;k++)for(i=0;i<n;i++){a=p[0];b=0;for(j=1;j<=n;j++){q=a*z[i][0]-b*z[i][1]+p[j];b=a*z[i][1]+b*z[i][0];a=q}c=p[0];d=0;for(j=0;j<n;j++)if(j!=i){var u=z[i][0]-z[j][0],v=z[i][1]-z[j][1];q=c*u-d*v;d=c*v+d*u;c=q}m=c*c+d*d||1e-30;z[i]=[z[i][0]-(a*c+b*d)/m,z[i][1]-(b*c-a*d)/m]}return z}
+
+var S=[{n:'Three poles',t:'G(s) = 1 / (s (s + 2) (s + 4))',D:[1,6,8,0],N:[0,0,0,1],m:60,b:48,lo:1,p:[0,-2,-4],z:[]},{n:'A zero on the left',t:'G(s) = (s + 3) / (s (s + 1))',D:[1,1,0],N:[0,1,3],m:12,b:1e9,lo:1,p:[0,-1],z:[-3]},{n:'A zero on the right',t:'G(s) = (2 - s) / ((s + 1) (s + 3))',D:[1,4,3],N:[0,-1,2],m:8,b:4,lo:1,p:[-1,-3],z:[2]},{n:'An unstable plant',t:'G(s) = 1 / (s - 1)',D:[1,-1],N:[0,1],m:4,b:1,lo:0,p:[1],z:[]}],q=0,t=40,out,TR;
+var P=D.plot('cv',{x:[-9,4],y:[-4.5,4.5],ratio:.74,equal:true,pad:[30,10,10,36]}),Q=D.plot('c2',{x:[0,12],y:[-1,2.5],ratio:.42,pad:[34,10,10,36]});
+D.buttons('ui',S.map(function(s){return s.n}),function(k){q=k;trace();draw()},{pick:0,label:'Open loop'});
+var K=D.slider('ui',{id:'k',label:'Gain K',min:0,max:200,step:1,value:t,show:function(v){return D.fmt(S[q].m*v/200)},on:function(v){t=v;draw()}});
+function at(i){var s=S[q],k=s.m*i/200;return s.D.map(function(d,j){return d+k*s.N[j]})}
+function trace(){TR=[];for(var i=0;i<=1200;i++)TR.push(roots(at(i/6)))}
+function step(){var p=at(t),n=p.length-1,k=S[q].m*t/200,N=S[q].N,x=[],i,y=[],h=.005;for(i=0;i<n;i++)x.push(0);
+ function f(x){var r=[],j,a=1;for(j=0;j<n-1;j++)r.push(x[j+1]);for(j=0;j<n;j++)a-=p[n-j]*x[j];r.push(a);return r}function g(x){var s=0;for(var j=0;j<n;j++)s+=k*N[n-j]*x[j];return s}function ad(x,d,c){return x.map(function(v,j){return v+c*d[j]})}
+ for(i=0;i<=2400;i++){if(i%8==0)y.push([i*h,g(x)]);var a=f(x),b=f(ad(x,a,h/2)),c=f(ad(x,b,h/2)),d=f(ad(x,c,h));x=x.map(function(v,j){return v+h/6*(a[j]+2*b[j]+2*c[j]+d[j])});if(Math.abs(g(x))>1e6)break}return y}
+function draw(){var s=S[q],k=s.m*t/200,r=roots(at(t)),y=step();K.set(t);P.begin().axes([-8,-6,-4,-2,0,2,4],[-4,-2,0,2,4],'real part','imaginary');P.rect(-9,-4.5,0,4.5,'rgba(47,125,79,.06)');P.line([0,-4.5],[0,4.5],D.ink2,1.5);P.clip();TR.forEach(function(a){a.forEach(function(z){P.dot(z[0],z[1],D.line,1.7)})});P.g.restore();
+ s.p.forEach(function(x){P.dot(x,0,D.ink,6,'x')});s.z.forEach(function(x){P.dot(x,0,'#fff',6,'o',D.blue)});P.clip();r.forEach(function(z){P.dot(z[0],z[1],D.orange,7,'o',true)});P.g.restore();
+ Q.begin().axes([0,3,6,9,12],[-1,0,1,2],'seconds');Q.line([0,1],[12,1],D.gray,1.5,[6,5]);Q.clip();Q.path(y,D.blue,3);Q.g.restore();
+ var mr=Math.max.apply(null,r.map(function(z){return z[0]})),cx=r.some(function(z){return Math.abs(z[1])>1e-5}),e=Math.abs(k-s.b)<1e-9||(k==0&&s.p.indexOf(0)>=0),st=e?0:(s.lo?k<s.b:k>s.b)?1:-1;out={k:k,r:r,mr:mr,st:st,cx:cx,y:y};
+ D.say('f',s.t);D.say('s',st==1?'Stable. Every closed-loop pole is left of the vertical axis.':st==0?'On the border. A closed-loop pole lies on the vertical axis and none lies to the right of it.':'Unstable. At least one closed-loop pole is right of the vertical axis.');
+ D.say('w',k==0?'At gain 0 the closed-loop poles are the open-loop poles, and the output does not respond to the step.':cx?'Two of the poles are a complex pair, so the response contains an oscillation.':'No pole is complex, so the response contains no oscillation.')}
+P.drag({points:function(){return out.r},move:function(i,x,y){var b=1e9,j=t;for(var k=0;k<=200;k++)TR[6*k].forEach(function(z){var d=Math.hypot(z[0]-x,z[1]-y);if(d<b-1e-9){b=d;j=k}});t=j;draw()}});
+window.T={state:function(){return out}};trace();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

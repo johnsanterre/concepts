@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Length, gap and ripple</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Length, gap and ripple</h1>
+<p>A filter should pass everything below a quarter of the sampling rate and stop everything above it. The curve is its gain in decibels, where 0 passes a wave unchanged and lower is weaker. The dashed line marks a gain of 0.01. Inside the shaded gap nothing is promised. Drag the edge of the gap, or change the number of weights.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Gain of the filter in decibels against frequency, with a shaded gap around the cutoff"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Worst error</th><th scope="col">Size</th></tr><tr><th scope="row">Pass side</th><td id="p"></td></tr><tr><th scope="row">Stop side</th><td id="q"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the sharp cut, increase the number of weights. What changes in the curve, and what stays? Then keep the length and change the taper. What did the lower ripple cost?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=31,gap=.12,kind=0,out,names=['the sharp cut','the Hann taper','the Blackman taper'];
+var P=D.plot('cv',{x:[0,1],y:[-90,6],ratio:.72,pad:[38,10,10,38]});
+D.buttons('ui',['Sharp cut','Hann taper','Blackman taper'],function(k){kind=k;draw()},{pick:0,label:'Taper'});
+D.slider('ui',{id:'N',label:'Weights',min:5,max:101,step:2,value:N,on:function(v){N=v;draw()}});
+var G=D.slider('ui',{id:'gap',label:'Gap width',min:.02,max:.6,step:.01,value:gap,on:function(v){gap=v;draw()}});
+// weights h[k], k = 0..M on one side of the center; the taper reaches zero one place beyond the ends
+function wt(N,kind){var M=(N-1)/2,h=[],k,u;for(k=0;k<=M;k++){u=Math.PI*k/(M+1);h.push((k?Math.sin(Math.PI*k/2)/(Math.PI*k):.5)*(kind==0?1:kind==1?.5+.5*Math.cos(u):.42+.5*Math.cos(u)+.08*Math.cos(2*u)))}var s=h[0];for(k=1;k<=M;k++)s+=2*h[k];return h.map(function(v){return v/s})}
+function gain(h,f){var s=h[0],k;for(k=1;k<h.length;k++)s+=2*h[k]*Math.cos(Math.PI*f*k);return s}
+function worst(h,gap,n){var a=0,b=0,i,f;for(i=0;i<=n;i++){f=(.5-gap/2)*i/n;a=Math.max(a,Math.abs(gain(h,f)-1));b=Math.max(b,Math.abs(gain(h,1-f)))}return[a,b]}
+function draw(){var h=wt(N,kind),e=worst(h,gap,600),A=[],i,f,need=0,n;for(i=0;i<=900;i++){f=i/900;A.push([f,Math.max(-200,20*Math.log10(Math.abs(gain(h,f))+1e-12))])}for(n=5;n<=101&&!need;n+=2){var v=worst(wt(n,kind),gap,250);if(Math.max(v[0],v[1])<=.01)need=n}
+P.begin();P.rect(.5-gap/2,-90,.5+gap/2,6,'#f3efe6');P.axes([0,.25,.5,.75,1],[-80,-60,-40,-20,0],'share of the highest frequency');P.clip();P.line([0,-40],[1,-40],D.gray,1.2,[4,4]);P.path(A,D.blue,2.2);P.g.restore();P.line([.5+gap/2,-90],[.5+gap/2,6],D.orange,2);P.dot(.5+gap/2,-84,D.orange,8,'s');
+out={N:N,gap:gap,kind:kind,e:e,need:need,h:h};D.$('p').textContent=D.fmt(e[0],4);D.$('q').textContent=D.fmt(e[1],4);
+D.say('s','The largest gain on the stop side is '+D.fmt(20*Math.log10(e[1]),1)+' decibels. The filter delays the signal by '+(N-1)/2+' samples.');
+D.say('w',need?'With '+names[kind]+' and this gap, the shortest filter of odd length with both errors at most 0.01 has '+need+' weights.':'With '+names[kind]+' and this gap, no filter of up to 101 weights keeps both errors at 0.01 or below.')}
+P.drag({points:function(){return[[.5+gap/2,-84]]},move:function(i,a){gap=Math.round(100*Math.max(.02,Math.min(.6,2*(a-.5))))/100;G.set(gap);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A material that remembers its turning points</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A material that remembers its turning points</h1>
+<p>Every point of the triangle is a small switch. It turns on when the input rises to its upper threshold and off when the input falls to its lower threshold. The dark region is on. The output is the size of the on region minus that of the off region, scaled to run from -1 to 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A triangle of switches with the region of switches that are on"></canvas></div>
+<div><canvas id="lo" aria-label="The output drawn against the input, with the path so far"></canvas><div id="ui" style="margin-top:10px"></div></div></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div>
+<p class="try"><b>Try this</b>Move the input slowly up and down in smaller and smaller swings, and watch the staircase. Then raise the input above the last high point. Which steps are gone? Can you end with both input and output close to zero?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L,u,tr,out;
+var P=D.plot('cv',{x:[-1,1],y:[-1,1],ratio:1,pad:[34,12,10,38]}),Q=D.plot('lo',{x:[-1,1],y:[-1,1],ratio:.72,pad:[34,12,10,38]});
+// steps [b0,b1,h]: for lower thresholds from b0 to b1, the switches with upper threshold at most h are on
+function area(){return L.reduce(function(a,s){return a+s[2]*(s[1]-s[0])-(s[1]*s[1]-s[0]*s[0])/2},0)}
+function move(v){if(v===u)return;var n=Math.max(1,Math.ceil(Math.abs(v-u)/.02)),a=u,i;for(i=1;i<=n;i++){one(i===n?v:a+(v-a)*i/n);tr.push([u,area()-1])}}
+function one(v){if(v>u){var e=L.length?L[L.length-1][1]:-1,M=[];L.concat([[e,v,v]]).forEach(function(s){var h=Math.max(s[2],v),q=M[M.length-1];if(q&&q[2]===h)q[1]=s[1];else M.push([s[0],s[1],h])});L=M}else L=L.filter(function(s){return s[0]<v}).map(function(s){return[s[0],Math.min(s[1],v),s[2]]});u=v}
+function reset(){L=[];u=-1;tr=[[-1,-1]]}
+var U=D.slider('ui',{id:'u',label:'Input',min:-1,max:1,step:.05,value:-1,on:function(v){move(v);draw()}});
+D.buttons('ui',['Shrinking swings','All off'],function(k){if(k)reset();else [1,-.8,.65,-.5,.35,-.2,.1].forEach(move);U.set(u);draw()});
+function list(a){a=a.map(function(v){return D.fmt(v)});return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var f=area()-1,hi=[],lo=[];L.forEach(function(s){if(s[2]>u+1e-9)hi.push(s[2]);if(s[1]<u-1e-9)lo.push(s[1])});out={u:u,f:f,hi:hi,lo:lo};
+ P.begin().axes([-1,-.5,0,.5,1],[-1,-.5,0,.5,1],'lower threshold');P.path([[-1,-1],[-1,1],[1,1]],D.line,1.5,'#f1f0ea');
+ L.forEach(function(s){P.path([[s[0],s[0]],[s[0],s[2]],[s[1],s[2]],[s[1],s[1]]],null,0,'#2a5f9e')});P.line([-1,-1],[1,1],D.ink2,1.5);P.line([-1,u],[u,u],D.orange,2.5);P.line([u,u],[u,1],D.orange,2.5);P.dot(u,u,D.orange,7,'o',true);
+ P.text('off',u>.1?-.12:.2,.8,D.ink,'center',13);P.text('upper threshold',-1,1,L.length&&L[0][2]>.88?'#fff':D.ink2,'left',12,6,10);
+ Q.begin().axes([-1,-.5,0,.5,1],[-1,-.5,0,.5,1],'input','output');Q.path(tr,D.blue,2);Q.dot(u,f,D.orange,7,'o',true);
+ D.say('s','The input is '+D.fmt(u)+' and the output is '+D.fmt(f,3)+'. '+(hi.length+lo.length?'Turning points still in memory: '+(hi.length?'high '+list(hi):'')+(hi.length&&lo.length?'; ':'')+(lo.length?'low '+list(lo):'')+'.':'No earlier turning point is in memory.'));
+ var h=hi[hi.length-1],l=lo[lo.length-1],a=[];if(h<1)a.push('rises above '+D.fmt(h)+', it erases that high point and everything after it');if(l>-1)a.push('falls below '+D.fmt(l)+', it erases that low point and everything after it');
+ D.say('w',a.length?'If the input '+a.join('. If it ')+'.':u===-1?'Every switch is off.':u===1?'Every switch is on.':hi.length?'Only a visit to 1 or to -1 can erase the high point at 1.':'If you turn back now, '+D.fmt(u)+' becomes a turning point.')}
+reset();[.6,-.2,.2].forEach(move);U.set(u);window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

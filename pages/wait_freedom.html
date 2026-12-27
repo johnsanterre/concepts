@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wait-freedom</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Wait-freedom</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An operation on shared data is wait-free if every thread that keeps taking steps finishes it within a finite number of its own steps, whatever the other threads do.</strong></p><p>Several threads count events in one shared number. Each one reads the number and tries to replace it by the next number with an <a href="atomic_operation.html">atomic compare-and-swap</a> (CAS), which succeeds only if the number has not changed since the read. If the CAS fails, the thread starts again. Such a counter is <a href="lock_free_structure.html">lock-free</a>: a failure means that somebody else succeeded. Yet one thread can fail for as long as others keep succeeding.</p>
+<p><strong>Wait-freedom</strong> removes that possibility. An operation is wait-free if any thread that keeps taking steps completes it after finitely many of its <em>own</em> steps, whether the others run fast, run slowly or stop. If one number bounds those steps in every execution, the operation is <strong>bounded wait-free</strong>. The bound may depend on the number of threads \(n\).</p>
+<p>Every wait-free structure is lock-free. If threads keep taking steps inside operations and there are finitely many threads, some thread takes as many steps as we like, so it finishes. The converse fails, as the counter shows.</p>
+<p><strong>How to get it: give each thread its own place.</strong> Keep an array of \(n\) slots, all 0. To count an event, thread \(i\) writes its own slot, increased by 1. Nobody else writes there, so nothing can make it fail. To read the total, visit the \(n\) slots and add. An increase takes 2 steps (read and write the slot) and a reading takes \(n\) steps, in every execution.</p>
+<p><strong>Why the reading is right.</strong> Suppose every increase adds exactly 1. While the slots are visited, each slot only grows. So the sum found is at least the true total at the start and at most the true total at the end. The true total climbs by 1 at a time, so it equals the sum found at some instant in between. The reading appears to happen at that instant.</p>
+<p><strong>A more general method is helping.</strong> A thread first announces what it wants done. Every thread must complete older announced operations before its own. An unlucky thread's CAS fails only because others are running, and those others soon have to do its work. So its operation is finished either way.</p>
+<p>We assume here that single reads, writes and CAS each count as one step and take effect in one common order.</p></div><div class="txt"><h4>Example</h4><p>Thread A makes one increase, and thread B makes many. The adversary chooses who moves.</p>
+<p><strong>CAS counter.</strong> The number is 0.</p>
+<table><tr><th>Step</th><th>Action</th><th>Number</th></tr><tr><td>1</td><td>A reads 0</td><td>0</td></tr><tr><td>2, 3</td><td>B reads 0, and its CAS to 1 succeeds</td><td>1</td></tr><tr><td>4</td><td>A's CAS from 0 fails</td><td>1</td></tr></table>
+<p>Repeat this round 1000 times. A has taken 2000 steps and has finished nothing, while B has finished 1000 increases.</p>
+<p><strong>Slots.</strong> Under any schedule A reads its slot, writes its slot, and is done after 2 steps of its own.</p>
+<p>The price is paid by readers. With 64 threads a reading takes 64 steps instead of 1.</p><h4>Where it goes wrong</h4><p><strong>Increases of other sizes.</strong> The argument about readings needs steps of 1. Let slots A and B be 0. A reader sees A's slot as 0. Then A adds 1, and after that B adds 2. The reader now sees B's slot as 2 and reports 2. The true totals were 0, 1 and 3, and never 2. The reading is still wait-free, but it is no longer correct as a reading at one instant.</p>
+<p><strong>Counting seconds.</strong> The promise is about a thread's own steps. A thread that the scheduler never runs takes no steps and finishes nothing.</p><h4>Try it</h4><p>A shared maximum \(M\) starts at 0 and is changed only by this operation, where \(v\) is a whole number:</p>
+<pre>raise(v):
+   repeat
+      m = M
+      if m &gt;= v: return
+      if CAS(M, m, v): return
+</pre>
+<p>It contains a retry loop. Is it wait-free? Bound the number of steps, counting each read of \(M\) and each CAS.</p><details><summary>Show the solution</summary><p>Yes. A CAS fails only if \(M\) changed after the read, and every change makes \(M\) larger. So the values \(m\) read in successive rounds strictly increase. A round reaches the CAS only when \(m&lt;v\), and there are at most \(v\) whole numbers \(0,1,\dots,v-1\). After at most \(v\) failures, the next read finds \(m\ge v\) and the operation returns. The bound is \(2v+1\) steps. For \(v=3\) it is 7.</p>
+<p>The bound depends on \(v\). Each operation is finite, but no single number covers all \(v\).</p></details><h4>Check</h4><div class="q"><p>In every execution, a retry loop on a certain structure ends after at most 50 rounds of a fixed number of steps. What follows?</p><button type="button" data-ok=1>The operation is bounded wait-free</button><p class="why" role="status" hidden>Right. A bound on the thread's own steps in every execution is the definition.</p><button type="button">It is lock-free but not wait-free, because it can retry</button><p class="why" role="status" hidden>Not this one. What matters is whether the retries are bounded, not whether they exist.</p><button type="button">It finishes within a known time in seconds</button><p class="why" role="status" hidden>Not this one. The scheduler may leave the thread waiting for any length of time between two steps.</p></div><h4>How it connects</h4><ul><li><a href="lock_free_structure.html">Lock-free data structure</a>: Lock-freedom promises that some operation finishes, and wait-freedom promises that each thread's operation finishes.</li><li><a href="starvation.html">Starvation</a>: Among threads that keep receiving processor time, a wait-free operation cannot be starved by the others.</li><li><a href="linearizability.html">Linearizability</a>: Wait-freedom says that an operation ends, and linearizability says that its answer fits one instant between its call and its return. Neither implies the other.</li><li><a href="invariant_monovariant.html">Monovariants</a>: The bound for the shared maximum comes from a quantity that only grows and can take few values below \(v\).</li><li><a href="mutual_exclusion.html">Mutual exclusion</a>: Code that waits for a lock is not wait-free, because the holder may stop.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from functools import lru_cache
+# CAS counter under the adversary&#x27;s schedule
+num = 0; a_steps = b_done = 0
+for _ in range(1000):
+    a = num; a_steps += 1
+    b = num; assert num == b; num = b + 1; b_done += 1
+    assert num != a; a_steps += 1          # A&#x27;s CAS fails
+assert (a_steps, b_done, num) == (2000, 1000, 1000)
+# slots: every interleaving of a 2-slot reading with increases gives a total that existed
+from itertools import permutations
+def readings(sizes):                        # sizes[i] is added to slot i, once
+    bad = set()
+    for order in set(permutations([&#x27;R0&#x27;, &#x27;R1&#x27;, &#x27;W0&#x27;, &#x27;W1&#x27;])):
+        if order.index(&#x27;R0&#x27;) &gt; order.index(&#x27;R1&#x27;): continue
+        s = [0, 0]; seen = {}; totals = []
+        for o in order:
+            i = int(o[1])
+            if o[0] == &#x27;W&#x27;: s[i] += sizes[i]
+            else: seen[i] = s[i]
+            if &#x27;R0&#x27; == o: totals = [sum(s)]
+            elif totals and len(seen) &lt; 2 or o == &#x27;R1&#x27;: totals.append(sum(s))
+        if sum(seen.values()) not in totals: bad.add(sum(seen.values()))
+    return bad
+assert readings([1, 1]) == set() and readings([1, 2]) == {2}
+# more slots, several increases each, two readers: every sum was the true total at some instant of its reading
+import random; random.seed(1)
+for _ in range(3000):
+    n = random.randint(1, 5); s = [0]*n; tot = [0]
+    todo = [&#x27;W&#x27;]*random.randint(0, 12) + [&#x27;P&#x27;, &#x27;Q&#x27;]*n; random.shuffle(todo)
+    pos = dict(P=0, Q=0); got = dict(P=0, Q=0); first = {}
+    for o in todo:
+        if o == &#x27;W&#x27;: s[random.randrange(n)] += 1; tot.append(sum(s))
+        else:
+            first.setdefault(o, len(tot)-1); got[o] += s[pos[o]]; pos[o] += 1
+            if pos[o] == n: assert got[o] in tot[first[o]:]
+# shared maximum: worst number of own steps when others may raise M at any time
+def worst(v, top):
+    @lru_cache(None)
+    def read(M): return max(1 + (0 if m &gt;= v else cas(m, m)) for m in range(M, top+1))
+    @lru_cache(None)
+    def cas(m, M): return max(1 + (0 if x == m else read(x)) for x in range(M, top+1))
+    return read(0)
+assert [worst(v, 8) for v in (1, 2, 3, 5)] == [3, 5, 7, 11]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="atomic_operation.html">Atomic operation</a>, <a href="lock_free_structure.html">Lock-free data structure</a></p><p><b>Inside.</b> <a href="lock_free_structure.html">Lock-free data structure</a></p><p><b>Also connected.</b> <a href="linearizability.html">Linearizability</a>, <a href="invariant_monovariant.html">Monovariants</a>, <a href="mutual_exclusion.html">Mutual exclusion</a>, <a href="starvation.html">Starvation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

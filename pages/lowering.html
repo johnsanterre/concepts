@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lowering</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Lowering</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Lowering rewrites each rich construct of a program into simpler steps that have the same meaning.</strong></p><p>A source program may say <code>if (p and q) or z then A else B</code>. The target form has only labels and jumps, with one simple test per jump. Somebody must translate, and the translation must be right for every condition anyone will ever write. <strong>Lowering</strong> does this with one small rule for each construct, applied by <a href="recursion.html">Recursion</a> to the parts.</p>
+<p>Conditions show the method well. Assume that <code>p and q</code> skips <code>q</code> when <code>p</code> is false, and <code>p or q</code> skips <code>q</code> when <code>p</code> is true. Give each condition two destinations. Write \(\text{cond}(c,T,F)\) for steps that go to label \(T\) if \(c\) is true and to label \(F\) if it is false. The rules are:</p>
+<ul><li><strong>A simple test \(p\):</strong> <code>if p goto T; goto F</code>.</li><li><strong>\(c\) and \(d\):</strong> \(\text{cond}(c,M,F)\), then the new label \(M\), then \(\text{cond}(d,T,F)\).</li><li><strong>\(c\) or \(d\):</strong> \(\text{cond}(c,T,M)\), then the new label \(M\), then \(\text{cond}(d,T,F)\).</li><li><strong>not \(c\):</strong> \(\text{cond}(c,F,T)\). No step is produced. The destinations change places.</li></ul>
+<p><strong>Why it is right.</strong> The claim is: for every condition \(c\) and all labels \(T,F\), the steps reach \(T\) when \(c\) is true and \(F\) when it is false, and they perform the same tests in the same order as the source. For a simple test this is clear. For "\(c\) and \(d\)", the claim for \(c\) says that a false \(c\) goes straight to \(F\) without testing \(d\), and that a true \(c\) arrives at \(M\). Then the claim for \(d\) finishes. The other two rules are similar. This is <a href="induction.html">Mathematical induction</a> on the structure of the condition, and it covers every nesting.</p>
+<p>Three features appear in lowering of every kind. The rules follow the shape of the source. Each is correct for <em>all</em> parts and destinations. New labels and names are <strong>fresh</strong>, so they cannot collide with others.</p></div><div class="txt"><h4>Example</h4><p>Lower <code>if (p and q) or z then A else B</code>.</p>
+<p><strong>Outer "or"</strong>, with \(T=A\) and \(F=B\): \(\text{cond}(p\text{ and }q,\ A,\ M_1)\), then \(M_1\): \(\text{cond}(z,A,B)\).</p>
+<p><strong>Inner "and"</strong>, with \(T=A\) and \(F=M_1\): \(\text{cond}(p,\ M_2,\ M_1)\), then \(M_2\): \(\text{cond}(q,A,M_1)\).</p>
+<pre>      if p goto M2
+      goto M1
+M2:   if q goto A
+      goto M1
+M1:   if z goto A
+      goto B
+</pre>
+<p>If \(p\) is false, control goes to \(M_1\) and \(q\) is never tested. If \(p\) and \(q\) are true, \(z\) is never tested.</p>
+<p>There are 3 tests in the text. Over the 8 combinations of truth values, the number performed is 2 when \(p\) is false (4 cases), 2 when \(p\) and \(q\) are true (2 cases), and 3 otherwise (2 cases). The average is \(\frac{8+4+6}8=2.25\).</p>
+<p>A later pass may remove some of the <code>goto</code> steps, by reversing a test so that one of its destinations is simply the next step. For example, <code>if not p goto M1</code> can replace the first two lines.</p><h4>Where it goes wrong</h4><p><strong>A rule that is right only for simple parts.</strong> A rule that computes both halves of "and" and combines them works when tests cannot fail or act. For <code>i &lt; n and x[i] &gt; 0</code> it reads <code>x[n]</code>, which is outside the array.</p>
+<p><strong>The wrong target for "continue".</strong> Take a loop with a start, a test, a step and a body, in which "continue" ends the present pass. It must jump to the <em>step</em>. If it jumps to the test, the counter does not move, and the loop may never end.</p>
+<p><strong>Reusing a name.</strong> If a rule always calls its temporary <code>t</code>, then lowering \((a+b)\cdot(c+d)\) overwrites the first sum with the second.</p><h4>Try it</h4><p>Lower <code>not (p or (q and r))</code> with destinations \(T\) and \(F\). How many tests are performed on average over the 8 combinations of truth values?</p><details><summary>Show the solution</summary><p>The "not" exchanges the destinations: \(\text{cond}(p\text{ or }(q\text{ and }r),\ F,\ T)\).</p>
+<p>The "or" gives \(\text{cond}(p,F,M_1)\), then \(M_1\): \(\text{cond}(q\text{ and }r,\ F,\ T)\). The "and" gives \(\text{cond}(q,M_2,T)\), then \(M_2\): \(\text{cond}(r,F,T)\).</p>
+<pre>      if p goto F
+      goto M1
+M1:   if q goto M2
+      goto T
+M2:   if r goto F
+      goto T
+</pre>
+<p>One test when \(p\) is true (4 cases), two when \(p\) and \(q\) are both false (2 cases), three otherwise (2 cases). The average is \(\frac{4+4+6}8=1.75\).</p></details><h4>Check</h4><div class="q"><p>With the rules above, what does the lowering of <code>not not p</code> with destinations \(T\) and \(F\) produce?</p><button type="button" data-ok=1>The same steps as <code>p</code> alone</button><p class="why" role="status" hidden>Right. The destinations change places twice, which restores them, and "not" adds no step.</p><button type="button">Two extra steps that reverse a stored value</button><p class="why" role="status" hidden>Not this one. These rules never store the truth value. It is carried by the place that control has reached.</p><button type="button">The steps for <code>not p</code></button><p class="why" role="status" hidden>Not this one. One exchange would give that, and here there are two.</p><button type="button">An error, because a label is used twice</button><p class="why" role="status" hidden>Not this one. Several jumps may share a destination. Only the definition of a label must be unique.</p></div><h4>How it connects</h4><ul><li><a href="flow_graph_of_program.html">Control flow graph</a>: Each simple test lowered this way becomes the end of a block with two outgoing arrows, so the condition disappears into the shape of the graph.</li><li><a href="abstract_syntax.html">Abstract syntax</a>: Lowering is defined by one case for each kind of tree node, and the proof of correctness has the same cases.</li><li><a href="denotational_semantics.html">Denotational semantics</a>: That approach also gives each construct a meaning built from the meanings of its parts, and a correct lowering preserves that meaning.</li><li><a href="truth_table.html">Truth table</a>: The true and false outcomes of the lowered steps can be compared with the table of the condition, but the table does not show which tests were skipped.</li><li><a href="functor.html">Functors</a>: Programs under "do one, then the other" are the arrows of a category with one object. A translation that sends "do \(S_1\) then \(S_2\)" to the translations joined in the same order, and the empty program to the empty program, is a functor on it, if programs that differ only in the names of fresh labels count as equal.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product, count
+def lower(c):
+    fresh = count(1); out = []
+    def cond(c, T, F):
+        if isinstance(c, str): out.append((&#x27;if&#x27;, c, T)); out.append((&#x27;goto&#x27;, F)); return
+        if c[0] == &#x27;not&#x27;: return cond(c[1], F, T)
+        M = f&#x27;M{next(fresh)}&#x27;
+        cond(c[1], *((M, F) if c[0] == &#x27;and&#x27; else (T, M)))
+        out.append((&#x27;label&#x27;, M)); cond(c[2], T, F)
+    cond(c, &#x27;T&#x27;, &#x27;F&#x27;); return out
+def run(code, env):
+    at = {s[1]: i for i, s in enumerate(code) if s[0] == &#x27;label&#x27;}; i = 0; tests = []
+    while True:
+        s = code[i]; to = None
+        if s[0] == &#x27;goto&#x27;: to = s[1]
+        if s[0] == &#x27;if&#x27;:
+            tests.append(s[1]); to = s[2] if env[s[1]] else None
+        if to in (&#x27;T&#x27;, &#x27;F&#x27;): return to == &#x27;T&#x27;, tests
+        i = at[to] if to else i + 1
+def direct(c, env, log):
+    if isinstance(c, str): log.append(c); return env[c]
+    if c[0] == &#x27;not&#x27;: return not direct(c[1], env, log)
+    a = direct(c[1], env, log)
+    if c[0] == &#x27;and&#x27;: return direct(c[2], env, log) if a else False
+    return True if a else direct(c[2], env, log)
+def average(c, names):
+    n = 0
+    for v in product([False, True], repeat=3):
+        env = dict(zip(names, v)); log = []; val = direct(c, env, log)
+        assert run(lower(c), env) == (val, log); n += len(log)
+    return n / 8
+assert average((&#x27;or&#x27;, (&#x27;and&#x27;, &#x27;p&#x27;, &#x27;q&#x27;), &#x27;z&#x27;), &#x27;pqz&#x27;) == 2.25
+assert average((&#x27;not&#x27;, (&#x27;or&#x27;, &#x27;p&#x27;, (&#x27;and&#x27;, &#x27;q&#x27;, &#x27;r&#x27;))), &#x27;pqr&#x27;) == 1.75
+assert lower((&#x27;not&#x27;, (&#x27;not&#x27;, &#x27;p&#x27;))) == lower(&#x27;p&#x27;)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="control_flow.html">Control flow</a>, <a href="intermediate_representation.html">Intermediate representation</a>, <a href="recursion.html">Recursion</a></p><p><b>Inside.</b> <a href="intermediate_representation.html">Intermediate representation</a></p><p><b>Also connected.</b> <a href="abstract_syntax.html">Abstract syntax</a>, <a href="flow_graph_of_program.html">Control flow graph</a>, <a href="denotational_semantics.html">Denotational semantics</a>, <a href="functor.html">Functors</a>, <a href="induction.html">Mathematical induction</a>, <a href="truth_table.html">Truth table</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

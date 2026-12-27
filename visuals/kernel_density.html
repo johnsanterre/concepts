@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A hill on every observation</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A hill on every observation</h1>
+<p>Each triangle on the line is one observation, and each carries a thin hill of area 1/n. The thick curve is the sum of the hills, which is the density estimate. Drag an observation, click in the picture to add one, or change the width of the hills. The vertical scale adjusts itself.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A number line with movable observations, a thin hill over each, and the thick curve that adds them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the widest hills that still show two bumps, and then the narrowest that show only two. Which of the bumps would you believe? Put two observations at almost the same place and see how the hills add.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=[1.2,1.9,2.3,2.9,6.4,7.1,7.5,9],X=S0.slice(),h=.7,at=0,P=D.plot('cv',{x:[-3,13],y:[-.06,.4],ratio:.72,pad:[40,10,10,36]}),out;
+var H=D.slider('ui',{id:'h',label:'Width h',min:.1,max:3,step:.05,value:h,on:function(v){h=v;draw()}});
+var A=D.slider('ui',{id:'who',label:'Observation',min:1,max:X.length,step:1,value:1,on:function(v){at=v-1;M.set(X[at]);draw()}});
+var M=D.slider('ui',{id:'pos',label:'Its place',min:0,max:10,step:.1,value:X[0],on:function(v){X[at]=v;draw()}});
+D.buttons('ui',['Remove the last one','Start again'],function(k){if(k)X=S0.slice();else if(X.length>1)X.pop();fix(X.length-1<at?X.length-1:at);draw()});
+function fix(i){at=i;A.el.max=X.length;A.set(at+1);M.set(X[at])}
+function hill(t,c){return Math.exp(-(t-c)*(t-c)/2/h/h)/(X.length*h*Math.sqrt(2*Math.PI))}
+function f(t){var s=0;X.forEach(function(c){s+=hill(t,c)});return s}
+function bumps(){var n=0,up=true,a=f(-1),b,t;for(t=-.99;t<=11;t+=.01){b=f(t);if(b<a*(1-1e-10)){if(up)n++;up=false}else if(b>a*(1+1e-10))up=true;a=b}return n}
+function draw(){var n=X.length,top=0,t,m=0,v=0,st;for(t=-3;t<=13;t+=.02)top=Math.max(top,f(t));P.o.y=[-.14*top,1.12*top];st=[.02,.05,.1,.2,.5,1,2,5].filter(function(q){return top/q<=5})[0]||5;var ys=[];for(t=0;t<=top;t+=st)ys.push(t);
+ P.begin().axes([-2,0,2,4,6,8,10,12],ys,'measurement','density');X.forEach(function(c,i){P.fn(function(t){return hill(t,c)},i===at?D.orange:'rgba(42,120,214,.55)',i===at?2.2:1.3)});var c=[];for(t=-3;t<=13.001;t+=.02)c.push([t,f(t)]);P.path(c,D.ink,3);P.line([-3,0],[13,0],D.line,1);X.forEach(function(c,i){P.dot(c,-.07*top,i===at?D.orange:D.blue,8,'t')});
+ X.forEach(function(c){m+=c/n});X.forEach(function(c){v+=(c-m)*(c-m)/n});var b=bumps();out={h:h,X:X.slice(),b:b,m:m,v:v,sd:Math.sqrt(v+h*h),f5:f(5)};
+ D.say('s','There '+(n===1?'is 1 observation':'are '+n+' observations')+', and the estimate has '+b+(b===1?' bump.':' bumps.'));
+ D.say('w','The mean is '+D.fmt(m)+' for the observations and for the curve. The standard deviation is '+D.fmt(Math.sqrt(v))+' for the observations (dividing by n) and '+D.fmt(out.sd)+' for the curve, because each hill adds its own spread.')}
+P.drag({points:function(){return X.map(function(c){return[c,P.o.y[0]/2]})},move:function(i,x){X[i]=Math.round(10*Math.max(0,Math.min(10,x)))/10;fix(i);draw()},press:function(x){if(X.length<20&&x>=0&&x<=10){X.push(Math.round(10*x)/10);fix(X.length-1);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

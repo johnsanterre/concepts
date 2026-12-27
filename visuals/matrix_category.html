@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A journey made of matrices</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A journey made of matrices</h1>
+<p>The objects are the numbers 0, 1, 2 and 3. Each button is a matrix, seen as an arrow. You stand on one number. Take an arrow that starts there, and the running product is updated. The new matrix is written on the left. Row by row, A = (1 0 | 0 1 | 1 1), B = (1 0 0 | 0 1 0), C = (1 -1) and F = (1 | 1). Z and W have no entries.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The numbers 0, 1, 2 and 3 with matrices as arrows between them, and the present position marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><pre id="m" style="font:15px/1.4 ui-monospace,Menlo,monospace;margin:0 0 8px;min-height:4.3em"></pre><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a journey of at least two arrows that ends in the identity matrix. Then go through 0 and see what is left of any journey. Can you reach a matrix of zeros without passing through 0?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,a,b,col,w,bend,r0,r1,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/L,ny=(x1-x0)/L,cx=(x0+x1)/2+nx*bend,cy=(y0+y1)/2+ny*bend,p=Math.hypot(cx-x0,cy-y0)||1,q=Math.hypot(x1-cx,y1-cy)||1;
+ x0+=(cx-x0)/p*r0;y0+=(cy-y0)/p*r0;var ux=(x1-cx)/q,uy=(y1-cy)/q;x1-=ux*r1;y1-=uy*r1;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(cx,cy,x1-ux*8,y1-uy*8);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-ux*11-uy*6,y1-uy*11+ux*6);g.lineTo(x1-ux*11+uy*6,y1-uy*11-ux*6);g.closePath();g.fill();return[(x0+x1)/4+cx/2,(y0+y1)/4+cy/2,nx,ny]}
+function put(P,s,x,y,col,size,al){var g=P.g;g.font='650 '+(size||14)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign=al||'center';g.textBaseline='middle';g.fillText(s,x,y)}
+var M=[{n:'A',a:2,b:3,m:[[1,0],[0,1],[1,1]]},{n:'B',a:3,b:2,m:[[1,0,0],[0,1,0]]},{n:'C',a:2,b:1,m:[[1,-1]]},{n:'F',a:1,b:2,m:[[1],[1]]},{n:'Z',a:2,b:0,m:[]},{n:'W',a:0,b:2,m:[[],[]]}],at={0:[1.2,2],1:[1.2,8],2:[5,5],3:[8.9,5]};
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.8}),start=2,now=2,R=I(2),w=[],msg='';
+function I(n){var o=[],i,j;for(i=0;i<n;i++){o.push([]);for(j=0;j<n;j++)o[i].push(i===j?1:0)}return o}
+function mul(X,Y,m){return X.map(function(r){var o=[],j;for(j=0;j<m;j++)o.push(r.reduce(function(s,v,k){return s+v*Y[k][j]},0));return o})}
+var B=D.buttons('ui',M.map(function(q){return q.n+': '+q.a+' to '+q.b}),function(i){var q=M[i];if(q.a!==now){msg=q.n+' starts at '+q.a+', and you stand on '+now+'. The composite does not exist, so nothing was done.'}else if(w.length>=8){msg='The journey has 8 arrows. Start again to go on.'}else{R=mul(q.m,R,start);now=q.b;w.push(q.n);msg=''}draw()},{label:'Take an arrow'});
+D.buttons('ui',['Start at 1','Start at 2','Start at 3'],function(i){start=now=i+1;R=I(start);w=[];msg='';draw()},{label:'Start again'});
+function word(){return w.length?w.slice().reverse().join(''):'identity'}
+function draw(){var q=P.g;P.begin();
+ M.forEach(function(e){var last=w.length&&w[w.length-1]===e.n,can=e.a===now,p=arrow(P,at[e.a],at[e.b],last?D.orange:can?D.blue:D.gray,last||can?3:2,26,24,24);put(P,e.n,p[0]+p[2]*14,p[1]+p[3]*14,last?D.orange:can?D.blue:D.ink2,16)});
+ [0,1,2,3].forEach(function(v){var p=at[v];q.beginPath();q.arc(P.X(p[0]),P.Y(p[1]),21,0,7);q.fillStyle=v===now?D.ink:'#fff';q.fill();q.strokeStyle=D.ink;q.lineWidth=2;q.stroke();put(P,String(v),P.X(p[0]),P.Y(p[1]),v===now?'#fff':D.ink,18)});
+ var id=now===start&&R.every(function(r,i){return r.every(function(v,j){return v===(i===j?1:0)})}),zero=now>0&&R.every(function(r){return r.every(function(v){return v===0})}),via=w.indexOf('Z')>=0;
+ D.say('s',(w.length?'Product '+word():'No arrow taken yet: the identity')+', an arrow '+start+' to '+now+' with '+now+' row'+(now===1?'':'s')+' and '+start+' column'+(start===1?'':'s')+':');
+ D.$('m').textContent=now===0?'(no rows, so no entries)':R.map(function(r){return'[ '+r.map(function(v){return String(v).padStart(3)}).join(' ')+' ]'}).join('\n');
+ D.say('w',msg||(now===0?'There is only one arrow from '+start+' to 0, so the past of the journey is forgotten.':zero?(via?'The journey passed through 0, so every entry is 0.':'Every entry is 0, although the journey never passed through 0.'):id&&w.length?'These '+w.length+' arrows compose to the identity of '+start+'.':'Blue arrows start where you stand.'))}
+window.T={state:function(){return{start:start,now:now,R:R,w:w.join('')}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

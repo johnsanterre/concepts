@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How sharply does it bend?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How sharply does it bend?</h1>
+<p>The orange circle has the same position, direction and bending as the curve at the round point. The thick green stretch starts at that point. Curvature is the angle turned along a stretch, divided by its length, as the stretch shrinks. Drag the point along the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve with a point, a green stretch of the curve with an arrow at each end, and the circle that fits the curve at the point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" style="text-align:left">Radians per unit, green stretch</th><td id="q"></td></tr><tr><th scope="row" style="text-align:left">Curvature at the point</th><td id="k"></td></tr><tr><th scope="row" style="text-align:left">Radius of the circle</th><td id="r"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>On the parabola the second derivative is 2 at every point. Is the bending the same at every point? Then follow the wave and find a place where the circle grows without limit. What does the curve do there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C=[{n:'Parabola',lo:-2.4,hi:2.4,x:function(t){return t},y:function(t){return t*t-2},d:function(t){return[1,2*t,0,2]}},
+ {n:'Ellipse',lo:0,hi:2*Math.PI,loop:1,x:function(t){return 3*Math.cos(t)},y:function(t){return 1+2*Math.sin(t)},d:function(t){return[-3*Math.sin(t),2*Math.cos(t),-3*Math.cos(t),-2*Math.sin(t)]}},
+ {n:'Wave',lo:-3.8,hi:3.8,x:function(t){return t},y:function(t){return 1+1.5*Math.sin(t)},d:function(t){return[1,1.5*Math.cos(t),0,-1.5*Math.sin(t)]}}],start=[-.6,.4,-1.2],w=0,t=-.6,L=1.5,out,P=D.plot('cv',{x:[-4,4],y:[-3,4.4],ratio:.93,equal:true,pad:[4,4,4,4]});
+D.buttons('ui',C.map(function(c){return c.n}),function(k){w=k;t=start[k];sync();draw()},{pick:0,label:'Curve'});
+var S=D.slider('ui',{id:'pos',label:'Point',min:0,max:100,step:.5,value:50,show:function(v){return D.fmt(v,1)+'%'},on:function(v){t=C[w].lo+(C[w].hi-C[w].lo)*v/100;draw()}});
+D.slider('ui',{id:'len',label:'Stretch',min:.02,max:2,step:.02,value:L,on:function(v){L=v;draw()}});
+function sync(){S.set(100*(t-C[w].lo)/(C[w].hi-C[w].lo))}
+function sp(d){return Math.hypot(d[0],d[1])}
+function kap(d){return(d[0]*d[3]-d[1]*d[2])/Math.pow(sp(d),3)}
+function at(u){return[C[w].x(u),C[w].y(u)]}
+function walk(){var c=C[w],u=t,n=200,h=L/n,i,a,b,e,g,pts=[at(u)],ang=0,q=c.d(u),r,dd;function v(z){return 1/sp(c.d(z))}for(i=0;i<n;i++){a=v(u);b=v(u+h*a/2);e=v(u+h*b/2);g=v(u+h*e);u+=h*(a+2*b+2*e+g)/6;r=c.d(u);dd=Math.atan2(q[0]*r[1]-q[1]*r[0],q[0]*r[0]+q[1]*r[1]);ang+=dd;q=r;pts.push(at(u))}return{pts:pts,ang:ang,d:q,u:u}}
+function arrow(p,d){var s=sp(d),a=d[0]/s,b=d[1]/s,e=[p[0]+1.1*a,p[1]+1.1*b];P.line(p,e,D.ink,2.5);P.path([[e[0]+.2*a,e[1]+.2*b],[e[0]-.11*b,e[1]+.11*a],[e[0]+.11*b,e[1]-.11*a]],null,0,D.ink)}
+function draw(){var c=C[w],d=c.d(t),k=kap(d),o=at(t),W=walk(),i,a=[],lo=c.loop?0:-4,hi=c.loop?2*Math.PI:4,s=sp(d),flat=Math.abs(k)<1e-3;P.begin().clip();
+ for(i=0;i<=300;i++)a.push(at(lo+(hi-lo)*i/300));P.path(a,D.gray,2.5);
+ if(flat)P.line([o[0]-9*d[0]/s,o[1]-9*d[1]/s],[o[0]+9*d[0]/s,o[1]+9*d[1]/s],D.orange,2,[7,5]);
+ else{var m=[o[0]-d[1]/s/k,o[1]+d[0]/s/k],g=P.g;g.strokeStyle=D.orange;g.lineWidth=2;g.setLineDash([7,5]);g.beginPath();g.arc(P.X(m[0]),P.Y(m[1]),P.sx/Math.abs(k),0,7);g.stroke();g.setLineDash([])}
+ P.path(W.pts,D.green,6);arrow(o,d);arrow(W.pts[200],W.d);P.dot(o[0],o[1],D.blue,9,'o','#fff');P.g.restore();
+ var q=Math.abs(W.ang)/L;out={w:w,t:t,L:L,k:k,ang:W.ang,q:q,c:m,o:o,end:W.pts[200],u:W.u};D.$('q').textContent=q.toFixed(3);D.$('k').textContent=Math.abs(k).toFixed(3);D.$('r').textContent=flat?'over 1,000':D.fmt(1/Math.abs(k),2);
+ D.say('s',(flat?'Here the curve is almost straight, and the circle is so large that it is drawn as a line. ':'Moving along the arrow, the curve bends to the '+(k>0?'left':'right')+' here. ')+'The green stretch has length '+D.fmt(L,2)+' and its direction changes by '+D.fmt(Math.abs(W.ang)*180/Math.PI,1)+' degrees between its two ends.')}
+P.drag({points:function(){return[at(t)]},move:function(i,x,y){var c=C[w],b=1e9,j,u,q;for(j=0;j<=400;j++){u=c.lo+(c.hi-c.lo)*j/400;q=at(u);q=Math.hypot(q[0]-x,q[1]-y);if(q<b){b=q;t=u}}sync();draw()}});
+sync();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

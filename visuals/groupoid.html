@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many ways back to the same ring?</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:default}button:disabled{opacity:.4;cursor:default}label{grid-template-columns:7.5em 1fr 2em}</style></head><body><main>
+<h1>How many ways back to the same ring?</h1>
+<p>Each small ring of beads is an object. An arrow is a turn that carries one ring to another, and every turn can be undone. The picture shows all rings that yours can reach. Yours has the dark circle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The rings of beads in one component, placed on a circle, with an arrow from each ring for the chosen turn"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>With 6 beads, find a ring that comes back to itself after 2 steps but not after 1. How many rings are in its component? Can you find a component with exactly 4 rings when there are 6 beads?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,a,b,col,w,bend,r0,r1,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/L,ny=(x1-x0)/L,cx=(x0+x1)/2+nx*bend,cy=(y0+y1)/2+ny*bend,p=Math.hypot(cx-x0,cy-y0)||1,q=Math.hypot(x1-cx,y1-cy)||1;
+ x0+=(cx-x0)/p*r0;y0+=(cy-y0)/p*r0;var ux=(x1-cx)/q,uy=(y1-cy)/q;x1-=ux*r1;y1-=uy*r1;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(cx,cy,x1-ux*8,y1-uy*8);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-ux*11-uy*6,y1-uy*11+ux*6);g.lineTo(x1-ux*11+uy*6,y1-uy*11-ux*6);g.closePath();g.fill();return[(x0+x1)/4+cx/2,(y0+y1)/4+cy/2,nx,ny]}
+function put(P,s,x,y,col,size,al){var g=P.g;g.font='650 '+(size||14)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign=al||'center';g.textBaseline='middle';g.fillText(s,x,y)}
+var n=4,r=1,x=[1,0,1,0,0,0],P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:1,equal:true});
+D.slider('ui',{id:'n',label:'Beads',min:3,max:6,step:1,value:n,on:function(v){n=v;if(r>=n){r=n-1;R.set(r)}draw()}});
+var R=D.slider('ui',{id:'r',label:'Turn by',min:0,max:5,step:1,value:r,on:function(v){r=Math.min(v,n-1);R.set(r);draw()}});
+D.buttons('ui',['Follow the turn','Undo the turn'],function(i){x=turn(x.slice(0,n),i?n-r:r).concat(x.slice(n));draw()});
+var B=D.buttons('ui',['Bead 1','Bead 2','Bead 3','Bead 4','Bead 5','Bead 6'],function(i){x[i]=1-x[i];draw()},{label:'Change the color of a bead'});
+function turn(a,k){var m=a.length;return a.map(function(_,i){return a[(i-k%m+m)%m]})}
+function calc(){var a=x.slice(0,n),o=[],self=[],i,t;for(i=0;i<n;i++){t=turn(a,i);if(t.join()===a.join())self.push(i);if(!o.some(function(b){return b.join()===t.join()}))o.push(t)}return{a:a,o:o,self:self}}
+function ring(a,p,rad,me){var g=P.g,X=P.X(p[0]),Y=P.Y(p[1]);g.beginPath();g.arc(X,Y,rad,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle=me?D.ink:D.line;g.lineWidth=me?4:1.5;g.stroke();a.forEach(function(c,i){var t=2*Math.PI*i/a.length-Math.PI/2,q=rad*.62,z=rad*.2;g.beginPath();g.arc(X+q*Math.cos(t),Y+q*Math.sin(t),z,0,7);g.fillStyle=c?D.blue:'#fff';g.fill();g.strokeStyle=D.blue;g.lineWidth=1.5;g.stroke()})}
+var home='';
+function draw(){P.begin();var c=calc(),k=c.o.length,key=c.a.join(''),rep=c.o.map(function(a){return a.join('')}).sort()[0],base=rep.split('').map(Number),pos=[],i;
+ for(i=0;i<k;i++)pos.push(turn(base,i));var rad=Math.min(38,P.W*.085),at=pos.map(function(_,i){var t=Math.PI/2-2*Math.PI*i/k;return k===1?[0,0]:[3.2*Math.cos(t),3.2*Math.sin(t)]});
+ at.forEach(function(p,i){var j=(i+r)%k,u=k===1?[0,1]:[p[0]/3.2,p[1]/3.2];if(j===i){var g=P.g,X=P.X(p[0])+u[0]*rad*1.15,Y=P.Y(p[1])-u[1]*rad*1.15;g.beginPath();g.arc(X,Y,rad*.45,0,7);g.strokeStyle=D.orange;g.lineWidth=2.5;g.stroke()}else arrow(P,p,at[j],D.orange,2.5,(2*r)%k===0?14:0,rad+3,rad+3)});
+ at.forEach(function(p,i){ring(pos[i],p,rad,pos[i].join('')===key)});
+ B.el.forEach(function(b,i){b.style.display=i<n?'':'none'});
+ var s=c.self.length;
+ D.say('s','A turn by '+r+(r===1?' step':' steps')+(c.self.indexOf(r)>=0?' brings your ring back to itself, so this arrow is a loop.':' carries your ring to a different one.'));
+ D.say('w','This component has '+k+(k===1?' ring. ':' rings. ')+(s===1?'Only the turn by 0 steps leaves your ring the same.':'The turns by '+c.self.slice(0,-1).join(', ')+' and '+c.self[s-1]+' steps leave your ring the same.'));
+ D.say('q','Rings times turns that fix one ring: '+k+' × '+s+' = '+k*s+', which is the number of turns.')}
+window.T={state:function(){var c=calc();return{n:n,r:r,a:c.a,o:c.o,self:c.self}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

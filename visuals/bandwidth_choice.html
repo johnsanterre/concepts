@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far from the cutoff?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far from the cutoff?</h1>
+<p>Travellers right of the cutoff got lounge access. The dashed curves are the invented truth, and the true jump is 1 trip. Straight lines are fitted only to the solid points inside the shaded window. Drag a triangle to change the window.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Trips against distance from a cutoff, with a shaded window and a fitted line on each side"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Jump in this sample</th><td id="j"></td></tr><tr><th scope="row">Average miss (bias)</th><td id="b"></td></tr><tr><th scope="row">Chance spread (SD)</th><td id="v"></td></tr><tr><th scope="row">Typical miss overall</th><td id="m"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the window with the smallest typical miss. Then make the curve on the right bend more. Should the window grow or shrink? What is the best window when there is no bend at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=12,SG=1.5,h=10,k=.06,seed=1,E,out,X=[],i;for(i=0;i<10*N;i++)X.push((i+.5)/N);
+var P=D.plot('cv',{x:[-10.4,10.4],y:[0,18],ratio:.85,pad:[30,8,10,36]});
+var H=D.slider('ui',{id:'h',label:'Window',min:1,max:10,step:.5,value:h,on:function(v){h=v;draw()}});
+D.slider('ui',{id:'k',label:'Bend, right',min:0,max:.08,step:.01,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['New sample'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed);E=[[],[]];for(var i=0;i<X.length;i++){E[0].push(SG*r.n());E[1].push(SG*r.n())}}
+function L(x){return 5+.1*x}function R(x){return 6+.1*x+k*x*x}
+// weights that turn the outcomes on one side into the height of the fitted line at the cutoff
+function wts(h){var x=X.filter(function(x){return x<=h}),n=x.length,m=0,s=0;x.forEach(function(v){m+=v/n});x.forEach(function(v){s+=(v-m)*(v-m)});return x.map(function(v){return 1/n-m*(v-m)/s})}
+function fit(ys){var n=ys.length,m=0,y=0,a=0,b=0,i;for(i=0;i<n;i++){m+=X[i]/n;y+=ys[i]/n}for(i=0;i<n;i++){a+=(X[i]-m)*(ys[i]-y);b+=(X[i]-m)*(X[i]-m)}return[y-m*a/b,a/b]}
+function perf(h){var w=wts(h),b=0,v=0;w.forEach(function(c,i){b+=c*k*X[i]*X[i];v+=2*c*c*SG*SG});return{b:b,v:v,m:Math.sqrt(b*b+v)}}
+function draw(){var n=wts(h).length,yr=X.map(function(x,i){return R(x)+E[1][i]}),yl=X.map(function(x,i){return L(-x)+E[0][i]}),fr=fit(yr.slice(0,n)),fl=fit(yl.slice(0,n)),p=perf(h),best=1,q;
+for(q=1;q<=10;q+=.5)if(perf(q).m<perf(best).m-1e-12)best=q;out={h:h,k:k,n:n,jump:fr[0]-fl[0],b:p.b,sd:Math.sqrt(p.v),m:p.m,best:best};
+P.begin();P.rect(-h,0,h,18,'#eef3fa');P.axes([-10,-5,0,5,10],[0,5,10,15],'distance from cutoff','trips');P.clip();
+X.forEach(function(x,i){var a=i<n;P.g.globalAlpha=a?.75:.25;P.dot(x,yr[i],D.blue,3);P.dot(-x,yl[i],D.orange,3,'s')});P.g.globalAlpha=1;
+P.line([0,0],[0,18],D.ink2,1.5);P.fn(function(x){return x<0?L(x):NaN},D.ink,2,[6,5]);P.fn(function(x){return x>=0?R(x):NaN},D.ink,2,[6,5]);
+P.line([0,fr[0]],[h,fr[0]+fr[1]*h],D.blue,4);P.line([-h,fl[0]+fl[1]*h],[0,fl[0]],D.orange,4);P.g.restore();P.dot(h,.7,D.ink,9,'t');P.dot(-h,.7,D.ink,9,'t');
+D.$('j').textContent=D.fmt(out.jump);D.$('b').textContent=D.fmt(p.b);D.$('v').textContent=D.fmt(out.sd);D.$('m').textContent=D.fmt(p.m);
+var a=Math.abs(p.b),t=out.sd;D.say('s',k===0?'Both true curves are straight, so the lines are right on average and only chance is left.':a>1.25*t?'The bend is the main trouble: over many samples the estimates gather around '+D.fmt(1+p.b)+', not 1.':t>1.25*a?'Chance is the main trouble: only '+n+' travellers on each side are used, and the lines swing from sample to sample.':'The bend and chance cause misses of about the same size.');
+D.say('w',h===best?'Of the windows on this slider, this one has the smallest typical miss.':'A '+(best>h?'wider':'narrower')+' window on this slider has a smaller typical miss.')}
+P.drag({points:function(){return[[h,.7],[-h,.7]]},move:function(i,x){h=Math.max(1,Math.min(10,Math.round(2*Math.abs(x))/2));H.set(h);draw()}});
+gen();
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

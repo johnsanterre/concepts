@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where should the nodes go?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where should the nodes go?</h1>
+<p>A string is tied at 0 and 1 and carries the shaded load. The gray curve is its exact sag, drawn upward. The finite element method uses only straight segments between the nodes. Drag the nodes along the axis, or choose one and use the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The exact shape of a loaded string and its piecewise linear approximation with movable nodes"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Slope error, as a share of the exact slope: <span class="k" id="E"></span></p><p>Largest height error at a node: <span class="k" id="N"></span></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>With the narrow load, make the slope error as small as you can with three nodes. Where do they want to be? Do the same with the even load. What is left when the load is narrow and no node is near it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var P=D.plot('cv',{x:[0,1],y:[-.05,.3],ratio:.75,pad:[34,14,12,34]}),X=[.25,.5,.75],sel=0,load=0,out,box;
+var B=D.buttons('ui',['Narrow load','Even load'],function(k){load=k;draw()},{pick:0,label:'Load'}),K=D.buttons('ui',['Node 1','Node 2','Node 3'],function(k){sel=k;S.set(X[k]);draw()},{pick:0,label:'Node to move'}),S=D.slider('ui',{id:'x',label:'Position',min:.02,max:.98,step:.01,value:.25,on:function(v){put(sel,v);draw()}});
+function put(i,v){var lo=i?X[i-1]+.02:.02,hi=i<2?X[i+1]-.02:.98;X[i]=Math.max(lo,Math.min(hi,v));S.set(X[i])}
+D.buttons('ui',['Even spacing'],function(){X=[.25,.5,.75];S.set(X[sel]);draw()});
+function solve(){box=load?[0,1]:[.58,.66];var a=box[0],b=box[1],f=1/(b-a),r=(a+b)/2;            // total load 1, center r
+ function u(x){return(1-r)*x-(x<a?0:x<b?f*(x-a)*(x-a)/2:x-r)}function du(x){return(1-r)-(x<a?0:x<b?f*(x-a):1)}
+ var x=[0].concat(X,[1]),n=3,F=[],d=[],e=[],i;
+ function hat(i,t){return t<=x[i-1]||t>=x[i+1]?0:t<x[i]?(t-x[i-1])/(x[i]-x[i-1]):(x[i+1]-t)/(x[i+1]-x[i])}
+ for(i=1;i<=n;i++){var c=[a,b].concat([x[i-1],x[i],x[i+1]].filter(function(t){return t>a&&t<b})).sort(function(p,q){return p-q}),s=0;for(var j=1;j<c.length;j++)s+=f*hat(i,(c[j]+c[j-1])/2)*(c[j]-c[j-1]);F.push(s);d.push(1/(x[i]-x[i-1])+1/(x[i+1]-x[i]));e.push(-1/(x[i+1]-x[i]))}
+ for(i=1;i<n;i++){var m=e[i-1]/d[i-1];d[i]-=m*e[i-1];F[i]-=m*F[i-1]}var U=[0,0,0];for(i=n-1;i>=0;i--)U[i]=(F[i]-(i<n-1?e[i]*U[i+1]:0))/d[i];
+ var V=[0].concat(U,[0]),c2=x.concat([a,b]).sort(function(p,q){return p-q}),g=0,h=0;            // Simpson is exact for the squared linear slopes
+ for(i=1;i<c2.length;i++){var p=c2[i-1],q=c2[i],w=q-p;if(w<1e-12)continue;var mid=(p+q)/2,k=1;while(x[k]<mid)k++;var sl=(V[k]-V[k-1])/(x[k]-x[k-1]),l=du(p),o=du(q),z=du(mid);g+=w/6*((l-sl)*(l-sl)+4*(z-sl)*(z-sl)+(o-sl)*(o-sl));h+=w/6*(l*l+4*z*z+o*o)}
+ return{X:X.slice(),U:U,ue:X.map(u),err2:g,all2:h,rel:Math.sqrt(g/h),box:box,u:u}}
+function draw(){var o=solve();out=o;P.begin().axes([0,.25,.5,.75,1],[0,.1,.2,.3],'','');
+ P.rect(box[0],-.045,box[1],-.015,'rgba(194,87,26,.35)');P.text('load',(box[0]+box[1])/2,-.03,D.ink,'center',12,load?0:32,0);
+ var q=[];for(var i=0;i<=400;i++)q.push([i/400,o.u(i/400)]);P.path(q,D.gray,5);
+ var v=[[0,0]].concat(X.map(function(x,i){return[x,o.U[i]]}),[[1,0]]);P.path(v,D.blue,2.5);
+ X.forEach(function(x,i){P.line([x,0],[x,o.U[i]],D.line,1,[3,4]);P.dot(x,o.U[i],D.blue,5);P.dot(x,0,D.blue,9,'s',i==sel?D.ink:'#fff')});
+ D.$('E').textContent=D.pct(o.rel,1);D.$('N').textContent=D.fmt(Math.max.apply(null,o.U.map(function(t,i){return Math.abs(t-o.ue[i])})),4);
+ var near=load?0:X.filter(function(x){return x>=box[0]&&x<=box[1]}).length;
+ D.say('s',(load?'The bend is spread evenly, so no single place needs all the nodes. ':near?(near==1?'One node sits':near==2?'Two nodes sit':'Three nodes sit')+' inside the narrow load, where the string bends. ':'No node is inside the narrow load, so the segments cut across the bend. ')+'The heights at the nodes are exact, which is special to this equation in one dimension.')}
+P.drag({points:function(){return X.map(function(x){return[x,0]})},move:function(i,x){sel=i;K.set(i);put(i,x);draw()}});
+window.T={state:function(){return{X:out.X,U:out.U,ue:out.ue,err2:out.err2,all2:out.all2,rel:out.rel,box:out.box}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

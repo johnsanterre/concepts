@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Chains that climb, sets that cannot be ranked</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Chains that climb, sets that cannot be ranked</h1>
+<p>One point is below another when it is not higher and not further right, and the two are different. So every step of a chain goes right, up, or both. Drag the points. The number beside each point is its level: the size of a largest chain that ends there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine points in a square with their levels, a largest chain or a largest set of unranked points marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Arrange the points so that the longest chain has 3 points and the largest antichain also has 3. Can both be 2? Explain why or why not with nine points.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[[2,3],[5,1],[4,7],[8,5],[10,10],[13,3],[14,13],[17,8],[7,15]],mode=0,sel=0,out,COL=[D.blue,D.orange,D.green,D.purple,D.gray,'#0b0b0b','#9a7400','#b03060','#00808a'],SH=['o','s','t'];
+var P=D.plot('cv',{x:[-1,21],y:[-1,19],ratio:.9,pad:[6,6,6,6]});
+var M=D.buttons('ui',['Levels and longest chain','Largest antichain and chains'],function(k){mode=k;draw()},{pick:0,label:'What to show'});
+var Q=D.slider('ui',{id:'sel',label:'Point',min:1,max:9,step:1,value:1,on:function(v){sel=v-1;sync();draw()}}),XX=D.slider('ui',{id:'x',label:'Across',min:0,max:20,step:1,value:S[0][0],on:function(v){put(sel,v,S[sel][1])}}),YY=D.slider('ui',{id:'y',label:'Up',min:0,max:18,step:1,value:S[0][1],on:function(v){put(sel,S[sel][0],v)}});
+function sync(){Q.set(sel+1);XX.set(S[sel][0]);YY.set(S[sel][1])}
+function put(i,x,y){x=Math.max(0,Math.min(20,Math.round(x)));y=Math.max(0,Math.min(18,Math.round(y)));sel=i;if(!S.some(function(p,j){return j!==i&&p[0]===x&&p[1]===y}))S[i]=[x,y];sync();draw()}
+function lt(i,j){return i!==j&&S[i][0]<=S[j][0]&&S[i][1]<=S[j][1]}
+function solve(){var n=S.length,ord=S.map(function(_,i){return i}).sort(function(i,j){return S[i][0]+S[i][1]-S[j][0]-S[j][1]}),lev=[],pre=[],h=0,top=0,i,j,m;
+ ord.forEach(function(j){lev[j]=1;pre[j]=-1;ord.forEach(function(i){if(lt(i,j)&&lev[i]+1>lev[j]){lev[j]=lev[i]+1;pre[j]=i}});if(lev[j]>h){h=lev[j];top=j}});
+ var chain=[];for(i=top;i>=0;i=pre[i])chain.unshift(i);
+ var best=[];for(m=1;m<1<<n;m++){var s=[],ok=true;for(i=0;i<n&&ok;i++)if(m>>i&1){for(j=0;j<s.length;j++)if(lt(i,s[j])||lt(s[j],i)){ok=false;break}s.push(i)}if(ok&&s.length>best.length)best=s}
+ // least number of chains: a largest matching of each point with a later point of its chain
+ var next=Array(n).fill(-1),prev=Array(n).fill(-1);function aug(i,seen){for(var j=0;j<n;j++)if(lt(i,j)&&!seen[j]){seen[j]=1;if(prev[j]<0||aug(prev[j],seen)){prev[j]=i;next[i]=j;return true}}return false}
+ for(i=0;i<n;i++)aug(i,{});var cov=[];for(i=0;i<n;i++)if(prev[i]<0){var c=[i],k=i;while(next[k]>=0){k=next[k];c.push(k)}cov.push(c)}
+ return{lev:lev,h:h,chain:chain,anti:best,cover:cov}}
+function draw(){var R=solve(),i;out={S:S,h:R.h,w:R.anti.length,lev:R.lev,chain:R.chain,anti:R.anti,cover:R.cover,mode:mode,px:S.map(function(p){return[P.X(p[0]),P.Y(p[1])]})};P.begin();for(i=0;i<=20;i+=5)P.line([i,-1],[i,19],D.grid,1);for(i=0;i<=15;i+=5)P.line([-1,i],[21,i],D.grid,1);out.px=S.map(function(p){return[P.X(p[0]),P.Y(p[1])]});
+ if(mode===0){P.path(R.chain.map(function(i){return S[i]}),D.ink,4);S.forEach(function(p,i){var l=R.lev[i]-1;P.dot(p[0],p[1],COL[l],9,SH[l%3],i===sel);P.text(String(l+1),p[0],p[1],D.ink,'left',14,12,12,true)})}
+ else{R.cover.forEach(function(c,k){P.path(c.map(function(i){return S[i]}),COL[k],3)});S.forEach(function(p,i){var k=0;R.cover.forEach(function(c,q){if(c.indexOf(i)>=0)k=q});P.dot(p[0],p[1],COL[k],8,SH[k%3],i===sel);if(R.anti.indexOf(i)>=0){P.g.strokeStyle=D.ink;P.g.lineWidth=2.5;P.g.strokeRect(P.X(p[0])-14,P.Y(p[1])-14,28,28)}})}
+ var w=R.anti.length,h=R.h;
+ if(mode===0){D.say('s',(h===1?'No two points can be ranked, so the longest chain has 1 point.':'The dark line joins a longest chain. It has '+h+' points.')+' The points fall into '+h+(h===1?' level.':' levels.'));D.say('t','Points on the same level can never be ranked, so each level is an antichain. '+(h===1?'One antichain covers all nine points.':h+' antichains cover all nine points, and fewer cannot, because the '+h+' points of the chain need '+h+' different ones.'))}
+ else{D.say('s',w===1?'Every two points can be ranked, so the largest antichain has 1 point.':'The '+w+' boxed points form a largest antichain: no two of them can be ranked.');D.say('t',w===1?'One chain covers all nine points.':'The colored lines and single points are '+w+' chains that cover all nine points. Fewer cannot, because the '+w+' boxed points need '+w+' different chains.')}}
+P.drag({points:function(){return S},move:function(i,x,y){put(i,x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

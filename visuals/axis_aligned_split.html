@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The price of a slanted boundary</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The price of a slanted boundary</h1>
+<p>The black line is the true boundary between round and square points. A tree sees only the 90 points. It asks one question at a time, about one input at a time, and the pale colors show its answer everywhere. Turn the boundary and see how many boxes the tree needs.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square with ninety labeled points, a true straight boundary, and the regions predicted by a tree"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two angles at which two boxes are enough. Then set 45 degrees and add boxes one at a time. What shape does the edge of the pale region take? What changes when the tree may ask about a new pair of inputs?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=90,r=D.rng(11),pts=[],i,ang=45,lim=4,mode=0,out;for(i=0;i<N;i++)pts.push([r(),r()]);
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1,equal:true,pad:[34,10,10,38]});
+D.slider('ui',{id:'ang',label:'Angle, in degrees',min:0,max:90,step:5,value:ang,on:function(v){ang=v;draw()}});
+D.slider('ui',{id:'lim',label:'Boxes allowed',min:1,max:24,step:1,value:lim,on:function(v){lim=v;draw()}});
+D.buttons('ui',['Ask about x and y','Ask along and across the line'],function(k){mode=k;draw()},{pick:0,label:'Inputs offered to the tree'});
+function side(p){var t=ang*Math.PI/180;return -Math.sin(t)*(p[0]-.5)+Math.cos(t)*(p[1]-.5)}
+function inp(p){if(!mode)return p;var t=ang*Math.PI/180;return[side(p),Math.cos(t)*(p[0]-.5)+Math.sin(t)*(p[1]-.5)]}
+function imp(a,n){return n?2*a*(n-a)/n:0}
+function grow(max){var X=pts.map(inp),L=pts.map(function(p){return side(p)>0?1:0});
+ function leaf(S){var a=0;S.forEach(function(i){a+=L[i]});var q={S:S,v:2*a>=S.length?1:0,bad:Math.min(a,S.length-a),g:-1};if(!a||a==S.length)return q;
+  [0,1].forEach(function(j){var o=S.slice().sort(function(u,v){return X[u][j]-X[v][j]}),l=0,k;for(k=1;k<o.length;k++){l+=L[o[k-1]];if(X[o[k]][j]-X[o[k-1]][j]<1e-12)continue;var g=imp(a,S.length)-imp(l,k)-imp(a-l,S.length-k);if(g>q.g+1e-12){q.g=g;q.j=j;q.t=(X[o[k]][j]+X[o[k-1]][j])/2}}});return q}
+ var root=leaf(pts.map(function(p,i){return i})),A=[root];while(A.length<max){var b=null;A.forEach(function(q){if(q.g>=0&&(!b||q.g>b.g))b=q});if(!b)break;b.l=leaf(b.S.filter(function(i){return X[i][b.j]<=b.t}));b.r=leaf(b.S.filter(function(i){return X[i][b.j]>b.t}));A.splice(A.indexOf(b),1,b.l,b.r)}
+ return{root:root,A:A,X:X,L:L}}
+function pred(T,p){var x=inp(p),q=T.root;while(q.l)q=x[q.j]<=q.t?q.l:q.r;return q.v}
+function draw(){var T=grow(lim),need=grow(999).A.length,bad=0,M=100,w=0,i,j,p,v;T.A.forEach(function(q){bad+=q.bad});P.begin();
+ for(i=0;i<M;i++)for(j=0;j<M;j++){p=[(i+.5)/M,(j+.5)/M];v=pred(T,p);if(v!=(side(p)>0?1:0))w++;P.g.fillStyle=v?'#d7e6f8':'#f8e3d6';P.g.fillRect(P.X(i/M)-.3,P.Y((j+1)/M)-.3,P.sx/M+.6,P.sy/M+.6)}
+ [0,.5,1].forEach(function(t){P.text(D.fmt(t),t,0,D.ink2,'center',12,0,11);P.text(D.fmt(t),0,t,D.ink2,'right',12,-6,0)});P.text('x',.75,0,D.ink2,'center',13,0,24);P.text('y',0,.75,D.ink2,'right',13,-12,0);
+ var t=ang*Math.PI/180;P.clip();P.line([.5-Math.cos(t),.5-Math.sin(t)],[.5+Math.cos(t),.5+Math.sin(t)],D.ink,3);P.g.restore();
+ pts.forEach(function(p,i){P.dot(p[0],p[1],T.L[i]?D.blue:D.orange,4.5,T.L[i]?'o':'s')});
+ out={ang:ang,need:need,used:T.A.length,bad:bad,wrong:w/M/M,pts:pts,lab:T.L,pred:pts.map(function(p){return pred(T,p)})};
+ D.say('a','To get all 90 points right at this angle, this tree needs '+need+' boxes. It is now using '+T.A.length+'.');
+ D.say('b',bad?'It gives the wrong answer for '+bad+(bad==1?' point.':' points.'):'It gives the right answer for every point.');
+ D.say('c','Its answer differs from the truth on about '+D.fmt(100*w/M/M,1)+' percent of the square.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

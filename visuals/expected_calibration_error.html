@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many bins?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many bins?</h1>
+<p>Each simulated case has a stated probability and an outcome. Cases with similar statements share a bin. A bar shows how often the event happened in its bin, and a black mark shows the average statement there. The orange part is the gap. The average gap, weighted by the number of cases, is the expected calibration error.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Reliability diagram with one bar for each bin, a mark for the average stated probability, and the gap between them"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="r"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the calibrated model with 200 cases and look for the number of bins with the smallest error. Is that a reason to use it? Then do the same with the overconfident model. Which part of the trouble goes away with 20,000 cases?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=40,N=200,m=0,seed=1,X=[],out,P=D.plot('cv',{x:[0,1],y:[0,1.1],ratio:.8,pad:[40,14,8,38]});
+D.buttons('ui',['Calibrated model','Overconfident model'],function(k){m=k;make()},{pick:0,label:'Model'});
+D.buttons('ui',['200 cases','2,000 cases','20,000 cases'],function(k){N=[200,2000,20000][k];make()},{pick:0,label:'Number of cases'});
+D.slider('ui',{id:'k',label:'Bins',min:1,max:50,step:1,value:40,on:function(v){K=v;draw()}});
+D.buttons('ui',['Draw new cases'],function(){seed++;make()});
+function make(){var r=D.rng(seed*7919),i,p;X=[];for(i=0;i<N;i++){p=r();X.push([p,r()<(m?.25+.5*p:p)?1:0])}draw()}
+function draw(){var B=[],i,e=0,big=0,used=0;for(i=0;i<K;i++)B.push([0,0,0]);X.forEach(function(x){var b=B[Math.min(K-1,Math.floor(x[0]*K))];b[0]++;b[1]+=x[0];b[2]+=x[1]});
+ P.begin().axes([0,.25,.5,.75,1],[0,.5,1],'stated probability','how often it happened');var g=K>25?0:.04/K;
+ B.forEach(function(b,i){if(!b[0])return;used++;var c=b[1]/b[0],a=b[2]/b[0],x0=i/K+g,x1=(i+1)/K-g;e+=b[0]/N*Math.abs(a-c);big=Math.max(big,Math.abs(a-c));P.rect(x0,0,x1,Math.min(a,c),'#bcd4ef').rect(x0,Math.min(a,c),x1,Math.max(a,c),a>c?'#f3c9ae':'#e39a6b').line([x0,a],[x1,a],D.blue,2.5).line([x0,c],[x1,c],D.ink,2.5)});
+ P.line([0,0],[1,1],D.gray,1.5,[5,5]);
+ var t=m?.125:0;out={e:e,big:big,t:t,used:used};
+ D.say('s','With '+K+(K==1?' bin':' bins')+', the expected calibration error is '+D.fmt(e,3)+'. The largest gap in any bin is '+D.fmt(big,3)+'.');
+ D.say('r',m?'The true average gap of this model is 0.125. It states too much above one half and too little below it.':'The true average gap of this model is 0, because every statement is the real probability.');
+ D.say('w',Math.abs(e-t)<.01?'The estimate is within 0.01 of the truth here.':e<t?'The estimate is too low by '+D.fmt(t-e,3)+'. Gaps in opposite directions, or chance, have hidden part of it.':'The estimate is too high by '+D.fmt(e-t,3)+'. There are about '+D.fmt(N/K,N/K<10?1:0)+' cases in a bin, and every chance gap adds to the total.')}
+window.T={state:function(){return{X:N<=2000?X:null,K:K,N:N,m:m,out:out}}};X=[];(function(){var w=draw;draw=function(){};make();draw=w})();D.ready(function(){draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

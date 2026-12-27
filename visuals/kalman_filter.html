@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One reading, one correction</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One reading, one correction</h1>
+<p>You estimate the depth of a well in meters. The dashed curve is your prediction for this hour. The triangle is the gauge reading, and the thin curve around it shows how far the gauge may be from the truth. The thick curve is the corrected estimate. Drag the triangle. The gauge error and the hourly drift are given as variances.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three bell curves on a depth axis: the prediction, the gauge reading with its error, and the corrected estimate"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Center</th><th scope="col">Variance</th></tr><tr><th scope="row">Prediction</th><td id="m0"></td><td id="p0"></td></tr><tr><th scope="row">Reading</th><td id="m1"></td><td id="p1"></td></tr><tr><th scope="row">Corrected</th><td id="m2"></td><td id="p2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Put the reading very far from the prediction. Which numbers change, and which do not? Then press Next hour many times. Where does the corrected variance settle, and does it depend on where it started?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=10,V=3,Q=1,R=12,y=14,t=0,out;
+var o={x:[0,30],y:[0,.3],ratio:.7,pad:[12,12,14,38]},P=D.plot('cv',o);
+var Y=D.slider('ui',{id:'y',label:'Reading',min:0,max:30,step:.5,value:y,on:function(v){y=v;draw()}});
+D.slider('ui',{id:'R',label:'Gauge error',min:.5,max:30,step:.5,value:R,on:function(v){R=v;draw()}});
+D.slider('ui',{id:'Q',label:'Hourly drift',min:0,max:10,step:.5,value:Q,on:function(v){Q=v;draw()}});
+D.buttons('ui',['Next hour','Start again'],function(k){if(k){m=10;V=3;t=0}else{m=out.m;V=out.P;t++}draw()});
+function nd(c,v){return function(x){return Math.exp(-(x-c)*(x-c)/2/v)/Math.sqrt(2*Math.PI*v)}}
+function draw(){var p=V+Q,K=p/(p+R),n=m+K*(y-m),q=(1-K)*p;out={m0:m,p0:p,K:K,m:n,P:q,y:y,R:R,t:t};
+ o.y[1]=1.18/Math.sqrt(2*Math.PI*q);o.y[0]=-.09*o.y[1];P.begin().axes([0,5,10,15,20,25,30],[],'depth in meters');P.line([0,0],[30,0],D.line,1);P.line([n,0],[n,1/Math.sqrt(2*Math.PI*q)],D.grid,2);P.fn(nd(y,R),D.orange,2);P.fn(nd(m,p),D.ink2,2.5,[7,5]);P.fn(nd(n,q),D.blue,4);P.dot(y,0,D.orange,10,'t');P.dot(m,0,D.ink2,6,'s');P.dot(n,0,D.blue,7);
+ [['m0',m],['p0',p],['m1',y],['p1',R],['m2',n],['p2',q]].forEach(function(a){D.$(a[0]).textContent=D.fmt(a[1],2)});
+ D.say('s','The gain is '+D.fmt(K,3)+', so the estimate moves '+D.pct(K,1)+' of the way from the prediction to the reading.');
+ var z=Math.abs(y-m)/Math.sqrt(p+R),d=q-V;
+ D.say('w',(z>3?'This reading is '+D.fmt(z,1)+' standard deviations from what the model expected. The filter reports the same variance anyway, but you should doubt the model. ':'')+(Math.abs(d)<.0005?'The corrected variance equals the one before this hour, to three decimals.':d>0?'Over this hour the variance rises from '+D.fmt(V,3)+' to '+D.fmt(q,3)+'.':'Over this hour the variance falls from '+D.fmt(V,3)+' to '+D.fmt(q,3)+'.'))}
+function mv(x){y=Math.max(0,Math.min(30,Math.round(2*x)/2));Y.set(y);draw()}
+P.drag({points:function(){return[[y,0]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

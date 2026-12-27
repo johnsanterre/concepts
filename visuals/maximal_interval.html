@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How long does this solution live?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How long does this solution live?</h1>
+<p>The curve solves the chosen rule from the round dot at time 0. The bar at the bottom is its maximal interval. Drag the dot up and down. The square walks forward by steps that the existence theorem guarantees: at each place it draws a box, finds the largest slope in the box, and goes as far as is certainly safe.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A solution curve through a movable start, a bar showing its maximal interval, and a square that moves forward by guaranteed steps"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For the first rule, take guaranteed steps and watch the time that remains. Do they ever reach the end? Then drag the start below 0. Which rule never ends, whatever the start? In which rule does a solution end although it stays bounded?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=0,y0=.5,n=0,t=0,out;
+var P=D.plot('cv',{x:[-5,5],y:[-4,4],ratio:.85,pad:[30,10,12,38]}),I=Infinity;
+var R=[
+{y:function(t){return y0===0?0:1/(1/y0-t)},iv:function(){return y0>0?[-I,1/y0]:y0<0?[1/y0,I]:[-I,I]},M:function(t,h,a,b){a=Math.abs(a)+b;return a*a}},
+{y:function(t){return y0===0?0:1/(1/y0-t*t)},iv:function(){return y0>0?[-1/Math.sqrt(y0),1/Math.sqrt(y0)]:[-I,I]},M:function(t,h,a,b){a=Math.abs(a)+b;return 2*(t+h)*a*a}},
+{y:function(t){return y0*Math.exp(t)},iv:function(){return[-I,I]},M:function(t,h,a,b){return Math.abs(a)+b}},
+{y:function(t){return(y0<0?-1:1)*Math.sqrt(y0*y0-t)},iv:function(){return y0===0?null:[-I,y0*y0]},M:function(t,h,a,b){return 1/(2*(Math.abs(a)-b))},half:1}];
+D.buttons('ui',["y' = y\u00b2","y' = 2t y\u00b2","y' = y","y' = -1/(2y)"],function(k){m=k;n=0;t=0;draw()},{pick:0,label:'Rule'});
+var S=D.slider('ui',{id:'y',label:'Start height',min:-2,max:2,step:.05,value:y0,on:function(v){y0=v;n=0;t=0;draw()}});
+D.buttons('ui',['One guaranteed step','Back to the start'],function(k){if(k)n=t=0;else step();draw()});
+// the theorem: with box height b around the current value and M the largest |slope| in the box, a time h with h*M <= b is safe
+function step(){var r=R[m];if(!r.iv()||n>=40||t>1e3)return;var y=r.y(t),b=y===0?1:Math.abs(y)*(r.half?.5:1),lo=0,hi=1e4,i,h;for(i=0;i<100;i++){h=(lo+hi)/2;if(h*r.M(t,h,y,b)<=b)lo=h;else hi=h}t+=lo;n++}
+function small(v){return v>=.01?D.fmt(v,3):v.toExponential(1).replace(/e-0?(\d+)/,' x 10^-$1')}
+function draw(){var r=R[m],v=r.iv(),a=[],i,x,y;P.begin().axes([-4,-2,0,2,4],[-4,-2,0,2,4],'time t','y');P.clip();
+ if(m==3)P.line([-5,0],[5,0],D.orange,2,[4,4]);
+ if(v){var lo=Math.max(-5,v[0]),hi=Math.min(5,v[1]);[v[0],v[1]].forEach(function(e){if(Math.abs(e)<5)P.line([e,-4],[e,4],D.orange,2,[7,5])});for(i=0;i<=1200;i++){x=lo+(hi-lo)*i/1200;if(x<=v[0]||x>=v[1])continue;y=r.y(x);if(Math.abs(y)<60)a.push([x,y])}if(m==3&&v[1]<5)a.push([v[1],0]);P.path(a,D.blue,4);P.line([lo,-3.7],[hi,-3.7],D.green,7);}
+ P.g.restore();P.dot(0,y0,D.ink,8,'o','#fff');var yt=v?r.y(t):NaN,left=v?v[1]-t:NaN;if(v&&n&&t<=5&&Math.abs(yt)<=4)P.dot(t,yt,D.orange,8,'s','#fff');
+ out={m:m,y0:y0,iv:v&&v.map(function(e){return isFinite(e)?e:null}),n:n,t:t,yt:yt,left:isFinite(left)?left:null};
+ function nm(e){return D.fmt(e,3)}
+ D.say('s',!v?'The rule is not defined at height 0, so no solution starts there.':v[0]==-I&&v[1]==I?'This solution exists for all time.':v[0]==-I?'This solution exists for all times before about '+nm(v[1])+(m==3?'. It ends at the dashed line y = 0, where the rule is not defined, and its height stays bounded near the end.':', where its size grows without bound.'):v[1]==I?'This solution exists for all times after about '+nm(v[0])+'. Its size grows without bound as time goes back toward that moment.':'This solution exists from about '+nm(v[0])+' to '+nm(v[1])+', and its size grows without bound at both ends.');
+ D.say('w',!v?'Move the dot up or down.':!n?'Take guaranteed steps to walk forward from the dot.':'After '+n+(n==1?' step':' steps')+' the square has reached time '+(t<100?nm(t):D.fmt(t,0))+'. '+(left<I?'The time that remains is about '+small(left)+'. A guaranteed step always stops before the end.':'There is no end ahead.')+(n>=40||t>1e3?' The page stops counting here.':''))}
+P.drag({points:function(){return[[0,y0]]},move:function(i,x,y){y0=Math.round(Math.max(-2,Math.min(2,y))*20)/20;if(y0===0)y0=0;S.set(y0);n=0;t=0;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

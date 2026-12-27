@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The mean outgrows the typical path</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The mean outgrows the typical path</h1>
+<p>One hundred invented populations start at size 1. Each grows at the same mean rate, with its own proportional noise. The height is on a scale where each equal step upward multiplies the size by the same factor. The thick orange line is the exact mean, and the dashed black line is the exact median.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One hundred random growth paths on a multiplying scale, with the exact mean and the exact median"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">At the chosen year</th><th scope="col">Size</th></tr><tr><th scope="row">Exact mean</th><td id="m"></td></tr><tr><th scope="row">Exact median</th><td id="d"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the mean growth to 8% and raise the noise. Find the noise at which the median neither grows nor shrinks. What do the mean and the typical path do beyond it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=100,T=40,Z=[],mu=5,sg=20,t=40,seed=2,out,o={x:[0,T],y:[-2,2],ratio:.85,pad:[52,10,12,38]},P=D.plot('cv',o),l10=Math.LN10;
+function make(){var r=D.rng(seed),i,j;Z=[];for(i=0;i<M;i++){var w=[0];for(j=1;j<=T;j++)w.push(w[j-1]+r.n());Z.push(w)}}
+function Phi(x){var n=2000,a=Math.min(Math.abs(x),9),h=a/n,s=0,i;for(i=0;i<=n;i++)s+=(i==0||i==n?1:i%2?4:2)*Math.exp(-i*h*i*h/2);s*=h/3/Math.sqrt(2*Math.PI);return x>0?.5+s:.5-s}
+D.slider('ui',{id:'mu',label:'Mean growth',min:0,max:10,step:1,value:mu,show:function(v){return v+'%'},on:function(v){mu=v;draw()}});
+D.slider('ui',{id:'sg',label:'Noise',min:0,max:60,step:5,value:sg,show:function(v){return v+'%'},on:function(v){sg=v;draw()}});
+D.slider('ui',{id:'t',label:'Year',min:1,max:T,step:1,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['New hundred'],function(){seed++;make();draw()});
+function size(v){return v>=1e4||v<.001?v.toExponential(1):v>=100?D.fmt(v,0):v>=1?v.toFixed(2):v.toFixed(3)}
+function lab(v){return v>=0?String(Math.pow(10,v)):v>=-3?Math.pow(10,v).toFixed(-v):'1e'+v}
+function draw(){var m=mu/100,s=sg/100,g=m-s*s/2,lo=0,hi=0,ab=0,dn=0;var A=Z.map(function(w){return w.map(function(z,j){var y=(g*j+s*z)/l10;lo=Math.min(lo,y);hi=Math.max(hi,y);return y})});
+ hi=Math.ceil(Math.max(hi,m*T/l10,.5));lo=Math.floor(Math.min(lo,g*T/l10,-.5));o.y=[lo,hi];var st=Math.ceil((hi-lo)/6),ys=[],i;for(i=Math.ceil(lo/st)*st;i<=hi;i+=st)ys.push(i);
+ P.begin().axes([0,10,20,30,40],ys,'years','',null,lab);P.clip();A.forEach(function(a){P.path(a.map(function(y,j){return[j,y]}),'rgba(42,120,214,.3)',1)});P.line([t,lo],[t,hi],D.line,1.5);
+ A.forEach(function(a){var y=a[t],q=y>m*t/l10+1e-12;if(q)ab++;if(y<-1e-12)dn++;P.dot(t,y,q?D.orange:D.blue,3,q?'t':'o')});P.line([0,0],[T,m*T/l10],D.orange,4);P.line([0,0],[T,g*T/l10],D.ink,2.5,[8,5]);P.g.restore();
+ var pa=s?1-Phi(s*Math.sqrt(t)/2):0,pd=s?Phi(-g*Math.sqrt(t)/s):0;out={mu:m,sg:s,t:t,g:g,mean:Math.exp(m*t),med:Math.exp(g*t),above:ab,down:dn,pa:pa,pd:pd,ends:A.map(function(a){return a[t]*l10})};
+ D.$('m').textContent=size(out.mean);D.$('d').textContent=size(out.med);
+ D.say('s',s?'The chance that a path is above the mean at year '+t+' is '+D.pct(pa,1)+'. Of these 100 paths, '+ab+' '+(ab==1?'is':'are')+' above it (triangles).':'Without noise, every path is the same and equals the mean.');
+ D.say('w',Math.abs(g)<1e-9?(s?'The median stays at 1 in every year':'Nothing changes')+'.'+(s?' The mean grows at '+mu+'% a year.':''):g>0?'The median grows at a rate of '+D.pct(g,2)+' a year'+(s?', less than the '+mu+'% of the mean.':', the same as the mean.'):'The median shrinks at a rate of '+D.pct(-g,2)+' a year, while the mean '+(mu?'grows at '+mu+'%.':'stays at 1.')+' At year '+t+', '+dn+' of these 100 paths are below their start.')}
+make();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

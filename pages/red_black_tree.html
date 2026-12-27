@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Red-black tree</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Red-black tree</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A red-black tree is a binary search tree whose nodes are colored so that no red node has a red child and every downward path to a missing child passes equally many black nodes.</strong></p><p>To keep a <a href="search_tree.html">search tree</a> shallow we need a rule that is cheap to restore. A red-black tree stores one bit per node, a color, and follows these rules:</p>
+<ol><li>The root is black. A missing child counts as black.</li><li>A red node has no red child.</li><li>All paths from the root down to a missing child contain the same number of black nodes.</li></ol>
+<p><strong>Why the tree is shallow.</strong> Let \(b\) be the number of black nodes on any path from the root down to a missing child, not counting the missing child itself. The shortest possible path has \(b\) nodes, all black. The longest alternates black and red and has at most \(2b\) nodes.</p>
+<p>The first \(b\) levels are completely filled, because no path ends sooner. Hence \(n \ge 2^b - 1\). With the <a href="tree_height.html">height</a> \(h\) counted in links, the longest path has \(h+1\le 2b\) nodes. Together, for \(n\ge1\),</p>
+<div class="math">\[h \le 2\log_2(n+1) - 1.\]</div>
+<p>This is a <strong>worst-case</strong> bound, so a search visits \(O(\log n)\) nodes.</p>
+<p><strong>Insertion.</strong> Add the new key at the bottom and color it <strong>red</strong>. Rule 3 still holds. If its parent is red, rule 2 fails. Then look at the uncle, the sibling of the parent.</p>
+<ul><li><strong>Red uncle.</strong> Color the parent and the uncle black and the grandparent red. The problem may move two levels up.</li><li><strong>Black or missing uncle.</strong> Repair with one <a href="tree_rotation.html">rotation</a>, or a <a href="double_rotation.html">double rotation</a> if the lower red node is an inner grandchild. The node that comes out on top becomes black and the old grandparent red. The work is finished.</li></ul>
+<p>Finally, color the root black. An insertion needs at most two rotations in the worst case, though it may recolor \(O(\log n)\) nodes. The standard deletion needs at most three.</p></div><div class="txt"><h4>Example</h4><p>Insert 10, 20, 30, 40, 50, 25 into an empty tree.</p>
+<ul><li><strong>10</strong> becomes the black root. <strong>20</strong> is red below it.</li><li><strong>30</strong> is red under red 20, and its uncle is missing. Rotate left at 10. Node 20 is black, with red children 10 and 30.</li><li><strong>40</strong> is red under red 30, and the uncle 10 is red. Color 10 and 30 black. The root 20 turns red and then black again.</li><li><strong>50</strong> is red under red 40, with no uncle. Rotate left at 30. Node 40 is black, with red children 30 and 50.</li><li><strong>25</strong> is the red left child of red 30, and the uncle 50 is red. Color 30 and 50 black and 40 red. The parent of 40 is 20, which is black, so we stop.</li></ul>
+<p>The result has root 20 (black), with children 10 (black) and 40 (red). Node 40 has children 30 and 50, both black, and 25 is a red child of 30. Each path has two black nodes. The height is 3.</p><h4>Where it goes wrong</h4><p><strong>Coloring the new node black.</strong> In a tree that is not empty this breaks rule 3.</p>
+<p><strong>Ignoring missing children.</strong> Below a node with one child, a path also ends on the empty side. It counts in rule 3.</p><h4>Try it</h4><p>What is the smallest number of keys in a red-black tree of height 3?</p><details><summary>Show the solution</summary><p>The longest path has 4 nodes, at least 2 of them black. Take black, red, black, red, so that \(b=2\).</p>
+<p>Every other path also needs 2 black nodes. The root needs a black node on its other side, and one black child is enough. The red child of the root needs a second black child. This gives 6 nodes. With \(b\ge3\) there would be at least \(2^3-1=7\) keys. The smallest number is 6, as in the example. An <a href="avl_tree.html">AVL tree</a> of height 3 needs 7.</p></details><h4>Check</h4><div class="q"><p>A red-black tree has 3 black nodes on every path from the root to a missing child. What follows?</p><button type="button">Its height is 3 links</button><p class="why" role="status" hidden>Not this one. The height depends on the red nodes as well, and lies between 2 and 5.</p><button type="button">It has exactly 7 nodes</button><p class="why" role="status" hidden>Not this one. Seven is the smallest number, reached when all nodes are black.</p><button type="button" data-ok=1>A search visits at most 6 nodes</button><p class="why" role="status" hidden>Right. At most one red node can follow each of the 3 black ones.</p></div><h4>How it connects</h4><ul><li><a href="btree_index.html">B-tree index</a>: Drawing each red node inside its black parent gives groups of 1 to 3 keys whose bottom groups are all equally deep, which is a small B-tree.</li><li><a href="sentinel_node.html">Sentinel node</a>: One shared black record can stand for every missing child, so the repair can read the uncle's color without a test.</li><li><a href="amortized_analysis.html">Amortized analysis</a>: For \(n\) insertions into an empty tree, the total number of recolorings is \(O(n)\), although one insertion may recolor a whole path.</li><li><a href="skip_list.html">Skip list</a>: It reaches logarithmic cost by coin flips, in expectation, while the coloring rules give a worst-case bound.</li><li><a href="state_invariant.html">Invariants</a>: The three rules hold between operations. During an insertion only the red pair or the color of the root can be wrong, and each step moves or removes that one fault.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import math, random
+class N:
+    def __init__(s, k): s.k, s.red, s.c, s.p = k, True, [None, None], None
+class RB:
+    def __init__(s): s.root = None
+    def rot(s, x, d):                       # child 1-d of x rises, x moves to side d
+        y = x.c[1-d]; x.c[1-d] = y.c[d]
+        if y.c[d]: y.c[d].p = x
+        y.p = x.p
+        if x.p: x.p.c[x.p.c[1] is x] = y
+        else: s.root = y
+        y.c[d] = x; x.p = y; s.rots += 1
+    def add(s, k):
+        s.rots = s.rec = 0; z = N(k); p, q = None, s.root
+        while q: p, q = q, q.c[k &gt; q.k]
+        z.p = p
+        if p: p.c[k &gt; p.k] = z
+        else: s.root = z
+        while z.p and z.p.red:
+            p, g = z.p, z.p.p; d = int(g.c[1] is p); u = g.c[1-d]
+            if u and u.red: p.red = u.red = False; g.red = True; s.rec += 1; z = g
+            else:
+                if p.c[1-d] is z: s.rot(p, d); p = z
+                p.red = False; g.red = True; s.rot(g, 1-d); break
+        s.root.red = False
+def check(t):                               # returns (black count, height), asserts the rules
+    if not t: return 0, -1
+    if t.red: assert not any(c and c.red for c in t.c)
+    a, b = check(t.c[0]), check(t.c[1]); assert a[0] == b[0]
+    return a[0] + (not t.red), 1 + max(a[1], b[1])
+show = lambda t: (t.k, &#x27;R&#x27; if t.red else &#x27;B&#x27;, show(t.c[0]), show(t.c[1])) if t else None
+r = RB()
+for k in (10, 20, 30, 40, 50, 25): r.add(k)
+assert show(r.root) == (20,&#x27;B&#x27;,(10,&#x27;B&#x27;,None,None),(40,&#x27;R&#x27;,(30,&#x27;B&#x27;,(25,&#x27;R&#x27;,None,None),None),(50,&#x27;B&#x27;,None,None)))
+assert check(r.root) == (2, 3)
+random.seed(3)
+for order in (list(range(2000)), random.sample(range(2000), 2000)):
+    r = RB(); rec = 0
+    for i, k in enumerate(order, 1):
+        r.add(k); rec += r.rec; assert r.rots &lt;= 2
+        if i % 50 == 0 or i &lt; 50: b, h = check(r.root); assert h &lt;= 2*math.log2(i+1) - 1 + 1e-9 and i &gt;= 2**b - 1
+    assert rec &lt;= 2*2000
+from functools import lru_cache
+@lru_cache(None)
+def least(h, b, red):                       # fewest nodes, height exactly h, b black nodes on each path
+    if h == -1: return 0 if b == 0 and not red else math.inf
+    bb = b - (not red); best = math.inf
+    if bb &lt; 0: return best
+    kids = lambda g: min(least(g, bb, False), math.inf if red else least(g, bb, True))
+    for g in range(-1, h): best = min(best, 1 + kids(h-1) + kids(g))
+    return best
+assert min(least(3, b, False) for b in range(6)) == 6
+assert [h for h in range(12) if least(h, 3, False) &lt; math.inf] == [2, 3, 4, 5]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="tree_height.html">Height</a>, <a href="tree_rotation.html">Rotation</a>, <a href="search_tree_order.html">Search tree order</a></p><p><b>Inside.</b> <a href="balanced_tree.html">Balanced tree</a></p><p><b>Also connected.</b> <a href="avl_tree.html">AVL tree</a>, <a href="amortized_analysis.html">Amortized analysis</a>, <a href="btree_index.html">B-tree index</a>, <a href="double_rotation.html">Double rotation</a>, <a href="state_invariant.html">Invariants</a>, <a href="search_tree.html">Search tree</a>, <a href="sentinel_node.html">Sentinel node</a>, <a href="skip_list.html">Skip list</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

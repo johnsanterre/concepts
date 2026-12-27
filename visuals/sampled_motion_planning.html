@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Finding the door by chance</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Finding the door by chance</h1>
+<p>A point robot must go from the square on the left to the triangle on the right. A wall with one door stands between them. The planner draws random places, keeps those outside the wall, and joins two places when they are near enough and the straight segment between them is clear. It does not know where the door is.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square room with a wall and a door, random places joined by clear segments, and the route found if there is one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the door as narrow as possible and press the button several times. How many draws are needed before most attempts succeed? Then widen the door and compare. What changes when the joining distance is small?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=40,r=.3,h=.1,seed=2,out,S=[.1,.1],G=[.9,.1],L=.45,R=.55;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1,equal:true,pad:[8,8,8,8]});
+D.slider('ui',{id:'n',label:'Random draws',min:0,max:200,step:5,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'r',label:'Joining distance',min:.1,max:.6,step:.05,value:r,on:function(v){r=v;draw()}});
+D.slider('ui',{id:'d',label:'Door width',min:.04,max:.4,step:.02,value:.2,on:function(v){h=v/2;draw()}});
+D.buttons('ui',['New random places'],function(){seed++;draw()},{});
+function free(p){return p[0]<L||p[0]>R||Math.abs(p[1]-.5)<h}
+function clear(p,q){if(!free(p)||!free(q))return false;if(p[0]>q[0]){var t=p;p=q;q=t}var a=Math.max(p[0],L),b=Math.min(q[0],R);if(a>b||p[0]===q[0])return true;function y(x){return p[1]+(x-p[0])*(q[1]-p[1])/(q[0]-p[0])}return Math.abs(y(a)-.5)<h&&Math.abs(y(b)-.5)<h}
+function len(p,q){return Math.hypot(p[0]-q[0],p[1]-q[1])}
+function draw(){var g=D.rng(seed),V=[S,G],E=[],i,j,p,N,dist,prev,done,u,route=[];for(i=0;i<n;i++){p=[g(),g()];if(free(p))V.push(p)}N=V.length;
+ for(i=0;i<N;i++)for(j=i+1;j<N;j++)if(len(V[i],V[j])<=r&&clear(V[i],V[j]))E.push([i,j]);
+ dist=V.map(function(){return Infinity});prev=[];done=[];dist[0]=0;
+ for(;;){u=-1;for(i=0;i<N;i++)if(!done[i]&&dist[i]<Infinity&&(u<0||dist[i]<dist[u]))u=i;if(u<0)break;done[u]=1;E.forEach(function(e){var v=e[0]===u?e[1]:e[1]===u?e[0]:-1;if(v>=0&&dist[u]+len(V[u],V[v])<dist[v]){dist[v]=dist[u]+len(V[u],V[v]);prev[v]=u}})}
+ var found=dist[1]<Infinity;if(found)for(u=1;u!==undefined;u=prev[u])route.push(V[u]);
+ P.begin();P.rect(0,0,1,1,null,D.line,1);P.rect(L,0,R,.5-h,'#c3c2b7');P.rect(L,.5+h,R,1,'#c3c2b7');
+ E.forEach(function(e){P.line(V[e[0]],V[e[1]],'rgba(42,120,214,.25)',1)});V.slice(2).forEach(function(q){P.dot(q[0],q[1],D.blue,3)});
+ if(found)P.path(route,D.orange,4);P.dot(S[0],S[1],D.ink,8,'s');P.dot(G[0],G[1],D.ink,9,'t');
+ out={n:n,r:r,h:h,kept:N-2,edges:E.length,found:found,length:found?dist[1]:null,route:route};
+ D.say('s',(N-2)+' of '+n+' draws were outside the wall, and '+E.length+' pairs were joined.');
+ D.say('w',found?'A route was found, with length '+D.fmt(dist[1],2)+'. Every segment of it was tested, so the motion is valid.':'This roadmap has no route. The door is open, so a motion does exist. The samples have not revealed it.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

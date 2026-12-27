@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where to test next</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where to test next</h1>
+<p>We look for the highest point of a hidden curve, and each test is expensive. The blue line is the model's prediction, and the band is two standard deviations on each side. The orange curve below is the score of the chosen rule. The next test goes where the score is highest.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Tested points, the model's prediction with a band of uncertainty, and the place of the next test"></canvas><canvas id="ac" aria-label="The score of the chosen rule at every place, with its highest point marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>Tests made: <span id="n"></span>. Best value found: <b id="b"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Before you press the button, say where each rule will test next. Make six tests with each rule from the same start, then show the hidden curve. Which rule stayed close to the best point it had? What does the upper bound do when its weight is 0?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var G=[],i,X,Y,rule=0,kap=2,show=false,out;for(i=0;i<=200;i++)G.push(i/20);
+function f(x){return .9*Math.sin(1.1*x+.4)+.75*Math.sin(2.3*x)+.12*(x-5)}
+function k(a,b){return Math.exp(-(a-b)*(a-b)/(2*.81))}
+var P=D.plot('cv',{x:[0,10],y:[-3.4,3.4],ratio:.62,pad:[30,10,10,34]}),Q=D.plot('ac',{x:[0,10],y:[0,1.35],ratio:.26,pad:[30,10,6,8]});
+D.buttons('ui',['Expected improvement','Chance of improvement','Upper bound'],function(j){rule=j;draw()},{pick:0,label:'Rule'});
+D.slider('ui',{id:'kap',label:'Bound weight',min:0,max:4,step:.25,value:kap,on:function(v){kap=v;draw()}});
+D.buttons('ui',['Test at the highest score'],function(){if(!out.known&&X.length<20){X.push(out.next);Y.push(f(out.next))}draw()});
+var H=D.buttons('ui',['Start again','Show the hidden curve'],function(j){if(j){show=!show;H.el[1].textContent=show?'Hide the hidden curve':'Show the hidden curve'}else start();draw()});
+function start(){X=[1,4.5,8.6];Y=X.map(f)}
+function pdf(z){return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI)}
+function cdf(z){var t=1/(1+.3275911*Math.abs(z)/Math.SQRT2),e=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-z*z/2);return z<0?(1-e)/2:(1+e)/2}
+function chol(){var n=X.length,L=[],i,j,l,s;for(i=0;i<n;i++){L.push([]);for(j=0;j<=i;j++){s=k(X[i],X[j])+(i===j?1e-6:0);for(l=0;l<j;l++)s-=L[i][l]*L[j][l];L[i][j]=i===j?Math.sqrt(s):s/L[j][j]}}return L}
+function fw(L,b){var v=[],i,l,s;for(i=0;i<b.length;i++){s=b[i];for(l=0;l<i;l++)s-=L[i][l]*v[l];v.push(s/L[i][i])}return v}
+function draw(){var L=chol(),w=fw(L,Y),best=Math.max.apply(null,Y),m=[],s=[],a=[];
+ G.forEach(function(x){var v=fw(L,X.map(function(t){return k(x,t)})),mu=0,q=1,at=X.findIndex(function(t){return Math.abs(t-x)<1e-9});v.forEach(function(c,i){mu+=c*w[i];q-=c*c});var sd=at>=0?0:Math.sqrt(Math.max(q,1e-12));if(at>=0)mu=Y[at];m.push(mu);s.push(sd);var z=sd?(mu-best)/sd:0;a.push(rule===2?mu+kap*sd:!sd?0:rule===1?cdf(z):Math.max(0,(mu-best)*cdf(z)+sd*pdf(z)))});
+ var j=0;a.forEach(function(v,i){if(v>a[j])j=i});var hi=a[j],lo=rule===2?Math.min.apply(null,a):0,sc=hi-lo>1e-12?hi-lo:1,known=s[j]===0,nx=G[j];
+ P.begin().axes([0,2,4,6,8,10],[-3,-2,-1,0,1,2,3],'place');P.clip();P.path(G.map(function(x,i){return[x,m[i]+2*s[i]]}).concat(G.map(function(x,i){return[x,m[i]-2*s[i]]}).reverse()),null,0,'rgba(42,120,214,.16)');P.line([0,best],[10,best],D.gray,1.5,[4,4]);if(show)P.fn(f,D.ink,2,[7,5]);P.path(G.map(function(x,i){return[x,m[i]]}),D.blue,3);P.line([nx,-3.4],[nx,3.4],D.orange,1.5,[3,3]);P.g.restore();X.forEach(function(x,i){P.dot(x,Y[i],D.ink,6)});if(!known)P.dot(nx,m[j],D.orange,6,'s');
+ Q.begin();Q.line([0,0],[10,0],D.line,1);Q.path(G.map(function(x,i){return[x,(a[i]-lo)/sc]}),D.orange,2.5);Q.dot(nx,hi-lo>1e-12?1:0,D.orange,7,'t');Q.text('score, scaled to the highest',0,1.24,D.ink2,'left',12,5,0);
+ var nm=['The expected improvement','The chance of improvement','The upper bound'][rule];D.$('n').textContent=X.length;D.$('b').textContent=D.fmt(best,3);
+ D.say('s',X.length>=20?'Twenty tests are the limit of this page. Start again to compare rules.':known?nm+' is highest at '+D.fmt(nx,2)+', which has already been tested. This rule has nothing new to suggest.':nm+' is highest at '+D.fmt(nx,2)+', where it is '+(rule<2&&hi<5e-4?'less than 0.0005':D.fmt(hi,3))+'.');
+ D.say('w',known?'A tested place has no uncertainty left, so another test there would teach the model nothing.':rule===0&&hi<5e-4?'By this model, almost nothing more can be gained.':'There the model predicts '+D.fmt(m[j],2)+' with standard deviation '+(s[j]<.005?'below 0.005':D.fmt(s[j],2))+'. '+(m[j]>best?'The prediction itself is above the best value found.':'The prediction is not above the best value found, so only the uncertainty leaves room for a gain.'));
+ out={X:X.slice(),Y:Y.slice(),rule:rule,kap:kap,best:best,next:nx,hi:hi,known:known,a:a,mu:m,s:s}}
+window.T={state:function(){return out}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

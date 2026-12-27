@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One coordinate at a time</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One coordinate at a time</h1>
+<p>The target is a pair of standard normal variables with a chosen correlation. The rings hold 50% and 95% of its probability. The sampler never looks at the pair as a whole. It redraws x with y held fixed, then y with the new x held fixed. Drag the large point to start from another place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rings of a two-variable normal distribution, the draws so far, and the latest axis-parallel moves of the sampler"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the correlation to 0.99, start in the upper left corner, and run 20 sweeps. How far does the point get? Compare with a correlation of 0.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var rho=.8,x=-2.4,y=2.4,next=0,path,X,Y,r=D.rng(7),out;
+var P=D.plot('cv',{x:[-4,4],y:[-4,4],ratio:1,equal:true,pad:[30,10,10,36]});
+D.slider('ui',{id:'rho',label:'Correlation',min:-.99,max:.99,step:.01,value:rho,on:function(v){rho=v;clear(x,y);draw()}});
+D.buttons('ui',['One update','20 sweeps','1,000 sweeps'],function(k){if(k==0)step();else{if(next)step();for(var i=0;i<(k==1?20:1000);i++){step();step()}}draw()});
+D.buttons('ui',['Start upper left','Start upper right'],function(k){clear(k?2.4:-2.4,2.4);draw()});
+function clear(a,b){x=a;y=b;next=0;path=[[x,y]];X=[];Y=[]}
+function step(){var sd=Math.sqrt(1-rho*rho);if(next==0)x=rho*y+sd*r.n();else{y=rho*x+sd*r.n();X.push(x);Y.push(y)}next=1-next;path.push([x,y]);if(path.length>41)path.shift()}
+function corr(a,b){var n=a.length,i,ma=0,mb=0,ab=0,aa=0,bb=0;for(i=0;i<n;i++){ma+=a[i]/n;mb+=b[i]/n}for(i=0;i<n;i++){ab+=(a[i]-ma)*(b[i]-mb);aa+=(a[i]-ma)*(a[i]-ma);bb+=(b[i]-mb)*(b[i]-mb)}return ab/Math.sqrt(aa*bb)}
+function ring(q){var a=[],t,R=Math.sqrt(-2*Math.log(1-q)),i;for(i=0;i<=120;i++){t=2*Math.PI*i/120;var u=R*Math.cos(t),v=R*Math.sin(t);a.push([u,rho*u+Math.sqrt(1-rho*rho)*v])}P.path(a,D.ink2,1.5,null,[5,4])}
+function draw(){var sd=Math.sqrt(1-rho*rho),i;P.begin().axes([-4,-2,0,2,4],[-4,-2,0,2,4],'x','y');P.clip();
+ // the conditional distribution of the coordinate that is redrawn next, drawn along its line
+ var m=rho*(next?x:y),b=[];for(i=-40;i<=40;i++){var u=m+sd*i/10,h=.9*Math.exp(-i*i/200);b.push(next?[x+h,u]:[u,y+h])}P.path(b,D.green,1.5,'rgba(47,125,79,.18)');P.line(next?[x,-4]:[-4,y],next?[x,4]:[4,y],D.green,1);
+ var a=Math.max(0,X.length-3000);for(i=a;i<X.length;i++)P.dot(X[i],Y[i],'rgba(42,120,214,.35)',2.2);ring(.5);ring(.95);P.path(path,D.orange,1.6);P.g.restore();P.dot(Math.max(-4,Math.min(4,x)),Math.max(-4,Math.min(4,y)),D.orange,9,'o',true);
+ var n=X.length,L=n>=20?corr(X.slice(1),X.slice(0,-1)):null;out={rho:rho,x:x,y:y,next:next,n:n,lag:L,C:n>=20?corr(X,Y):null,mean:n?X.reduce(function(a,b){return a+b},0)/n:null,m:m,sd:sd,path:path};
+ var v=next?'y':'x',w=next?'x':'y';D.say('s','Next, '+v+' is redrawn and '+w+' stays at '+D.fmt(next?x:y)+'. The green curve is the distribution it is drawn from: mean '+D.fmt(m)+' and standard deviation '+D.fmt(sd)+'.');
+ D.say('w',(n==0?'No full sweep yet.':n+(n==1?' full sweep so far.':' full sweeps so far.')+' In the long run, the correlation between x and its value one sweep earlier is the square of the setting, '+D.fmt(rho*rho)+'.'+(L==null?'':' In these draws it is '+D.fmt(L)+'.')))}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){clear(a,b);draw()}});
+window.T={state:function(){return out}};clear(x,y);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

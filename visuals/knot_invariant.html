@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can this knot be undone?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can this knot be undone?</h1>
+<p>Color the arcs of the drawing. At every crossing, the three strands that meet must have all the same color or all different colors. Click an arc, or use its button, to change its color. The digit after the letter is 0, 1 or 2 and names the color.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A knot drawing cut into arcs, with a mark at each crossing"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a legal coloring of the trefoil that uses more than one color. Then look for one on the figure-eight knot. What does each result tell you about a plain ring, which can be colored in only 3 ways?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var K=[{n:'Trefoil',f:function(t){return[Math.sin(t)+2*Math.sin(2*t),Math.cos(t)-2*Math.cos(2*t),-Math.sin(3*t)]}},{n:'Figure-eight',f:function(t){return[(2+Math.cos(2*t))*Math.cos(3*t),(2+Math.cos(2*t))*Math.sin(3*t),Math.sin(4*t)]}},{n:'Twisted ring',f:function(t){return[(1+2*Math.cos(t))*Math.cos(t)*1.7-1.7,(1+2*Math.cos(t))*Math.sin(t)*1.7,Math.sin(t)]}}],C=[D.blue,D.orange,D.green],M=900,W=2*Math.PI,which=0,col=[],out;
+K.forEach(function(k){var i,j,p=[],x=[],o=.0123;for(i=0;i<=M;i++)p.push(k.f(o+W*i/M));
+ for(i=0;i<M;i++)for(j=i+2;j<M;j++){if(i==0&&j==M-1)continue;var a=p[i],b=p[i+1],c=p[j],d=p[j+1],rx=b[0]-a[0],ry=b[1]-a[1],sx=d[0]-c[0],sy=d[1]-c[1],q=rx*sy-ry*sx;if(!q)continue;var t=((c[0]-a[0])*sy-(c[1]-a[1])*sx)/q,u=((c[0]-a[0])*ry-(c[1]-a[1])*rx)/q;if(t>=0&&t<1&&u>=0&&u<1){var hi=a[2]>c[2];x.push({over:hi?i:j,under:hi?j:i,at:[a[0]+t*rx,a[1]+t*ry]})}}
+ var cut=x.map(function(c){return c.under}).sort(function(a,b){return a-b}),n=cut.length;function arc(s){for(var h=0;h<n;h++)if(s<=cut[h])return h;return 0}
+ k.p=p;k.cut=cut;k.N=n;k.rule=x.map(function(c){var h=cut.indexOf(c.under);return{o:arc(c.over),u:h,v:(h+1)%n,at:c.at}});k.arc=arc;
+ k.count=0;for(i=0;i<Math.pow(3,n);i++){var z=[],m=i;for(j=0;j<n;j++){z.push(m%3);m=Math.floor(m/3)}if(k.rule.every(function(r){return ok(z,r)}))k.count++}});
+function ok(z,r){return(2*z[r.o]-z[r.u]-z[r.v]+6)%3==0}
+var P=D.plot('cv',{x:[-3.5,3.5],y:[-3.5,3.5],ratio:.95,equal:true});
+D.buttons('ui',K.map(function(k){return k.n}),function(k){which=k;reset();draw()},{pick:0,label:'Drawing'});
+var B=D.buttons('ui',['Arc A','Arc B','Arc C','Arc D'],function(k){turn(k)},{label:'Change the color of an arc'});
+D.buttons('ui',['Show a coloring with more than one color'],function(){var k=K[which],i,j;for(i=0;i<Math.pow(3,k.N);i++){var z=[],m=i;for(j=0;j<k.N;j++){z.push(m%3);m=Math.floor(m/3)}if(new Set(z).size>1&&k.rule.every(function(r){return ok(z,r)})){col=z;draw();return}}draw('I tried all '+Math.pow(3,k.N)+' ways to color the arcs. None of the legal ones uses more than one color. ')});
+function reset(){col=K[which].cut.map(function(c,i){return i==0?1:0})}
+function turn(i){if(i<K[which].N){col[i]=(col[i]+1)%3;draw()}}
+function draw(note){var k=K[which],i,a,g=P.begin().g,gap=which==1?15:13;B.el.forEach(function(e,i){e.style.display=i<k.N?'':'none'});g.lineCap='round';
+ for(a=0;a<k.N;a++){var s=k.cut[(a+k.N-1)%k.N]+gap,e=k.cut[a]-gap;if(e<s)e+=M;var pts=[];for(i=s;i<=e;i++)pts.push(k.p[i%M]);P.path(pts,C[col[a]],9);
+  var at=mid(k,s,e);P.dot(at[0],at[1],'#fff',14,'o',C[col[a]]).text('ABCD'[a]+col[a],at[0],at[1],D.ink,'center',13,0,0,1)}
+ var bad=0;k.rule.forEach(function(r){if(!ok(col,r)){bad++;g.strokeStyle=D.ink;g.lineWidth=2;g.setLineDash([4,4]);g.beginPath();g.arc(P.X(r.at[0]),P.Y(r.at[1]),20,0,7);g.stroke();g.setLineDash([])}});g.lineCap='butt';
+ var used=new Set(col).size;out={which:which,N:k.N,X:k.rule.length,rule:k.rule,col:col.slice(),bad:bad,count:k.count};
+ D.say('s',(note||'')+(bad?bad+' of '+k.rule.length+(k.rule.length>1?' crossings break':' crossing breaks')+' the rule. Each is circled.':used>1?'This coloring is legal and uses '+used+' colors.':'This coloring is legal, but it uses only one color.'));
+ D.say('w','This drawing has '+k.count+' legal colorings. A plain ring has 3. '+(k.count!=3?'The numbers differ, so this knot cannot be undone.':'The numbers are equal, so this test decides nothing.'+(which==1?' A test with five colors does separate the two.':''))) }
+function mid(k,s,e){var best=-1,q=null;for(var i=s;i<=e;i++){var p=k.p[i%M],d=Math.min.apply(0,k.rule.map(function(r){return Math.hypot(r.at[0]-p[0],r.at[1]-p[1])}));d=Math.min(d,1.1)-.002*Math.abs(i-(s+e)/2);if(d>best){best=d;q=p}}return q}
+P.drag({press:function(x,y){var k=K[which],b=9,h=0;for(var i=0;i<M;i++){var d=Math.hypot(k.p[i][0]-x,k.p[i][1]-y);if(d<b){b=d;h=i}}if(b<.35)turn(k.arc(h))}});P.c.style.cursor='pointer';
+reset();window.T={state:function(){return out}};D.ready(function(){draw()});
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

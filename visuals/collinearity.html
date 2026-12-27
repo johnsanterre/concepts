@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two predictors that say the same thing</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two predictors that say the same thing</h1>
+<p>The true coefficients are 2 and 1, at the cross. Each dot is one experiment: 20 cases with fresh random errors, fitted by least squares. The predictors are the same in every experiment. Change how strongly the two predictors are correlated.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cloud of 150 pairs of estimated coefficients around the true pair"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th>Standard deviation</th><th scope="col">Exact</th><th scope="col">150 fits</th></tr><tr><th scope="row">First coefficient</th><td id="e1"></td><td id="s1"></td></tr><tr><th scope="row">Sum of the two</th><td id="e2"></td><td id="s2"></td></tr><tr><th scope="row">Difference</th><td id="e3"></td><td id="s3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the correlation to 0.98. Does the middle of the cloud leave the cross? Which quantity in the table hardly suffers? Then try a correlation of -0.98 and say what the data can now tell apart.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=20,M=150,r=.9,seed=3,U,V,Q,out;
+(function(){var g=D.rng(11),i,m,s;U=[];V=[];for(i=0;i<N;i++){U.push(g.n());V.push(g.n())}function dot(a,b){var t=0;a.forEach(function(x,i){t+=x*b[i]});return t}function unit(a){m=0;a.forEach(function(x){m+=x/N});a=a.map(function(x){return x-m});s=Math.sqrt(N/dot(a,a));return a.map(function(x){return x*s})}U=unit(U);V=unit(V);var k=dot(U,V)/N;V=unit(V.map(function(x,i){return x-k*U[i]}))})();
+function gen(){var g=D.rng(seed),m,i,e;Q=[];for(m=0;m<M;m++){e=[];for(i=0;i<N;i++)e.push(g.n());Q.push(e)}}
+var P=D.plot('cv',{x:[-3,7],y:[-4,6],ratio:.95,equal:true,pad:[32,10,10,36]});
+D.slider('ui',{id:'r',label:'Correlation',min:-.98,max:.98,step:.01,value:r,on:function(v){r=v;draw()}});
+D.buttons('ui',['150 new experiments'],function(){seed++;gen();draw()},{});
+function sd(a){var m=0,s=0;a.forEach(function(x){m+=x/a.length});a.forEach(function(x){s+=(x-m)*(x-m)/(a.length-1)});return Math.sqrt(s)}
+function draw(){var w=Math.sqrt(1-r*r),X2=U.map(function(u,i){return r*u+w*V[i]});
+ var F=Q.map(function(e){var p=0,q=0;for(var i=0;i<N;i++){var y=2*U[i]+X2[i]+e[i];p+=U[i]*y;q+=X2[i]*y}var d=N*N*(1-r*r);return[(N*p-N*r*q)/d,(N*q-N*r*p)/d]});
+ var v=1/(1-r*r),E=[Math.sqrt(v/N),Math.sqrt(2/(1+r)/N),Math.sqrt(2/(1-r)/N)],S=[sd(F.map(function(f){return f[0]})),sd(F.map(function(f){return f[0]+f[1]})),sd(F.map(function(f){return f[0]-f[1]}))];
+ var m=[0,0];F.forEach(function(f){m[0]+=f[0]/M;m[1]+=f[1]/M});out={r:r,v:v,E:E,S:S,m:m,F:F};
+ P.begin().axes([-2,0,2,4,6],[-4,-2,0,2,4,6],'first coefficient','second coefficient');P.clip();F.forEach(function(f){P.dot(f[0],f[1],'rgba(42,120,214,.5)',4)});P.g.restore();P.dot(2,1,D.orange,9,'x');
+ E.forEach(function(x,i){D.$('e'+(i+1)).textContent=D.fmt(x,2);D.$('s'+(i+1)).textContent=D.fmt(S[i],2)});
+ D.say('s','The variance of each coefficient is '+D.fmt(v,2)+' times what it would be with uncorrelated predictors.');
+ D.say('w',Math.abs(r)<.005?'The sum and the difference are known equally well.':r>0?'The sum is known better than the difference, because the predictors tend to move together.':'The difference is known better than the sum, because the predictors tend to move in opposite directions.')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

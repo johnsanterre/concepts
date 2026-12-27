@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pair them up</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Pair them up</h1>
+<p>A line joins two people who could work together. Tap a line to make that pair, and tap it again to undo it. Pairs are thick blue lines. Nobody can be in two pairs.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight people as points, lines between possible pairs, thick lines for chosen pairs"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first plan no pair can be added. Is it the best plan? Look for a path between two people left out, whose lines are in turn unused and used. Then try the second group. How can you be sure that you have the most pairs?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var GR=[{X:[[1,8],[3.6,9],[6.4,9],[9,8],[9,2.5],[6.4,1],[3.6,1],[1,2.5]],E:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[1,6],[2,5],[1,7]],M:[1,3,5]},
+{X:[[1,8],[1,5],[1,2],[4,6.8],[4,3.2],[7,5],[9.2,8],[9.2,2]],E:[[0,3],[1,3],[1,4],[2,4],[3,4],[3,5],[4,5],[5,6],[5,7]],M:[4,7]}];
+var N='ABCDEFGH',k=0,G,M,sel=0,hint=null,note='',out,mx;
+var P=D.plot('cv',{x:[0,10.2],y:[0,10],ratio:.9});
+function start(j){k=j;G=GR[k];M=G.M.slice();sel=0;hint=null;note='';mx=0;for(var m=0;m<1<<G.E.length;m++){var u=0,c=0,ok=1;G.E.forEach(function(e,q){if(m>>q&1){var b=1<<e[0]|1<<e[1];if(u&b)ok=0;u|=b;c++}});if(ok&&c>mx)mx=c}}
+function used(){var u={};M.forEach(function(q){u[G.E[q][0]]=u[G.E[q][1]]=1});return u}
+function flip(q){hint=null;note='';sel=q;var i=M.indexOf(q);if(i>=0)M.splice(i,1);else{var u=used(),e=G.E[q],b=e.filter(function(v){return u[v]});if(b.length)note=b.map(function(v){return N[v]}).join(' and ')+(b.length>1?' are':' is')+' already in a pair, so '+N[e[0]]+N[e[1]]+' was not added.';else M.push(q)}draw()}
+function find(){var u=used(),r=null;function go(v,seen,path){if(r)return;var inM=path.length%2===1;G.E.forEach(function(e,q){if(r||(M.indexOf(q)>=0)!==inM)return;var w=e[0]===v?e[1]:e[1]===v?e[0]:-1;if(w<0||seen[w])return;var p=path.concat(q);if(!inM&&!u[w]){r=p;return}var s={};for(var z in seen)s[z]=1;s[w]=1;go(w,s,p)})}
+ for(var v=0;v<8&&!r;v++)if(!u[v]){var s={};s[v]=1;go(v,s,[])}return r}
+D.buttons('ui',['First group','Second group'],function(j){start(j);draw()},{pick:0,label:'Group'});
+D.buttons('ui',['Next line','Pair or undo'],function(j){if(j)flip(sel);else{sel=(sel+1)%G.E.length;note='';draw()}},{label:'Choose lines without tapping the picture'});
+D.buttons('ui',['Show a path that helps','Exchange along the path'],function(j){note='';if(!j){hint=find();if(!hint)note='No such path exists.'}else{hint=hint||find();if(hint){hint.forEach(function(q){var i=M.indexOf(q);if(i>=0)M.splice(i,1);else M.push(q)});hint=null;note='Along the path, used and unused lines changed places. That made one more pair.'}else note='No such path exists.'}draw()});
+function draw(){var u=used(),free=G.E.filter(function(e){return!u[e[0]]&&!u[e[1]]}).length,left=8-2*M.length;out={k:k,M:M.slice(),E:G.E,mx:mx,free:free,hint:hint,sel:sel};P.begin();
+ var e=G.E[sel];P.line(G.X[e[0]],G.X[e[1]],'#e4e2d8',18);
+ if(hint)hint.forEach(function(q){P.line(G.X[G.E[q][0]],G.X[G.E[q][1]],'rgba(194,87,26,.35)',14)});
+ G.E.forEach(function(e,q){var m=M.indexOf(q)>=0;P.line(G.X[e[0]],G.X[e[1]],m?D.blue:D.gray,m?6:1.8,m?null:[6,5])});
+ G.X.forEach(function(x,i){u[i]?P.dot(x[0],x[1],D.blue,14):P.dot(x[0],x[1],'#fff',13,'s',D.orange);P.text(N[i],x[0],x[1],u[i]?'#fff':D.ink,'center',14,0,1,true)});
+ D.say('s',M.length+(M.length===1?' pair':' pairs')+' made. '+(left?left+' people are left out.':'Nobody is left out.'));
+ D.say('w',(note?note+' ':'')+(hint?'The wide orange path joins two people who are left out. Its lines are in turn unused and used. ':'')+(M.length===mx?(left?'This is the largest number of pairs possible, although not everyone is paired.':'This is a perfect matching.'):free?'A pair can still be added.':'No pair can be added, and yet a plan with more pairs exists.'))}
+P.drag({press:function(x,y){var best=.6,h=-1;G.E.forEach(function(e,q){var a=G.X[e[0]],b=G.X[e[1]],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(.1,Math.min(.9,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy))),d=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);if(d<best){best=d;h=q}});if(h>=0)flip(h)}});
+window.T={state:function(){return out}};start(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

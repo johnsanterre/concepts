@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Subtract first, then learn</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Subtract first, then learn</h1>
+<p>A policy with one parameter chooses left or right. On average, left returns 10 and right returns 5. One trial gives one noisy estimate of the gradient: (return minus baseline) times the score of the action. The curve shows the variance of that estimate for every baseline. Drag the orange point along the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The variance of the gradient estimate as a parabola in the baseline, with a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Left</th><th scope="col">Right</th></tr><tr><th scope="row">Chance</th><td id="p1"></td><td id="p2"></td></tr><tr><th scope="row">Score</th><td id="s1"></td><td id="s2"></td></tr><tr><th scope="row">Average estimate</th><td id="g1"></td><td id="g2"></td></tr></table><p id="m" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the baseline and watch the mean gradient. Then find the baseline with the smallest variance and compare it with the expected return. When do the two agree? Which baselines are worse than none?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var b=0,p=.8,z=0,out,P=D.plot('cv',{x:[-5,20],y:[0,1],ratio:.75,pad:[40,12,12,38]});
+var B=D.slider('ui',{id:'b',label:'Baseline',min:-5,max:20,step:.1,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'p',label:'P(left)',min:.05,max:.95,step:.05,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'z',label:'Noise',min:0,max:5,step:.5,value:z,on:function(v){z=v;draw()}});
+function V(b){var q=1-p,m=5*p*q;return p*q*q*(Math.pow(10-b,2)+z*z)+q*p*p*(Math.pow(5-b,2)+z*z)-m*m}
+function draw(){var q=1-p,mean=10*p+5*q,best=10*q+5*p,top=Math.max(V(-5),V(20))*1.05,st=[1,2,5,10,20,50].filter(function(s){return top/s<=6})[0]||50,t=[],i,v=V(b),v0=V(0);P.o.y=[0,top];for(i=0;i<=top;i+=st)t.push(i);
+ P.begin().axes([-5,0,5,10,15,20],t,'baseline');P.text('variance',-5,top,D.ink2,'left',12,8,8);
+ P.line([mean,0],[mean,top*.86],D.green,1.5,[6,5]);P.text('expected return',mean,top*.9,D.green,'center',12);
+ P.fn(V,D.blue,3);P.dot(0,v0,D.ink,6,'s');P.dot(b,v,D.orange,10,'o',true);
+ function T(i,x,d){D.$(i).textContent=D.fmt(x,d==null?2:d)}T('p1',p);T('p2',q);T('s1',q);T('s2',-p);T('g1',(10-b)*q);T('g2',(5-b)*-p);
+ var g=p*(10-b)*q+q*(5-b)*-p;out={b:b,p:p,z:z,v:v,v0:v0,g:g,mean:mean,best:best};
+ D.say('m','Mean gradient '+D.fmt(g,3)+', the same for every baseline. Variance '+D.fmt(v,2)+', against '+D.fmt(v0,2)+' with no baseline (black square).');
+ D.say('s',Math.abs(b)<1e-9?'A baseline of 0 is no baseline.':Math.abs(v-v0)<.005?'This baseline has about the same variance as none.':v<v0?'This baseline makes the estimates less noisy than none.':'This baseline makes the estimates noisier than none.');
+ D.say('w',Math.abs(b-best)<1e-6?'You are at the lowest point, '+D.fmt(best,2)+'. '+(z?'The noise in the returns remains, and no baseline can remove it.':'Here both actions give the same estimate, so the variance is 0. That is special to two actions with fixed returns.'):Math.abs(b-best)<.051?'You are right beside the lowest point, which is at '+D.fmt(best,2)+'. The expected return here is '+D.fmt(mean,2)+'.':'The expected return here is '+D.fmt(mean,2)+'. The lowest point is '+(b<best?'to the right.':'to the left.'))}
+P.drag({points:function(){return[[b,V(b)]]},move:function(i,x){b=Math.round(x*10)/10;B.set(b);draw()}});
+window.T={state:function(){return out},px:function(x){return[P.X(x),P.Y(V(x))]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

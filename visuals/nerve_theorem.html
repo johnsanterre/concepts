@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the pattern of overlaps see the hole?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the pattern of overlaps see the hole?</h1>
+<p>Open arcs of equal length are spread evenly around a circle. They are drawn at different distances from it so that you can tell them apart. The small figure in the middle is the nerve: one corner for each arc, a line when two arcs meet, and a filled triangle when three arcs share a point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Arcs around a circle, and in the middle the nerve that records which arcs overlap"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="o"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>With three arcs, find all lengths for which the nerve is an open loop like the circle. Then take two arcs. Why can no length make their nerve a loop?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,L=140,out,col=[D.blue,D.orange,D.green,D.purple];
+var P=D.plot('cv',{x:[-2,2],y:[-2,2],ratio:1,equal:true});
+D.buttons('ui',['2 arcs','3 arcs','4 arcs'],function(k){n=k+2;draw()},{pick:1,label:'Number of arcs'});
+D.slider('ui',{id:'L',label:'Arc length',min:60,max:350,step:5,value:L,show:function(v){return v+'°'},on:function(v){L=v;draw()}});
+// Which arcs contain a place changes only at the arc ends, so it is enough to test every end and one place between each two ends.
+function ins(i,t){var d=((t-i*360/n)%360+360)%360;return d>1e-9&&d<L-1e-9}
+function calc(){var ends=[],i,m;for(i=0;i<n;i++){ends.push((i*360/n)%360,(i*360/n+L)%360)}ends=ends.sort(function(a,b){return a-b}).filter(function(v,i,a){return!i||v-a[i-1]>1e-9});
+ var T=[];ends.forEach(function(v,i){var w=i+1<ends.length?ends[i+1]:ends[0]+360;T.push(v,(v+w)/2)});
+ var K=T.map(function(t){var s=0;for(var i=0;i<n;i++)if(ins(i,t))s|=1<<i;return s}),S={},cov=K.every(function(k){return k>0});
+ for(m=1;m<1<<n;m++){var a=K.map(function(k){return(k&m)==m}),c=0;a.forEach(function(v,i){if(v&&!a[(i+a.length-1)%a.length])c++});if(a.some(Boolean))S[m]=a.every(Boolean)?-1:c}return{S:S,cov:cov}}
+function bits(m){var a=[];for(var i=0;i<n;i++)if(m>>i&1)a.push(i);return a}
+function draw(){var c=calc(),c1=0,c2=0,c3=0,c4=0,good=c.cov,split=0;Object.keys(c.S).forEach(function(m){var k=bits(+m).length;if(k==1)c1++;if(k==2)c2++;if(k==3)c3++;if(k==4)c4++;if(c.S[m]!=1){good=false;split++}});
+ // the shape of the nerve: these evenly spread arcs give only separate points, a segment, a cycle, a hollow tetrahedron or a full simplex
+ var shape=c2==0?'points':n==2?'segment':n==3?(c3?'full':'loop'):c4?'full':c3==4?'sphere':'loop';
+ out={n:n,L:L,cov:c.cov,good:good,split:split,c:[c1,c2,c3,c4],shape:shape,chi:c1-c2+c3-c4};
+ var g=P.begin().g;g.lineWidth=6;g.strokeStyle='#dcdbd4';g.beginPath();g.arc(P.X(0),P.Y(0),1.2*P.sx,0,7);g.stroke();
+ for(var i=0;i<n;i++){var R=(1.36+.13*i)*P.sx,a=-(i*360/n+90)*Math.PI/180,b=-(i*360/n+90+L)*Math.PI/180;g.beginPath();g.arc(P.X(0),P.Y(0),R,a,b,true);g.strokeStyle=col[i];g.lineWidth=7;g.stroke()}
+ var V=[];for(i=0;i<n;i++){var t=(i*360/n+90+L/2)*Math.PI/180;V.push([.68*Math.cos(t),.68*Math.sin(t)])}
+ Object.keys(c.S).forEach(function(m){var q=bits(+m);if(q.length==3)P.path(q.map(function(i){return V[i]}),null,0,'rgba(82,81,78,.2)')});Object.keys(c.S).forEach(function(m){var q=bits(+m);if(q.length==2)P.line(V[q[0]],V[q[1]],D.ink2,3)});V.forEach(function(v,i){P.dot(v[0],v[1],col[i],10,'o','#fff')});
+ D.say('s',!c.cov?'The arcs leave part of the circle uncovered, so they are not a cover of it.':'The arcs cover the circle.');
+ D.say('o',shape=='points'?'No two arcs meet. The nerve is '+n+' separate points.':shape=='segment'?'The nerve is one line. It has no loop.':shape=='loop'?'The nerve is an open loop with '+n+' corners.':shape=='sphere'?'Every three arcs share a point, but no point lies in all four. The nerve is the hollow surface of a tetrahedron, which has no open loop.':'All '+n+' arcs share a point. The nerve is one filled '+(n==3?'triangle':'tetrahedron')+', which has no loop.');
+ D.say('h',!c.cov?'The covered part is '+n+' separate arcs, and the nerve is '+n+' separate points. These two have the same shape up to deformation.':good?'Every overlap is a single arc, so the theorem applies. The nerve and the circle have the same shape up to deformation.':'Some overlap has more than one piece, so the theorem does not apply. Here the nerve misses the hole.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

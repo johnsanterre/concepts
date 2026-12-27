@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How BLEU counts a translation</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How BLEU counts a translation</h1>
+<p>The reference translation is <b>the old boat left the harbor at dawn</b>. The candidate stands in the left column, one word per row. A filled square means that the run of 1, 2, 3 or 4 words starting there earns credit. A cross means that it does not. An empty place means that too few words are left for a run. Click a word to delete it, or add words at the end.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The candidate words in rows, with a filled square or a cross for each run of one to four words that starts there"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Precisions, 1 to 4 words</th><td id="q"></td></tr><tr><th scope="row">Length penalty</th><td id="b"></td></tr><tr><th scope="row">BLEU</th><td id="v"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the synonym with the swapped halves. Which would a reader prefer, and which does BLEU prefer? Then build a wrong statement with a high score, and a fair translation with a score of 0.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R='the old boat left the harbor at dawn'.split(' '),S=['the boat left the harbor at dawn','the old ship left the harbor at dawn','left the harbor at dawn the old boat'],C=S[0].split(' '),out,P=D.plot('cv',{x:[0,10],y:[0,11],ratio:1});
+var U=D.buttons('ui',['Word missing','Synonym','Halves swapped'],function(k){C=S[k].split(' ');draw()},{pick:0,label:'Candidates'});
+var W=['the','old','boat','ship','left','harbor','at','dawn','not'],K=D.buttons('ui',W.map(function(w){return'+ '+w}),function(k){if(C.length<10){C.push(W[k]);U.set(-1);draw()}});
+var X=D.buttons('ui',['Delete last word'],function(){del(C.length-1)});
+function del(i){if(C.length>1){C.splice(i,1);U.set(-1);draw()}}
+function runs(w,n){var o=[],i;for(i=0;i+n<=w.length;i++)o.push(w.slice(i,i+n).join(' '));return o}
+function draw(){var M=[],n,i;for(n=1;n<=4;n++){var left={};runs(R,n).forEach(function(g){left[g]=(left[g]||0)+1});M.push(runs(C,n).map(function(g){if(left[g]>0){left[g]--;return 1}return 0}))}
+ P.begin();[1,2,3,4].forEach(function(n,k){P.text(n==1?'1 word':n+' words',4.3+k*1.6,10.5,D.ink2,'center',P.W<420?12:13)});
+ for(i=0;i<C.length;i++){var y=9.5-i;P.line([0,y-.5],[10,y-.5],D.grid,1);P.text(C[i],.3,y,D.ink,'left',15,0,0,true);for(n=0;n<4;n++)if(i<M[n].length){if(M[n][i])P.dot(4.3+n*1.6,y,D.green,8,'s');else P.dot(4.3+n*1.6,y,D.orange,6,'x')}}
+ var m=M.map(function(a){return a.reduce(function(s,v){return s+v},0)}),t=M.map(function(a){return a.length}),pr=1;m.forEach(function(v,k){pr*=t[k]?v/t[k]:0});var c=C.length,bp=c>=8?1:Math.exp(1-8/c),v=bp*Math.pow(pr,.25);
+ out={C:C.slice(),m:m,t:t,bp:bp,v:v};
+ D.$('q').textContent=m.map(function(v,k){return v+'/'+t[k]}).join('  ');D.$('b').textContent=D.fmt(bp,3);D.$('v').textContent=D.fmt(v,3);
+ var z=m.indexOf(0),nw=['','one word','two words','three words','four words'];
+ D.say('s',C.join(' ')==R.join(' ')?'The candidate is the reference itself, and the score is 1.':z>=0?(t[z]?'No run of '+nw[z+1]+' earns credit, so the whole score is 0.':'The candidate has no run of '+nw[z+1]+', so this page scores it 0.'):'All four precisions are above 0. Their geometric mean is '+D.fmt(Math.pow(pr,.25),3)+'.');
+ D.say('t',c<8?'The candidate has '+c+' word'+(c>1?'s':'')+' and the reference has 8, so the length penalty applies.':c==8?'The candidate is as long as the reference, so there is no length penalty.':'The candidate is longer than the reference. There is no length penalty, but the extra words count in the totals.');
+ K.el.forEach(function(e){e.disabled=c>=10});X.el[0].disabled=c<2}
+P.drag({press:function(x,y){var i=Math.floor(10-y);if(x<3.4&&i>=0&&i<C.length)del(i)}});P.c.style.cursor='pointer';
+window.T={state:function(){return out},px:function(i){return[P.X(.8),P.Y(9.5-i)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

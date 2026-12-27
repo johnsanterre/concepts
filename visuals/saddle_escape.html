@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A push off the saddle</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A push off the saddle</h1>
+<p>The curves are height lines of a landscape with a level point at the center. From there the ground rises to the left and right and falls toward the two green squares, which are the lowest points. Each step moves the blue point one tenth of the slope downhill. The start is at the right, moved up by the push. Click the picture to choose any other start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Height lines around a saddle with the path of gradient descent from a chosen start"></canvas><canvas id="cw" aria-label="Height above the lowest value plotted against the number of steps"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Steps taken</th><td id="n"></td></tr><tr><th scope="row">Height above the lowest</th><td id="h"></td></tr><tr><th scope="row">Length of the slope</th><td id="g"></td></tr><tr><th scope="row">Steps until y is 0.5 from the center line</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the pushes 0.01, 0.0001 and 0.000001. How many extra steps does each cost? What does the lower picture look like while the point waits? Then try no push.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var eta=.1,N=200,sizes=[0,1e-6,1e-5,1e-4,1e-3,1e-2,1e-1],k=3,start,step=N,tr,esc,out;
+function f(x,y){return x*x/2-y*y/2+y*y*y*y/4+.25}function gl(p){return Math.hypot(p[0],p[1]*p[1]*p[1]-p[1])}
+function run(){tr=[start.slice()];var i,p=start;for(i=0;i<N;i++){p=[p[0]-eta*p[0],p[1]-eta*(p[1]*p[1]*p[1]-p[1])];tr.push(p)}esc=-1;for(i=0;i<=N;i++)if(Math.abs(tr[i][1])>=.5){esc=i;break}}
+var P=D.plot('cv',{x:[-1.5,1.5],y:[-1.4,1.4],ratio:.93,equal:true,pad:[6,6,6,6]}),Q=D.plot('cw',{x:[0,N],y:[0,.8],ratio:.42,pad:[34,12,12,34]});
+D.slider('ui',{id:'push',label:'Push',min:0,max:6,step:1,value:k,show:function(v){return v?'1e-'+(7-v):'none'},on:function(v){k=v;start=[1,sizes[k]];run();draw()}});
+var S=D.slider('ui',{id:'step',label:'Steps shown',min:0,max:N,step:1,value:N,show:function(v){return D.fmt(v,0)},on:function(v){step=v;draw()}});
+var pl=D.play(function(){if(step>=N)return false;step++;S.set(step);draw()},45);
+D.buttons('ui',['Play from the start'],function(){step=0;S.set(0);draw();pl.start()});
+var lev=[.02,.08,.15,.25,.4,.6,.9,1.3];
+function contour(c,col,w){var n=90,i,j,g=P.g;g.strokeStyle=col;g.lineWidth=w;g.beginPath();var X=function(i){return -1.5+3*i/n},Y=function(j){return -1.4+2.8*j/n};
+ for(i=0;i<n;i++)for(j=0;j<n;j++){var q=[[X(i),Y(j)],[X(i+1),Y(j)],[X(i+1),Y(j+1)],[X(i),Y(j+1)]],v=q.map(function(p){return f(p[0],p[1])-c}),h=[],a,b,t;for(a=0;a<4;a++){b=(a+1)%4;if((v[a]<0)!==(v[b]<0)){t=v[a]/(v[a]-v[b]);h.push([q[a][0]+t*(q[b][0]-q[a][0]),q[a][1]+t*(q[b][1]-q[a][1])])}}for(a=0;a+1<h.length;a+=2){g.moveTo(P.X(h[a][0]),P.Y(h[a][1]));g.lineTo(P.X(h[a+1][0]),P.Y(h[a+1][1]))}}g.stroke()}
+function draw(){P.begin();P.clip();lev.forEach(function(c){contour(c,c==.25?D.gray:D.line,c==.25?1.8:1)});P.dot(0,1,D.green,7,'s');P.dot(0,-1,D.green,7,'s');P.path(tr.slice(0,step+1),D.blue,2);tr.slice(0,step+1).forEach(function(p){P.dot(p[0],p[1],D.blue,2.5)});P.dot(0,0,D.orange,7,'x');var p=tr[step];P.dot(p[0],p[1],D.blue,7,'o',true);P.g.restore();
+ var F=function(p){return f(p[0],p[1])};Q.begin().axes([0,50,100,150,200],[0,.25,.5,.75],'steps');Q.clip();Q.path(tr.map(function(p,i){return[i,F(p)]}).slice(0,step+1),D.blue,2.5);Q.g.restore();Q.dot(step,Math.min(.8,F(p)),D.blue,5,'o',true);
+ var h=F(p),g=gl(p),s;function sm(v){return v===0?'0':v<.001?v.toExponential(1):D.fmt(v,3)}D.$('n').textContent=step;D.$('h').textContent=h<1e-9?'below 1e-9':sm(h);D.$('g').textContent=sm(g);D.$('e').textContent=esc<0?(start[1]===0?'never':'more than '+N):esc;
+ var far=Math.abs(p[1]);
+ if(start[1]===0)s=start[0]===0?'The point is exactly at the saddle. The slope is zero, so it does not move.':'There is no push, so y stays exactly 0. The point only moves along the center line toward the saddle.';
+ else if(far>.95&&far<1.05&&Math.abs(p[0])<.05)s='The point is close to a lowest point.';
+ else if(far<.5)s='The distance from the center line is '+sm(far)+'. '+(far<.1?'Each step multiplies it by nearly 1.1.':'It is still growing, by a little less than a factor of 1.1 per step.');
+ else s=far<1?'The point has left the saddle and is moving toward a lowest point.':'The point is moving toward a lowest point.';
+ D.say('s',s);out={k:k,start:start.slice(),step:step,p:p.slice(),esc:esc,h:h,g:g}}
+P.drag({press:function(x,y){if(Math.abs(x)>1.5||Math.abs(y)>1.4)return;start=[x,y];run();draw()}});
+window.T={state:function(){return out},X:function(x,y){return[P.X(x),P.Y(y)]}};start=[1,sizes[k]];run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

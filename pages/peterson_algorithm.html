@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Peterson&#x27;s algorithm</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Peterson&#x27;s algorithm</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Peterson's algorithm lets two threads exclude each other using only ordinary reads and writes, provided that all threads see those reads and writes in one common order.</strong></p><p>Can two <a href="thread.html">threads</a> exclude each other if all they can do is write on a board and read it? Yes, and every line of the method is needed.</p>
+<p>Thread \(i\) runs this, where \(j\) is the other thread. At the start both <code>want</code> values are false.</p>
+<pre>1  want[i] = true
+2  turn = j
+3  while want[j] and turn == j: wait
+      critical section
+4  want[i] = false
+</pre>
+<p><strong>The model.</strong> All reads and writes of all threads take effect one at a time, in a single order that agrees with each thread's program. This is called <em>sequential consistency</em>.</p>
+<p><strong>Safety: never both inside.</strong> Suppose both are inside at some moment. Look at the last time each ran line 2, and say that thread \(i\) did so later. From then on, <code>turn</code> is \(j\), since only another line 2 could change it. Thread \(j\) had run its own line 1 before its line 2, so <code>want[j]</code> has been true since before \(i\) reached line 3, and it stays true while \(j\) is inside. So \(i\) finds both tests true every time. It cannot have passed, which is a <a href="contradiction_proof.html">contradiction</a>.</p>
+<p><strong>Progress: no jam.</strong> Both cannot wait forever at line 3, because <code>turn</code> has one value and it lets one of them through. If the other thread is not interested, its <code>want</code> is false and the door is open.</p>
+<p><strong>Fairness: overtaken at most once.</strong> After \(i\) has run line 2, thread \(j\) can enter at most once before \(i\). To enter again it must run line 2, which gives the turn to \(i\), and it then waits. So \(i\) gets in, assuming that both threads keep being scheduled and that nobody stays inside forever.</p></div><div class="txt"><h4>Example</h4><p><strong>Why line 1 comes before line 2.</strong> Swap them, so that each thread offers the turn first and announces its wish afterwards.</p>
+<table><tr><th>Step</th><th>Action</th><th><code>want[0]</code></th><th><code>want[1]</code></th><th><code>turn</code></th></tr><tr><td>1</td><td>thread 0 sets <code>turn = 1</code></td><td>false</td><td>false</td><td>1</td></tr><tr><td>2</td><td>thread 1 sets <code>turn = 0</code></td><td>false</td><td>false</td><td>0</td></tr><tr><td>3</td><td>thread 1 sets <code>want[1]</code></td><td>false</td><td>true</td><td>0</td></tr><tr><td>4</td><td>thread 1 reads <code>want[0]</code> = false and <strong>enters</strong></td><td>false</td><td>true</td><td>0</td></tr><tr><td>5</td><td>thread 0 sets <code>want[0]</code></td><td>true</td><td>true</td><td>0</td></tr><tr><td>6</td><td>thread 0 reads <code>turn</code> = 0 and <strong>enters</strong></td><td>true</td><td>true</td><td>0</td></tr></table>
+<p>Both are inside. Thread 1 wrote <code>turn</code> last, and at step 4 it could not yet see that thread 0 was interested.</p><h4>Where it goes wrong</h4><p><strong>Trusting it on real hardware.</strong> Many processors hold a write for a moment in a private <em>store buffer</em> while later reads go ahead. Each thread can then read the other's <code>want</code> as false while both announcements are still waiting in buffers, and both enter. If each buffer releases its writes in the order they were made, one instruction between lines 2 and 3 that empties the buffer repairs the algorithm. If a buffer may release <code>turn</code> before <code>want</code>, this is not enough, because the other threads then see lines 1 and 2 swapped, as in the example. An emptying instruction is then needed after line 1 too, and one before line 4, so that the work done inside is visible before the door opens. Compilers may also reorder ordinary accesses, so real programs should use the lock that the language provides.</p>
+<p><strong>Using it for three threads.</strong> The proof uses "the other thread". More threads can use a tree of two-thread locks.</p><h4>Try it</h4><p>Remove <code>turn</code> completely, so that line 3 becomes <code>while want[j]: wait</code>. Is the result safe? Does it make progress?</p><details><summary>Show the solution</summary><p><strong>It is safe.</strong> If both were inside, take the thread that set its <code>want</code> later. The other's <code>want</code> was already true and stayed true, so the later thread could not leave its loop.</p>
+<p><strong>It can jam.</strong> Let both run line 1 before either runs line 3. Each sees the other's wish and waits, and neither will ever withdraw. This is a <a href="deadlock.html">Deadlock</a>.</p>
+<p>So the <code>want</code> flags give safety, and <code>turn</code> breaks the tie.</p></details><h4>Check</h4><div class="q"><p>In the original algorithm, thread 0 is far away in its remainder code and never comes back. Thread 1 wants to enter. What happens?</p><button type="button">It waits, because it has just set <code>turn = 0</code></button><p class="why" role="status" hidden>Not this one. The loop continues only if <code>want[0]</code> is also true.</p><button type="button" data-ok=1>It enters at once</button><p class="why" role="status" hidden>Right. <code>want[0]</code> is false, so the loop condition is false whatever <code>turn</code> says.</p><button type="button">It enters once and then waits forever the next time</button><p class="why" role="status" hidden>Not this one. The same reason works on every later visit.</p></div><h4>How it connects</h4><ul><li><a href="mutual_exclusion.html">Mutual exclusion</a>: That page states the three demands on a lock, and this algorithm meets all three for two threads in the stated model.</li><li><a href="atomic_operation.html">Atomic operation</a>: Indivisible read-and-write instructions make short locks for any number of threads, and here only single reads and writes are indivisible.</li><li><a href="model_checking.html">Model checking</a>: The algorithm has so few states that a program can visit all of them and confirm safety completely.</li><li><a href="cache_coherence.html">Cache coherence</a>: Coherence orders the accesses to each address separately, while this proof needs one order across three addresses, so coherence alone is not enough.</li><li><a href="safety_liveness.html">Safety and liveness</a>: The variant without <code>turn</code> keeps the safety property and loses the progress property, which shows that safety does not imply progress.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def reach(step, start):
+    seen, todo = {start}, [start]
+    while todo:
+        s = todo.pop()
+        for n in step(s):
+            if n not in seen: seen.add(n); todo.append(n)
+    return seen
+# state: pcs, wants, turn. pc 0,1 = the two writes, 2,3 = the two tests, 4 = inside
+def make(first, use_turn=True):
+    def step(s):
+        for t in (0,1):
+            pc, w, turn, o = list(s[0]), list(s[1]), s[2], 1-t
+            if pc[t] in (0,1):
+                if (pc[t] == 0) == (first == &quot;want&quot;): w[t] = 1
+                elif use_turn: turn = o
+                pc[t] += 1
+            elif pc[t] == 2: pc[t] = 3 if w[o] else 4
+            elif pc[t] == 3: pc[t] = 4 if use_turn and turn == t else 2
+            else: w[t] = 0; pc[t] = 0
+            yield (tuple(pc), tuple(w), turn)
+    return step
+s0 = ((0,0),(0,0),0)
+both = lambda S: any(s[0] == (4,4) for s in S)
+good = reach(make(&quot;want&quot;), s0); assert not both(good)
+assert all(any(4 in q[0] for q in reach(make(&quot;want&quot;), s)) for s in good)      # no jam
+assert both(reach(make(&quot;turn&quot;), s0))                                           # swapped lines fail
+nt = reach(make(&quot;want&quot;, False), s0); assert not both(nt)
+assert any(not any(4 in q[0] for q in reach(make(&quot;want&quot;, False), s)) for s in nt)   # safe, can jam
+# overtaking: count entries of the other after thread 0 has done its second write
+f = make(&quot;want&quot;)
+def counted(sc):
+    s, c = sc
+    for n in f(s):
+        waiting = s[0][0] in (2,3) and n[0][0] in (2,3)
+        yield (n, min(c + (waiting and s[0][1] != 4 and n[0][1] == 4), 5) if waiting else 0)
+assert max(c for _, c in reach(counted, (s0, 0))) == 1
+# store buffers: writes wait in a private first-in first-out queue
+def tso(fence, fifo=True, fence1=False):      # fifo=False: writes to different addresses may leave in any order
+    def step(s):
+        pcs, mem, bufs = s
+        for t in (0,1):
+            o = 1-t
+            for k, (a, v) in enumerate(bufs[t]):
+                if k and (fifo or a in [x for x, _ in bufs[t][:k]]): continue
+                m = list(mem); m[a] = v; b = list(bufs); b[t] = b[t][:k] + b[t][k+1:]
+                yield (pcs, tuple(m), tuple(b))
+            pc, b = list(pcs), list(bufs)
+            def rd(a):
+                for x, v in reversed(bufs[t]):
+                    if x == a: return v
+                return mem[a]
+            if pc[t] == 0: b[t] += ((t,1),); pc[t] = 1
+            elif pc[t] == 1 and fence1 and bufs[t]: continue
+            elif pc[t] == 1: b[t] += ((2,o),); pc[t] = 2
+            elif pc[t] == 2:
+                if fence and bufs[t]: continue
+                pc[t] = 3 if rd(o) else 4
+            elif pc[t] == 3: pc[t] = 2 if rd(2) == o else 4
+            else: b[t] += ((t,0),); pc[t] = 0
+            if len(b[t]) &lt;= 4: yield (tuple(pc), mem, tuple(b))
+    return step
+z = ((0,0),(0,0,0),((),()))
+assert any(s[0] == (4,4) for s in reach(tso(False), z))
+assert not any(s[0] == (4,4) for s in reach(tso(True), z))
+assert any(s[0] == (4,4) for s in reach(tso(True, False), z))            # one emptying is not enough here
+assert not any(s[0] == (4,4) for s in reach(tso(True, False, True), z))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="critical_section.html">Critical section</a>, <a href="mutual_exclusion.html">Mutual exclusion</a>, <a href="contradiction_proof.html">Proof by contradiction</a></p><p><b>Inside.</b> <a href="mutual_exclusion.html">Mutual exclusion</a></p><p><b>Also connected.</b> <a href="atomic_operation.html">Atomic operation</a>, <a href="cache_coherence.html">Cache coherence</a>, <a href="deadlock.html">Deadlock</a>, <a href="model_checking.html">Model checking</a>, <a href="safety_liveness.html">Safety and liveness</a>, <a href="thread.html">Thread</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

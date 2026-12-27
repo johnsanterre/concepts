@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-26T07:45:54-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>When should the shuttle leave?</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s2.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All problems</a> &nbsp; <a href="../pages/index.html">All concepts</a></p><div class="top"><h1>When should the shuttle leave?</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>A park shuttle can take everyone currently waiting. Each departure costs 18 dollars, and each passenger-minute of waiting costs the park one dollar. An empty shuttle is always available. Passengers arrive at a mean rate of one per minute in the stochastic model. Compare a fixed schedule, a passenger-count rule, and a rule that works without a model for the arrivals.</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Leave at a fixed interval</summary><p>If departures are \(T\) minutes apart, the expected number waiting \(u\) minutes after departure is \(u\). The expected waiting cost in one interval is the <a href="../pages/definite_integral.html">integral</a> \(\int_0^Tu\,du=T^2/2\). Counting every scheduled departure, even if no one is there, gives cost per minute</p>
+<div class="math">\[C(T)=\frac{18}T+\frac T2.\]</div>
+<p>The derivative \(-18/T^2+1/2\) changes from negative to positive at the <a href="../pages/critical_number.html">critical point</a> \(T=6\). The optimal fixed interval is six minutes, costing six dollars per minute. With an eight-minute interval the cost is \(18/8+4=6.25\) dollars per minute, about four percent more.</p></details><details><summary>Solution 2: Leave when the sixth passenger arrives</summary><p>Assume arrivals form a Poisson process of rate one per minute. If the shuttle leaves when the \(n\)-th passenger arrives, each cycle averages \(n\) minutes because the interarrival times have an <a href="../pages/exponential_distribution.html">exponential distribution</a> of mean one. When \(k\) people are waiting, the next arrival adds an expected waiting cost of \(k\). Summing from \(k=0\) through \(n-1\) gives \(n(n-1)/2\) dollars per cycle.</p>
+<p>By the <a href="../pages/renewal_reward.html">renewal reward theorem</a>, the long-run cost per minute is</p>
+<div class="math">\[c(n)=\frac{18}n+\frac{n-1}2.\]</div>
+<p>Increasing \(n\) by one saves \(18/[n(n+1)]\) in trip cost per minute and adds \(1/2\) in waiting cost. So the cost falls until \(n=6\) and then rises. Leaving with six costs 5.5 dollars per minute.</p>
+<p>There is a lower bound for other rules as well. Subtract 5.5 dollars per minute from the cost. Each minute at count \(k\) now costs \(k-5.5\). Those terms are negative for \(k=0,\ldots,5\). A policy can spend at most one minute in expectation at any such count before either another arrival increases it or the shuttle departs. Thus the expected reduced cost of any finite cycle is at least</p>
+<div class="math">\[18+\sum_{k=0}^5(k-5.5)=0.\]</div>
+<p>The rule that leaves with six attains this bound by spending one minute in expectation at each of those counts. This is an <a href="../pages/optimal_stopping.html">optimal stopping</a> argument under the Poisson model.</p></details><details><summary>Solution 3: Leave when total waiting reaches the trip cost</summary><p>Without an arrival model, depart when the passengers currently waiting have accumulated 18 passenger-minutes of waiting. Each nonempty batch then costs 18 dollars for the trip and 18 dollars for waiting. Run the rule until the final batch is served.</p>
+<p>Partition the timeline into intervals between the rule's departures. By <a href="../pages/proof_by_cases.html">a case split</a>, a driver who knew the arrival times in advance must incur at least 18 dollars during each interval. If that driver leaves during the interval, the trip itself costs 18. With no departure, every passenger who arrived during the interval waits to at least its end, for a total waiting cost of at least 18. These interval costs do not overlap. This gives <a href="../pages/worst_case_bounds.html">a worst-case bound</a> of twice the best total cost with advance information.</p>
+<p>The factor two cannot be improved for all arrival sequences by a deterministic rule. Send one passenger just after each departure, and let \(w_i\) be how long that passenger waits. The rule spends \(18+w_i\) for each. Compare two plans with advance information: pair passengers 1 and 2, then 3 and 4, and so on, or pair 2 and 3, then 4 and 5, and send any endpoints individually. Across both plans, each gap between arrivals is counted as waiting once and the number of trips is at most one more than the number of passengers. For many passengers and negligible time between a departure and the next arrival, the cheaper plan costs at most about half as much as the rule.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> gives a fixed departure every six minutes.</li><li><strong>Solution 2</strong> uses Poisson arrivals to obtain a lower cost by waiting for six passengers.</li><li><strong>Solution 3</strong> guarantees a cost at most twice the best plan with advance information for any arrival sequence.</li></ul></details><h4>Try a variation</h4><p>A departure now costs 50 dollars. What changes?</p><details><summary>Show the answer to the variation</summary><p>The best fixed interval is ten minutes and costs ten dollars per minute. For the count rule, increasing \(n\) is worthwhile while \(n(n+1)&lt;100\), so depart with ten passengers and pay 9.5 dollars per minute. The arrival-independent rule departs at 50 passenger-minutes of waiting and retains the factor-two guarantee.</p></details><details><summary>Show the code that checks the answers</summary><pre>import numpy as np
+from itertools import product
+rng = np.random.default_rng(7); N = 300_000; gaps = rng.exponential(1, N)
+C = lambda T, K=18: K/T + T/2; c = lambda n, K=18: K/n + (n - 1)/2
+for K, T, n, best in ((18, 6, 6, 5.5), (50, 10, 10, 9.5)):
+    assert min(np.arange(1, 40, .01), key=lambda t: C(t, K)).round(6) == T and C(T, K) == T
+    assert min(range(1, 60), key=lambda m: c(m, K)) == n and c(n, K) == best
+    t = np.cumsum(gaps); cost = (K*np.ceil(t[-1]/T) + (T*np.ceil(t/T) - t).sum())/t[-1]; assert abs(cost - T) &lt; .06      # clock
+    g = gaps[:N//n*n].reshape(-1, n); wait = (g*np.arange(n)).sum(1); assert abs((K + wait).sum()/g.sum() - best) &lt; .06    # counting
+    assert np.isclose(K + sum(range(n)) - n*best, 0)                                                                    # no rule does better
+def meter(K):                                                            # leave when the total waiting reaches K
+    n = w = cost = clock = 0
+    for x in gaps.tolist():
+        while n and w + n*x &gt;= K: d = (K - w)/n; x -= d; clock += d; cost += 2*K; n = w = 0
+        w += n*x; clock += x; n += 1
+    return cost/clock
+assert 6**2/2 == 18 and sum(range(6)) == 15 and abs(meter(18) - 5.67) &lt; .05 and abs(C(8)/C(6) - 1.0417) &lt; 1e-3
+# solution 3 against the best plan in hindsight, found by dynamic programming (a best plan leaves at arrival moments)
+def online(a, K):
+    cost = i = 0; a = list(a)
+    while i &lt; len(a):
+        j = i; w = 0; now = a[i]
+        while True:
+            m = j - i + 1; nxt = a[j + 1] if j + 1 &lt; len(a) else np.inf
+            if w + m*(nxt - now) &gt;= K: break
+            w += m*(nxt - now); now = nxt; j += 1
+        cost += 2*K; i = j + 1
+    return cost
+def hindsight(a, K):
+    f = [0.0]
+    for j in range(1, len(a) + 1): f.append(min(f[i] + K + sum(a[j-1] - x for x in a[i:j]) for i in range(j)))
+    return f[-1]
+worst = max(online(a, 18)/hindsight(a, 18) for a in (np.cumsum(rng.exponential(s, 25)*rng.integers(0, 2, 25)) for s in (.2, 1, 5, 20, 40) for _ in range(60)))
+assert 1 &lt; worst &lt;= 2 + 1e-9
+a = np.arange(200)*(18 + 1e-6); assert online(a, 18)/hindsight(a, 18) &gt; 1.3     # lonely passengers, each waits the full 18 minutes
+for w in (0.0, 5.0, 18.0, 40.0):                                                # the opponent against a rule that lets a lone passenger wait w
+    m = 400; a = np.arange(m)*(w + 1e-9); assert m*(w + 18)/hindsight(a[:m], 18) &gt; 1.98
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/critical_number.html">Critical number</a>, <a href="../pages/definite_integral.html">Definite integral</a>, <a href="../pages/exponential_distribution.html">Exponential distribution</a>, <a href="../pages/optimal_stopping.html">Optimal stopping</a>, <a href="../pages/proof_by_cases.html">Proof by cases</a>, <a href="../pages/renewal_reward.html">Renewal reward theorem</a>, <a href="../pages/worst_case_bounds.html">Worst-case bounds</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

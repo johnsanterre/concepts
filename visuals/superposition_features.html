@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Many features in two dimensions</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Many features in two dimensions</h1>
+<p>Each spoke is the direction given to one feature. The layer keeps only the sum of the active directions, drawn as the thick arrow, which stops near the rim when the sum is longer. A reader then takes the dot product of each direction with that sum and sets negative results to zero. Tap a numbered end to switch that feature on or off.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Unit directions in the plane, one for each feature, with the active ones marked and their sum drawn as an arrow"></canvas></div>
+<div><div id="ui"></div><canvas id="bars" aria-label="For each feature, the true strength beside the strength that was read back"></canvas><p style="margin:4px 0">Gray: true strength. Orange: strength read back.</p><div class="say" aria-live="polite"><p id="s"></p><p id="e"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>With three features, switch on one, then two, then all three. Which cases are read without error? Then raise the number of features with only feature 1 active. When does the reader first make a mistake, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,x=[1,0,0,0,0,0,0,0],p=.05,out;
+var P=D.plot('cv',{x:[-1.32,1.32],y:[-1.32,1.32],ratio:.92,equal:true}),B=D.plot('bars',{x:[.4,8.6],y:[0,2.7],ratio:.5,pad:[30,8,10,24]});
+D.slider('ui',{id:'n',label:'Features',min:3,max:8,step:1,value:n,on:function(v){n=v;row();draw()}});
+D.slider('ui',{id:'p',label:'Chance on',min:.01,max:.9,step:.01,value:p,on:function(v){p=v;draw()}});
+var R=D.buttons('ui',['1','2','3','4','5','6','7','8'],function(k){x[k]=1-x[k];draw()},{label:'Switch a feature on or off'});
+function row(){R.el.forEach(function(b,i){b.style.display=i<n?'':'none'})}
+function w(i){var t=Math.PI/2+2*Math.PI*i/n;return[Math.cos(t),Math.sin(t)]}
+function run(a){var h=[0,0],r=[],e=0,i;for(i=0;i<n;i++)if(a[i]){h[0]+=w(i)[0];h[1]+=w(i)[1]}for(i=0;i<n;i++){r.push(Math.max(0,w(i)[0]*h[0]+w(i)[1]*h[1]));e+=Math.pow(r[i]-a[i],2)}return{h:h,r:r,e:e}}
+function mean(){var t=0,m,i,a,q;for(m=0;m<1<<n;m++){a=[];q=1;for(i=0;i<n;i++){a.push(m>>i&1);q*=a[i]?p:1-p}t+=q*run(a).e}return t}
+function draw(){var i,o=run(x),on=0,E=mean(),drop=(n-2)*p;for(i=0;i<n;i++)on+=x[i];
+ P.begin();P.path(Array.from({length:101},function(_,k){return[Math.cos(k*Math.PI/50),Math.sin(k*Math.PI/50)]}),D.grid,1.5);
+ for(i=0;i<n;i++)P.line([0,0],w(i),x[i]?D.blue:D.line,x[i]?3:1.5);
+ var L=Math.hypot(o.h[0],o.h[1]),s=L>.9?.9/L:1,a=[o.h[0]*s,o.h[1]*s];if(L>1e-9){P.line([0,0],a,D.orange,5);var u=[o.h[0]/L,o.h[1]/L];P.path([[a[0]+.04*u[0],a[1]+.04*u[1]],[a[0]-.09*u[0]-.06*u[1],a[1]-.09*u[1]+.06*u[0]],[a[0]-.09*u[0]+.06*u[1],a[1]-.09*u[1]-.06*u[0]]],null,0,D.orange)}
+ for(i=0;i<n;i++){P.dot(w(i)[0],w(i)[1],x[i]?D.blue:'#fff',9,x[i]?'s':'o',x[i]?D.blue:D.gray);P.text(String(i+1),1.2*w(i)[0],1.2*w(i)[1],D.ink,'center',14,0,0,true)}
+ R.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(!!x[i]))});
+ B.begin().axes([],[0,1,2]);for(i=0;i<n;i++){B.rect(i+.68,0,i+.98,x[i],D.gray);B.rect(i+1.02,0,i+1.32,Math.min(2.7,o.r[i]),D.orange);B.text(String(i+1),i+1,0,D.ink2,'center',12,0,11)}
+ out={n:n,on:on,e:o.e,r:o.r,h:o.h,E:E,drop:drop,len:L};
+ D.say('s',!on?'No feature is active, so the sum is zero and nothing is misread.':L<1e-9?'The active directions cancel. The sum is zero, so every active feature is lost.':o.e<1e-9?'Every feature is read back exactly.':on==1?'One feature is active, and still a neighbor less than 90 degrees away is read as partly on.':'Overlaps between the directions disturb the reading, so what is read differs from what is true.');
+ D.say('e','Squared error now: '+D.fmt(o.e,3)+'.'+(L>1+1e-9?' The sum is longer than the arrow shows. Its length is '+D.fmt(L)+'.':''));
+ var c='If each feature is on with chance '+D.fmt(p)+', independently, the average squared error is '+D.fmt(E,3)+'. Keeping two features on perpendicular axes and dropping the rest would cost '+D.fmt(drop,3)+'. '+(Math.abs(E-drop)<5e-4?'The two are about equal.':E<drop?'Sharing the plane is better.':'Dropping is better.');D.say('q',c)}
+P.drag({points:function(){return[]},press:function(a,b){for(var i=0,k=-1,m=.3;i<n;i++){var d=Math.min(Math.hypot(a-w(i)[0],b-w(i)[1]),Math.hypot(a-1.2*w(i)[0],b-1.2*w(i)[1]));if(d<m){m=d;k=i}}if(k>=0){x[k]=1-x[k];draw()}}});
+document.getElementById('cv').style.cursor='pointer';document.getElementById('bars').style.cursor='default';
+window.T={state:function(){return out}};row();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

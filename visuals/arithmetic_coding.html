@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A message as one interval</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A message as one interval</h1>
+<p>The top bar is all numbers from 0 to 1, divided among the letters A, B and C in proportion to their probabilities. Each letter you add keeps only its own part, which is stretched to full width in the next bar. The bottom bar shows the final part and the widest binary piece that fits inside it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Stacked bars, each a stretched view of the part chosen in the bar above"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Message</th><td id="m"></td></tr><tr><th scope="row">From</th><td id="lo"></td></tr><tr><th scope="row">To</th><td id="hi"></td></tr><tr><th scope="row">Probability</th><td id="pr"></td></tr><tr><th scope="row">Ideal bits</th><td id="id"></td></tr><tr><th scope="row">Binary code</th><td id="co"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make A very likely and send AAAAA. How many bits does the whole message cost? Then find a message of five letters that costs more than ten bits. What do such messages have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var msg='ACB',a=12,L='ABC',COL=[D.blue,D.orange,D.green],TINT=['#cfe2f7','#f5dccd','#d2e6d8'],out={},P=D.plot('cv',{x:[0,1],y:[0,6.9],ratio:.98,pad:[10,10,6,6]});
+D.buttons('ui',['A','B','C','Remove last','Clear'],function(k){if(k<3){if(msg.length<5)msg+=L[k]}else msg=k==3?msg.slice(0,-1):'';draw()});
+D.slider('ui',{id:'a',label:'Share of A',min:1,max:19,step:1,value:a,show:function(v){return D.pct(v/20)},on:function(v){a=v;draw()}});
+function parts(){return[4*a,3*(20-a),20-a]}
+function calc(){var q=parts(),lo=0n,w=1n,den=1n;msg.split('').forEach(function(c){var i=L.indexOf(c),b=0;for(var j=0;j<i;j++)b+=q[j];lo=lo*80n+w*BigInt(b);w=w*BigInt(q[i]);den*=80n});
+ var k=0,j;for(;;k++){var t=1n<<BigInt(k);j=(lo*t+den-1n)/den;if((j+1n)*den<=(lo+w)*t)break}
+ var code=k?j.toString(2).padStart(k,'0'):'',f=function(n,d){return Number(n*1000000000000000n/d)/1e15};
+ return{lo:f(lo,den),hi:f(lo+w,den),p:msg.split('').reduce(function(t,c){return t*q[L.indexOf(c)]/80},1),k:k,code:code,u:f(j*den-lo*(1n<<BigInt(k)),w*(1n<<BigInt(k))),v:f((j+1n)*den-lo*(1n<<BigInt(k)),w*(1n<<BigInt(k)))}}
+function draw(){P.begin();var q=parts(),n=msg.length,r,i,E=calc();
+ for(r=0;r<=n;r++){var y=6.7-r*1.15,b=0,last=r==n;for(i=0;i<3;i++){var s=q[i]/80,on=!last&&msg[r]==L[i];P.rect(b,y-.6,b+s,y,last?'#f3f2ee':on?COL[i]:TINT[i],'#fff',2);
+   if(!last&&s*P.sx>16)P.text(L[i],b+s/2,y-.3,on?'#fff':D.ink,'center',14,0,1,true);
+   if(on){P.line([b,y-.6],[0,y-1.15],COL[i],1.5,[4,4]);P.line([b+s,y-.6],[1,y-1.15],COL[i],1.5,[4,4])}b+=s}
+  if(last){P.rect(E.u,y-.6,E.v,y,D.purple);P.rect(0,y-.6,1,y,null,D.ink,1.5);if(y-.6>.4)P.text(n?'Purple: every number that starts with the code':'Nothing sent yet: the whole interval is still possible',0,y-.6,D.ink2,'left',12,0,14)}}
+ var ideal=Math.log2(1/E.p),d=Math.min(12,Math.max(3,Math.ceil(-Math.log10(E.p))+2));
+ out={msg:msg,a:a,E:E,ideal:ideal};D.say('m',msg||'empty');D.say('lo',D.fmt(E.lo,d));D.say('hi',D.fmt(E.hi,d));D.say('pr',E.p>=.001?D.fmt(E.p,5):E.p.toExponential(2));D.say('id',D.fmt(ideal,2));D.say('co',E.code||'empty');
+ D.say('s',n?'The code has '+E.k+(E.k==1?' bit':' bits')+'. That is less than two bits above the ideal, as for every message.':'Add letters to narrow the interval.');
+ D.say('w',n?'Two bits for each letter would cost '+2*n+'. '+(E.k<2*n?'This message is cheaper, by '+(2*n-E.k)+'.':E.k==2*n?'This message costs the same.':'This message is dearer, by '+(E.k-2*n)+(ideal>2*n?', because it is improbable.':', because its part lies badly across the binary pieces.'))+' The receiver must also know where the message ends.':'')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

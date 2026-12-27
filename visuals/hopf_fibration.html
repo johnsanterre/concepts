@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two points, two linked circles</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two points, two linked circles</h1>
+<p>The Hopf map sends the three-dimensional sphere to the ordinary sphere, and a whole circle lands on each point. The small sphere holds two points, A (round) and B (square). The large picture shows the circle over each of them, flattened into ordinary space by stereographic projection. Drag a point on the sphere.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two closed curves in space, one over point A and one over point B, passing through each other"></canvas></div>
+<div><canvas id="ball" aria-label="A sphere with two movable points A and B"></canvas><div id="ui" style="margin-top:10px"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Bring B close to A. Do the circles come apart? Then show the circles over the whole parallel of A, and move A north and south. What surface do they fill, and what is left when A reaches the north pole?</p>
+<p>Points south of latitude -20 are left out, because their circles become too large for the picture.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[35,-20],B=[-5,60],pick=0,yaw=25,all=0,N=240,out,EL=.47,LA,LO,R=Math.PI/180;
+var P=D.plot('cv',{x:[-3.6,3.6],y:[-3.6,3.6],ratio:1,equal:true}),Q=D.plot('ball',{x:[-1.25,1.25],y:[-1.12,1.12],ratio:.62,equal:true});
+D.$('cv').style.cursor='default';
+var W=D.buttons('ui',['Point A','Point B'],function(k){pick=k;sync();draw()},{pick:0,label:'Point to move'});
+LA=D.slider('ui',{id:'lat',label:'Latitude',min:-20,max:90,step:1,value:A[0],on:function(v){cur()[0]=v;draw()}});
+LO=D.slider('ui',{id:'lon',label:'Longitude',min:-180,max:180,step:1,value:A[1],on:function(v){cur()[1]=v;draw()}});
+D.slider('ui',{id:'yaw',label:'Turn view',min:0,max:360,step:1,value:yaw,on:function(v){yaw=v;draw()}});
+D.buttons('ui',['Circles over the parallel of A'],function(){all=1-all;T.setAttribute('aria-pressed',String(!!all));draw()},{});
+var T=D.$('ui').lastChild.firstChild;T.setAttribute('aria-pressed','false');
+function cur(){return pick?B:A}function sync(){LA.set(cur()[0]);LO.set(cur()[1]);W.set(pick)}
+function xyz(p){var a=p[0]*R,b=p[1]*R;return[Math.cos(a)*Math.cos(b),Math.cos(a)*Math.sin(b),Math.sin(a)]}
+// camera: right, up, toward the viewer
+function cam(v){var c=Math.cos(yaw*R),s=Math.sin(yaw*R),x=c*v[0]+s*v[1],y=-s*v[0]+c*v[1],ce=Math.cos(EL),se=Math.sin(EL);return[x,se*y+ce*v[2],-ce*y+se*v[2]]}
+function back(q){var c=Math.cos(yaw*R),s=Math.sin(yaw*R),ce=Math.cos(EL),se=Math.sin(EL),x=q[0],y=se*q[1]-ce*q[2],z=ce*q[1]+se*q[2];return[c*x-s*y,s*x+c*y,z]}
+// the circle over a point: z=cos(h)e^{i lon}, w=sin(h), h half of the angle from the north pole, all times e^{it}
+function fiber(p){var h=(90-p[0])*R/2,o=p[1]*R,a=Math.cos(h),b=Math.sin(h),L=[],i,t;for(i=0;i<N;i++){t=2*Math.PI*(i+.37)/N;var k=1-b*Math.sin(t);L.push([a*Math.cos(o+t)/k,a*Math.sin(o+t)/k,b*Math.cos(t)/k])}return L}
+function cross(F,G){var X=[],i,j;for(i=0;i<N;i++){var a=F[i],b=F[(i+1)%N],ux=b[0]-a[0],uy=b[1]-a[1];for(j=0;j<N;j++){var c=G[j],e=G[(j+1)%N],vx=e[0]-c[0],vy=e[1]-c[1],m=ux*vy-uy*vx;if(m===0)continue;var s=((c[0]-a[0])*vy-(c[1]-a[1])*vx)/m,t=((c[0]-a[0])*uy-(c[1]-a[1])*ux)/m;if(s<0||s>=1||t<0||t>=1)continue;var zf=a[2]+s*(b[2]-a[2]),zg=c[2]+t*(e[2]-c[2]),over=zf>zg;X.push({i:i,j:j,x:a[0]+s*ux,y:a[1]+s*uy,over:over,e:(over?1:-1)*(m>0?1:-1)})}}return X}
+function loop(L,col,w){P.path(L.concat([L[0]]),col,w)}
+function bit(L,k,col){var a=[],b=[],q;for(q=-5;q<=6;q++)a.push(L[(k+q+N)%N]);for(q=-6;q<=7;q++)b.push(L[(k+q+N)%N]);P.path(a,'#fff',13);P.path(b,col,4.5)}
+function draw(){var a=xyz(A),b=xyz(B),dot=Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])),ang=Math.acos(dot)/R,same=ang<.5,F=fiber(A).map(cam),G=fiber(B).map(cam),X=same?[]:cross(F,G),S=0,i;X.forEach(function(x){S+=x.e});
+ P.begin();P.clip();if(all)for(i=0;i<16;i++)loop(fiber([A[0],A[1]+22.5*i]).map(cam),'rgba(82,81,78,.3)',1.3);
+ loop(F,D.blue,4.5);if(!same){loop(G,D.orange,4.5);X.forEach(function(x){x.over?bit(F,x.i,D.blue):bit(G,x.j,D.orange)})}P.g.restore();
+ Q.begin();var c=[],t;for(t=0;t<=80;t++)c.push([Math.cos(t*Math.PI/40),Math.sin(t*Math.PI/40)]);Q.path(c,D.line,1.5,'#f6f6f3');
+ [-20,0,30,60].forEach(function(l){arc(function(s){return xyz([l,360*s])},l==-20?D.gray:D.line)});for(i=0;i<6;i++)(function(o){arc(function(s){return xyz([-90+180*s,o])},D.grid)})(60*i);
+ if(all)arc(function(s){return xyz([A[0],360*s])},D.blue);
+ [[a,D.blue,'o','A',0],[b,D.orange,'s','B',1]].forEach(function(r){var v=cam(r[0]),f=v[2]>=0;Q.dot(v[0],v[1],f?r[1]:'#fff',pick==r[4]?9:7,r[2],pick==r[4]&&f?D.ink:r[1]);Q.text(r[3],v[0],v[1],D.ink,'center',14,v[0]>0?17:-17,-9,true)});
+ out={A:A.slice(),B:B.slice(),n:X.length,S:S,lk:S/2,ang:ang,same:same,dist:2*Math.sin(ang*R/4),F:fiber(A),G:fiber(B),all:all};
+ D.say('s',same?'A and B are at the same place, or almost, so the picture shows one circle.':'The circles cross '+X.length+' times in this view. Counting the crossings with signs and halving gives '+D.fmt(S/2)+', so the circles are linked and cannot be pulled apart.');
+ D.say('d',same?'Move one of them to see two circles.':'The points are '+D.fmt(ang,1)+' degrees apart. In the three-dimensional sphere, the two circles keep a constant distance of '+D.fmt(out.dist,3)+' from each other, measured straight. The flat picture distorts this.')}
+function arc(f,col){var i,u=null;for(i=0;i<=60;i++){var v=cam(f(i/60));if(u)Q.line(u,v,col,(u[2]+v[2])/2>=0?1.6:.5);u=v}}
+Q.drag({points:function(){return[cam(xyz(A)),cam(xyz(B))]},move:function(i,x,y){pick=i;var r=Math.hypot(x,y);if(r>.995){x*=.995/r;y*=.995/r}var v=back([x,y,Math.sqrt(Math.max(0,1-x*x-y*y))]);cur()[0]=Math.max(-20,Math.min(90,Math.round(Math.asin(Math.max(-1,Math.min(1,v[2])))/R)));cur()[1]=Math.round(Math.atan2(v[1],v[0])/R);sync();draw()}});
+window.T={state:function(){return out},screen:function(i){var v=cam(xyz(i?B:A));return[Q.X(v[0]),Q.Y(v[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

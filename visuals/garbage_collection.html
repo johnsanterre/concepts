@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What can still be reached?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What can still be reached?</h1>
+<p>Six objects in memory hold each other's addresses, shown as arrows. Two variables of the program, r1 and r2, point in from outside. The number beside an object counts the arrows that end at it. Clear a variable or cut an arrow, and compare two ways of finding garbage.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph of six objects and two variables, with arrows. The text beside it lists the state of every object."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div>
+<p>Blue circle: reachable. Orange square: garbage that counting keeps. Gray cross: garbage that both methods reclaim.</p></div></div>
+<p class="try"><b>Try this</b>Clear both variables. Which objects does counting keep, and why? Then find out which one of the two cuts lets counting reclaim more, and what happens after both.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pos={r1:[.6,5],r2:[.6,1],A:[2.4,5],D:[2.4,1],B:[4.6,5],C:[4.6,2.2],F:[6.9,2.2],E:[6.9,5]},N=['A','B','C','D','E','F'],arrows,out;
+var acts=[['Clear variable r1','r1','A'],['Clear variable r2','r2','D'],['Cut the arrow F to E','F','E'],['Cut the arrow C to B','C','B']];
+function fresh(){arrows=[['r1','A'],['r2','D'],['A','B'],['B','C'],['C','B'],['D','C'],['E','F'],['F','E'],['F','C']]}
+var P=D.plot('cv',{x:[0,7.6],y:[0,6],ratio:.78});
+var R=D.buttons('ui',acts.map(function(a){return a[0]}),function(k){arrows=arrows.filter(function(e){return!(e[0]==acts[k][1]&&e[1]==acts[k][2])});draw()});
+D.buttons('ui',['Start again'],function(){fresh();draw()});
+function solve(){var seen={r1:1,r2:1},go=['r1','r2'],kept=N.slice(),live,cnt={},ch=true;
+ while(go.length){var v=go.pop();arrows.forEach(function(e){if(e[0]==v&&!seen[e[1]]){seen[e[1]]=1;go.push(e[1])}})}
+ while(ch){ch=false;live=arrows.filter(function(e){return e[0][0]=='r'||kept.indexOf(e[0])>=0});kept.slice().forEach(function(v){cnt[v]=live.filter(function(e){return e[1]==v}).length;if(!cnt[v]&&!ch){kept.splice(kept.indexOf(v),1);ch=true}})}
+ return{reach:N.filter(function(v){return seen[v]}),kept:kept,cnt:cnt}}
+function list(a){return a.length?a.length==1?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]:'nothing'}
+function arrow(a,b,col,off){var p=pos[a],q=pos[b],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,m=off?.2:0,s=[p[0]+ux*.5-uy*m,p[1]+uy*.5+ux*m],t=[q[0]-ux*.5-uy*m,q[1]-uy*.5+ux*m];P.line(s,t,col,2);P.path([t,[t[0]-ux*.25-uy*.12,t[1]-uy*.25+ux*.12],[t[0]-ux*.25+uy*.12,t[1]-uy*.25-ux*.12]],null,0,col)}
+function draw(){var s=solve(),g=N.filter(function(v){return s.reach.indexOf(v)<0}),bad=g.filter(function(v){return s.kept.indexOf(v)>=0}),r=Math.max(12,Math.min(18,P.c.clientWidth/28));
+ out={reach:s.reach,kept:s.kept,cnt:s.cnt,garbage:g,bad:bad};P.begin();
+ arrows.forEach(function(e){if(e[0][0]=='r'||s.kept.indexOf(e[0])>=0)arrow(e[0],e[1],D.ink2,arrows.some(function(f){return f[0]==e[1]&&f[1]==e[0]}))});
+ ['r1','r2'].forEach(function(v){P.text(v,pos[v][0],pos[v][1],D.ink,'center',16,0,0,true)});
+ N.forEach(function(v){var x=pos[v][0],y=pos[v][1],k=s.kept.indexOf(v)>=0,re=s.reach.indexOf(v)>=0;
+  if(!k){P.dot(x,y,D.gray,r*.6,'x');P.text(v,x,y,D.ink2,'center',14,0,-r-8)}else{P.dot(x,y,re?D.blue:D.orange,r,re?'o':'s');P.text(v,x,y,'#fff','center',15,0,0,true);P.text(String(s.cnt[v]),x,y,D.ink,'center',14,y>3?0:0,y>3?-r-10:r+11)}});
+ acts.forEach(function(a,k){R.el[k].disabled=!arrows.some(function(e){return e[0]==a[1]&&e[1]==a[2]})||(a[1][0]!='r'&&s.kept.indexOf(a[1])<0)});
+ D.say('a','Reachable from the variables: '+list(s.reach)+'.');
+ D.say('b','Tracing would reclaim '+list(g)+'.');
+ D.say('c',bad.length?'Counting still keeps '+list(bad)+', although the program cannot reach '+(bad.length==1?'it':'them')+'. An arrow from other garbage holds each count above 0.':g.length?'Counting reclaims the same objects.':'There is no garbage.')}
+window.T={state:function(){return out}};fresh();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A walk that refuses some moves</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A walk that refuses some moves</h1>
+<p>The curve is the target. The walk proposes a random step from where it stands. It accepts with chance 1 if the curve is higher there, and otherwise with chance equal to the ratio of the two heights. The bars count the places recorded.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A target curve with two peaks, bars that count the recorded places, a dot at the present place and a cross or triangle at the last proposal"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><tr><th></th><th scope="col">Walk</th><th scope="col">Target</th></tr><tr><th scope="row">Share left of 0</th><td id="ta"></td><td id="tb"></td></tr><tr><th scope="row">Moves accepted</th><td id="tc"></td><td></td></tr><tr><th scope="row">Crossings of 0</th><td id="td"></td><td></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Set the step size very small, restart, and take 5,000 steps. Which part of the target is missing? Then find a step size that gets both peaks right. What goes wrong when only accepted moves are recorded?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=.7,d=2.5,z=1,x,last,n,acc,cross,H,HA,L,LA,mode=0,seed=3,r;
+var P=D.plot('cv',{x:[-7,7],y:[0,.75],ratio:.7,pad:[36,10,12,34]});
+function phi(u){return Math.exp(-u*u/2)/Math.sqrt(2*Math.PI)}
+function f(v){return(.3*phi((v+d)/S)+.7*phi((v-d)/S))/S}
+function logf(v){var a=Math.log(.3)-Math.pow((v+d)/S,2)/2,b=Math.log(.7)-Math.pow((v-d)/S,2)/2,m=Math.max(a,b);return m+Math.log(Math.exp(a-m)+Math.exp(b-m))}
+function cdf(u){var s=0,i,h=u/400;for(i=0;i<400;i++)s+=phi((i+.5)*h)*h;return .5+s}
+function bin(v){return Math.max(0,Math.min(27,Math.floor((v+7)*2)))}
+function zero(){r=D.rng(seed);x=-d;last=null;n=acc=cross=L=LA=0;H=[];HA=[];for(var i=0;i<28;i++){H.push(0);HA.push(0)}}
+function step(){var y=x+z*r.n(),q=Math.exp(Math.min(0,logf(y)-logf(x))),ok=r()<q;last={from:x,to:y,q:q,ok:ok};if(ok){if((x<0)!==(y<0))cross++;x=y;acc++;HA[bin(x)]++;if(x<0)LA++}n++;H[bin(x)]++;if(x<0)L++}
+function run(k){for(var i=0;i<k;i++)step();draw()}
+D.slider('ui',{id:'z',label:'Step size',min:.1,max:10,step:.1,value:z,on:function(v){z=v;draw()}});
+D.slider('ui',{id:'d',label:'Peaks at',min:1,max:4,step:.5,value:d,show:function(v){return'\u00b1'+v},on:function(v){d=v;zero();draw()}});
+D.buttons('ui',['One step','100 steps','5,000 steps','Restart'],function(k){if(k==3){seed++;zero();draw()}else run([1,100,5000][k])});
+D.buttons('ui',['Record every step','Only accepted moves'],function(k){mode=k;draw()},{pick:0,label:'What is recorded'});
+function draw(){var h=mode?HA:H,N=mode?acc:n,l=mode?LA:L,i;P.begin().axes([-6,-4,-2,0,2,4,6],[0,.2,.4,.6],'place');P.clip();
+ for(i=0;i<28;i++)if(h[i])P.rect(-7+i/2,0,-6.5+i/2,h[i]/N*2,'rgba(42,120,214,.3)','#fff');P.g.restore();P.fn(f,D.ink,2.5);
+ if(last&&Math.abs(last.to)<7)P.dot(last.to,f(last.to),last.ok?D.green:D.orange,last.ok?8:6,last.ok?'t':'x');P.dot(x,f(x),D.blue,6,'o',true);
+ var T=.3*cdf(d/S)+.7*(1-cdf(d/S));D.$('ta').textContent=N?D.pct(l/N,1):'none yet';D.$('tb').textContent=D.pct(T,1);D.$('tc').textContent=n?D.pct(acc/n,1):'none yet';D.$('td').textContent=cross;
+ D.say('s',last?'Last step: from '+last.from.toFixed(2)+' to '+last.to.toFixed(2)+', acceptance chance '+(last.q<.001?'below 0.001':last.q.toFixed(3))+'. '+(last.ok?'Accepted, so the walk moved.':mode?'Refused. The walk stayed, and this wrong version records nothing.':'Refused, so the old place was recorded once more.'):'The walk stands at '+x.toFixed(2)+', at the left peak or close to it. Nothing is recorded yet.')}
+window.T={state:function(){return{n:n,acc:acc,L:L,LA:LA,H:H,HA:HA,x:x,last:last,cross:cross,z:z,d:d}}};zero();step();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

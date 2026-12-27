@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One pixel through three layers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One pixel through three layers</h1>
+<p>An eye at the left looks along a ray through three glowing, partly transparent layers. The curve shows T, the share of light from each depth that reaches the eye. What a layer blocks is its weight, shown as a piece of the tall bar in the layer's own gray. The pixel is the average of the grays with these weights. Drag a round handle up or down to change a layer's opacity.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The light share T falling through three layers, a bar of the weights in the grays of the layers, and the resulting pixel"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col"></th><th scope="col">T in</th><th scope="col">Opacity</th><th scope="col">Weight</th><th scope="col">Gray</th></tr><tbody id="tb"></tbody></table><p id="s" class="k" style="margin-top:8px"></p><p id="r"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Exchange the first two layers. Why does the pixel change although the same three layers are there? Then make layer 2 as opaque as possible. How much can the gray of layer 3 still change the pixel?</p>
+<p>In the table, T in is the light share just before each layer, and the last row is the background. Gray 0 is black and gray 1 is white. All layers have the same thickness, and the density is constant inside each one. Light is not scattered.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=[.5,.5,.75],c=[1,.2,.8],bg=0,at=0,out,i;
+var P=D.plot('cv',{x:[0,5.1],y:[-.24,1.02],ratio:.83,pad:[34,8,26,14]});
+function show(){A.set(a[at]);C.set(c[at]);R.set(at)}
+var R=D.buttons('ui',['Layer 1','Layer 2','Layer 3'],function(k){at=k;show();draw()},{pick:0,label:'Layer to change'});
+var A=D.slider('ui',{id:'op',label:'Opacity',min:0,max:.95,step:.01,value:a[0],on:function(v){a[at]=v;draw()}}),C=D.slider('ui',{id:'gr',label:'Gray',min:0,max:1,step:.05,value:c[0],on:function(v){c[at]=v;draw()}});
+D.slider('ui',{id:'bg',label:'Background',min:0,max:1,step:.05,value:bg,on:function(v){bg=v;draw()}});
+D.buttons('ui',['Exchange layers 1 and 2'],function(){a=[a[1],a[0],a[2]];c=[c[1],c[0],c[2]];show();draw()});
+function gray(v){v=Math.round(255*v);return'rgb('+v+','+v+','+v+')'}
+function front(a,c){var T=1,C=0;a.forEach(function(x,i){C+=T*x*c[i];T*=1-x});return C+T*bg}
+function draw(){var T=[1],w=[],S=[0],i;for(i=0;i<3;i++){w.push(T[i]*a[i]);S.push(S[i]+w[i]*c[i]);T.push(T[i]*(1-a[i]))}w.push(T[3]);var pix=S[3]+T[3]*bg,B=[bg];for(i=2;i>=0;i--)B.push(a[i]*c[i]+(1-a[i])*B[B.length-1]);
+ var g=P.begin().g;[0,.25,.5,.75,1].forEach(function(v){P.line([0,v],[3,v],D.grid,1);P.text(D.fmt(v),0,v,D.ink2,'right',12,-5,0)});P.text('T',0,1,D.ink2,'left',13,-22,-17);
+ for(i=0;i<4;i++)P.line([i,0],[i,1],D.line,1);P.line([0,0],[3,0],D.line,1);
+ for(i=0;i<3;i++){P.rect(i,-.19,i+1,-.05,gray(c[i]),i==at?D.blue:D.gray,i==at?3:1);P.text('Layer '+(i+1),i+.5,-.24,D.ink2,'center',12,0,4)}if(at<2)P.rect(at,-.19,at+1,-.05,null,D.blue,3);
+ for(i=1;i<4;i++)P.line([i,T[i]],[3.25,T[i]],D.gray,1,[4,4]);
+ for(i=0;i<4;i++){var v=[c[0],c[1],c[2],bg][i];P.rect(3.25,T[i],3.8,i<3?T[i+1]:0,gray(v));}
+ for(i=1;i<4;i++)P.line([3.25,T[i]],[3.8,T[i]],D.orange,1.5);P.rect(3.25,0,3.8,1,null,D.gray,1);P.text('Weights',3.525,1,D.ink2,'center',12,0,-17);
+ P.rect(4.15,.3,5.05,.7,gray(pix),D.ink,1.5);P.text('Pixel',4.6,.7,D.ink2,'center',12,0,-13);P.text(D.fmt(pix,3),4.6,.3,D.ink,'center',14,0,15,true);
+ var pts=[];for(i=0;i<3;i++)for(var j=0;j<=30;j++)pts.push([i+j/30,T[i]*Math.pow(1-a[i],j/30)]);P.path(pts,D.blue,3.5);for(i=1;i<4;i++)P.dot(i,T[i],D.blue,8,'o',i-1==at);
+ var tb=D.$('tb'),h='';['Layer 1','Layer 2','Layer 3','Behind'].forEach(function(n,i){h+='<tr><th scope="row">'+n+'</th><td>'+D.fmt(T[i],3)+'</td><td>'+(i<3?D.fmt(a[i],2):'')+'</td><td>'+D.fmt(w[i],3)+'</td><td>'+D.fmt(i<3?c[i]:bg,2)+'</td></tr>'});tb.innerHTML=h;
+ var ex=front([a[1],a[0],a[2]],[c[1],c[0],c[2]]),m=Math.max.apply(0,w),top=[];w.forEach(function(x,i){if(m-x<1e-9)top.push(['layer 1','layer 2','layer 3','the background'][i])});
+ out={a:a.slice(),c:c.slice(),bg:bg,T:T,w:w,pix:pix,B:B,ex:ex,at:at,S:S,top:top};
+ D.say('s','The pixel is '+D.fmt(pix,3)+'. '+(top.length>1?'The largest weight, '+D.fmt(m,3)+', is shared by '+(top.length>2?top.slice(0,-1).join(', '):top[0])+' and '+top[top.length-1]+'.':'The largest weight, '+D.fmt(m,3)+', belongs to '+top[0]+'.'));
+ D.say('r','From back to front the color is '+D.fmt(B[1],3)+' after layer 3, '+D.fmt(B[2],3)+' after layer 2 and '+D.fmt(B[3],3)+' after layer 1, the same pixel. '+(Math.abs(ex-pix)<1e-9?'Exchanging layers 1 and 2 would not change it.':'Exchanging layers 1 and 2 would give '+D.fmt(ex,3)+'.'));
+ D.say('w','A front-to-back computation that stops after layer 2 has '+D.fmt(S[2],3)+'. The light left is '+D.fmt(T[2],3)+', so it can be too small by at most that much. Here it is too small by '+D.fmt(pix-S[2],3)+'.')}
+P.drag({points:function(){return[1,2,3].map(function(i){return[i,out.T[i]]})},move:function(i,x,y){at=i;a[i]=Math.max(0,Math.min(.95,Math.round(100*(1-y/out.T[i]))/100));show();draw()},press:function(x,y){if(x>=0&&x<3){at=Math.floor(x);show();draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

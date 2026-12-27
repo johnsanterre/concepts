@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far may the leader commit?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far may the leader commit?</h1>
+<p>Five machines are in term 6, and machine 1 leads with 9 entries. For each machine i the leader knows m, the last slot up to which that log equals its own. Entries marked 6 were created in term 6, and gray entries are older. Drag the round handle at the end of a row to change what the leader knows. The green column c shows the commit index that each machine can set.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five rows of log slots, one for each machine, with the number of machines known to hold each slot below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the index jump by two slots with one report from one machine. Then choose a first slot of term 6 for which a majority holds many entries and the leader still may not move its index. What single report would free it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=[9,9,7,6,4],first=6,out,S=[];
+var P=D.plot('cv',{x:[-1.7,10.9],y:[-1.9,6],ratio:.74,pad:[4,4,4,4]});
+[1,2,3,4].forEach(function(i){S[i]=D.slider('ui',{id:'m'+(i+1),label:'Machine '+(i+1),min:0,max:9,step:1,value:m[i],on:function(v){m[i]=v;draw()}})});
+D.slider('ui',{id:'first',label:'Term 6 from',min:1,max:9,step:1,value:first,on:function(v){first=v;draw()}});
+function y(i){return 4.5-i}
+function draw(){var sorted=m.slice().sort(function(a,b){return b-a}),k=sorted[2],may=k>=first,c=may?k:null,s,i,n=[],small=P.c.clientWidth<420;
+ for(s=1;s<=9;s++)n[s]=m.filter(function(v){return v>=s}).length;
+ P.begin();P.text('Slot',-1.65,5.45,D.ink2,'left',12);P.text('c',10.5,5.45,D.green,'center',14,0,0,true);
+ if(may)P.rect(.5,-1.6,c+.5,5.1,'#e6f2ea');
+ for(s=1;s<=9;s++)P.text(String(s),s,5.45,D.ink2,'center',12);
+ for(i=0;i<5;i++){P.text(small?(i?'M'+(i+1):'Leader'):(i?'Machine '+(i+1):'Leader'),-1.65,y(i),D.ink,'left',12);for(s=1;s<=9;s++){var h=s<=m[i],own=s>=first;P.rect(s-.44,y(i)-.36,s+.44,y(i)+.36,h?(own?'#cfe0f7':'#dddbd3'):'#fff',h?(own?D.blue:D.gray):D.grid,1);if(h&&own)P.text('6',s,y(i),D.ink,'center',13)}
+  if(may)P.text(String(Math.min(c,m[i])),10.5,y(i),D.green,'center',14,0,0,true)}
+ P.text(small?'Held by':'Known on',-1.65,-1.1,D.ink2,'left',12);for(s=1;s<=9;s++)P.text(String(n[s]),s,-1.1,n[s]>=3?D.ink:D.gray,'center',n[s]>=3?15:13,0,0,n[s]>=3);
+ if(k>0)P.line([k+.5,-1.6],[k+.5,5.1],may?D.green:D.orange,3,may?[]:[6,4]);
+ for(i=1;i<5;i++)P.dot(m[i]+.5,y(i),D.ink,6.5,'o','#fff');
+ out={m:m.slice(),first:first,k:k,may:may,c:c,follow:may?m.map(function(v){return Math.min(v,c)}):null};
+ D.say('s','From largest to smallest, the values of m are '+sorted.join(', ')+'. The third is '+k+(k?', so '+(k==1?'slot 1 is':'slots 1 to '+k+' are')+' known to be on at least three of the five machines.':', so no slot is known to be on three machines.'));
+ var need=m.filter(function(v){return v>=first}).length;
+ D.say('t',may?'Entry '+k+' was created in term 6, so the leader may set its commit index to '+k+(k>1?'. All earlier entries are settled with it.':'.'):(k?'Entry '+k+' is from an older term, so the leader may not count it. ':'')+'The index stays where it was. It can move when three machines are known to hold slot '+first+', the first slot of term 6. Now '+need+(need==1?' does.':' do.'));
+ var low=[];if(may)m.forEach(function(v,i){if(v<c)low.push(i+1)});
+ D.say('u',may?(low.length?'When c = '+c+' arrives, machine'+(low.length>1?'s ':' ')+low.join(' and ')+' can go only as far as the checked part of '+(low.length>1?'their logs':'its log')+', the smaller of '+c+' and m.':'When c = '+c+' arrives, every machine can set its index to '+c+'.'):'There is no new index to send to the others.')}
+P.drag({points:function(){return[1,2,3,4].map(function(i){return[m[i]+.5,y(i)]})},move:function(j,x){m[j+1]=Math.max(0,Math.min(9,Math.round(x-.5)));S[j+1].set(m[j+1]);draw()}});
+window.T={state:function(){return out},xy:function(i,v){return[P.X(v+.5),P.Y(y(i))]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

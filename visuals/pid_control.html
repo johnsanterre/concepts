@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three ways to push</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three ways to push</h1>
+<p>A drone of mass 1 starts at height 0 and must reach height 1. At 6 seconds a steady gust begins to push it down with force 3. The upper picture shows the height. The lower one shows what each term of the controller contributes: the present error (P), the stored sum of errors (I), and the damping (D), which here acts on the measured speed.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Height of the drone against time with the target height"></canvas><canvas id="c2" aria-label="Contributions of the three controller terms against time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with I at 0 and see where the gust leaves the drone. Add a little I. Then raise I until the swings no longer die out, and compare that value with P times D.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=11,b=0,c=4,out,P=D.plot('cv',{x:[0,20],y:[-.5,2.2],ratio:.5,pad:[34,10,10,36]}),Q=D.plot('c2',{x:[0,20],y:[-8,12],ratio:.46,pad:[34,10,10,36]});
+D.slider('ui',{id:'a',label:'P gain',min:0,max:20,step:.5,value:a,on:function(v){a=v;draw()}});D.slider('ui',{id:'b',label:'I gain',min:0,max:40,step:.5,value:b,on:function(v){b=v;draw()}});D.slider('ui',{id:'c',label:'D gain',min:0,max:8,step:.5,value:c,on:function(v){c=v;draw()}});
+function run(){var x=[0,0,0],h=.005,i,r=[],d;function f(x){return[x[1],a*(1-x[0])+b*x[2]-c*x[1]+d,1-x[0]]}function ad(x,k,s){return x.map(function(v,j){return v+s*k[j]})}
+ for(i=0;i<=4000;i++){d=i>=1200?-3:0;if(i%10==0)r.push([i*h,x[0],a*(1-x[0]),b*x[2],-c*x[1]]);var k=f(x),l=f(ad(x,k,h/2)),m=f(ad(x,l,h/2)),n=f(ad(x,m,h));x=x.map(function(v,j){return v+h/6*(k[j]+2*l[j]+2*m[j]+n[j])});if(Math.abs(x[0])>1e5)break}return r}
+function draw(){var r=run(),e=r[r.length-1];P.begin().axes([0,4,8,12,16,20],[0,1,2],'seconds','height');P.line([0,1],[20,1],D.gray,1.5,[6,5]);P.line([6,-.5],[6,2.2],D.line,1.5,[3,4]);P.text('gust',6,-.5,D.ink2,'left',12,5,-10);P.clip();P.path(r.map(function(q){return[q[0],q[1]]}),D.blue,3);P.g.restore();
+ Q.begin().axes([0,4,8,12,16,20],[-8,-4,0,4,8,12],'seconds');Q.line([0,0],[20,0],D.ink2,1);Q.line([6,-8],[6,12],D.line,1.5,[3,4]);Q.clip();[[2,D.orange,null],[3,D.green,[9,4]],[4,D.purple,[2,4]]].forEach(function(z){Q.path(r.map(function(q){return[q[0],q[z[0]]]}),z[1],2.5,null,z[2])});Q.g.restore();
+ [['P',D.orange,null],['I',D.green,[9,4]],['D',D.purple,[2,4]]].forEach(function(z,i){var x=11+3*i;Q.line([x,10.8],[x+1.4,10.8],z[1],2.5,z[2]);Q.text(z[0],x+1.6,10.8,D.ink,'left',12)});
+ var st=b>0?(a>0&&c>0?(Math.abs(a*c-b)<1e-9?0:a*c>b?1:-1):-1):(a>0?(c>0?1:0):-2);out={a:a,b:b,c:c,st:st,r:r,end:e};
+ D.say('s',st==1?(b>0?'Stable, because P times D is '+D.fmt(a*c)+', which is larger than I. The steady error is 0, and in the end the I term alone holds the drone against the gust.':'Stable. With no I term, the gust leaves the drone '+D.fmt(3/a)+' below the target, because P needs an error to push back.'):st==0?(b>0?'On the border: P times D equals I. An oscillation remains that neither grows nor dies out.':'With D and I at 0 nothing removes energy, so the drone goes on swinging.'):st==-1?'Unstable. '+(a>0&&c>0?'I is larger than P times D, which is '+D.fmt(a*c)+', so':'I needs both P and D around it, and without them')+' the swings grow.':'Without P and I nothing pulls the drone to the target.');
+ D.say('w',st==1?'It is a separate question how fast the motion settles. The picture shows the first 20 seconds.':'The picture shows the first 20 seconds.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

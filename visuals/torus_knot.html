@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A thread around a doughnut</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A thread around a doughnut</h1>
+<p>You look down on a doughnut. The winding goes p times around the hole and q times around the tube in all, in one loop or in several. Pale parts run along the underside. The square below is the same surface cut open: leaving one side means returning at the opposite side.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A doughnut seen from above with one or more threads wound around it"></canvas><canvas id="sq" aria-label="A square with slanted lines, the same thread on the surface cut open"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="g"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Find settings that give one loop, two loops and three loops. What decides the number? Then exchange p and q and compare the drawings: which of the facts change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=2,q=3,at=.3,out,C=[D.blue,D.orange,D.green,D.purple,D.ink,D.gray,'#a8325e'];
+var P=D.plot('cv',{x:[-3.2,3.2],y:[-3.2,3.2],ratio:.92,equal:true}),Q=D.plot('sq',{x:[0,1],y:[0,1],ratio:.56,equal:true,pad:[20,20,10,30]});
+D.slider('ui',{id:'p',label:'p, hole',min:1,max:7,step:1,value:p,on:function(v){p=v;draw()}});D.slider('ui',{id:'q',label:'q, tube',min:1,max:7,step:1,value:q,on:function(v){q=v;draw()}});
+D.slider('ui',{id:'at',label:'Travel',min:0,max:1,step:.01,value:at,show:function(v){return D.fmt(100*v,0)+'%'},on:function(v){at=v;draw()}});
+function gcd(a,b){return b?gcd(b,a%b):a}
+function pt(u,v){/* u: turns around the hole, v: turns around the tube */var a=2*Math.PI*u,b=2*Math.PI*v,r=2.1+.85*Math.cos(b);return[r*Math.cos(a),r*Math.sin(a),-.85*Math.sin(b)]}
+function mod(x){x=x-Math.floor(x);return x>1-1e-9?0:x}
+function draw(){var g=gcd(p,q),a=p/g,b=q/g,N=240*Math.max(a,b),L=[],k,i,o;P.begin();
+ [2.95,1.25].forEach(function(r){var c=[];for(i=0;i<=90;i++)c.push([r*Math.cos(i*Math.PI/45),r*Math.sin(i*Math.PI/45)]);P.path(c,D.line,1.5,r>2?'#f7f6f2':'#fff')});
+ /* loop k starts at the point (0, k/q) of the square */
+ for(k=0;k<g;k++){o=[];for(i=0;i<=N;i++)o.push(pt(a*i/N,b*i/N+k/q));L.push(o)}
+ function runs(up,fn){L.forEach(function(o,k){var r=[];for(i=0;i<=N;i++){if(up?o[i][2]>=-1e-9:o[i][2]<=1e-9)r.push(o[i]);if((up?o[i][2]<-1e-9:o[i][2]>1e-9)||i==N){if(r.length>1)fn(r,k);r=[]}}})}
+ P.g.globalAlpha=.32;runs(false,function(r,k){P.path(r,C[k],3)});P.g.globalAlpha=1;runs(true,function(r,k){P.path(r,'#f7f6f2',9)});runs(true,function(r,k){P.path(r,C[k],4.5)});
+ var u=a*at,v=b*at,z=pt(u,v);P.dot(z[0],z[1],z[2]>=-1e-9?D.ink:'#fff',8,'o',D.ink);
+ Q.begin().rect(0,0,1,1,'#f7f6f2',D.line,1.5);
+ for(k=0;k<g;k++){var ts=[0,1];for(i=1;i<a;i++)ts.push(i/a);for(i=0;i<=b;i++){var t=(i-k/q)/b;if(t>0&&t<1)ts.push(t)}ts.sort(function(x,y){return x-y});for(i=0;i+1<ts.length;i++){if(ts[i+1]-ts[i]<1e-9)continue;var m=(ts[i]+ts[i+1])/2,fu=Math.floor(a*m),fv=Math.floor(b*m+k/q);Q.line([a*ts[i]-fu,b*ts[i]+k/q-fv],[a*ts[i+1]-fu,b*ts[i+1]+k/q-fv],C[k],3)}}
+ Q.dot(mod(u),mod(v),D.ink,7,'o');Q.text('around the hole',.5,0,D.ink2,'center',12,0,14);
+ out={p:p,q:q,g:g,a:a,b:b,gap:Math.max.apply(null,L.map(function(o){return Math.hypot(o[0][0]-o[N][0],o[0][1]-o[N][1],o[0][2]-o[N][2])})),L:L.map(function(o){return o.filter(function(x,i){return i%3==0})})};
+ var ring=a==1||b==1;
+ D.say('s',g==1?'One loop: '+(ring?'a plain ring, not knotted.':p*q==6?'the trefoil knot.':'a knot.'):g+' separate loops, each '+(ring?'a plain ring.':a*b==6?'a trefoil knot.':'a knot.')+' They are linked with each other.');
+ D.say('g','The greatest common divisor of '+p+' and '+q+' is '+g+'. '+(g==1?'The thread closes only after all '+p+(p==1?' turn':' turns')+' around the hole.':'One loop closes after '+a+(a==1?' turn':' turns')+' around the hole and '+b+' around the tube.'));
+ D.say('m','Travel so far on the first loop: '+D.fmt(u,2)+' turns around the hole and '+D.fmt(v,2)+' around the tube.'+(g==1?' The fewest crossings in any drawing: '+(ring?0:Math.min(q*(p-1),p*(q-1)))+'.':''))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

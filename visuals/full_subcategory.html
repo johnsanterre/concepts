@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Drop a town, keep the routes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Drop a town, keep the routes</h1>
+<p>One-way buses join five towns. Press a town to drop it or bring it back. Every route between two kept towns stays, even if it passes through a dropped one. Then compare with a map that loses the buses at dropped towns.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five towns joined by one-way buses, with kept towns dark and dropped towns pale"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Drop one town at a time. For which towns do the two counts stay the same? What do those towns have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function arrow(P,a,b,col,w,bend,r0,r1,dash){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/L,ny=(x1-x0)/L,cx=(x0+x1)/2+nx*bend,cy=(y0+y1)/2+ny*bend,p=Math.hypot(cx-x0,cy-y0)||1,q=Math.hypot(x1-cx,y1-cy)||1;
+ x0+=(cx-x0)/p*r0;y0+=(cy-y0)/p*r0;var ux=(x1-cx)/q,uy=(y1-cy)/q;x1-=ux*r1;y1-=uy*r1;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(cx,cy,x1-ux*8,y1-uy*8);g.stroke();g.setLineDash([]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-ux*11-uy*6,y1-uy*11+ux*6);g.lineTo(x1-ux*11+uy*6,y1-uy*11-ux*6);g.closePath();g.fill();return[(x0+x1)/4+cx/2,(y0+y1)/4+cy/2,nx,ny]}
+function put(P,s,x,y,col,size,al){var g=P.g;g.font='650 '+(size||14)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col;g.textAlign=al||'center';g.textBaseline='middle';g.fillText(s,x,y)}
+var N='ABCDE',at=[[1,5],[4.6,8.2],[4.6,1.8],[8.8,5],[8.8,9]],E=[['p',0,1,26],['q',0,1,-26],['r',1,3,0],['s',0,2,0],['t',2,3,0],['u',3,4,0]],keep=[true,true,true,true,true];
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.85});
+var B=D.buttons('ui',['Town A','Town B','Town C','Town D','Town E'],function(i){keep[i]=!keep[i];draw()},{label:'Keep or drop a town'});
+function routes(ed){var out=[],now=[0,1,2,3,4].map(function(v){return{s:v,t:v,w:''}});while(now.length){out=out.concat(now);var n=[];now.forEach(function(p){ed.forEach(function(e){if(e[1]===p.t)n.push({s:p.s,t:e[2],w:p.w+e[0]})})});now=n}return out}
+var all=routes(E);
+function calc(){var full=all.filter(function(p){return keep[p.s]&&keep[p.t]}),part=routes(E.filter(function(e){return keep[e[1]]&&keep[e[2]]})).filter(function(p){return keep[p.s]});var have={};part.forEach(function(p){have[p.s+p.w]=1});return{keep:keep.slice(),full:full.length,part:part.length,lost:full.filter(function(p){return!have[p.s+p.w]}).map(function(p){return N[p.s]+' to '+N[p.t]+' by '+p.w.split('').join(', then ')})}}
+function draw(){var q=P.g,c=calc();P.begin();
+ E.forEach(function(e){var on=keep[e[1]]&&keep[e[2]],m=arrow(P,at[e[1]],at[e[2]],on?D.blue:D.gray,on?3:2,e[3],22,22,on?[]:[5,5]),k=e[3]<0?-1:1;put(P,e[0],m[0]+k*m[2]*13,m[1]+k*m[3]*13,on?D.blue:D.ink2,15)});
+ at.forEach(function(p,i){q.beginPath();q.arc(P.X(p[0]),P.Y(p[1]),19,0,7);q.fillStyle=keep[i]?D.ink:'#fff';q.fill();q.strokeStyle=keep[i]?D.ink:D.gray;q.lineWidth=2;q.setLineDash(keep[i]?[]:[4,4]);q.stroke();q.setLineDash([]);put(P,N[i],P.X(p[0]),P.Y(p[1]),keep[i]?'#fff':D.ink2,16)});
+ B.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(keep[i]))});
+ D.say('s','Full subcategory on the kept towns: '+c.full+' arrow'+(c.full===1?'':'s')+', counting the route of no steps at each kept town.');
+ D.say('w','Using only buses that join two kept towns: '+c.part+' arrow'+(c.part===1?'':'s')+'.');
+ D.say('r',c.lost.length?'Only the full subcategory has: '+c.lost.join('; ')+'.':keep.every(Boolean)?'Nothing is dropped, so both are the whole category.':!keep.some(Boolean)?'No town is kept, so both are empty.':'Here both give the same arrows, because no route between kept towns passes through a dropped one.')}
+P.c.style.cursor='pointer';P.c.addEventListener('click',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;at.forEach(function(p,i){if(Math.hypot(P.X(p[0])-x,P.Y(p[1])-y)<24){keep[i]=!keep[i];draw()}})});
+keep[1]=false;window.T={state:calc};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

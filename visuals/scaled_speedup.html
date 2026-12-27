@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same hour, more processors</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same hour, more processors</h1>
+<p>A small job takes one processor 60 minutes. With p processors we run a larger job, with p times the parallel work. The upper picture has one row for each processor: orange is serial work, which only one processor can do, and blue is parallel work. White is waiting. In the lower picture the solid line is for serial work that stays fixed, and the dashed curve for serial work that grows with the job. Drag the marker to change p.</p>
+<div class="wrap"><div><canvas id="run" aria-label="One row for each processor, showing serial work, waiting and parallel work during the run"></canvas><canvas id="cv" aria-label="Speedup against the number of processors, with a solid line for fixed serial work and a dashed curve for serial work that grows with the job"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Value</th></tr><tr><th scope="row">Minutes on p processors</th><td id="t1"></td></tr><tr><th scope="row">Minutes on 1, same job</th><td id="t2"></td></tr><tr><th scope="row">Scaled speedup</th><td id="t3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with 6 minutes of serial work that stays fixed, and find the fewest processors that give a scaled speedup of at least 20. Then let the serial work grow too. Can any number of processors reach 20 now? Look at the orange block to explain it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=16,a=6,grow=0,out,o={x:[0,60],y:[0,16],ratio:.5,pad:[16,16,24,38]},R=D.plot('run',o),P=D.plot('cv',{x:[0,33],y:[0,34],ratio:.62,pad:[30,12,10,38]});
+var A=D.slider('ui',{id:'p',label:'Processors',min:1,max:32,step:1,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'a',label:'Serial time',min:0,max:60,step:1,value:a,on:function(v){a=v;draw()}});
+D.buttons('ui',['Serial work stays fixed','Serial work grows too'],function(k){grow=k;draw()},{pick:0,label:'What the serial work does as the job grows'});
+function fixed(q){return(a+(60-a)*q)/60}function small(q){return 60/(a+(60-a)/q)}
+function ticks(m){var s=[10,20,50,100,200,500].filter(function(s){return m/s<=5})[0]||500,t=[],v;for(v=0;v<=m+1e-9;v+=s)t.push(v);return t}
+function n(v){return D.fmt(v,2)}
+function draw(){var ser=grow?a*p:a,par=60-a,T=ser+par,one=ser+par*p,S=one/T,sh=ser/T,i,h=o;out={p:p,a:a,grow:grow,T:T,one:one,S:S,share:sh,small:small(p)};
+ o.x=[0,T];o.y=[0,p];R.begin();R.rect(0,0,T,p,'#fff');
+ if(ser)R.rect(0,p-1,ser,p,D.orange);if(par)R.rect(ser,0,T,p,D.blue);
+ for(i=1;i<p;i++)R.line([0,i],[T,i],i&&R.sy>5?'#fff':'rgba(255,255,255,.55)',1);for(i=1;i<p;i++)if(ser)R.line([0,i],[ser,i],D.grid,1);
+ R.rect(0,0,T,p,null,D.line,1);R.text('Run on '+p+(p===1?' processor: ':' processors: ')+D.fmt(T)+' minutes',0,p,D.ink,'left',13,0,-12,true);
+ ticks(T).forEach(function(v){R.text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});R.text('minutes',T,0,D.ink2,'right',12,0,26);
+ P.begin().axes([1,8,16,24,32],[0,8,16,24,32],'processors p');P.clip();var f=[],g=[],q;for(q=1;q<=32;q+=.25){f.push([q,fixed(q)]);g.push([q,small(q)])}P.path(f,D.blue,grow?2:3.5);P.path(g,D.orange,grow?3.5:2,null,[7,5]);P.g.restore();
+ P.line([p,0],[p,S],D.line,1.5);P.dot(p,S,grow?D.orange:D.blue,8,grow?'s':'o',true);P.text('Scaled speedup',1,32,D.ink,'left',13,6,0,true);
+ D.$('t1').textContent=D.fmt(T);D.$('t2').textContent=D.fmt(one);D.$('t3').textContent=n(S);
+ D.say('s',p===1?'With one processor there is nothing to share, so the speedup is 1.':(ser?par?'The serial part is '+D.pct(sh,1)+' of this run. ':'All of the work is serial. ':'There is no serial work, so all processors are always busy. ')+'The speedup is '+(Math.abs(sh*1e4-Math.round(sh*1e4))<1e-6?'':'about ')+D.fmt(sh,4)+' + '+D.fmt(1-sh,4)+' \u00d7 '+p+' = '+n(S)+'.');
+ D.say('w',p===1?'Add processors to see the two cases separate.':a===0?'Without serial work, the two curves are the same.':a===60?'Without parallel work, more processors never help.':grow?'The serial share of the run rises as p grows. The speedup is only that of the small job, and it stays below '+n(60/a)+' for any p.':'The run still takes 60 minutes. Each further processor adds '+D.fmt(1-sh,3)+' to the speedup. The small job itself would run only '+n(small(p))+' times as fast.')}
+function to(x){p=Math.max(1,Math.min(32,Math.round(x)));A.set(p);draw()}
+P.drag({points:function(){return[[p,out.S]]},move:function(i,x){to(x)},press:to});
+window.T={state:function(){return out},h:function(q){return[P.X(q),P.Y(out.S)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

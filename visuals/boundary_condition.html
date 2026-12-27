@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same rod, different ends</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:8em 1fr 4.4em}h2{font-size:15px;margin:8px 0 4px}</style></head><body><main>
+<h1>Same rod, different ends</h1>
+<p>A rod starts with a hot region near its left side. The rule inside the rod never changes. Choose what surrounds each end, then move time forward. The gray dashed curve is the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Temperature along the rod now and at the start"></canvas></div>
+<div><h2>Left end</h2><div id="l"></div><h2>Right end</h2><div id="r"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the rod settle at a temperature that is not zero. Which choices allow that? Then find a choice in which the heat leaves by the far end only.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=50,h=1/n,M=70,dt=.01/M,end=[0,1],H=3,hist,out,names=['In ice','Insulated','In air'],P=D.plot('cv',{x:[0,1],y:[0,100],ratio:.72,pad:[38,12,12,36]}),u0=[];
+for(var i=0;i<n;i++)u0.push(10+80*Math.exp(-Math.pow(((i+.5)*h-.3)/.15,2)));
+var L=D.buttons('l',names,function(k){end[0]=k;run();draw()},{pick:0,label:'Left end'}),R=D.buttons('r',names,function(k){end[1]=k;run();draw()},{pick:1,label:'Right end'});
+var T=D.slider('ui',{id:'t',label:'Time',min:0,max:1,step:.01,value:.03,on:draw});
+// rate at which heat leaves an end cell through half a cell of rod, and then through the air film if there is one
+function leave(k,u){return k==1?0:u/(h/2+(k==2?1/H:0))}
+function run(){var u=u0.slice(),lost=[0,0],s,i,a,b,f;hist=[{u:u.slice(),lost:[0,0]}];for(s=1;s<=100*M;s++){a=leave(end[0],u[0]);b=leave(end[1],u[n-1]);f=[-a];for(i=1;i<n;i++)f.push((u[i-1]-u[i])/h);f.push(b);for(i=0;i<n;i++)u[i]-=dt*(f[i+1]-f[i])/h;lost[0]+=a*dt;lost[1]+=b*dt;if(s%M==0)hist.push({u:u.slice(),lost:lost.slice()})}}
+function edge(k,u){return k==0?0:k==1?u:u-leave(2,u)*h/2}
+function pts(u){return[[0,edge(end[0],u[0])]].concat(u.map(function(v,i){return[(i+.5)*h,v]}),[[1,edge(end[1],u[n-1])]])}
+function draw(){var t=T.get(),q=hist[Math.round(t*100)],sum=0,s0=0,i,p=pts(q.u);for(i=0;i<n;i++){sum+=q.u[i]*h;s0+=u0[i]*h}P.begin();P.axes([0,.25,.5,.75,1],[0,25,50,75,100],'position along the rod','temperature');
+ P.path(u0.map(function(v,i){return[(i+.5)*h,v]}),D.gray,2,null,[6,5]);P.path(p,D.blue,3);P.dot(0,p[0][1],D.orange,7,'s').dot(1,p[p.length-1][1],D.green,7,'o');
+ out={sum:sum,s0:s0,lost:q.lost,u:q.u,end:end.slice(),t:t};
+ D.say('s','Heat in the rod is '+D.fmt(sum,2)+', from '+D.fmt(s0,2)+' at the start. So far '+D.fmt(q.lost[0],2)+' has left by the left end and '+D.fmt(q.lost[1],2)+' by the right end.');
+ var what=['is held at 0 degrees, so heat drains through it.','lets no heat through, so the curve is flat where it meets that end.','loses heat in proportion to its own temperature, because the air is at 0 degrees.'];
+ D.say('w',end[0]==end[1]?'Each end '+what[end[0]]:'The left end '+what[end[0]]+' The right end '+what[end[1]])}
+run();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

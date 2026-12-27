@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What can these gates build?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What can these gates build?</h1>
+<p>There are 16 rules that turn two bits a and b into one bit. Each small square shows one rule, with a dark cell where the output is 1. Its rows are a = 0 and a = 1, and its columns are b = 0 and b = 1. A colored frame means that your gates can build it, starting from a and b and connecting outputs to inputs as often as you like. Switch gates on and off.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixteen small truth tables, framed when the chosen gates can build them"></canvas></div>
+<div><div id="ui" role="group" aria-label="Gates in the box"></div><div id="ui2"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a single gate that builds all 16. Then switch it off and look for pairs that do. For a pair that fails, read what its gates have in common, and find one gate that lacks that property.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a rule is four bits: outputs for (a,b) = 00, 01, 10, 11
+var N=['AND','OR','NOT','XOR','IMPLIES','NAND','Constant 0','Constant 1'],T=['0001','0111',null,'0110','1101','1110','0000','1111'],on=[1,1,0,0,0,0,0,0],lay=6,out;
+var NAME={'0000':'0','0001':'a AND b','0010':'a, not b','0011':'a','0100':'b, not a','0101':'b','0110':'XOR','0111':'a OR b','1000':'NOR','1001':'equal','1010':'NOT b','1011':'b implies a','1100':'NOT a','1101':'a implies b','1110':'NAND','1111':'1'};
+var ALL=Object.keys(NAME).sort(),P=D.plot('cv',{x:[0,4],y:[-4,0],ratio:1.02,pad:[4,4,4,4]});
+var B=D.buttons('ui',N,function(k){on[k]=1-on[k];draw()});
+D.slider('ui2',{id:'lay',label:'Gates in a row, at most',min:0,max:6,step:1,value:lay,on:function(v){lay=v;draw()}});
+function apply(t,x,y){var r='',i;for(i=0;i<4;i++)r+=t[2*+x[i]+ +y[i]];return r}
+function neg(x){return x.replace(/./g,function(c){return c==='1'?'0':'1'})}
+function build(max){var S=['0011','0101'],r,n;for(r=0;r<max;r++){n=S.slice();function add(t){if(n.indexOf(t)<0)n.push(t)}on.forEach(function(v,k){if(!v)return;if(k===2)S.forEach(function(x){add(neg(x))});else if(k>5)add(T[k]);else S.forEach(function(x){S.forEach(function(y){add(apply(T[k],x,y))})})});if(n.length===S.length)break;S=n}return S}
+// the five properties, tested on each gate as a two-input table; NOT is handled by itself
+var PR=[['keep 0: with all inputs 0 the output is 0',function(k){return k===2?false:T[k][0]==='0'}],['keep 1: with all inputs 1 the output is 1',function(k){return k===2?false:T[k][3]==='1'}],
+ ['are monotone: raising an input never lowers the output',function(k){var t=T[k];return k!==2&&t[0]<=t[1]&&t[0]<=t[2]&&t[1]<=t[3]&&t[2]<=t[3]}],
+ ['are self-dual: flipping every input flips the output',function(k){return k===2?true:T[k][0]!==T[k][3]&&T[k][1]!==T[k][2]}],
+ ['are affine: an XOR of some inputs, perhaps with 1',function(k){return k===2?true:(+T[k][0]+ +T[k][1]+ +T[k][2]+ +T[k][3])%2===0}]];
+function draw(){var S=build(lay),F=build(99),ch=[];on.forEach(function(v,k){B.el[k].setAttribute('aria-pressed',String(!!v));if(v)ch.push(k)});
+ P.begin();var f=P.W<420?10.5:13;
+ ALL.forEach(function(t,n){var x=n%4,y=-Math.floor(n/4),ok=S.indexOf(t)>=0,i,c;P.rect(x+.05,y-.05,x+.95,y-.95,ok?'#e8f1fc':'#fff',ok?D.blue:D.grid,ok?3:1);
+  for(i=0;i<4;i++){c=t[i]==='1';P.rect(x+.27+(i%2)*.23,y-.14-(i>1?.23:0),x+.5+(i%2)*.23,y-.37-(i>1?.23:0),c?(ok?D.ink:'#b9b7af'):'#fff',ok?D.ink2:D.line,1)}
+  P.text(NAME[t],x+.5,y-.78,ok?D.ink:D.gray,'center',f,0,0,ok)});
+ var sh=ch.length?PR.filter(function(p){return ch.every(p[1])}).map(function(p){return p[0]}):[];
+ out={on:ch.map(function(k){return N[k]}),n:S.length,full:F.length,S:S,shared:sh.length};
+ D.say('s',S.length+' of 16 rules built'+(S.length<F.length?' so far. Longer chains of gates reach '+F.length+'.':F.length===16?'. This set of gates is complete.':'. Longer chains add nothing.'));
+ D.say('w',!ch.length?'No gate is switched on, so only the inputs a and b are available.':sh.length?(ch.length>1?'All chosen gates ':'This gate and everything built from it ')+sh.join('; they ')+'. Every circuit made from them has '+(sh.length>1?'these properties':'this property')+' too, and NAND does not, so NAND cannot be built.':'None of the five properties in Post\'s criterion is shared by all chosen gates, so every rule can be built, with any number of inputs.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

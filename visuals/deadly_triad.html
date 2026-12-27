@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three good ideas that can explode together</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three good ideas that can explode together</h1>
+<p>State 1 leads to state 2, and state 2 leads to the end. Every reward is 0, so both true values are 0. The learner starts with the wrong estimates 1 and 2. Each round makes one averaged update with step size 0.1: a share p of it goes to state 1 and the rest to state 2. Following the policy itself would visit both equally often, so its share is 0.5.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Estimates of the two states over 100 rounds on a logarithmic scale"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the share p at which the estimates begin to grow. Then undo one ingredient at a time: set p back to 0.5, give each state its own number, or use the whole return as the target. Which of them stop the growth?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.95,g=.9,sh=0,bo=0,a=.1,N=100,out,P=D.plot('cv',{x:[0,N],y:[-4,4],ratio:.8,pad:[48,12,12,38]});
+D.slider('ui',{id:'p',label:'Share p',min:0,max:1,step:.01,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'g',label:'Discount',min:0,max:.99,step:.01,value:g,on:function(v){g=v;draw()}});
+D.buttons('ui',['One shared weight','Own number each'],function(k){sh=k;draw()},{pick:0,label:'How the estimates are stored'});
+D.buttons('ui',['Target: next estimate','Target: whole return'],function(k){bo=k;draw()},{pick:0,label:'What the target is'});
+function run(){var u=1,v=2,A=[[1,2]],i;for(i=0;i<N;i++){var d1=(bo?0:g*v)-u,d2=-v;if(sh){u+=a*p*d1;v+=a*(1-p)*d2}else{u+=a*(p*d1+2*(1-p)*d2);v=2*u}A.push([u,v])}return A}
+function num(x){return x===0?'0':x<.001?'less than 0.001':x<100?D.fmt(x,3):D.fmt(x,0)}
+function draw(){var A=run(),L=function(j){return A.map(function(q,i){return[i,q[j]>0?Math.log10(q[j]):-99]})},E=A[N],c=bo?-p-4*(1-p):p*(2*g-1)-4*(1-p);
+ P.begin().axes([0,20,40,60,80,100],[-4,-2,0,2,4],'round','',null,function(v){return v==0?'1':v>0?D.fmt(Math.pow(10,v),0):Math.pow(10,v).toFixed(-v)});P.clip();P.path(L(1),D.orange,3,null,[9,4]);P.path(L(0),D.blue,3);P.g.restore();
+ [[0,D.blue,'o'],[1,D.orange,'s']].forEach(function(z){var k,y;for(k=20;k<=N;k+=20){y=Math.log10(A[k][z[0]]);if(y>=-4)P.dot(k,y,z[1],5,z[2])}});
+ out={p:p,g:g,sh:sh,bo:bo,c:c,E:E};
+ D.say('a','After 100 rounds the estimates are '+num(E[0])+' for state 1 (blue, round) and '+num(E[1])+' for state 2 (orange dashes, square). The truth is 0 for both.');
+ var t=!sh?(Math.abs(c)<1e-9?'The pushes from the two states cancel, so the estimates stay where they are.':c>0?'Each round multiplies both estimates by '+D.fmt(1+a*c,5)+'. That is more than 1, so they grow without bound.':'Each round multiplies both estimates by '+D.fmt(1+a*c,5)+'. That is less than 1, so they shrink toward 0.'):
+  p==1?'State 2 is never updated and keeps its wrong estimate. '+(bo||g==0?'State 1 goes toward 0.':'State 1 goes toward '+D.fmt(2*g)+', the discounted estimate of state 2. Wrong, but not growing without bound.'):p==0?'State 1 is never updated and keeps its wrong estimate. State 2 goes toward 0.':'With its own number, no state pushes the other one up without limit. Both estimates go toward 0 in the long run.';
+ D.say('b',t)}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

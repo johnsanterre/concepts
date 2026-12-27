@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut, then cut again inside</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut, then cut again inside</h1>
+<p>Each mark is a lettuce bed. Blue circles gave a good harvest and orange squares did not. Tap a box to work in it, drag the dashed line or use the slider, and make the cut. The cut stays inside that box.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Beds plotted by hours of sun and liters of water, divided into boxes by the cuts made so far"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Gini gain in this box</th><th></th></tr><tr><th scope="row">Your line</th><td id="g"></td></tr><tr><th scope="row">Best line</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Separate the good harvests with as few cuts as you can, choosing the lines yourself. Then start again and use only the best line each time. Does either way need fewer boxes?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pts,B,sel,ax=0,at=5,out,i,r=D.rng(12);pts=[];while(pts.length<34){var x=Math.round(10*(.4+9.2*r()))/10,y=Math.round(10*(.4+9.2*r()))/10;if(pts.every(function(p){return Math.hypot(p[0]-x,p[1]-y)>.95})&&Math.abs(x-4.1)>.25&&Math.abs(y-3.3)>.25&&Math.abs(x-7.6)>.25&&Math.abs(y-7.1)>.25)pts.push([x,y,(x>4.1&&y>3.3&&!(x>7.6&&y>7.1))?1:0])}
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.95,pad:[42,10,8,36]});
+function inn(b){return pts.filter(function(p){return p[0]>b[0]&&p[0]<=b[1]&&p[1]>b[2]&&p[1]<=b[3]})}
+function gi(a){var n=a.length,k=a.filter(function(p){return p[2]}).length;return n?2*k/n*(1-k/n):0}
+function gain(b,a,c){var q=inn(b),L=q.filter(function(p){return p[a]<=c}),R=q.filter(function(p){return p[a]>c});if(!L.length||!R.length)return 0;var g=gi(q)-(L.length*gi(L)+R.length*gi(R))/q.length;return g<1e-12?0:g}
+function best(b){var q=inn(b),o={g:0,a:0,c:null};[0,1].forEach(function(a){var v=q.map(function(p){return p[a]}).sort(function(x,y){return x-y});for(var i=1;i<v.length;i++)if(v[i]>v[i-1]){var c=(v[i]+v[i-1])/2,g=gain(b,a,c);if(g>o.g+1e-12)o={g:g,a:a,c:c}}});return o}
+function clampAt(){var b=B[sel],lo=b[2*ax],hi=b[2*ax+1];at=Math.max(lo+.05,Math.min(hi-.05,at))}
+var A=D.buttons('ui',['Cut on sun','Cut on water'],function(k){ax=k;mid();draw()},{pick:0,label:'Input to cut on'});
+var C=D.slider('ui',{id:'at',label:'Cut at',min:.05,max:9.95,step:.05,value:5,on:function(v){at=v;draw()}});
+D.buttons('ui',['Make this cut','Move to the best line'],function(k){if(k){var o=best(B[sel]);if(o.c!=null){ax=o.a;A.set(ax);at=o.c}draw()}else cut()});
+D.buttons('ui',['Next box','Start again'],function(k){if(k)reset();else{sel=(sel+1)%B.length;mid()}draw()});
+function mid(){var b=B[sel];at=(b[2*ax]+b[2*ax+1])/2}
+function cut(){clampAt();var b=B[sel];if(b[2*ax+1]-b[2*ax]<.15||B.length>=24)return;var L=b.slice(),R=b.slice();L[2*ax+1]=at;R[2*ax]=at;B.splice(sel,1,L,R);var w=0,k=sel;B.forEach(function(q,i){var v=gi(inn(q))*inn(q).length;if(v>w+1e-12){w=v;k=i}});sel=k;mid();draw()}
+function reset(){B=[[0,10,0,10]];sel=0;ax=0;A.set(0);at=5}
+function lab(b){var q=inn(b),k=q.filter(function(p){return p[2]}).length;return{n:q.length,k:k,y:k>q.length/2?1:0,m:Math.min(k,q.length-k)}}
+function draw(){clampAt();C.set(at);P.begin();var m=0;B.forEach(function(b){var l=lab(b);m+=l.m;P.rect(b[0],b[2],b[1],b[3],l.n?(l.y?'rgba(42,120,214,.13)':'rgba(194,87,26,.12)'):'#fff',D.gray,1.5)});
+ for(i=0;i<=10;i+=2){P.text(''+i,i,0,D.ink2,'center',12,0,11);P.text(''+i,0,i,D.ink2,'right',12,-5,0)}P.text('hours of sun',10,0,D.ink2,'right',12,0,26);P.g.save();P.g.translate(9,P.Y(10));P.g.rotate(-Math.PI/2);P.g.textAlign='right';P.g.fillText('liters of water',0,0);P.g.restore();
+ var b=B[sel];P.rect(b[0],b[2],b[1],b[3],null,D.ink,3.5);if(ax)P.line([b[0],at],[b[1],at],D.purple,3,[8,5]);else P.line([at,b[2]],[at,b[3]],D.purple,3,[8,5]);
+ pts.forEach(function(p){P.dot(p[0],p[1],p[2]?D.blue:D.orange,6,p[2]?'o':'s','#fff')});var h=hand();P.dot(h[0],h[1],D.purple,8,'t','#fff');
+ var g=gain(b,ax,at),o=best(b),l=lab(b);D.$('g').textContent=D.fmt(g,3);D.$('b').textContent=D.fmt(o.g,3);out={boxes:B.map(function(q){return q.slice()}),sel:sel,ax:ax,at:at,g:g,best:o,mist:m,pts:pts,n:B.map(function(q){return inn(q).length})};
+ D.say('s','There '+(B.length==1?'is 1 box':'are '+B.length+' boxes')+' after '+(B.length-1)+(B.length==2?' cut':' cuts')+'. Predicting the more common result in each box gets '+m+' of '+pts.length+' beds wrong.');
+ D.say('w',!l.n?'The chosen box is empty.':!l.m?'The chosen box holds one kind only, so there is nothing left to gain in it.':g==0?'This line leaves the mix as it was.':o.g-g<1e-9?'No other single line gains more in this box. Whether it leads to the best tree is another question.':'Another line in this box gains more.')}
+function hand(){var b=B[sel];return ax?[b[0]+(b[1]-b[0])*.04+.12,at]:[at,b[2]+(b[3]-b[2])*.04+.12]}
+P.drag({points:function(){return[hand()]},move:function(i,x,y){at=ax?y:x;draw()},press:function(x,y){B.forEach(function(b,i){if(x>b[0]&&x<=b[1]&&y>b[2]&&y<=b[3]&&i!=sel){sel=i;mid()}});draw()}});
+reset();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

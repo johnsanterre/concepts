@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Roll a square into a torus</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Roll a square into a torus</h1>
+<p>A point crosses the square at a steady speed. When it leaves on one side it returns on the opposite side. Roll the square up and the broken path becomes one closed curve. The rolling stretches the surface, and the gluing stays the same.</p>
+<div class="wrap"><div><canvas id="sq" aria-label="The flat square with the path of the point drawn as separate segments"></canvas><canvas id="to" aria-label="The same square being rolled into a tube and then into a torus, with the same path on it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set 4 trips across and 2 trips up. How many times does the point trace its curve? Find a rule that predicts this from the two numbers.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=3,n=2,T0=1,roll=1,r=.42,R=1,out;
+var P=D.plot('sq',{x:[-.12,1.12],y:[-.12,1.12],ratio:.62,equal:true}),Q=D.plot('to',{x:[-1.75,1.75],y:[-1.45,1.45],ratio:.72,equal:true});
+D.slider('ui',{id:'roll',label:'Roll up',min:0,max:1,step:.02,value:1,show:function(v){return D.pct(v)},on:function(v){roll=v;draw()}});
+D.slider('ui',{id:'m',label:'Trips across',min:0,max:5,step:1,value:3,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'n',label:'Trips up',min:0,max:5,step:1,value:2,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'time',label:'Time',min:0,max:1,step:.01,value:1,on:function(v){T0=v;draw()}});
+function gcd(a,b){return b?gcd(b,a%b):a}
+function surf(x,y){var A=2*Math.PI*Math.min(1,2*roll),B=2*Math.PI*Math.max(0,2*roll-1),a=A*(y-.5),b=B*(x-.5),L=2*Math.PI*r,M=2*Math.PI*R,rho=A>1e-6?L/A:0;
+ var u=A>1e-6?rho*Math.sin(a):L*(y-.5),h=A>1e-6?rho*(1-Math.cos(a)):0,hc=A>1e-6?rho*(1-Math.sin(A/2)/(A/2)):0;h-=hc;
+ if(B<1e-6)return[M*(x-.5),u,h];var q=M/B,c=q*Math.sin(B/2)/(B/2);return[(q+u)*Math.sin(b),(q+u)*Math.cos(b)-c,h]}
+function view(p){var s=roll<.5?.55:.55+.45*(2*roll-1),e=.85,z=p[2];return[p[0]*s,(p[1]*Math.sin(e)+z*Math.cos(e))*s,(-p[1]*Math.cos(e)+z*Math.sin(e))*s]}
+function draw(){var i,j,g=gcd(m,n),mm=g?m/g:0,nn=g?n/g:0,cuts={};for(i=1;i<=mm;i++)cuts[(i/mm).toFixed(9)]=1;for(i=1;i<=nn;i++)cuts[(i/nn).toFixed(9)]=1;out={g:g,seg:Object.keys(cuts).length};
+ P.begin();P.rect(0,0,1,1,'#f6f5f0');P.line([0,0],[0,1],D.orange,3,[9,5]).line([1,0],[1,1],D.orange,3,[9,5]).line([0,0],[1,0],D.green,3).line([0,1],[1,1],D.green,3);
+ var N=600,last=null;P.clip();var ts=[0];for(i=1;i<=m;i++)ts.push(i/m);for(i=1;i<=n;i++)ts.push(i/n);ts.push(1);ts.sort(function(a,b){return a-b});
+ for(i=1;i<ts.length;i++){var a=ts[i-1],b=Math.min(ts[i],T0);if(b-a<1e-9)continue;var c=(ts[i-1]+ts[i])/2,fx=Math.floor(m*c),fy=Math.floor(n*c);P.line([m*a-fx,n*a-fy],[m*b-fx,n*b-fy],D.blue,3)}P.g.restore();
+ var px=m*T0%1,py=n*T0%1;P.dot(px,py,D.ink,7);
+ var G=Q.begin().g,L=[],U=48,V=20;function f(x,y){return view(surf(x,y))}
+ for(i=0;i<U;i++)for(j=0;j<V;j++){var q=[f(i/U,j/V),f((i+1)/U,j/V),f((i+1)/U,(j+1)/V),f(i/U,(j+1)/V)];L.push({d:(q[0][2]+q[1][2]+q[2][2]+q[3][2])/4,q:q,k:(i+j)%2})}
+ function strip(fn,k,col,w){for(var i=0;i<k;i++){var a=fn(i/k),b=fn((i+1)/k);if(!a||!b||Math.abs(a[0]-b[0])>.5||Math.abs(a[1]-b[1])>.5)continue;a=f(a[0],a[1]);b=f(b[0],b[1]);L.push({d:(a[2]+b[2])/2+.07,a:a,b:b,col:col,w:w})}}
+ [0,1].forEach(function(e){strip(function(s){return[e,s]},40,D.orange,3);strip(function(s){return[s,e]},80,D.green,3)});
+ if(m+n)strip(function(s){s=s*T0;return[(m*s)%1,(n*s)%1]},N,D.blue,3);
+ L.sort(function(a,b){return a.d-b.d});L.forEach(function(o){if(o.q)Q.path(o.q.concat([o.q[0]]),'#dcdad0',.6,o.k?'#f1efe7':'#faf9f5');else Q.line(o.a,o.b,o.col,o.w)});
+ var e=f(px,py);out.end=e;Q.dot(e[0],e[1],D.ink,7,'o','#fff');
+ D.say('s',!g?'The point stands still, because both speeds are zero.':g==1?'The point traces one closed curve of type ('+m+', '+n+') exactly once.':'The point traces a curve of type ('+mm+', '+nn+'), and it goes around '+g+' times.');
+ D.say('w',(!g?'':'One round shows as '+(out.seg==1?'one straight segment':out.seg+' straight segments')+' in the square, and as one unbroken curve on the torus. ')+(roll==0?'The square is flat now.':roll<.5?'The top and bottom sides, drawn as solid green lines, are coming together.':roll==.5?'The top and bottom sides have met, and the square is a tube.':roll<1?'The two ends of the tube, drawn as dashed lines in the square, are coming together.':'Both pairs of sides have met.')+(T0<1?' Move the time to 1 to see the whole path.':''))}
+window.T={state:function(){return{m:m,n:n,roll:roll,g:out.g,seg:out.seg}},surf:surf};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

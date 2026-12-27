@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which version should be tested first?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which version should be tested first?</h1>
+<p>Version 0 works and version 8 fails, so one of changes 1 to 8 is guilty. The bars show how strongly you suspect each change. Each square is a version to test: go left if it fails, right if it passes. A circle names the guilty change. The bold row at the bottom counts the tests used if that change is guilty. Drag the top square to choose the first test. The later tests are then planned to give the smallest average.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A tree of tests above eight bars that show the suspicion of each change"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="best"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the suspicion from change 5 to change 1. How strong must it be before version 1 is the best first test? Then lower it until all eight bars are equal. Which first test is best now, and what is the worst case?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// weights are out of 700, so that the start (1/2 and seven times 1/14) is exact: 350 and 50
+var n=8,k=4,w=50,g=5,out,p,memo,STEP=1;
+var P=D.plot('cv',{x:[.1,8.9],y:[-10.05,.65],ratio:1.02,pad:[2,2,2,2]});
+var K=D.slider('ui',{id:'k',label:'First test',min:1,max:7,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'w',label:'Suspicion',min:5,max:95,step:2.5,value:w,show:function(v){return D.fmt(v,1)+'%'},on:function(v){w=v;draw()}});
+D.slider('ui',{id:'g',label:'of change',min:1,max:8,step:1,value:g,on:function(v){g=v;draw()}});
+function sum(i,j){var s=0;for(;i<=j;i++)s+=p[i];return s}
+// best plan for suspects i to j: smallest average, and among those the smallest worst case
+function split(i,j,c){var L=best(i,c),R=best(c+1,j);return{a:sum(i,j)+L.a+R.a,m:1+Math.max(L.m,R.m),c:c}}
+function best(i,j){if(i==j)return{a:0,m:0};var q=i*10+j;if(memo[q])return memo[q];var b=null,c,s;for(c=i;c<j;c++){s=split(i,j,c);if(!b||s.a<b.a||s.a==b.a&&s.m<b.m)b=s}return memo[q]=b}
+function draw(){var i,c;p=[0];memo={};for(i=1;i<=n;i++)p[i]=i==g?7*w:100-w;
+ var root=split(1,n,k),all=[],dep=[],tests=[];for(c=1;c<n;c++)all.push(split(1,n,c).a/700);
+ P.begin();var g2=P.g;
+ function node(i,j,d,b){var x=i==j?i:b.c+.5,y=-d*STEP;if(i==j){dep[i]=d;return[x,y]}tests.push([b.c,x,y]);[[i,b.c],[b.c+1,j]].forEach(function(r){var q=node(r[0],r[1],d+1,best(r[0],r[1]));P.line([x,y],q,D.gray,1.8);if(r[0]==r[1])leaves.push([r[0],q])});return[x,y]}
+ var leaves=[];node(1,n,0,root);var rad=Math.min(14,P.sx*.34);
+ P.line([k+.5,-.3],[k+.5,-8.9],D.line,1.2,[4,4]);
+ leaves.forEach(function(l){P.dot(l[1][0],l[1][1],'#fff',rad,'o',D.green);P.text(l[0],l[1][0],l[1][1],D.green,'center',13,0,1,1)});
+ tests.forEach(function(t){P.dot(t[1],t[2],t[2]==0?D.orange:D.blue,rad,'s');P.text(t[0],t[1],t[2],'#fff','center',13,0,1,1)});
+ P.line([.3,-8.9],[8.7,-8.9],D.line,1);for(i=1;i<=n;i++){P.rect(i-.32,-8.9,i+.32,-8.9+3.2*p[i]/700,i==g?'#b9b6a8':'#dedbd0');P.text(i,i,-8.9,D.ink2,'center',13,0,11);P.text(dep[i],i,-8.9,D.ink,'center',13,0,30,1)}
+ var avg=root.a/700,lo=Math.min.apply(null,all),goods=[],f=sum(1,k)/700,ev=[],mn=9;for(c=1;c<n;c++){if(all[c-1]<lo+1e-9)goods.push(c);var h=Math.abs(sum(1,c)/700-.5);if(h<mn-1e-9){mn=h;ev=[c]}else if(h<mn+1e-9)ev.push(c)}
+ out={k:k,w:w,g:g,avg:avg,worst:root.m,dep:dep.slice(1),all:all,goods:goods,fail:f,even:ev};
+ D.say('r','Version '+k+' fails with probability '+D.pct(f,1)+'. '+(ev.indexOf(k)<0?'Version '+ev.join(' or ')+' would split the suspicion more evenly.':'No other version splits the suspicion more evenly.'));
+ D.say('s','This plan needs '+D.fmt(avg,2)+' tests on average and '+root.m+' at worst. Plain halving always needs 3, so the average is '+(Math.abs(avg-3)<1e-9?'the same.':avg<3?'smaller here.':'larger here.'));
+ D.say('best',goods.indexOf(k)>=0?'No other first test gives a smaller average.':'Testing version '+goods.join(' or ')+' first gives a smaller average, '+D.fmt(lo,2)+'.')}
+function mv(x){k=Math.max(1,Math.min(7,Math.round(x-.5)));K.set(k);draw()}
+P.drag({points:function(){return[[k+.5,0]]},move:function(i,x){mv(x)},press:function(x,y){if(y>-.6)mv(x)}});
+window.T={state:function(){return out},xy:function(k){return[P.X(k+.5),P.Y(0)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

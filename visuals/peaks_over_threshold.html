@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Raise the bar and look only above it</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Raise the bar and look only above it</h1>
+<p>The first picture is the law of one observation, with a threshold that you can drag. The second picture keeps only the observations above the threshold. The blue curve is the chance that an excess is larger than z times the average excess. The dashed curve is the generalized Pareto law with the same average that the theorem predicts for a very high threshold.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The density of one observation with a movable threshold"></canvas><canvas id="cw" aria-label="The tail of the excesses above the threshold compared with the predicted limiting curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Threshold</th><td id="a"></td></tr><tr><th scope="row">Average excess</th><td id="b"></td></tr><tr><th scope="row">Largest gap of the curves</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Begin with the threshold at zero and raise it for each of the three tails. Watch the average excess. For which tail does it grow, for which does it shrink, and what does that say about the worst case?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=1,e=0,out,LAW=[{n:'Light tail',xi:0,X:3.2,T:function(x){return Math.exp(-x*x)},f:function(x){return 2*x*Math.exp(-x*x)},u:function(p){return Math.sqrt(-Math.log(p))},k:[0,1,2,3]},{n:'Power tail',xi:.25,X:10,T:function(x){return Math.pow(1+x*x,-2)},f:function(x){return 4*x*Math.pow(1+x*x,-3)},u:function(p){return Math.sqrt(1/Math.sqrt(p)-1)},k:[0,2,4,6,8,10]},{n:'Finite end',xi:-.5,X:1,T:function(x){return x>=1?0:Math.pow(1-x*x,2)},f:function(x){return x>=1?0:4*x*(1-x*x)},u:function(p){return Math.sqrt(1-Math.sqrt(p))},k:[0,.25,.5,.75,1]}];
+var P=D.plot('cv',{x:[0,10],y:[0,1.7],ratio:.45,pad:[34,12,10,38]}),Z=D.plot('cw',{x:[0,5],y:[0,1],ratio:.55,pad:[42,12,10,38]});
+D.buttons('ui',LAW.map(function(l){return l.n}),function(k){q=k;draw()},{pick:1,label:'Tail'});
+var S=D.slider('ui',{id:'e',label:'Share above',min:0,max:4,step:.05,value:0,show:function(v){var p=100*Math.pow(10,-v);return D.fmt(p,p<.1?3:p<1?2:p<10?1:0)+'%'},on:function(v){e=v;draw()}});
+function mean(l,u,p){var a=0,i,N=2000,b,h;if(l.xi>0)return .5*(Math.PI/2-Math.atan(u)-u/(1+u*u))/p;b=l.xi<0?1:u+7;h=(b-u)/N;for(i=0;i<=N;i++)a+=l.T(u+i*h)*(i==0||i==N?1:i%2?4:2);return a*h/3/p}
+function lim(l,z){var c=l.xi;if(!c)return Math.exp(-z);var b=1+c*z/(1-c);return b<=0?0:Math.pow(b,-1/c)}
+function draw(){var l=LAW[q],p=Math.pow(10,-e),u=e==0?0:l.u(p),m=mean(l,u,p),z,g=0,a=[],b=[],d=[],s=[],x,i;P.o.x[1]=l.X;for(z=0;z<=5.0001;z+=.02){var y=l.T(u+z*m)/p,w=lim(l,z);a.push([z,y]);b.push([z,w]);g=Math.max(g,Math.abs(y-w))}
+for(i=0;i<=300;i++){x=l.X*i/300;d.push([x,l.f(x)]);x=u+(l.X-u)*i/300;s.push([x,l.f(x)])}
+P.begin().axes(l.k,[0,.5,1],'value');P.path([[u,0]].concat(s,[[l.X,0]]),null,0,'rgba(194,87,26,.35)');P.path(d,D.ink2,2.5);P.line([u,0],[u,1.45],D.orange,2.5);P.dot(u,1.5,D.orange,9,'s');
+Z.begin().axes([0,1,2,3,4,5],[0,.25,.5,.75,1],'z, in average excesses',null,null,function(v){return D.pct(v)});Z.path(a,D.blue,4);Z.path(b,D.ink,2,null,[7,5]);
+out={q:q,p:p,u:u,m:m,g:g,xi:l.xi};D.$('a').textContent=D.fmt(u,3);D.$('b').textContent=D.fmt(m,3);D.$('c').textContent=g<.001?'under 0.1%':D.pct(g,1);
+D.say('s',g<.01?'At this threshold the two curves differ by less than 1 percentage point everywhere on the picture.':g<.05?'The curves are close, and a higher threshold would bring them closer.':'The curves are clearly different. The threshold is still too low for the limiting law.');
+D.say('w',l.xi>0?'This tail falls like the fourth power of 1 over x, so the limiting shape is 1/4. Far out, a higher threshold means a larger average excess.':l.xi<0?'No value exceeds 1, and the limiting shape is -1/2. The average excess shrinks to zero at the end.':'This tail is lighter than any exponential, and the limiting shape is 0. The average excess shrinks slowly, and no value is the largest possible.')}
+function mv(x){var l=LAW[q],p=Math.max(1e-4,Math.min(1,l.T(Math.max(0,x))));e=Math.round(-Math.log10(p)*20)/20;S.set(e);draw()}
+P.drag({points:function(){return[[out.u,1.5]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One cut, two shapes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One cut, two shapes</h1>
+<p>The line can point in any direction, and for each direction it slides by itself to the place that halves the orange shape. Turn the line and watch the blue area. Drag the blue shapes by their centers to make a harder case.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="An orange shape and two blue shapes in the plane, with a line that halves the orange area and shading on one side"></canvas><canvas id="cu" aria-label="Graph of the blue share on the shaded side against the direction of the line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn the line by a full 180 degrees. It is the same line again, so why is the blue share different? Then find a direction that halves both colors. Can you place the blue shapes so that there is more than one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var RED=[[-3.6,-1.6],[-.8,-1.6],[-.8,-.6],[-2.5,-.6],[-2.5,1.7],[-3.6,1.7]],B0=[[[-.9,-.7],[1,-.8],[.7,.9],[-.8,.6]],[[-.6,-.5],[.7,-.3],[-.1,.8]]].map(function(q){var c=cen(q);return q.map(function(p){return[p[0]-c[0],p[1]-c[1]]})}),C=[[2.2,1.4],[1.1,-1.9]],th=75,out;
+var P=D.plot('cv',{x:[-4.4,4.4],y:[-3.3,3.3],ratio:.75,equal:true}),Q=D.plot('cu',{x:[0,180],y:[0,1],ratio:.36,pad:[42,12,12,36]});
+function area(q){var s=0;q.forEach(function(p,i){var r=q[(i+1)%q.length];s+=p[0]*r[1]-p[1]*r[0]});return s/2}
+function cen(q){var a=0,x=0,y=0;q.forEach(function(p,i){var r=q[(i+1)%q.length],c=p[0]*r[1]-p[1]*r[0];a+=c;x+=(p[0]+r[0])*c;y+=(p[1]+r[1])*c});return[x/3/a,y/3/a]}
+// part of a polygon with n.p > c; the area is right for polygons with notches too
+function clip(q,n,c){var o=[];q.forEach(function(p,i){var r=q[(i+1)%q.length],a=n[0]*p[0]+n[1]*p[1]-c,b=n[0]*r[0]+n[1]*r[1]-c;if(a>=0)o.push(p);if((a>0&&b<0)||(a<0&&b>0)){var t=a/(a-b);o.push([p[0]+t*(r[0]-p[0]),p[1]+t*(r[1]-p[1])])}});return o}
+function blue(){return B0.map(function(q,i){return q.map(function(p){return[p[0]+C[i][0],p[1]+C[i][1]]})})}
+function cut(t){var a=t*Math.PI/180,n=[-Math.sin(a),Math.cos(a)],lo=-9,hi=9,A=area(RED),m,i;for(i=0;i<50;i++){m=(lo+hi)/2;if(area(clip(RED,n,m))>A/2)lo=m;else hi=m}var b=blue(),s=0,S=0;b.forEach(function(q){s+=area(clip(q,n,lo));S+=area(q)});return{n:n,c:lo,red:area(clip(RED,n,lo))/A,blue:s/S}}
+var T=D.slider('ui',{id:'th',label:'Direction',min:0,max:180,step:1,value:th,show:function(v){return D.fmt(v,0)+'°'},on:function(v){th=v;draw()}});
+D.buttons('ui',['Find a direction that halves both'],function(){var a=0,b=180,fa=cut(0).blue-.5,m,f,i;if(Math.abs(fa)<1e-9)th=0;else{for(i=0;i<45;i++){m=(a+b)/2;f=cut(m).blue-.5;if(f*fa>0)a=m;else b=m}th=(a+b)/2}T.set(th);draw()});
+function draw(){var k=cut(th),n=k.n,d=[n[1],-n[0]],o=[n[0]*k.c,n[1]*k.c],far=[[o[0]-12*d[0],o[1]-12*d[1]],[o[0]+12*d[0],o[1]+12*d[1]]];P.begin();P.clip();
+ P.path([far[0],far[1],[far[1][0]+12*n[0],far[1][1]+12*n[1]],[far[0][0]+12*n[0],far[0][1]+12*n[1]]],null,0,'#efeee9');
+ function shape(q,c,l){P.path(q.concat([q[0]]),c,2,l)}shape(RED,D.orange,'rgba(194,87,26,.45)');blue().forEach(function(q){shape(q,D.blue,'rgba(42,120,214,.4)')});P.line(far[0],far[1],D.ink,2.5);C.forEach(function(c){P.dot(c[0],c[1],'#fff',6,'o',D.blue)});P.g.restore();
+ Q.begin().axes([0,45,90,135,180],[0,.5,1],'direction in degrees','',null,function(v){return D.pct(v)});var pts=[],t;for(t=0;t<=180;t+=2)pts.push([t,cut(t).blue]);Q.line([0,.5],[180,.5],D.gray,1.5,[5,4]);Q.path(pts,D.blue,2.5);Q.dot(th,k.blue,D.ink,6);
+ out={th:th,k:k,ends:[pts[0][1],pts[90][1]],C:C};
+ D.say('s','The line halves the orange area. The shaded side holds '+D.pct(k.blue,1)+' of the blue area.'+(Math.abs(k.blue-.5)<.0005?' So this line halves both, to the accuracy shown.':''));
+ D.say('w','At 0 degrees the shaded side holds '+D.pct(pts[0][1],1)+' of the blue area, and at 180 degrees it holds '+D.pct(pts[90][1],1)+'. The two numbers add up to 100%, because the line is the same and the shaded side has changed. The share changes without jumps, so it is 50% at some direction.')}
+P.drag({points:function(){return C},move:function(i,x,y){C[i]=[Math.max(-3.4,Math.min(3.4,x)),Math.max(-2.3,Math.min(2.3,y))];draw()}});
+window.T={state:function(){return out},cut:cut};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

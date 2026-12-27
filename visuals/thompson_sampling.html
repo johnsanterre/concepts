@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Chosen as often as it is believed to be best</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Chosen as often as it is believed to be best</h1>
+<p>Two notices ask for volunteers. Set how many people signed up and how many did not. Each curve shows which sign-up chances are plausible for that notice, starting from the view that all chances are equally likely. Thompson sampling draws one value from each curve and shows the notice with the larger draw.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two curves over the possible sign-up chances from 0 to 1, with one marked draw from each"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Give both notices the same average, one with few answers and one with many. How often is each chosen? Then find answers for B that make the method choose it less than one time in a hundred.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=[3,1,0,0],seed=1,r=D.rng(1),z=null,cnt=[0,0],out;
+var P=D.plot('cv',{x:[0,1],y:[0,3],ratio:.72,pad:[12,12,12,40]});
+[['sa','A signed up'],['fa','A did not'],['sb','B signed up'],['fb','B did not']].forEach(function(q,j){D.slider('ui',{id:q[0],label:q[1],min:0,max:30,step:1,value:K[j],on:function(v){K[j]=v;z=null;cnt=[0,0];draw()}})});
+D.buttons('ui',['Draw once','Draw 1,000 times'],function(j){for(var i=0;i<(j?1000:1);i++){z=[draw1(K[0],K[1]),draw1(K[2],K[3])];cnt[z[1]>z[0]?1:0]++}draw()});
+// with S and F whole numbers, the (S+1)-th smallest of S+F+1 uniform numbers has the posterior law
+function draw1(S,F){var u=[],i;for(i=0;i<S+F+1;i++)u.push(r());u.sort(function(a,b){return a-b});return u[S]}
+function lc(S,F){var s=0,i;for(i=1;i<=F;i++)s+=Math.log((S+i)/i);return s+Math.log(S+F+1)}
+function pdf(x,S,F){return Math.exp(lc(S,F)+(S?S*Math.log(x):0)+(F?F*Math.log(1-x):0))}
+function win(){var N=4000,i,x,cA=0,p=0,a,b;for(i=0;i<N;i++){x=(i+.5)/N;a=pdf(x,K[0],K[1])/N;b=pdf(x,K[2],K[3])/N;p+=b*(cA+a/2);cA+=a}return p}
+function pc(v){return v<.001?'less than 0.1%':v>.999?'more than 99.9%':D.pct(v,1)}
+function draw(){var p=win(),mA=(K[0]+1)/(K[0]+K[1]+2),mB=(K[2]+1)/(K[2]+K[3]+2),a=[],b=[],i,x,h=0;for(i=0;i<=300;i++){x=Math.min(1-1e-9,Math.max(1e-9,i/300));a.push([x,pdf(x,K[0],K[1])]);b.push([x,pdf(x,K[2],K[3])]);h=Math.max(h,a[i][1],b[i][1])}P.o.y=[0,h*1.25];
+ P.begin();P.axes([0,.25,.5,.75,1],[],'chance of signing up');P.path(a.concat([[1,0],[0,0]]),null,0,'rgba(42,120,214,.14)');P.path(b.concat([[1,0],[0,0]]),null,0,'rgba(194,87,26,.14)');P.path(a,D.blue,3);P.path(b,D.orange,3,null,[8,5]);
+ if(z){P.line([z[0],0],[z[0],h*1.02],D.blue,1.5);P.line([z[1],0],[z[1],h*1.02],D.orange,1.5);P.dot(z[0],h*1.02,D.blue,8);P.dot(z[1],h*1.02,D.orange,8,'s')}
+ P.dot(.03,h*1.18,D.blue,6).text('A, solid',.03,h*1.18,D.ink,'left',13,12,0);P.dot(.33,h*1.18,D.orange,6,'s').text('B, dashed',.33,h*1.18,D.ink,'left',13,12,0);
+ var n=cnt[0]+cnt[1];out={K:K.slice(),p:p,cnt:cnt.slice(),z:z,mA:mA,mB:mB};
+ D.say('s','Given these answers, the chance that B is the better notice is '+pc(p)+'. Thompson sampling shows B with that same chance.');
+ D.say('d',!n?'No draws yet.':(n===1?'The draws were ':'The last draws were ')+D.fmt(z[0],3)+' for A and '+D.fmt(z[1],3)+' for B, so '+(z[1]>z[0]?'B':'A')+' is shown.'+(n>1?' In '+D.fmt(n,0)+' pairs of draws, B was shown '+D.fmt(cnt[1],0)+(cnt[1]===1?' time.':' times.'):''));
+ D.say('w',Math.abs(mA-mB)<1e-12?'The two curves have the same mean, so a rule that takes the larger mean has no reason to prefer either.':'A rule that takes the larger mean would show '+(mA>mB?'A':'B')+' every time until new answers arrive.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

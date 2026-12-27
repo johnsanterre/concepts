@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How wide must the water be?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How wide must the water be?</h1>
+<p>Algae multiply inside a strip of good water and drift at random. In open water, any cell that crosses the edge of the strip dies. The curve shows their density, as a share of what the water can feed. Change the width and move time forward.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Density of algae across a strip of water, now and at earlier times"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the narrowest strip in which the algae survive with a drift of 2. Then make the drift 4 times smaller. How does that width change? What happens in the narrow strip when you close the edges?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// one implicit diffusion step: solves (1+2a)v[i]-a(v[i-1]+v[i+1])=d[i], with closed ends (closed) or zero ends
+function solve(d,a,closed){var n=d.length,c=new Array(n),v=new Array(n),i,m;for(i=0;i<n;i++){var lo=i==0?0:(closed&&i==n-1?-2*a:-a),up=i==n-1?0:(closed&&i==0?-2*a:-a),b=1+2*a,q=d[i];if(!closed&&(i==0||i==n-1)){lo=up=0;b=1;q=0}m=b-(i?lo*c[i-1]:0);c[i]=up/m;v[i]=(q-(i?lo*v[i-1]:0))/m}for(i=n-2;i>=0;i--)v[i]-=c[i]*v[i+1];return v}
+
+var r=.5,n=60,dt=.05,out,runs;
+var P=D.plot('cv',{x:[-7,7],y:[0,1.1],ratio:.72,pad:[40,12,12,36]});
+var L=D.slider('ui',{id:'L',label:'Strip width (km)',min:2,max:14,step:.1,value:7.5,on:go}),K=D.slider('ui',{id:'D',label:'Drift D (km²/day)',min:.5,max:4,step:.1,value:2,on:go}),T=D.slider('ui',{id:'t',label:'Time (days)',min:0,max:100,step:1,value:15,on:draw});
+var B=D.buttons('ui',['Open edges','Closed edges'],go,{pick:0,label:'Edges'});
+D.buttons('ui',['Run time from zero'],function(){T.set(0);A.start();draw()});
+var A=D.play(function(){if(T.get()>=100)return false;T.set(T.get()+1);draw()},60);
+function go(){var l=L.get(),d=K.get(),h=l/n,cl=B.k==1,u=[],i,k;for(i=0;i<=n;i++)u.push(.3*Math.sin(Math.PI*i/n));u[n]=0;runs=[u];
+ for(k=1;k<=100/dt;k++){u=solve(u.map(function(v){return v+dt*r*v*(1-v)}),d*dt/h/h,cl);if(k%20==0)runs.push(u)}draw()}
+function draw(){var l=L.get(),d=K.get(),t=T.get(),cl=B.k==1,lam=cl?r:r-d*Math.PI*Math.PI/l/l,Lc=Math.PI*Math.sqrt(d/r),u=runs[t],pk=Math.max.apply(0,u);
+ function pts(a){return a.map(function(v,i){return[-l/2+l*i/n,v]})}
+ P.begin();P.rect(-l/2,0,l/2,1.1,'#eaf2fb');P.axes([-6,-3,0,3,6],[0,.25,.5,.75,1],'position (km)','');
+ [0,.25,.5,.75].forEach(function(f){var k=Math.round(f*t);if(k<t)P.path(pts(runs[k]),D.line,1.5)});
+ P.line([-l/2,0],[-l/2,1.1],cl?D.ink:D.orange,cl?4:2,cl?[]:[5,5]).line([l/2,0],[l/2,1.1],cl?D.ink:D.orange,cl?4:2,cl?[]:[5,5]);
+ P.path(pts(u),D.blue,3.5);out={lam:lam,Lc:Lc,pk:pk,u:u};
+ D.say('s','On day '+t+' the highest density is '+(pk<.0005&&pk>0?'below 0.001':D.fmt(pk,3))+'. The gray curves are earlier days, and day 0 started at 0.3.');
+ D.say('w',cl?'Nothing leaves through closed edges, so the algae fill the strip at every width.':Math.abs(l-Lc)<.05?'The strip is at the critical width, '+D.fmt(Lc,2)+' km. Growth and loss almost balance for a small population.':'The critical width is π√(D/r) = '+D.fmt(Lc,2)+' km, with growth rate r = 0.5 per day. This strip is '+(l>Lc?'wider, so the algae survive.':'narrower, so the algae die out, although every cell in the water is multiplying.'))}
+window.T={state:function(){return out}};D.ready(go);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

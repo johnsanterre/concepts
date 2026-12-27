@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The move that looks better</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The move that looks better</h1>
+<p>You choose A or B, and then your opponent chooses one of three replies. The letter in each square is the result for you: W is a win (1), D a draw (one half) and L a loss (0). Tap a square to change it. Each simulation walks down the tree by the upper confidence bound rule, and the thickness of a line shows its share of the visits.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A game tree with two moves and three replies to each, with visit counts"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">A</th><th scope="col">B</th></tr><tr><th scope="row">Average of the three replies</th><td id="ra"></td><td id="rb"></td></tr><tr><th scope="row">Average in the search</th><td id="ma"></td><td id="mb"></td></tr><tr><th scope="row">Visits</th><td id="na"></td><td id="nb"></td></tr><tr><th scope="row">Against the best reply</th><td id="va"></td><td id="vb"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Run the simulations one at a time. When does the search first change its mind about A, and which reply is responsible? Then change one reply to B into a loss, run again, and explain what happens to the visits.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pay=[[1,1,0],[.5,.5,.5]],c=1.4,N,W,n,last,out,P=D.plot('cv',{x:[0,12],y:[0,10],ratio:.8}),lx=function(m,i){return 1.4+m*5.6+i*1.8},mx=function(m){return 3.2+m*5.6};
+D.slider('ui',{id:'c',label:'Exploring',min:0,max:3,step:.1,value:c,on:function(v){c=v;reset();draw()}});
+D.buttons('ui',['One simulation','Run 100','Start again'],function(k){if(k==2)reset();else for(var j=0;j<(k?100:1);j++)step();draw()});
+function reset(){N=[[0,0,0],[0,0,0]];W=[0,0];n=0;last=null}
+function sum(a){return a[0]+a[1]+a[2]}
+function pick(a){var b=0;a.forEach(function(v,i){if(v>a[b]+1e-12)b=i});return b}
+function u(mean,k,t){return k?mean+c*Math.sqrt(Math.log(t)/k):1e9}
+function step(){if(n>=20000)return;var m=pick([0,1].map(function(m){var k=sum(N[m]);return u(W[m]/k,k,n)})),t=sum(N[m]),i=pick([0,1,2].map(function(i){return u(1-pay[m][i],N[m][i],t)}));N[m][i]++;W[m]+=pay[m][i];n++;last=[m,i]}
+function draw(){var g=P.begin(),T=[sum(N[0]),sum(N[1])],v=pay.map(function(a){return Math.min.apply(null,a)}),av=T.map(function(t,m){return t?W[m]/t:null});
+ [0,1].forEach(function(m){var on=last&&last[0]==m;g.line([6,9],[mx(m),5.6],on?D.orange:D.line,1.5+(n?12*T[m]/n:0));[0,1,2].forEach(function(i){g.line([mx(m),5.6],[lx(m,i),2.4],on&&last[1]==i?D.orange:D.line,1.5+(n?12*N[m][i]/n:0))})});
+ g.dot(6,9,D.ink,15);g.text('You',6,9,'#fff','center',12);
+ [0,1].forEach(function(m){g.dot(mx(m),5.6,D.blue,17);g.text('AB'[m],mx(m),5.6,'#fff','center',15,0,0,1);[0,1,2].forEach(function(i){g.dot(lx(m,i),2.4,'#fff',17,'s',D.ink);g.text(pay[m][i]==1?'W':pay[m][i]?'D':'L',lx(m,i),2.4,D.ink,'center',15,0,0,1);g.text(D.fmt(N[m][i],0),lx(m,i),1.1,D.ink2,'center',12)})});g.text('visits to each reply',6,.35,D.ink2,'center',12);
+ [['r',function(m){return D.fmt(sum(pay[m])/3,2)}],['m',function(m){return av[m]==null?'none yet':D.fmt(av[m],2)}],['n',function(m){return D.fmt(T[m],0)}],['v',function(m){return D.fmt(v[m],2)}]].forEach(function(r){D.$(r[0]+'a').textContent=r[1](0);D.$(r[0]+'b').textContent=r[1](1)});
+ var top=T[0]>T[1]?0:T[1]>T[0]?1:-1,best=v[0]>v[1]?0:v[1]>v[0]?1:-1;
+ D.say('s',!n?'No simulation has been run. Judged by the average of the three replies, '+(sum(pay[0])==sum(pay[1])?'the moves look equal.':(sum(pay[0])>sum(pay[1])?'A':'B')+' looks better.'):'After '+D.fmt(n,0)+(n==1?' simulation, ':' simulations, ')+(top<0?'A and B have the same number of visits.':'AB'[top]+' has the most visits, so '+'AB'[top]+' would be played.'));
+ D.say('w',best<0?'Against the best reply, both moves are worth the same.':'Against the best reply, '+'AB'[best]+' is the better move.'+(n&&top>=0?(top==best?' The search agrees.':' The search has not found this yet.'):''));
+ out={n:n,N:N,W:W,v:v,av:av,top:top,best:best,c:c,pay:pay,px:[P.X(lx(0,0)),P.Y(2.4)]}}
+P.c.style.cursor='pointer';P.drag({press:function(x,y){for(var m=0;m<2;m++)for(var i=0;i<3;i++)if(Math.hypot(P.X(x)-P.X(lx(m,i)),P.Y(y)-P.Y(2.4))<24){pay[m][i]=pay[m][i]==1?.5:pay[m][i]?0:1;reset();draw();return}}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

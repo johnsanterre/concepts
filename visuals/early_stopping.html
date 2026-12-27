@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When to stop training</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When to stop training</h1>
+<p>Twelve noisy measurements (round dots) come from the dashed true curve. A flexible model is trained on them by gradient descent, starting from zero. Drag the line in the lower picture, or use the slider, to move through the training.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve training points, the dashed true curve and the model after the chosen number of steps"></canvas><canvas id="ce" aria-label="Training error and validation error against the number of steps, with a movable marker"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag to the last step and look at the model between the dots. Then find the lowest validation error. Set the noise to 0. Does stopping early still help? Try several new samples: does the best moment stay in the same place?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var J=12,n=12,V=60,Z=61,Smax=30000,sd=.5,seed=3,at=30,out,X=[],R,i,steps=[];for(i=0;i<n;i++)X.push(Math.PI*(i+.5)/n);
+for(i=0;i<Z;i++)steps.push(i?Math.round(Math.pow(Smax,(i-1)/(Z-2))):0);for(i=1;i<Z;i++)if(steps[i]<=steps[i-1])steps[i]=steps[i-1]+1;
+function f(x){return 1.2*Math.cos(x)-.6*Math.cos(2*x)}function phi(x){var a=[],j;for(j=0;j<J;j++)a.push(Math.cos(j*x)/Math.pow(1+j,.9));return a}function dot(a,b){var s=0,j;for(j=0;j<a.length;j++)s+=a[j]*b[j];return s}
+var A=D.plot('cv',{x:[0,Math.PI],y:[-4,3],ratio:.56,pad:[34,10,10,22]}),B=D.plot('ce',{x:[0,Z-1],y:[0,1.6],ratio:.46,pad:[38,14,14,34]});
+var S=D.slider('ui',{id:'at',label:'Steps',min:0,max:Z-1,step:1,value:at,show:function(v){return D.fmt(steps[v],0)},on:function(v){at=v;draw()}});
+D.slider('ui',{id:'sd',label:'Noise',min:0,max:1,step:.1,value:sd,on:function(v){sd=v;train();draw()}});
+D.buttons('ui',['New sample','Go to the lowest validation error'],function(k){if(k){at=R.best;S.set(at)}else{seed++;train()}draw()},{});
+function train(){var r=D.rng(seed),y=X.map(function(x){return f(x)+sd*r.n()}),vx=[],vy=[],P=X.map(phi),w=[],i,j,k=0,W=[],eta=.45,e;for(i=0;i<V;i++){vx.push(Math.PI*r());vy.push(f(vx[i])+sd*r.n())}var Q=vx.map(phi);for(j=0;j<J;j++)w.push(0);
+ for(i=0;i<Z;i++){while(k<steps[i]){e=P.map(function(p,i){return dot(p,w)-y[i]});for(j=0;j<J;j++){var g=0;for(var m=0;m<n;m++)g+=e[m]*P[m][j];w[j]-=eta*g/n}k++}W.push(w.slice())}
+ function mse(P,y,w){var s=0;P.forEach(function(p,i){s+=Math.pow(dot(p,w)-y[i],2)});return s/y.length}
+ R={y:y,W:W,tr:W.map(function(w){return mse(P,y,w)}),va:W.map(function(w){return mse(Q,vy,w)}),vx:vx,vy:vy};R.best=0;R.va.forEach(function(v,i){if(v<R.va[R.best])R.best=i})}
+function draw(){var w=R.W[at],i;out={at:at,step:steps[at],w:w,y:R.y,X:X,tr:R.tr,va:R.va,best:R.best,sd:sd,steps:steps};
+ A.begin().axes([0,1,2,3],[-4,-2,0,2],'');A.fn(f,D.ink,2,[7,5]);A.fn(function(x){return dot(phi(x),w)},D.blue,3);X.forEach(function(x,i){A.dot(x,R.y[i],D.orange,5)});
+ var t=[0,1,2,3,4].map(function(e){var i=0;while(i<Z-1&&steps[i]<Math.pow(10,e))i++;return i});B.begin().axes(t,[0,.5,1,1.5],'steps','',function(i){return D.fmt(steps[i]<3?steps[i]:Math.pow(10,Math.round(Math.log10(steps[i]))),0)});B.clip();B.line([at,0],[at,1.6],D.ink,1.5);B.path(R.tr.map(function(v,i){return[i,v]}),D.orange,2.4);B.path(R.va.map(function(v,i){return[i,v]}),D.green,2.6,null,[8,4]);B.g.restore();B.dot(at,Math.min(1.55,R.va[at]),D.green,6,'s');B.dot(at,Math.min(1.55,R.tr[at]),D.orange,5.5);
+ var c=D.fmt(R.tr[at],3),v=D.fmt(R.va[at],3),b=D.fmt(R.va[R.best],3);
+ D.say('s','After '+D.fmt(steps[at],0)+(steps[at]===1?' step':' steps')+', the training error is '+c+' (solid line) and the validation error is '+v+' (dashed line).');
+ D.say('w',at===R.best?'Of the moments shown, this one has the lowest validation error.':'The lowest validation error shown is '+b+', after '+D.fmt(steps[R.best],0)+(steps[R.best]===1?' step. ':' steps. ')+(R.va[at]<=1.01*R.va[R.best]+5e-4?'The error here is nearly the same.':at<R.best?'Training on would still help.':'Training went on too long for this sample.'))}
+function mv(i,x){at=Math.max(0,Math.min(Z-1,Math.round(x)));S.set(at);draw()}
+B.drag({points:function(){return[[at,Math.min(1.55,R.va[at])],[at,Math.min(1.55,R.tr[at])]]},move:mv,press:function(x){mv(0,x)}});
+window.T={state:function(){return out}};train();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

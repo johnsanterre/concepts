@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A heavy ball in a narrow valley</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A heavy ball in a narrow valley</h1>
+<p>The rings are level lines of a valley that is gentle from left to right and steep up and down. Both walks start at the triangle, which you can drag, and use the same step size. The solid blue walk has momentum. The dashed orange walk is plain descent. The step size is given as the learning rate times the steeper curvature, so the limit of plain descent is always 2.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Level lines of a valley with two descent paths from a movable starting point"></canvas><canvas id="cd" aria-label="Distance to the minimum after each step for both walks, on a logarithmic scale"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the memory at 0 and find the step size that gets plain descent home soonest. Then add memory. How far past the limit of plain descent can the step size go when the memory is 0.8? What do the best settings have in common for different valleys?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+
+var K=40,s=1.5,b=.8,st=[-8.5,2.6],N=3000,out,A=D.plot('cv',{x:[-10,10],y:[-4,4],ratio:.46,pad:[4,4,4,4]}),B=D.plot('cd',{x:[0,60],y:[-4,1],ratio:.42,pad:[46,12,12,34]});
+var Ks=D.slider('ui',{id:'K',label:'Steepness ratio',min:1,max:100,step:1,value:K,on:function(v){K=v;draw()}});
+var Ss=D.slider('ui',{id:'eta',label:'Step size',min:.05,max:4,step:.05,value:s,on:function(v){s=v;draw()}});
+var Bs=D.slider('ui',{id:'b',label:'Memory',min:0,max:.98,step:.01,value:b,on:function(v){b=v;draw()}});
+D.buttons('ui',['Best settings for this valley'],function(){var q=Math.sqrt(K);s=4*K/Math.pow(q+1,2);b=Math.pow((q-1)/(q+1),2);Ss.set(s);Bs.set(b);draw()},{});
+// curvature 1 left to right and K up and down; the step size is measured as rate times K, so plain descent is stable below 2
+function size(e,b){var t=1+b-e,d=t*t-4*b;return d<0?Math.sqrt(b):Math.max(Math.abs(t+Math.sqrt(d)),Math.abs(t-Math.sqrt(d)))/2}
+function walk(b){var x=st[0],y=st[1],u=0,v=0,e=s/K,P=[[x,y]],i;for(i=0;i<N;i++){u=b*u+x;v=b*v+K*y;x-=e*u;y-=e*v;if(!(Math.hypot(x,y)<1e9))break;P.push([x,y])}return P}
+function draw(){var M=walk(b),G=walk(0),r=Math.max(size(s/K,b),size(s,b)),g=Math.max(size(s/K,0),size(s,0)),hm,hg;
+ hm=home(M);hg=home(G);out={K:K,s:s,b:b,r:r,g:g,hm:hm,hg:hg,p5:M[Math.min(5,M.length-1)],st:st.slice()};
+ A.begin();A.clip();[.5,2,5,10,18,30,45].forEach(function(c){var a=[],t;for(t=0;t<=80;t++)a.push([Math.sqrt(2*c)*Math.cos(t*Math.PI/40),Math.sqrt(2*c/K)*Math.sin(t*Math.PI/40)]);A.path(a,D.line,1)});
+ A.path(G.slice(0,61),D.orange,1.8,null,[5,4]);A.path(M.slice(0,61),D.blue,2.2);M.slice(1,61).forEach(function(p){if(Math.abs(p[0])<11&&Math.abs(p[1])<5)A.dot(p[0],p[1],D.blue,2.6)});A.g.restore();A.dot(0,0,D.ink,6,'x');A.dot(st[0],st[1],D.ink,9,'t');
+ B.begin().axes([0,20,40,60],[-4,-2,0],'steps','distance',null,function(v){return v===0?'start':v===-2?'1%':'0.01%'});var d0=Math.hypot(st[0],st[1]);function L(P){return P.slice(0,61).map(function(p,i){return[i,Math.max(-9,Math.min(9,Math.log10(Math.hypot(p[0],p[1])/d0+1e-12)))]})}
+ B.clip();B.path(L(G),D.orange,1.8,null,[5,4]);B.path(L(M),D.blue,2.4);B.g.restore();
+ var e=1e-9,f=function(h){return h==null?'more than '+N+' steps':h+(h===1?' step':' steps')};
+ D.say('s',r>1+e?'With momentum, the walk swings wider and wider. The step size '+D.fmt(s)+' is above its limit, which is '+D.fmt(2*(1+b))+' at this memory.':r>1-e?'With momentum, the up-and-down swing neither dies out nor grows. The step size is exactly at the limit.':b===0?'With no memory, the two walks are the same.':'With momentum, the distance falls below 1% of its start for good after '+f(hm)+'. In the long run it shrinks by a factor of about '+D.fmt(r,3)+' per step.');
+ D.say('w',g>1+e?'Plain descent swings wider and wider at this step size, since its limit is 2.':g>1-e?'Plain descent swings up and down forever, since the step size is exactly at its limit of 2.':'Plain descent needs '+f(hg)+' for the same, with a long-run factor of '+D.fmt(g,3)+'.')}
+function home(P){if(P.length<=N)return null;var r=.01*Math.hypot(st[0],st[1]),i=P.length-1;while(i>=0&&Math.hypot(P[i][0],P[i][1])<r)i--;return i===P.length-1?null:i+1}
+A.drag({points:function(){return[st]},move:function(i,x,y){st=[(x<0?-1:1)*Math.max(.5,Math.min(9.6,Math.abs(x))),(y<0?-1:1)*Math.max(.3,Math.min(3.6,Math.abs(y)))];draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

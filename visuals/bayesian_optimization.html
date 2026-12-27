@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Choose the next expensive run</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Choose the next expensive run</h1>
+<p>Each run of an invented experiment returns the height of a hidden curve at one setting x. The blue line is the mean of the model, and the band reaches κ standard deviations above and below it. The next run goes where the upper edge of the band is highest, at the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Results so far, the model mean with its band, and the next setting"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Next setting</th><td id="t1"></td></tr><tr><th scope="row">Mean there</th><td id="t2"></td></tr><tr><th scope="row">Standard deviation</th><td id="t3"></td></tr><tr><th scope="row">Best result so far</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set κ to 0 and do several runs. Where does the search get stuck? Start again with κ at 2. How many runs does it take until the best result stops improving? Show the hidden curve only after you have guessed where the top is.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kp=2,X,Y,see=0,out,G=[],i,l=1.1;for(i=0;i<=200;i++)G.push(i/20);function f(x){return .9*Math.sin(1.1*x+.4)+.75*Math.sin(2.3*x-.6)+.05*x-.2}
+var P=D.plot('cv',{x:[0,10],y:[-4,4],ratio:.72,pad:[30,12,10,36]});
+D.slider('ui',{id:'kp',label:'Weight κ',min:0,max:4,step:.25,value:kp,on:function(v){kp=v;draw()}});
+D.buttons('ui',['Do the next run','Start again'],function(k){if(k)init();else if(X.length<15){X.push(out.x);Y.push(f(out.x))}draw()});
+D.buttons('ui',['Hide the hidden curve','Show the hidden curve'],function(k){see=k;draw()},{pick:0,label:'Hidden curve'});
+function init(){X=[1.5,8];Y=X.map(f)}
+function K(a,b){return Math.exp(-(a-b)*(a-b)/(2*l*l))}
+function model(){var n=X.length,L=[],i,j,k,s;for(i=0;i<n;i++){L.push([]);for(j=0;j<=i;j++){s=K(X[i],X[j])+(i==j?1e-6:0);for(k=0;k<j;k++)s-=L[i][k]*L[j][k];L[i][j]=i==j?Math.sqrt(s):s/L[j][j]}}
+ function low(b){var u=[],i,k,s;for(i=0;i<n;i++){s=b[i];for(k=0;k<i;k++)s-=L[i][k]*u[k];u.push(s/L[i][i])}return u}var y=low(Y);
+ return G.map(function(x){var u=low(X.map(function(z){return K(x,z)})),m=0,v=1;u.forEach(function(a,i){m+=a*y[i];v-=a*a});return{m:m,s:Math.sqrt(Math.max(0,v))}})}
+function draw(){var M=model(),b=0,top=0,i;M.forEach(function(q,i){if(q.m+kp*q.s>M[b].m+kp*M[b].s+1e-9)b=i;if(f(G[i])>f(G[top]))top=i});var x=G[b],q=M[b],best=Math.max.apply(null,Y),seen=X.some(function(z){return Math.abs(z-x)<1e-9});
+ out={kp:kp,x:x,m:q.m,s:q.s,n:X.length,best:best,top:f(G[top]),topx:G[top],seen:seen,X:X.slice(),Y:Y.slice()};
+ P.begin().axes([0,2,4,6,8,10],[-4,-2,0,2,4],'setting x');P.clip();P.path(M.map(function(q,i){return[G[i],q.m+kp*q.s]}).concat(M.map(function(q,i){return[G[i],q.m-kp*q.s]}).reverse()),null,0,'rgba(42,120,214,.15)');P.path(M.map(function(q,i){return[G[i],q.m+kp*q.s]}),D.purple,2,null,[6,4]);if(see)P.fn(f,D.ink,2,[2,4]);P.path(M.map(function(q,i){return[G[i],q.m]}),D.blue,2.5);P.line([x,-4],[x,q.m+kp*q.s],D.purple,1.2,[3,4]);P.g.restore();X.forEach(function(z,i){P.dot(z,Y[i],D.orange,6,'o',true)});P.dot(x,-3.3,D.purple,9,'t');
+ D.$('t1').textContent='x = '+D.fmt(x,2);D.$('t2').textContent=D.fmt(q.m,2);D.$('t3').textContent=D.fmt(q.s,2);D.$('t4').textContent=D.fmt(best,2);
+ D.say('s',seen?'This setting has already been tried. The run has no noise, so repeating it teaches nothing.':q.s>.5?'The model knows little at the next setting, so this run explores.':'The model is fairly sure about the next setting, so this run mostly refines what is known.');
+ D.say('w',X.length+' runs are done.'+(X.length>=15?' That was the whole budget.':'')+(see?' The hidden curve is dotted, and its top on the grid of settings is '+D.fmt(f(G[top]),2)+'.':''))}
+window.T={state:function(){return out}};init();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

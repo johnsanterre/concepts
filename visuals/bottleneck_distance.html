@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The longest move in the best matching</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The longest move in the best matching</h1>
+<p>Blue circles are one diagram and orange squares are the other. Every point must be paired with a point of the other diagram or sent to the diagonal line. You set the longest move that is allowed. Dashed lines are allowed moves. The faint box around a blue point holds every place it may reach. Drag any point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two persistence diagrams with allowed moves and, when one exists, a best matching"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="b"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the smallest allowed move for which a complete matching appears. Which single point or pair decides it? Then drag another point a little. Does the answer always change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A,B,c=1.5,out,sets=[[[[0.6,11],[4,6],[8,9]],[[1.6,10],[6,10]]],[[[1,9],[3,11]],[[3,11],[5,13]]]];
+var P=D.plot('cv',{x:[0,14],y:[0,14],ratio:1,equal:true,pad:[28,10,10,36]});
+function load(k){A=sets[k][0].map(function(p){return p.slice()});B=sets[k][1].map(function(p){return p.slice()})}load(0);
+var R=D.buttons('ui',['Big and small bars','A shifted pair'],function(k){load(k);draw()},{pick:0,label:'Starting diagrams'});
+D.slider('ui',{id:'c',label:'Allowed move',min:0,max:6,step:.05,value:c,on:function(v){c=v;draw()}});
+function cost(a,b){return!a&&!b?0:!a?(b[1]-b[0])/2:!b?(a[1]-a[0])/2:Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))}
+function foot(p){var m=(p[0]+p[1])/2;return[m,m]}
+function best(){var U=A.concat(B.map(function(){return null})),V=B.concat(A.map(function(){return null})),n=U.length,b={m:1e9,s:1e9},q=[],used=[];
+ (function go(i,m,s){if(m>b.m+1e-9)return;if(i==n){if(m<b.m-1e-9||s<b.s-1e-9)b={m:m,s:s,q:q.slice()};return}for(var j=0;j<n;j++)if(!used[j]){used[j]=1;q[i]=j;var k=cost(U[i],V[j]);go(i+1,Math.max(m,k),s+k);used[j]=0}})(0,0,0);b.U=U;b.V=V;return b}
+function draw(){var b=best(),ok=c>=b.m-1e-9,stuck=0,g=P.begin().axes([0,4,8,12],[0,4,8,12],'birth','death').g;
+ P.path([[0,0],[14,14],[14,0]],null,0,'#f3f2ed');P.line([0,0],[14,14],D.ink2,2);P.clip();A.forEach(function(p){P.rect(p[0]-c,p[1]-c,p[0]+c,p[1]+c,'rgba(42,120,214,.07)','rgba(42,120,214,.35)',1)});
+ function none(p,O){return cost(p,null)>c+1e-9&&!O.some(function(q){return cost(p,q)<=c+1e-9})}
+ A.forEach(function(p){B.forEach(function(q){if(cost(p,q)<=c+1e-9)P.line(p,q,D.gray,1.5,[4,4])})});A.concat(B).forEach(function(p){if(cost(p,null)<=c+1e-9)P.line(p,foot(p),D.gray,1.5,[4,4])});
+ if(ok)b.q.forEach(function(j,i){var u=b.U[i],v=b.V[j];if(u||v)P.line(u||foot(v),v||foot(u),D.ink,3)});g.restore();
+ A.forEach(function(p){var z=none(p,B);stuck+=z;P.dot(p[0],p[1],D.blue,8,'o',z?D.ink:'#fff')});B.forEach(function(p){var z=none(p,A);stuck+=z;P.dot(p[0],p[1],D.orange,8,'s',z?D.ink:'#fff')});
+ out={A:A,B:B,c:c,d:b.m,ok:ok,stuck:stuck};
+ D.say('s',ok?'With moves of at most '+D.fmt(c)+' a complete matching exists. The thick lines show one whose longest move is as short as possible.':'With moves of at most '+D.fmt(c)+' there is no complete matching.');
+ D.say('b',ok?'The longest move in it is '+D.fmt(b.m)+', which is the bottleneck distance.':'The bottleneck distance is larger than '+D.fmt(c)+'.');
+ D.say('w',ok?'':stuck?(stuck==1?'One point, with a black outline, has':stuck+' points, with a black outline, have')+' no allowed move at all.':'Every point has some allowed move, but the points cannot all be served at once.')}
+P.drag({points:function(){return A.concat(B)},move:function(i,x,y){var O=i<A.length?A:B,k=i<A.length?i:i-A.length;x=Math.min(13.4,Math.round(10*x)/10);y=Math.round(10*Math.max(x+.4,y))/10;O[k]=[x,Math.min(14,y)];R.set(-1);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Nearly the closest, for less work</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Nearly the closest, for less work</h1>
+<p>The orange square is the answer to a search for the point closest to the query, the large black circle. Distances from the pivot, the black cross, were stored in advance. They give each point a floor, a distance to the query that it cannot beat. Blue points had their real distance computed. Hollow points were skipped. A green ring marks the true nearest point. Drag the query, or click an empty place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixty points, a movable query, a pivot with two arcs around it, and the point returned by the search"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">This search</th><th scope="col">Exact search</th></tr><tr><th scope="row">Distances computed</th><td id="n1"></td><td id="n2"></td></tr><tr><th scope="row">Distance of the answer</th><td id="d1"></td><td id="d2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a place for the query where a factor of 2 returns the wrong point. How much farther away is it? Then look for a place where the allowance saves nothing. The arcs mark the band that the final answer leaves in doubt. Why is no hollow point inside it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var g=D.rng(11),X=[],i,q=[1.5,1.5],c=1.5,v=[-4.4,-4.2],out;while(X.length<60){var t=[g()*9.4-4.7,g()*9.4-4.7];if(Math.hypot(t[0]-v[0],t[1]-v[1])>.8&&X.every(function(a){return Math.hypot(a[0]-t[0],a[1]-t[1])>.45}))X.push(t)}
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:1,equal:true,pad:[6,6,6,6]});
+D.slider('ui',{id:'c',label:'Factor c',min:1,max:3,step:.1,value:c,on:function(x){c=x;draw()}});
+var A=D.slider('ui',{id:'qx',label:'Query x',min:-5,max:5,step:.1,value:q[0],on:function(x){q[0]=x;draw()}}),B=D.slider('ui',{id:'qy',label:'Query y',min:-5,max:5,step:.1,value:q[1],on:function(x){q[1]=x;draw()}});
+function d(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function search(c){var Q=d(q,v),o=X.map(function(p,i){return{i:i,f:Math.abs(d(p,v)-Q)}}).sort(function(a,b){return a.f-b.f}),best=1/0,ans=-1,seen=[],k,e;for(k=0;k<o.length;k++){if(o[k].f>=best/c)break;seen.push(o[k].i);e=d(X[o[k].i],q);if(e<best){best=e;ans=o[k].i}}return{ans:ans,best:best,seen:seen}}
+function arc(r){if(r<=0)return;var a=[],k;for(k=0;k<=160;k++)a.push([v[0]+r*Math.cos(2*Math.PI*k/160),v[1]+r*Math.sin(2*Math.PI*k/160)]);P.path(a,D.gray,1.5,null,[5,5])}
+function draw(){var s=search(c),e=search(1),Q=d(q,v),w=s.best/c,ratio=e.best>0?s.best/e.best:1;
+ P.begin();P.clip();arc(Q+w);arc(Q-w);X.forEach(function(p,i){if(s.seen.indexOf(i)>=0)P.dot(p[0],p[1],D.blue,5);else P.dot(p[0],p[1],'#fff',4.5,'o',D.gray)});
+ P.line(q,X[s.ans],D.orange,2);P.dot(X[s.ans][0],X[s.ans][1],D.orange,8,'s');P.g.strokeStyle=D.green;P.g.lineWidth=3;P.g.beginPath();P.g.arc(P.X(X[e.ans][0]),P.Y(X[e.ans][1]),13,0,7);P.g.stroke();P.dot(v[0],v[1],D.ink,7,'x');P.dot(q[0],q[1],D.ink,9);P.g.restore();
+ out={q:q.slice(),c:c,X:X,v:v,ans:s.ans,best:s.best,seen:s.seen,ex:e.ans,exbest:e.best,exn:e.seen.length,w:w};
+ D.$('n1').textContent=s.seen.length+' of 60';D.$('n2').textContent=e.seen.length+' of 60';D.$('d1').textContent=D.fmt(s.best,3);D.$('d2').textContent=D.fmt(e.best,3);
+ D.say('s',s.best<=e.best?'The search returned a nearest point.':'The search returned a point that is not the nearest. It is '+D.fmt(ratio,3)+' times as far away, within the allowed factor of '+D.fmt(c,1)+'.');
+ var m=e.seen.length-s.seen.length;D.say('w',c==1?'With a factor of 1 nothing is given away, so this is the exact search.':m?'The allowance saved '+m+' distance computation'+(m>1?'s':'')+'.':'Here the allowance saved no work.')}
+function mv(x,y){q=[Math.round(x*10)/10,Math.round(y*10)/10];A.set(q[0]);B.set(q[1]);draw()}
+P.drag({points:function(){return[q]},move:function(i,x,y){mv(x,y)},press:function(x,y){mv(Math.max(-5,Math.min(5,x)),Math.max(-5,Math.min(5,y)))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

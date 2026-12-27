@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One string that opens the lock</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One string that opens the lock</h1>
+<p>A toy lock has the buttons 0 and 1 and looks only at the last few presses. Test every code with as few presses as you can. Each circle shows the presses the lock still remembers, and each arrow is one code: press the last digit of the circle it points to. Arrows you have used turn blue.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Circles for the remembered presses, joined by arrows for the codes, with used arrows in blue and the present circle dark"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>You typed: <span class="k" id="str" style="overflow-wrap:anywhere"></span></p><p id="s"></p><p id="w"></p><p id="left"></p></div></div></div>
+<p class="try"><b>Try this</b>Test all codes without repeating one. If you get stuck with codes left over, undo and look for the place where a detour was possible. Do you always end in the circle where you began? Why must that be so?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,str,P=D.plot('cv',{x:[-1.9,9.9],y:[-4.1,4.1],ratio:.72,equal:true});
+var L={3:{'00':[1,0],'01':[4,2.6],'10':[4,-2.6],'11':[7,0]},4:{'000':[0,0],'001':[1.7,3],'100':[1.7,-3],'010':[2.9,0],'101':[5.1,0],'011':[6.3,3],'110':[6.3,-3],'111':[8,0]}};
+D.buttons('ui',['Codes of 3','Codes of 4'],function(k){n=k+3;reset();draw()},{pick:0,label:'Length of the code'});
+D.buttons('ui',['Press 0','Press 1','Undo','Start again'],function(k){if(k<2)push(k);else if(k==2){if(str.length>=n)str=str.slice(0,-1)}else reset();draw()});
+function reset(){str='0'.repeat(n-1)}
+function push(k){if(str.length<60)str+=k}
+function codes(){var c=[],i;for(i=0;i+n<=str.length;i++)c.push(str.substr(i,n));return c}
+function arrow(a,b,col,w,bend){var g=P.g,p=L[n][a],q=L[n][b],R=17,x0=P.X(p[0]),y0=P.Y(p[1]),x1=P.X(q[0]),y1=P.Y(q[1]),t,ex,ey;g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.beginPath();
+ if(a==b){var s=p[0]<4?-1:1,cx=x0+s*(R+7);g.arc(cx,y0,13,s<0?.75:.75-Math.PI,s<0?2*Math.PI-.75:Math.PI-.75);g.stroke();return head(x0+s*(R+1),y0-9,s<0?.9:Math.PI-.9,col)}
+ var mx=(x0+x1)/2,my=(y0+y1)/2,l=Math.hypot(x1-x0,y1-y0),cX=mx-(y1-y0)/l*bend*l,cY=my+(x1-x0)/l*bend*l;var a0=Math.atan2(cY-y0,cX-x0),a1=Math.atan2(y1-cY,x1-cX);x0+=R*Math.cos(a0);y0+=R*Math.sin(a0);ex=x1-(R+2)*Math.cos(a1);ey=y1-(R+2)*Math.sin(a1);g.moveTo(x0,y0);g.quadraticCurveTo(cX,cY,ex-7*Math.cos(a1),ey-7*Math.sin(a1));g.stroke();head(ex,ey,a1,col)}
+function head(x,y,a,col){var g=P.g;g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x-11*Math.cos(a-.42),y-11*Math.sin(a-.42));g.lineTo(x-11*Math.cos(a+.42),y-11*Math.sin(a+.42));g.closePath();g.fill()}
+function draw(){P.begin();var V=L[n],c=codes(),u={},v,k,all=[],now=str.slice(1-n);c.forEach(function(x){u[x]=(u[x]||0)+1});
+ for(v in V)for(k=0;k<2;k++)all.push(v+k);all.sort();
+ [0,1].forEach(function(pass){all.forEach(function(w){if(!!u[w]!=!!pass)return;var a=w.slice(0,-1),b=w.slice(1),two=all.indexOf(b+a.slice(-1))>=0&&(b+a.slice(-1)).slice(1)==a;arrow(a,b,pass?D.blue:D.line,pass?3.5:2,a!=b&&two?.16:0)})});
+ for(v in V){P.dot(V[v][0],V[v][1],v==now?D.ink:'#fff',17,'o',v==now?D.ink:D.gray);P.text(v,V[v][0],V[v][1],v==now?'#fff':D.ink,'center',n==3?14:12)}
+ var K=Object.keys(u).length,N=all.length,waste=c.length-K,rest=all.filter(function(w){return!u[w]});
+ D.say('str',str);D.say('s','You have pressed '+str.length+' times, counting the first '+(n-1)+' zeros, and tested '+K+' of '+N+' codes.');
+ var stuck=u[now+'0']&&u[now+'1'];
+ D.say('w',K==N?(waste?'Every code is tested, but '+waste+(waste==1?' press':' presses')+' repeated a code.':'Every code is tested and none was repeated. No string is shorter than '+(N+n-1)+' presses.'):(waste?waste+(waste==1?' press has':' presses have')+' repeated a code. ':'No code has been repeated. ')+(stuck?'Both arrows from here are used, so the next press must repeat a code.':'At least one arrow from here is new.'));
+ D.say('left',K==N?'':'Still to test: '+rest.join(', ')+'.');
+ window.T.o={n:n,str:str,tested:K,waste:waste,now:now,stuck:!!stuck,rest:rest}}
+P.drag({points:function(){return[]},press:function(x,y){var now=str.slice(1-n);for(var k=0;k<2;k++){var q=L[n][now.slice(1)+k];if(Math.hypot(P.X(q[0])-P.X(x),P.Y(q[1])-P.Y(y))<26){push(k);draw();return}}}});
+window.T={state:function(){return window.T.o}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

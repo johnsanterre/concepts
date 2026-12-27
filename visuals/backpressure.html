@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How a slow last stage reaches the first</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How a slow last stage reaches the first</h1>
+<p>Items flow from left to right through three stages, with a buffer of limited size before stage 2 and another before stage 3. If a buffer is full, the stage that fills it must wait. Drag the triangle in the lower chart to move through time.</p>
+<div class="wrap"><div><canvas id="ch" aria-label="Three stages in a row with two buffers between them, each buffer filled to its present content"></canvas><canvas id="cv" aria-label="Content of buffer 1 and of buffer 2 against time, with a movable time marker"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the moment when stage 1 first slows down. Make both buffers much smaller, and compare that moment, the long-run rate and the longest wait. Then raise the limit of stage 3 above 8. Which buffer fills now, and why does the other one stay empty?</p>
+<p>Items are treated as a smooth flow. The source always has more, and both buffers start empty. The wait counts only the time spent in the buffers.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=[10,8,5],cap=[40,30],t=12,TM=60,ev,out,E=1e-9;
+var C=D.plot('ch',{x:[0,5],y:[0,60],ratio:.45,pad:[4,4,8,42]}),P=D.plot('cv',{x:[0,TM],y:[0,64],ratio:.56,pad:[34,12,10,60]});
+D.slider('ui',{id:'r3',label:'Stage 3 limit',min:1,max:12,step:1,value:r[2],on:function(v){r[2]=v;run();draw()}});
+D.slider('ui',{id:'c1',label:'Buffer 1',min:1,max:60,step:1,value:cap[0],on:function(v){cap[0]=v;run();draw()}});
+D.slider('ui',{id:'c2',label:'Buffer 2',min:1,max:60,step:1,value:cap[1],on:function(v){cap[1]=v;run();draw()}});
+var A=D.slider('ui',{id:'t',label:'Time, s',min:0,max:TM,step:.5,value:t,on:function(v){go.stop();t=v;draw()}});
+var go=D.play(function(){t=Math.min(TM,t+.5);A.set(t);draw();return t<TM},60);
+D.buttons('ui',['Run from the start'],function(){t=0;A.set(0);draw();go.start()});
+// rates that hold now: a stage is slowed by a full buffer after it or by an empty buffer before it
+function flow(b){var f=r.slice(),k,i;for(k=0;k<6;k++)for(i=0;i<3;i++){if(i<2&&b[i]>=cap[i]-E)f[i]=Math.min(f[i],f[i+1]);if(i>0&&b[i-1]<=E)f[i]=Math.min(f[i],f[i-1])}return f}
+// between two events every content changes along a straight line, so the solution is exact
+function run(){var T=0,b=[0,0],k,i;ev=[];for(k=0;k<20;k++){var f=flow(b),d=[f[0]-f[1],f[1]-f[2]],h=1/0;ev.push({t:T,b:b.slice(),f:f,d:d});for(i=0;i<2;i++){if(d[i]>E)h=Math.min(h,(cap[i]-b[i])/d[i]);if(d[i]<-E)h=Math.min(h,b[i]/-d[i])}if(h===1/0)break;T+=h;b=b.map(function(v,i){v+=d[i]*h;return Math.abs(v-cap[i])<1e-7?cap[i]:Math.abs(v)<1e-7?0:v})}}
+function at(T){var e=ev[0];ev.forEach(function(q){if(q.t<=T+E)e=q});return{b:e.b.map(function(v,i){return v+e.d[i]*(T-e.t)}),f:e.f}}
+function F(v){return D.fmt(v,1)}
+function draw(){var q=at(t),b=q.b,f=q.f,L=ev[ev.length-1],i,x,Q=b[0]+b[1],wait=Q/f[2],full=b.map(function(v,i){return v>=cap[i]-E}),col=[D.blue,D.purple];
+ C.begin();for(i=0;i<3;i++){x=2*i;var slow=f[i]<r[i]-E;C.rect(x+.06,0,x+.94,36,slow?'#fbeee6':'#f4f3ee',slow?D.orange:D.ink2,slow?2.5:1.5);C.text('Stage '+(i+1),x+.5,27,D.ink,'center',12,0,0,true);C.text(F(f[i])+' per s',x+.5,14,D.ink,'center',12);C.text('limit '+r[i],x+.5,0,D.ink2,'center',12,0,13);C.text(!slow?'full speed':i<2&&full[i]?'held back':'starved',x+.5,0,slow?D.orange:D.ink2,'center',12,0,30)}
+ for(i=0;i<2;i++){x=2*i+1;C.rect(x+.14,0,x+.86,b[i],i?'rgba(120,60,160,.4)':'rgba(42,120,214,.4)');C.rect(x+.14,0,x+.86,cap[i],null,col[i],full[i]?4:1.5);C.text('Buffer '+(i+1),x+.5,0,D.ink2,'center',12,0,13);C.text(F(b[i])+' of '+cap[i],x+.5,0,D.ink,'center',12,0,30)}
+ P.begin().axes([0,10,20,30,40,50,60],[0,20,40,60],'time, s');P.line([t,0],[t,64],D.line,1.5);
+ for(i=0;i<2;i++){P.path(ev.map(function(e){return[Math.min(e.t,TM),at(Math.min(e.t,TM)).b[i]]}).concat([[TM,at(TM).b[i]]]),col[i],3,null,i?[8,5]:[]);P.dot(t,b[i],col[i],i?5:8,i?'s':'o')}
+ P.dot(t,3,D.ink,9,'t');P.text('buffer 1: solid, round',0,0,D.blue,'left',12,0,48);P.text('buffer 2: dashed, square',TM,0,D.purple,'right',12,0,48);
+ out={t:t,b:b,f:f,Q:Q,wait:wait,full:full,settle:L.t,long:L.f,end:L.b};
+ var s;if(f[0]<r[0]-E)s=full[1]?'Both buffers are full. Stage 3 holds back stage 2, and stage 2 holds back stage 1. All three pass on '+F(f[0])+' per second.':'Buffer 1 is full, so stage 1 is held to the '+F(f[0])+' per second that stage 2 can take.';
+ else if(f[1]<r[1]-E)s='Buffer 2 is full, so stage 2 is held to '+F(f[1])+' per second. Buffer 1 still has room, so stage 1 has not noticed and works at full speed.';
+ else s='Neither buffer is full, so nobody is held back. Stage 1 works at its full speed of 10 per second.';
+ if(f[2]<r[2]-E)s+=' Stage 3 could do '+r[2]+', but only '+F(f[2])+' per second reach it.';
+ D.say('s',s);
+ D.say('w',Q<E?'Nothing is waiting yet.':F(Q)+(Math.abs(Q-1)<.05?' item is':' items are')+' waiting. An item that enters now spends '+D.fmt(wait,wait<1?2:1)+' s in the buffers.');
+ D.say('l','From '+F(L.t)+' s on, every stage passes on '+F(L.f[0])+' per second, the smallest of the three limits.')}
+function mv(x){go.stop();t=Math.max(0,Math.min(TM,Math.round(x*2)/2));A.set(t);draw()}
+P.drag({points:function(){return[[t,3],[t,out.b[0]],[t,out.b[1]]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});C.c.style.cursor='default';C.c.style.touchAction='auto';
+window.T={state:function(){return out},plot:P};run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

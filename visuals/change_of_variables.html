@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How big is the piece really?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How big is the piece really?</h1>
+<p>The lower picture is a plain grid in the new coordinates, where every step looks the same. The upper picture shows where the grid lands in the plane. Follow one orange piece from the lower picture to the upper one. Drag its marked corner in the lower picture, or use the sliders.</p>
+<div class="wrap"><div><canvas id="xy" aria-label="The curved grid in the plane with one orange piece"></canvas><canvas id="uv" aria-label="The plain grid in the new coordinates with the same orange piece"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In polar coordinates, keep the piece the same size and move it outward. What happens to its area in the plane? Then shrink the piece. Which number does the ratio approach? For which map does the ratio never change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=[{n:'Polar',u:['r','angle'],U:[3,2*Math.PI],f:function(r,t){return[r*Math.cos(t),r*Math.sin(t)]},j:function(r){return r},x:[-3.1,3.1],y:[-3.1,3.1],N:[6,12]},
+{n:'Straight lines',u:['u','v'],U:[3,3],f:function(u,v){return[(2*u+v)/3,(u-v)/3]},j:function(){return 1/3},x:[-.2,3.2],y:[-1.3,1.3],N:[6,6]},
+{n:'Squares',u:['u','v'],U:[2.4,2.4],f:function(u,v){return[(u*u-v*v)/2,u*v]},j:function(u,v){return u*u+v*v},x:[-3.1,3.1],y:[-.2,6],N:[6,6]}];
+var k=0,u=1.5,v=.6,s=.5,out,P=D.plot('xy',{x:[-3,3],y:[-3,3],ratio:.72,equal:true,pad:[6,6,6,6]}),Q=D.plot('uv',{x:[0,3],y:[0,6.3],ratio:.42,pad:[30,14,12,36]});
+D.buttons('ui',M.map(function(m){return m.n}),function(i){k=i;var m=M[k];u=m.U[0]/2;v=m.U[1]/8;lab();draw()},{pick:0,label:'Map'});
+var a=D.slider('ui',{id:'u',label:'r',min:0,max:3,step:.01,value:u,on:function(x){u=x;draw()}}),b=D.slider('ui',{id:'v',label:'angle',min:0,max:6.28,step:.01,value:v,on:function(x){v=x;draw()}}),c=D.slider('ui',{id:'size',label:'Piece size',min:.02,max:.8,step:.01,value:s,on:function(x){s=x;lab();draw()}});
+function lab(){var m=M[k];[a,b].forEach(function(z,i){z.el.max=Math.floor(100*(m.U[i]-s))/100;z.label.firstChild.textContent=m.u[i]});u=Math.min(u,+a.el.max);v=Math.min(v,+b.el.max);a.set(u);b.set(v)}
+function edge(m,n){var p=[],i,t;for(i=0;i<n;i++)p.push([u+s*i/n,v]);for(i=0;i<n;i++)p.push([u+s,v+s*i/n]);for(i=0;i<n;i++)p.push([u+s-s*i/n,v+s]);for(i=0;i<n;i++)p.push([u,v+s-s*i/n]);return p}
+function draw(){var m=M[k],i,j,p;P.o.x=m.x;P.o.y=m.y;P.begin();Q.o.x=[0,m.U[0]];Q.o.y=[0,m.U[1]];Q.begin();
+ var tx=[],ty=[];for(i=0;i<=6;i++)tx.push(m.U[0]*i/6);for(i=0;i<=4;i++)ty.push(m.U[1]*i/4);Q.axes(tx,ty,k?'u across, v up':'r across, angle in radians up','');
+ for(i=0;i<=m.N[0];i++){p=[];for(j=0;j<=90;j++)p.push(m.f(m.U[0]*i/m.N[0],m.U[1]*j/90));P.path(p,D.line,1.2);Q.line([m.U[0]*i/m.N[0],0],[m.U[0]*i/m.N[0],m.U[1]],D.line,1)}
+ for(j=0;j<=m.N[1];j++){p=[];for(i=0;i<=90;i++)p.push(m.f(m.U[0]*i/90,m.U[1]*j/m.N[1]));P.path(p,D.line,1.2);Q.line([0,m.U[1]*j/m.N[1]],[m.U[0],m.U[1]*j/m.N[1]],D.line,1)}
+ Q.rect(u,v,u+s,v+s,'rgba(194,87,26,.35)',D.orange,2).dot(u,v,D.ink,6,'o','#fff');
+ var e=edge(m,200).map(function(q){return m.f(q[0],q[1])}),A=0;e.forEach(function(q,i){var r=e[(i+1)%e.length];A+=q[0]*r[1]-r[0]*q[1]});A=Math.abs(A)/2;
+ e.push(e[0]);P.path(e,D.orange,2,'rgba(194,87,26,.35)');p=m.f(u,v);P.dot(p[0],p[1],D.ink,6,'o','#fff');
+ var J=m.j(u,v);out={A:A,plain:s*s,ratio:A/(s*s),J:J};
+ D.say('s','In the plain grid the piece has area '+D.fmt(s*s,4)+'. In the plane it has area '+D.fmt(A,4)+'. The ratio is '+D.fmt(A/(s*s),3)+'.');
+ D.say('w','The factor |det J| at the marked corner is '+D.fmt(J,3)+'. '+(k==1?'This map is linear, so the factor is the same everywhere and the ratio equals it at every size.':J<1e-9?'It is zero here, because the map squeezes the grid to nothing at this corner.':Math.abs(out.ratio/J-1)<.02?'The piece is small enough here that the ratio is within 2% of it.':'The factor grows across the piece, so the ratio is bigger. A smaller piece brings the two closer.'))}
+Q.drag({points:function(){return[[u,v]]},move:function(i,x,y){u=Math.min(+a.el.max,x);v=Math.min(+b.el.max,y);a.set(u);b.set(v);draw()}});
+lab();window.T={state:function(){return{k:k,u:u,v:v,s:s,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

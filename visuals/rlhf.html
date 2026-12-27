@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three replies and the raters who compare them</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three replies and the raters who compare them</h1>
+<p>A model gives reply A, B or C. Gray bars are its chances at the start, and blue bars are its chances after training. Raters compared pairs of replies, their choices were turned into scores, and training raises the average score while paying a penalty for moving away from the start. Drag the top of a gray bar to change the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three pairs of bars, gray for the chance of each reply at the start and blue for its chance after training"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Score</th><th scope="col">Start</th><th scope="col">After</th></tr><tr><th scope="row">A</th><td id="r0"></td><td id="p0"></td><td id="q0"></td></tr><tr><th scope="row">B</th><td id="r1"></td><td id="p1"></td><td id="q1"></td></tr><tr><th scope="row">C</th><td id="r2"></td><td id="p2"></td><td id="q2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Leave the raters alone and find the penalty at which C becomes more likely than A. Then set both rates to 50%. Why does the penalty no longer matter? Can a reply that raters like best stay the least likely one after training?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[.5,.3,.2],u=.75,v=.67,b=1,out,N=['A','B','C'];
+var P=D.plot('cv',{x:[0,3],y:[0,1],ratio:.78,pad:[44,10,12,34]});
+var U=D.slider('ui',{id:'u',label:'B beats A',min:.05,max:.95,step:.01,value:u,show:function(v){return D.pct(v)},on:function(x){u=x;draw()}});
+var V=D.slider('ui',{id:'v',label:'C beats B',min:.05,max:.95,step:.01,value:v,show:function(v){return D.pct(v)},on:function(x){v=x;draw()}});
+D.slider('ui',{id:'b',label:'Penalty',min:.2,max:5,step:.1,value:b,on:function(x){b=x;draw()}});
+D.buttons('ui',['Start 50, 30, 20','Start 90, 8, 2'],function(k){p=k?[.9,.08,.02]:[.5,.3,.2];draw()});
+function lo(x){return Math.log(x/(1-x))}
+function list(a){return a.length==1?a[0]:a.length==2?a[0]+' and '+a[1]:'A, B and C'}
+function top(q){var m=Math.max.apply(null,q);return N.filter(function(n,i){return q[i]>m-1e-9})}
+function draw(){var r=[0,lo(u),lo(u)+lo(v)],m=Math.max.apply(null,r),w=p.map(function(x,i){return x*Math.exp((r[i]-m)/b)}),z=w[0]+w[1]+w[2],q=w.map(function(x){return x/z}),a0=0,a1=0,kl=0,i;
+ for(i=0;i<3;i++){a0+=p[i]*r[i];a1+=q[i]*r[i];if(q[i]>0)kl+=q[i]*Math.log(q[i]/p[i])}
+ P.begin().axes([],[0,.2,.4,.6,.8,1],null,null,null,function(v){return D.pct(v)});
+ for(i=0;i<3;i++){P.rect(i+.14,0,i+.48,p[i],'#c9c7bd');P.rect(i+.52,0,i+.86,q[i],D.blue);P.dot(i+.31,p[i],D.ink,6,'s');P.text('Reply '+N[i],i+.5,0,D.ink,'center',14,0,18)}
+ out={p:p.slice(),r:r,q:q,b:b,kl:kl,a0:a0,a1:a1};
+ for(i=0;i<3;i++){D.$('r'+i).textContent=D.fmt(r[i],2);D.$('p'+i).textContent=D.pct(p[i],1);D.$('q'+i).textContent=D.pct(q[i],1)}
+ var t=top(q),flat=Math.max.apply(null,r)-Math.min.apply(null,r)<1e-9;
+ D.say('s',flat?'The raters see no difference between the replies, so all scores are equal and the chances stay where they started.':'After training, '+(t.length>1?'replies '+list(t)+' are equally likely and lead':'reply '+t[0]+' is the most likely')+'. The highest score belongs to '+list(top(r))+'.');
+ D.say('w','The average score went from '+D.fmt(a0,2)+' to '+D.fmt(a1,2)+'. The distance moved, as relative entropy, is '+D.fmt(kl,2)+' nats.')}
+P.drag({points:function(){return p.map(function(x,i){return[i+.31,x]})},move:function(i,x,y){y=Math.max(.01,Math.min(.97,y));var s=0,k;for(k=0;k<3;k++)if(k!=i)s+=p[k];p=p.map(function(x,k){return k==i?y:Math.max(.005,x*(1-y)/s)});s=p[0]+p[1]+p[2];p=p.map(function(x){return x/s});draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

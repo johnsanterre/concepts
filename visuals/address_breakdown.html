@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut an address into tag, index and offset</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut an address into tag, index and offset</h1>
+<p>The top row is an address of 8 bits. Tap a bit to flip it, and drag a round handle to move a cut. Below are the sets of the cache. They show where the block of this address goes, together with its neighbors. Each block is named by its first address.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The eight bits of the address, cut into tag, index and offset, with movable cuts"></canvas><canvas id="cs" aria-label="The sets of the cache, with a run of neighboring blocks placed in the sets that their index bits choose"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Address</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Tag</th><td id="t1"></td><td id="t2"></td></tr><tr><th scope="row">Index</th><td id="i1"></td><td id="i2"></td></tr><tr><th scope="row">Offset</th><td id="o1"></td><td id="o2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="c"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Flip one bit in each part. Which flip keeps the block, and which keeps the set but changes the block? Then take the index from the top bits. What happens to the neighbors, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=182,b=2,s=2,top=false,out,COL={tag:[D.purple,'#ece2f3'],index:[D.orange,'#f9e6da'],offset:[D.blue,'#dce9f8']};
+var P=D.plot('cv',{x:[0,8],y:[-1.5,1.75],ratio:.4,pad:[12,12,4,4]}),Q=D.plot('cs',{x:[0,1],y:[-4,0],ratio:.42,pad:[8,8,28,8]});
+var A=D.slider('ui',{id:'a',label:'Address',min:0,max:255,step:1,value:a,on:function(v){a=v;draw()}}),O=D.slider('ui',{id:'b',label:'Offset bits',min:0,max:3,step:1,value:b,on:function(v){b=v;draw()}}),I=D.slider('ui',{id:'n',label:'Index bits',min:0,max:3,step:1,value:s,on:function(v){s=v;draw()}});
+D.buttons('ui',['Index in the middle','Index at the top'],function(k){top=!!k;draw()},{pick:0,label:'Which bits are the index'});
+function bin(v,n){var r='';for(var i=n-1;i>=0;i--)r+=v>>i&1;return r}
+function cut(x){var o=x%(1<<b),q=x>>b,w=8-b-s;return top?{t:q%(1<<w),i:q>>w,o:o}:{t:q>>s,i:q%(1<<s),o:o}}
+function parts(){var w=8-b-s;return(top?[['index',s],['tag',w]]:[['tag',w],['index',s]]).concat([['offset',b]])}
+function handles(){var w=8-b-s;return[top?s:w,8-b]}
+function draw(){var c=cut(a),w=8-b-s,x=0,k,i,S=1<<s,L=1<<b;P.begin();
+ parts().forEach(function(p){if(!p[1])return;P.rect(x+.03,1,x+p[1]-.03,0,COL[p[0]][1],COL[p[0]][0],2);P.text(p[0],x+p[1]/2,1.4,COL[p[0]][0],'center',12,0,0,true);x+=p[1]});
+ for(k=0;k<8;k++){P.text(a>>(7-k)&1,k+.5,.5,D.ink,'center',21,0,0,true);P.text(1<<(7-k),k+.5,-.28,D.gray,'center',12)}
+ handles().forEach(function(h,k){P.line([h,1],[h,-.8],D.ink,2);P.dot(h,-.95,D.ink,9)});
+ var first=(a>>b>>s<<s)*L,run=[],rows=[],used={};for(k=0;k<S;k++)rows.push([]);for(k=0;k<S;k++){i=cut(first+k*L).i;run.push(i);rows[i].push(first+k*L);used[i]=1}
+ var U=Object.keys(used).length,rh=S>4?26:34;Q.o.y[0]=-S;Q.o.ratio=(S*rh+36)/Math.max(120,Q.c.clientWidth);Q.begin();Q.text('Sets of the cache',0,0,D.ink2,'left',12,0,-14);
+ var lab=62,cw=Math.min(52,(Q.W-16-lab-6)/S);
+ rows.forEach(function(r,i){var y=-i-.5,g=Q.g;Q.rect(0,-i-.06,1,-i-.94,i==c.i?COL.index[1]:'#fff',i==c.i?D.orange:D.line,i==c.i?2:1);Q.text(s?'set '+i:'one set',0,y,D.ink,'left',13,8,0,i==c.i);
+  r.forEach(function(v,j){var me=v==a-c.o,X=Q.X(0)+lab+j*cw+2,Y=Q.Y(y)-rh*.33;g.fillStyle=me?D.ink:'#efeee9';g.fillRect(X,Y,cw-4,rh*.66);Q.text(v,0,y,me?'#fff':D.ink,'center',12,lab+j*cw+cw/2,0,me)})});
+ var wt=top?[1<<b,1<<(8-s)]:[1<<(s+b),1<<b];out={a:a,b:b,s:s,top:top,t:c.t,i:c.i,o:c.o,U:U,run:run,first:first,sum:c.t*wt[0]+c.i*wt[1]+c.o};
+ D.$('a1').textContent=bin(a,8);D.$('a2').textContent=a;D.$('t1').textContent=bin(c.t,w);D.$('t2').textContent=c.t;D.$('i1').textContent=s?bin(c.i,s):'no bits';D.$('i2').textContent=s?c.i:'';D.$('o1').textContent=b?bin(c.o,b):'no bits';D.$('o2').textContent=b?c.o:'';
+ D.say('s',(s?'The cache looks in set '+c.i+' and compares the tags stored there with '+c.t+'.':'With no index bits there is one set. The cache compares every stored tag with '+c.t+'.')+(b?' If one matches, it returns byte '+c.o+' of that line.':' If one matches, it returns the only byte of that line.'));
+ D.say('c','Check: '+c.t+' \u00d7 '+wt[0]+(s?' + '+c.i+' \u00d7 '+wt[1]:'')+(b?' + '+c.o:'')+' = '+out.sum+'.');
+ D.say('u',S==1?'A cache with one set can put any block in any line.':'These '+S+' neighboring blocks cover the addresses '+first+' to '+(first+S*L-1)+'. '+(U==S?'They fall in '+S+' different sets, one in each.':U==1?'They all fall in set '+c.i+' and compete for its lines.':'They crowd into only '+U+' of the '+S+' sets.'))}
+P.drag({points:function(){return handles().map(function(h){return[h,-.95]})},move:function(k,x){var v=Math.round(x);if(k==1){b=Math.max(0,Math.min(3,8-v))}else s=Math.max(0,Math.min(3,top?v:8-b-v));O.set(b);I.set(s);draw()},press:function(x,y){if(y<0||y>1||x<0||x>=8)return;a^=1<<(7-Math.floor(x));A.set(a);draw()}});Q.c.style.cursor='default';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

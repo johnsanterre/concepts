@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which Gaussian integers are prime?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which Gaussian integers are prime?</h1>
+<p>Each dot is a number a + bi with whole a and b. The filled dots are the primes. Drag the ring to choose a number z, or use the sliders. The triangles are the prime factors of z, each up to a unit 1, −1, i or −i. The circle passes through every number with the same norm as z.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square grid of Gaussian integers with the primes filled, a movable number z, its prime factors and its norm circle"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="f" class="k"></p><p id="n"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look along the horizontal axis. Which of the whole numbers 2 to 9 are filled, and which prime numbers are missing? Then move z and compare the circles. Which numbers z have a circle through only four dots?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var z=[7,1],L=9,out,P=D.plot('cv',{x:[-9.6,9.6],y:[-9.6,9.6],ratio:1,equal:true,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'a',label:'Real part',min:-L,max:L,step:1,value:7,on:function(v){z[0]=v;draw()}}),B=D.slider('ui',{id:'b',label:'Part of i',min:-L,max:L,step:1,value:1,on:function(v){z[1]=v;draw()}});
+D.buttons('ui',['Multiply z by i'],function(){z=[-z[1]||0,z[0]];A.set(z[0]);B.set(z[1]);draw()});
+function N(w){return w[0]*w[0]+w[1]*w[1]}
+function mul(p,q){return[p[0]*q[0]-p[1]*q[1]||0,p[0]*q[1]+p[1]*q[0]||0]}
+function quo(p,q){var m=mul(p,[q[0],-q[1]]),n=N(q);return m[0]%n||m[1]%n?null:[m[0]/n||0,m[1]/n||0]}
+// candidates in the first quarter (a > 0, b >= 0), one from each set of four associates, by growing norm
+var K=[];for(var a=1;a<=13;a++)for(var b=0;b<=13;b++)if(a*a+b*b>1&&a*a+b*b<=162)K.push([a,b]);K.sort(function(p,q){return N(p)-N(q)||q[0]-p[0]});
+function fac(w){var F=[],i=0,q;while(N(w)>1){q=quo(w,K[i]);if(q){F.push(K[i]);w=q}else i++}return{F:F,u:w}}
+function pr(w){return N(w)>1&&fac(w).F.length===1}
+var PR=[];for(a=-L;a<=L;a++)for(b=-L;b<=L;b++)if(pr([a,b]))PR.push(a+','+b);
+function nm(w){var a=w[0],b=w[1],s=a||!b?String(a).replace('-','\u2212'):'';if(b)s+=(b<0?(s?' \u2212 ':'\u2212'):(s?' + ':''))+(Math.abs(b)>1?Math.abs(b):'')+'i';return s}
+function draw(){var n=N(z),R=n?fac(z):{F:[],u:[0,0]},i,c=0,a,b,F=R.F;P.begin().line([-9.6,0],[9.6,0],D.line,1).line([0,-9.6],[0,9.6],D.line,1);
+ if(n){P.clip();P.g.beginPath();P.g.arc(P.X(0),P.Y(0),Math.sqrt(n)*P.sx,0,7);P.g.strokeStyle=D.orange;P.g.lineWidth=1.5;P.g.setLineDash([5,4]);P.g.stroke();P.g.setLineDash([]);P.g.restore()}
+ for(a=-13;a<=13;a++)for(b=-13;b<=13;b++){if(a*a+b*b===n)c++;if(Math.abs(a)<=L&&Math.abs(b)<=L){if(PR.indexOf(a+','+b)>=0)P.dot(a,b,D.blue,P.sx*.3);else P.dot(a,b,'#c3c2b7',Math.max(1.6,P.sx*.12))}}
+ F.forEach(function(f){if(f[0]<=L&&f[1]<=L)P.dot(f[0],f[1],D.green,P.sx*.42,'t','#fff')});
+ P.g.beginPath();P.g.arc(P.X(z[0]),P.Y(z[1]),P.sx*.52,0,7);P.g.strokeStyle=D.orange;P.g.lineWidth=3.5;P.g.stroke();
+ var one=n===1,prm=F.length===1,un=nm(R.u),t='z = '+nm(z);
+ if(F.length>1){var parts=[],j;for(i=0;i<F.length;i=j){for(j=i;j<F.length&&F[j]===F[i];j++);var q=F[i][1]?'('+nm(F[i])+')':nm(F[i]);parts.push(q+(j-i>1?'^'+(j-i):''))}t+=' = '+(un==='1'?'':(un==='\u22121'?'\u2212':un+' \u00b7 '))+parts.join(' \u00b7 ')}
+ D.$('f').innerHTML=t.replace(/\^(\d+)/g,'<sup>$1</sup>');
+ D.say('n','Norm: '+Math.abs(z[0])+'\u00b2 + '+Math.abs(z[1])+'\u00b2 = '+n+(F.length>1?' = '+F.map(N).join(' \u00b7 '):'')+'. '+(n?c+' numbers have this norm.':'Only 0 has norm 0.'));
+ var rat=n>1&&isP(n);
+ D.say('s',!n?'0 is neither a prime nor a unit.':one?'z is a unit. It divides every number, and it is not counted as a prime.':prm?(rat?'z is prime. Its norm is a prime number, which is enough to prove it.':'z is prime, although its norm is not a prime number. It is a unit times a prime number that leaves remainder 3 on division by 4.'):'z is not prime. It has '+F.length+' prime factors, counted with repetition, and their norms multiply to the norm of z.');
+ var ax=(z[0]===0||z[1]===0)&&isP(Math.abs(z[0]+z[1]));D.say('w',ax&&!prm?'Up to a unit, z is a prime number of ordinary arithmetic, and here it breaks: it is a sum of two squares, '+Math.abs(z[0]+z[1])+' = '+F[0][0]+'\u00b2 + '+F[0][1]+'\u00b2.':!n?'Choose another number to see its factors.':'Multiplying z by i is a quarter turn about 0. It changes the unit in front and keeps the norm.');
+ out={z:z.slice(),n:n,F:F,u:R.u,c:c,prime:prm,np:PR.length}}
+function isP(n){if(n<2)return false;for(var q=2;q*q<=n;q++)if(n%q===0)return false;return true}
+function go(x,y){z=[Math.max(-L,Math.min(L,Math.round(x))),Math.max(-L,Math.min(L,Math.round(y)))].map(function(v){return v||0});A.set(z[0]);B.set(z[1]);draw()}
+P.drag({points:function(){return[z]},move:function(i,x,y){go(x,y)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two visitors, one counter</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two visitors, one counter</h1>
+<p>Two threads each add 1 to a shared counter that starts at 5. Each addition is three steps: load the counter, add 1 to the private copy, store the copy back. You are the scheduler. Decide which thread runs next, until both have finished. The answer should be 7.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A timeline of six steps in two rows, one row for each thread, with the counter below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Counter</th><th scope="col">Copy in 1</th><th scope="col">Copy in 2</th></tr><tr><td id="c"></td><td id="r0"></td><td id="r1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>There are 20 possible orders. Find one that ends in 7 and one that ends in 6. How many end in 7? Then turn the lock on and try to break the counter again.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var O=['load','add','store'],C=[D.blue,D.orange],lock=false,seq,pc,reg,cnt,hist,note,seen={},out;
+function reset(){seq=[];pc=[0,0];reg=[null,null];cnt=5;hist=[];note=''}
+reset();var P=D.plot('cv',{x:[0,6],y:[0,3],ratio:.62,pad:[8,8,24,8]});
+D.buttons('ui',['Run thread 1','Run thread 2'],function(t){step(t);draw()},{label:'Run one step'});
+D.buttons('ui',['Start again','Random order'],function(i){reset();if(i)while(seq.length<6){var t=Math.random()<.5?0:1;if(!step(t))step(1-t)}note='';draw()});
+var lk=D.buttons('ui',['Use a lock'],function(){lock=!lock;lk.set(lock?0:-1);reset();draw()});
+function step(t){note='';if(pc[t]>2){note='Thread '+(t+1)+' has already finished.';return false}if(lock&&pc[1-t]>0&&pc[1-t]<3){note='Thread '+(t+1)+' has to wait. Thread '+(2-t)+' holds the lock.';return false}
+ var o=pc[t]++;if(o==0)reg[t]=cnt;else if(o==1)reg[t]++;else cnt=reg[t];seq.push(t);hist.push({t:t,o:o,v:reg[t],c:cnt});if(seq.length==6&&!lock)seen[seq.join('')]=cnt;return true}
+function draw(){var i,g=P.begin().g,d=seq.length==6;P.text('Thread 1',0,3,C[0],'left',13,2,-10,1);
+ for(i=0;i<6;i++)for(var r=0;r<3;r++)P.rect(i+.04,2.08-r,i+.96,2.96-r-(r?.24:0),r<2?'#f7f6f2':'#fff',D.grid,1);
+ P.text('Thread 2',0,2,C[1],'left',13,2,8,1).text('Counter after each step',0,1,D.ink2,'left',13,2,8,1);
+ hist.forEach(function(h,i){var a=2-h.t,hi=h.t?.72:.96;P.rect(i+.04,a+.08-(0),i+.96,a+hi,C[h.t]);P.text(O[h.o],i+.5,a+(.08+hi)/2,'#fff','center',13,0,-8,1).text(String(h.v),i+.5,a+(.08+hi)/2,'#fff','center',13,0,9,1);P.text(String(h.c),i+.5,.4,h.o==2?D.ink:D.gray,'center',17,0,0,h.o==2)});
+ D.say('c',String(cnt));for(i=0;i<2;i++)D.say('r'+i,reg[i]==null?'none':String(reg[i]));
+ var stale=[0,1].filter(function(t){return pc[t]>0&&pc[t]<3&&(pc[t]==1?reg[t]:reg[t]-1)!=cnt});
+ D.say('s',note||(d?(cnt==7?'The counter says 7. Both additions counted, because one thread finished before the other began.':'The counter says 6. Two additions ran and one was lost: both threads loaded 5.'):!seq.length?'Nothing has run yet. Choose a thread.':stale.length?'The copy in thread '+(stale[0]+1)+' is out of date. When it is stored, the other addition is lost.':pc[0]>0&&pc[1]>0&&pc[0]<3&&pc[1]<3?'Both threads now hold a copy made from the same 5, so one addition will be lost.':'So far nothing has gone wrong.'));
+ var k=Object.keys(seen);D.say('t',lock?'With the lock, a thread that has begun must finish before the other can begin.':'Different orders tried: '+k.length+' of 20. Ended in 7: '+k.filter(function(x){return seen[x]==7}).length+'.');
+ out={seq:seq.slice(),cnt:cnt,reg:reg.slice(),lock:lock,seen:seen}}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

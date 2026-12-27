@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every possible text is a rectangle</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every possible text is a rectangle</h1>
+<p>A toy model writes two tokens. The first is A or B, and its probability is the width of a column. The second token splits the column by height. So the area of each rectangle is the probability of writing that text. The orange frame marks the greedy text, which takes the most probable token at each step. The dashed green frame marks the text that the model itself finds most probable.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A unit square cut into five rectangles, one for each text, with frames around the greedy text and the most probable text"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Text</th><th scope="col">Model</th><th scope="col">Drawn at T</th><th scope="col">Of 100</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the temperature T to 1 and move P(A) until greedy decoding finds the most probable text. Then move it back a little and lower T. Does a lower temperature bring the writer closer to the most probable text, or farther away? Why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.6,bx=.9,T=1,seed=0,U=[],out,N=['Au','Av','Aw','Bx','By'];
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.86,pad:[36,36,12,34]});
+D.slider('ui',{id:'a',label:'P(A)',min:.1,max:.9,step:.1,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'bx',label:'P(x after B)',min:.55,max:.95,step:.05,value:bx,on:function(v){bx=v;draw()}});
+D.slider('ui',{id:'T',label:'Temperature',min:.2,max:2,step:.1,value:T,on:function(v){T=v;draw()}});
+D.buttons('ui',['Write 100 texts'],function(){seed++;var r=D.rng(seed*77),i;U=[];for(i=0;i<100;i++)U.push([r(),r()]);draw()});
+function heat(p){var q=p.map(function(v){return Math.pow(v,1/T)}),s=q.reduce(function(x,y){return x+y},0);return q.map(function(v){return v/s})}
+function draw(){var f=[a,1-a],g=[[.35,.33,.32],[bx,1-bx]],F=heat(f),G=g.map(heat),C=[],x=0,k=0;
+ f.forEach(function(p,i){var y=1;g[i].forEach(function(q,j){var h=G[i][j];C.push({n:N[k++],m:p*q,t:F[i]*h,i:i,x0:x,x1:x+F[i],y0:y-h,y1:y});y-=h});x+=F[i]});
+ var tie=Math.abs(a-.5)<1e-9,gr=a>.5?0:3,be=0;C.forEach(function(c,j){if(c.m>C[be].m+1e-12)be=j;c.k=0});
+ U.forEach(function(u){var c=C.find(function(c){return u[0]<c.x1&&u[0]>=c.x0&&u[1]>=c.y0&&u[1]<c.y1})||C[4];c.k++});
+ P.begin();C.forEach(function(c,j){P.rect(c.x0,c.y0,c.x1,c.y1,['#dbe8f8','#c5daf4','#aecbef','#ece7de','#ddd5c6'][j],'#fff',2)});
+ U.forEach(function(u){P.dot(u[0],u[1],D.ink,2.6)});
+ function frame(c,col,d,w,dash){var g=P.g;g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.strokeRect(P.X(c.x0)+d,P.Y(c.y1)+d,Math.max(1,P.X(c.x1)-P.X(c.x0)-2*d),Math.max(1,P.Y(c.y0)-P.Y(c.y1)-2*d));g.setLineDash([])}
+ if(tie){frame(C[0],D.orange,2,4);frame(C[3],D.orange,2,4)}else frame(C[gr],D.orange,2,4);frame(C[be],D.green,7,3,[8,5]);
+ C.forEach(function(c){P.text(c.n,c.i,(c.y0+c.y1)/2,D.ink,c.i?'left':'right',13,c.i?8:-8,0,true)});
+ P.text('A first',F[0]/2,0,D.ink2,'center',13,0,16);P.text('B first',F[0]+F[1]/2,0,D.ink2,'center',13,0,16);
+ D.$('tb').innerHTML=C.map(function(c){return'<tr><th scope="row">'+c.n+'</th><td>'+c.m.toFixed(3)+'</td><td>'+c.t.toFixed(3)+'</td><td>'+(U.length?c.k:'')+'</td></tr>'}).join('');
+ out={C:C,F:F,greedy:tie?null:C[gr].n,best:C[be].n,n:U.length};
+ D.say('s',tie?'A and B are tied at the first step, so greedy decoding may write Au or Bx. The most probable text is '+C[be].n+'.':gr==be?'Greedy decoding writes '+C[gr].n+', and here that is also the most probable text.':'Greedy decoding writes '+C[gr].n+' with probability '+D.fmt(C[gr].m,3)+' in the model. The most probable text is '+C[be].n+' with '+D.fmt(C[be].m,3)+'.');
+ var d=C[be].t-C[be].m;D.say('w',Math.abs(T-1)<1e-9?'At T = 1 each text is drawn with exactly the probability that the model gives it.':'At T = '+D.fmt(T,1)+' the text '+C[be].n+' is drawn '+(Math.abs(d)<.0005?'about as often as':d>0?'more often than':'less often than')+' the model\'s own probability for it.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

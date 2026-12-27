@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Why the lasso reaches exact zeros</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Why the lasso reaches exact zeros</h1>
+<p>Each place on the picture is a pair of coefficients. The orange square is the best fit with no penalty. The black dot is the penalized answer. Raise the price and watch the dot, or drag the orange square.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A plane of two coefficients with the unpenalized fit, an ellipse of equal error, the shape of equal penalty, and the penalized answer"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With absolute values, find the lowest price at which the second coefficient is exactly zero. Then switch to squares and look for a price that does the same. Look at where the two shapes touch. What is different?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var o=[1.9,.3],lam=.5,abs=true,out,G=[[1,.5],[.5,1]];
+var P=D.plot('cv',{x:[-2.6,2.6],y:[-2.6,2.6],ratio:.95,equal:true,pad:[28,8,28,40]});
+var B=D.buttons('ui',['Absolute values (lasso)','Squares (ridge)'],function(k){abs=!k;draw()},{pick:0,label:'Kind of penalty'});
+var L=D.slider('ui',{id:'lam',label:'Price',min:0,max:3,step:.05,value:lam,on:function(v){lam=v;draw()}}),X=D.slider('ui',{id:'x',label:'Free fit, 1st',min:-2.4,max:2.4,step:.1,value:o[0],show:function(v){return D.fmt(v,1)},on:function(v){o[0]=v;draw()}}),Y=D.slider('ui',{id:'y',label:'Free fit, 2nd',min:-2.4,max:2.4,step:.1,value:o[1],show:function(v){return D.fmt(v,1)},on:function(v){o[1]=v;draw()}});
+function c(){return[o[0]+.5*o[1],.5*o[0]+o[1]]}
+function inv(a,b){return[(a-.5*b)/.75,(b-.5*a)/.75]}
+// exact answer: try each pattern of signs and keep the one that meets the optimality conditions
+function fit(l){var q=c();if(!abs){var d=(1+l)*(1+l)-.25;return[((1+l)*q[0]-.5*q[1])/d,((1+l)*q[1]-.5*q[0])/d]}
+ if(l<1e-12)return o.slice();if(Math.max(Math.abs(q[0]),Math.abs(q[1]))<=l+1e-12)return[0,0];var i,s,t,b;
+ for(i=0;i<2;i++){if(Math.abs(q[i])>l){b=q[i]-l*Math.sign(q[i]);if(Math.abs(q[1-i]-.5*b)<=l+1e-12)return i?[0,b]:[b,0]}}
+ for(s=-1;s<2;s+=2)for(t=-1;t<2;t+=2){b=inv(q[0]-l*s,q[1]-l*t);if(b[0]*s>0&&b[1]*t>0)return b}return[0,0]}
+function f3(v){return D.fmt(v,3)}
+function draw(){var b=fit(lam),q=c(),r=[q[0]-b[0]-.5*b[1],q[1]-.5*b[0]-b[1]],i,a,z=[];P.begin();
+ for(i=-2;i<=2;i++)P.line([i,-2.6],[i,2.6],i?D.grid:D.line,i?1:1.5).line([-2.6,i],[2.6,i],i?D.grid:D.line,i?1:1.5);
+ P.text('first coefficient',2.6,-2.6,D.ink2,'right',12,0,28).text('second coefficient',-2.6,2.6,D.ink2,'left',12,-20,-16);[-2,-1,0,1,2].forEach(function(v){P.text(String(v),v,-2.6,D.ink2,'center',12,0,11).text(String(v),-2.6,v,D.ink2,'right',12,-6,0)});
+ if(abs){var t=Math.abs(b[0])+Math.abs(b[1]);if(t>1e-9)P.path([[t,0],[0,t],[-t,0],[0,-t],[t,0]],D.blue,2,'rgba(42,120,214,.13)')}else{t=Math.hypot(b[0],b[1]);if(t>1e-9){for(a=[],i=0;i<=90;i++)a.push([t*Math.cos(i*Math.PI/45),t*Math.sin(i*Math.PI/45)]);P.path(a,D.blue,2,'rgba(42,120,214,.13)')}}
+ var e=[b[0]-o[0],b[1]-o[1]],R=e[0]*e[0]+e[0]*e[1]+e[1]*e[1];if(R>1e-9){for(i=0;i<=120;i++){var h=i*Math.PI/60,u=Math.cos(h)*Math.sqrt(R/1.5),v=Math.sin(h)*Math.sqrt(R/.5);z.push([o[0]+(u+v)/Math.SQRT2,o[1]+(u-v)/Math.SQRT2])}P.clip();P.path(z,D.orange,2,null,[6,4]);P.g.restore()}
+ for(a=[],i=0;i<=300;i++)a.push(fit(i/100));P.path(a,D.gray,2);
+ P.dot(o[0],o[1],D.orange,8,'s','#fff').dot(b[0],b[1],D.ink,7,'o','#fff');
+ var zero=[Math.abs(b[0])<1e-9,Math.abs(b[1])<1e-9];out={b:b,r:r,zero:zero};
+ D.say('s','The penalized coefficients are '+f3(b[0])+' and '+f3(b[1])+'.');
+ D.say('m',lam===0?'The price is zero, so the answer is the free fit.':!abs?(o[0]||o[1]?'The circle has no corners. As the price rises the answer shrinks, and it goes to zero only in the limit.':'The free fit is already zero, so there is nothing to shrink.'):zero[0]&&zero[1]?'The price is too high for either input, so both coefficients are exactly zero.':zero[0]||zero[1]?'The shapes touch at a corner of the diamond, so the '+(zero[0]?'first':'second')+' coefficient is exactly zero.':'The shapes touch along a side of the diamond, so both inputs are in the model.');
+ D.say('w',abs&&lam>0&&zero[0]!==zero[1]?'The '+(zero[0]?'first':'second')+' input would improve the fit at rate '+f3(Math.abs(r[zero[0]?0:1]))+', which is not more than its price, '+D.fmt(lam)+'.':'The gray curve shows the answers for all prices from 0 to 3.')}
+P.drag({points:function(){return[o]},move:function(i,x,y){o=[x,y].map(function(v){return Math.round(10*Math.max(-2.4,Math.min(2.4,v)))/10});X.set(o[0]);Y.set(o[1]);draw()}});
+window.T={state:function(){return{o:o,lam:lam,abs:abs,out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

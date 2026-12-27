@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which values can never be used?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which values can never be used?</h1>
+<p>Four variables, A to D, must take four different values. A round mark is a value that the variable may take. A cross is a value on its list that appears in no solution. Tap a square to add a value to a list or take it away. The shaded rows are the group that explains the crosses described beside the picture.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid with one row for each of four variables and one column for each of five values"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Build lists with two or more values in every row, such that a group of three rows, and no smaller group, crosses something out in the fourth. Then make the puzzle impossible without leaving any row empty.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCD',n=4,m=5,START=[[1,2],[1,2],[2,3],[1,3,4,5]],L,row=0,why=0,out;
+var P=D.plot('cv',{x:[-.9,5.1],y:[-.1,5],ratio:.85,pad:[2,2,2,2]});
+var BR=D.buttons('ui',['A','B','C','D'],function(k){row=k;draw()},{label:'Row',pick:0}),BV=D.buttons('ui',['1','2','3','4','5'],function(k){flip(row,k+1)},{label:'Add or take away'});
+D.buttons('ui',['Next reason','Start again'],function(k){if(k)reset();else why++;draw()});
+function reset(){L=START.map(function(a){return a.slice()});why=0;row=0}
+function flip(i,v){var k=L[i].indexOf(v);if(k<0){L[i].push(v);L[i].sort()}else L[i].splice(k,1);row=i;why=0;draw()}
+function sols(){var r=[];(function go(t){if(t.length===n){r.push(t);return}L[t.length].forEach(function(v){if(t.indexOf(v)<0)go(t.concat(v))})})([]);return r}
+function groups(){var g=[];for(var b=1;b<1<<n;b++){var K=[],U=[];for(var i=0;i<n;i++)if(b>>i&1){K.push(i);L[i].forEach(function(v){if(U.indexOf(v)<0)U.push(v)})}g.push({K:K,U:U.sort()})}return g.sort(function(a,b){return a.K.length-b.K.length})}
+function pairs(){var d=L.map(function(a){return a.slice()}),go=true;while(go){go=false;for(var i=0;i<n;i++)for(var j=0;j<n;j++)if(i!==j&&d[j].length===1&&d[i].indexOf(d[j][0])>=0){d[i].splice(d[i].indexOf(d[j][0]),1);go=true}}return d}
+function list(a){return a.length<2?''+a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function names(K){return list(K.map(function(i){return N[i]}))}
+function size(d){return d.reduce(function(a,b){return a+b.length},0)}
+function draw(){P.begin();var S=sols(),G=groups(),R=[],bad=null,can=L.map(function(){return[]}),i,v;
+ S.forEach(function(t){t.forEach(function(v,i){if(can[i].indexOf(v)<0)can[i].push(v)})});
+ if(!S.length)bad=G.filter(function(g){return g.U.length<g.K.length})[0];
+ else R=G.filter(function(g){return g.U.length===g.K.length&&L.some(function(a,i){return g.K.indexOf(i)<0&&a.some(function(v){return g.U.indexOf(v)>=0})})});
+ var g=bad||(R.length?R[why%R.length]:null),gone=S.length?size(L)-size(can):0,pr=pairs(),pg=size(L)-size(pr),pe=pr.some(function(a){return!a.length});
+ for(i=0;i<n;i++){var y=3.5-i;if(g&&g.K.indexOf(i)>=0)P.rect(-.85,y-.47,5.05,y+.47,'#fdeee4');P.text(N[i],-.45,y,D.ink,'center',18,0,0,true);
+  for(v=1;v<=m;v++){var x=v-.45;P.rect(x-.42,y-.42,x+.42,y+.42,'#fff',i===row?D.ink2:D.line,i===row?2:1);if(L[i].indexOf(v)>=0){if(S.length&&can[i].indexOf(v)<0)P.dot(x,y,D.orange,10,'x');else P.dot(x,y,S.length?D.blue:D.gray,11,'o')}}}
+ for(v=1;v<=m;v++)P.text(v,v-.45,4.4,D.ink,'center',16,0,0,true);
+ BR.set(row);
+ var hit=[];if(R.length)L.forEach(function(a,i){if(g.K.indexOf(i)<0)a.forEach(function(v){if(g.U.indexOf(v)>=0)hit.push(N[i]+' cannot take '+v)})});
+ out={L:L.map(function(a){return a.slice()}),can:can,count:S.length,gone:gone,g:g,reasons:R.length,pg:pg,pe:pe,row:row};
+ D.say('s',bad?(bad.K.length===1?N[bad.K[0]]+' has no value to take, so there is no solution.':names(bad.K)+' have only '+(bad.U.length===1?'the value ':'the values ')+list(bad.U)+' between them. That is too few for '+bad.K.length+' different values, so there is no solution.')
+  :R.length?(g.K.length===1?N[g.K[0]]+' can only take '+g.U[0]+'.':names(g.K)+' have only the values '+list(g.U)+' between them, so they use all of them.')+' Therefore '+list(hit)+'.'+(R.length>1?' This is reason '+(why%R.length+1)+' of '+R.length+'.':'')
+  :'Nothing is crossed out. Each value on each list appears in at least one solution.');
+ D.say('w',bad?'Rules for two rows at a time '+(pe?'would find this too.':'would not notice it.')
+  :(S.length===1?'There is 1 solution.':'There are '+S.length+' solutions.')+(gone?' Of the '+gone+(gone===1?' cross':' crosses')+', rules for two rows at a time would find '+(pg===0?'none':pg===gone?(gone===1?'it':'all'):pg)+'.':''))}
+P.drag({press:function(x,y){var v=Math.round(x+.45),i=Math.round(3.5-y);if(i<0||i>=n)return;if(v>=1&&v<=m)flip(i,v);else{row=i;draw()}}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

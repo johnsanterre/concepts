@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Snip one point</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Snip one point</h1>
+<p>Each letter is a thin wire. Remove one point of it and count the pieces that are left. Click on the wire, or use the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A letter drawn as a wire with one point removed, and each remaining piece in its own color and number"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For each letter, find a point that leaves the most pieces. Which two letters can you now be sure are not the same shape, however you bend them? Then find a letter on which no point leaves more than one piece.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=16,arc=function(cx,cy,r,a,b){return function(t){var q=(a+(b-a)*t)*Math.PI/180;return[cx+r*Math.cos(q),cy+r*Math.sin(q)]}},seg=function(a,b){return function(t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}};
+// each letter: edges [start vertex, end vertex, curve]
+var c=[0,0],W={T:[['a','m',seg([-2.4,2.2],[0,2.2])],['m','b',seg([0,2.2],[2.4,2.2])],['m','d',seg([0,2.2],[0,-2.6])]],
+X:[['c','p',seg(c,[-2,2.5])],['c','q',seg(c,[2,2.5])],['c','r',seg(c,[-2,-2.5])],['c','t',seg(c,[2,-2.5])]],
+I:[['p','q',seg([0,2.6],[0,-2.6])]],O:[['p','q',arc(0,0,2.3,90,270)],['q','p',arc(0,0,2.3,270,450)]],
+'8':[['c','c',arc(0,1.35,1.35,-90,270)],['c','c',arc(0,-1.35,1.35,90,450)]],
+P:[['d','m',seg([-1.2,-2.7],[-1.2,0])],['m','t',seg([-1.2,0],[-1.2,2.6])],['t','m',function(t){var q=(90-180*t)*Math.PI/180;return[-1.2+2.6*Math.cos(q),1.3+1.3*Math.sin(q)]}]]};
+var names=['T','X','I','O','8','P'],cur='T',at=0,G,C=[D.blue,D.orange,D.green,D.purple],out;
+function build(n){var pts=[],id={},E=[];function v(k,p){if(!(k in id)){id[k]=pts.length;pts.push(p)}return id[k]}W[n].forEach(function(e){var prev=v(e[0],e[2](0));for(var i=1;i<=M;i++){var k=i==M?v(e[1],e[2](1)):pts.push(e[2](i/M))-1;E.push([prev,k]);prev=k}});return{p:pts,E:E}}
+function split(g,x){var a=g.p.map(function(){return[]}),L=g.p.map(function(){return-1}),n=0;g.E.forEach(function(e){a[e[0]].push(e[1]);a[e[1]].push(e[0])});g.p.forEach(function(_,i){if(i==x||L[i]>=0)return;var st=[i];L[i]=n;while(st.length)a[st.pop()].forEach(function(j){if(j!=x&&L[j]<0){L[j]=n;st.push(j)}});n++});return{n:n,L:L}}
+var P=D.plot('cv',{x:[-3.4,3.4],y:[-3.3,3.3],ratio:.95,equal:true});
+D.buttons('ui',names,function(k){cur=names[k];load();draw()},{pick:0,label:'Letter'});
+var sl=D.slider('ui',{id:'pos',label:'Point',min:0,max:48,step:1,value:20,show:function(v){return String(v+1)},on:function(v){at=v;draw()}});
+function load(){G=build(cur);sl.el.max=G.p.length-1;at=Math.min(Math.round(G.p.length*.45),G.p.length-1);sl.set(at)}
+function draw(){var r=split(G,at),x=G.p[at],g=P.begin().g;g.lineCap='round';
+G.E.forEach(function(e){var a=G.p[e[0]],b=G.p[e[1]],k=r.L[e[0]==at?e[1]:e[0]];if(e[0]==at)a=[(a[0]+b[0])/2,(a[1]+b[1])/2];else if(e[1]==at)b=[(a[0]+b[0])/2,(a[1]+b[1])/2];P.line(a,b,C[k],9)});g.lineCap='butt';
+for(var k=0;k<r.n;k++){var I=[];r.L.forEach(function(l,i){if(l==k)I.push(i)});var q=I.reduce(function(m,i){var d=Math.hypot(G.p[i][0]-x[0],G.p[i][1]-x[1]);return d>m[1]?[i,d]:m},[I[0],-1])[0],p=G.p[q],l=Math.hypot(p[0],p[1])||1;P.text(String(k+1),p[0]+.42*p[0]/l,p[1]+.42*p[1]/l,C[k],'center',17,0,0,1)}
+g.strokeStyle=D.ink;g.lineWidth=2;g.setLineDash([3,3]);g.beginPath();g.arc(P.X(x[0]),P.Y(x[1]),11,0,7);g.stroke();g.setLineDash([]);
+var h={},mx=0;G.p.forEach(function(_,i){var n=split(G,i).n;h[n]=(h[n]||0)+1;mx=Math.max(mx,n)});out={n:r.n,max:mx,cur:cur,at:at,count:G.p.length};
+D.say('s',r.n>1?'Removing this point leaves '+r.n+' pieces. It is a cut point.':'Removing this point leaves 1 piece. It is not a cut point.');
+D.say('w',mx==1?'No point of the '+cur+' leaves more than 1 piece.':r.n==mx?'No point of the '+cur+' leaves more pieces than this.':'Some other point of the '+cur+' leaves more pieces.')}
+P.drag({points:function(){return[G.p[at]]},move:function(i,x,y){near(x,y)},press:near});
+function near(x,y){var b=1e9;G.p.forEach(function(p,i){var d=Math.hypot(p[0]-x,p[1]-y);if(d<b){b=d;at=i}});sl.set(at);draw()}
+load();window.T={state:function(){return{out:out}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

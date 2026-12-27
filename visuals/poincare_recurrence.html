@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>It has to come back</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>It has to come back</h1>
+<p>A walker goes around a circular track of length 1 in equal jumps. The blue arc is the set to return to. The curve below shows, for every starting place in the arc, how many jumps the first return takes. Drag the start, or press Jump.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A circular track with a blue arc, a movable start and the places visited"></canvas><canvas id="ch" aria-label="The number of jumps to the first return, for each starting place in the arc"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Halve the length of the arc. What happens to the mean return time? How many different return times can you find for one jump and one arc? Then set the jump to 0.25 and explain why the mean no longer follows the arc.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var J=414,W=100,u=.35,n=0,out,M=1000,P=D.plot('cv',{x:[-1.25,1.25],y:[-1.25,1.25],ratio:.72,equal:true}),C;
+D.slider('ui',{id:'j',label:'Jump',min:.01,max:.99,step:.001,value:.414,show:function(v){return D.fmt(v,3)},on:function(v){J=Math.round(v*M);n=0;draw()}});D.slider('ui',{id:'w',label:'Arc',min:.02,max:.5,step:.01,value:.1,on:function(v){W=Math.round(v*M);n=0;draw()}});
+var U=D.slider('ui',{id:'u',label:'Start',min:0,max:.99,step:.01,value:u,show:function(v){return D.pct(v)},on:function(v){u=v;n=0;draw()}});
+D.buttons('ui',['Jump','Go to the return','Back to the start'],function(k){var r=ret(cell());if(k==0)n=n>=r?1:n+1;else n=k==1?r:0;draw()});
+// All lengths are whole thousandths, so every start in one thousandth-wide cell has the same return time, found exactly.
+function ret(c){var k=1,x=(c+J)%M;while(x>=W){x=(x+J)%M;k++}return k}
+function cell(){return Math.min(W-1,Math.floor(u*W+1e-9))}function gcd(a,b){return b?gcd(b,a%b):a}
+function xy(p,r){var a=Math.PI/2-2*Math.PI*p;return[r*Math.cos(a),r*Math.sin(a)]}
+C=D.plot('ch',{x:[0,1],y:[0,1],ratio:.38,pad:[42,24,14,36]});
+function draw(){var c=cell(),r=ret(c),R=[],i,sum=0,mx=0,V={},g,p,Q=M/gcd(J,M);for(i=0;i<W;i++){R.push(ret(i));sum+=R[i];mx=Math.max(mx,R[i]);V[R[i]]=1}V=Object.keys(V).map(Number).sort(function(a,b){return a-b});
+ P.begin();g=P.g;function arc(a,b,w,col){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.arc(P.X(0),P.Y(0),P.sx,2*Math.PI*a-Math.PI/2,2*Math.PI*b-Math.PI/2);g.stroke()}arc(0,1,3,D.line);arc(0,W/M,14,'#7fb0ea');
+ var x0=(c+.5)/M,from=Math.max(0,n-60);for(i=from;i<n;i++){var A=xy(x0+i*J/M,1),B=xy(x0+(i+1)*J/M,1);P.line(A,B,i==n-1?D.orange:'rgba(82,81,78,.22)',i==n-1?2.5:1)}for(i=Math.max(1,from);i<n;i++){p=xy(x0+i*J/M,1);P.dot(p[0],p[1],D.gray,3)}
+ p=xy(x0,1);P.dot(p[0],p[1],D.ink,8,'t');if(n){p=xy(x0+n*J/M,1);P.dot(p[0],p[1],D.orange,8,'o',true)}P.text(n==1?'1 jump':n+' jumps',0,0,D.ink,'center',17,0,0,true);
+ C.o.y[1]=mx*1.12;var st=mx<=4?1:mx<=10?2:mx<=25?5:mx<=60?10:25,ys=[];for(i=0;i<=mx;i+=st)ys.push(i);C.begin().axes([0,.5,1],ys,'start, as a share of the arc',null,function(v){return D.pct(v)});var h=[];for(i=0;i<W;i++)h.push([i/W,R[i]],[(i+1)/W,R[i]]);C.path(h,D.blue,2.5);C.line([0,sum/W],[1,sum/W],D.green,2,[6,5]);C.dot((c+.5)/W,r,D.ink,7,'t');
+ out={J:J,W:W,c:c,r:r,n:n,V:V,mean:sum/W,sum:sum,Q:Q};
+ D.say('a',n==0?'From this start the first return takes '+(r==1?'1 jump.':r+' jumps.'):n<r?'After '+(n==1?'1 jump':n+' jumps')+' the walker is outside the arc.':'After '+(n==1?'1 jump':n+' jumps')+' the walker is back in the arc for the first time.');
+ D.say('b','Every start in the arc returns. The first return takes '+(V.length==1?V[0]:V.slice(0,-1).join(', ')+' or '+V[V.length-1])+(mx==1?' jump.':' jumps.')+' The mean over the arc is '+D.fmt(sum/W,2)+', drawn as a dashed line.');
+ D.say('c',sum==M?'The mean is 1 divided by the length of the arc, '+D.fmt(M/W,2)+'.':'This jump brings every walker exactly back to its start after '+Q+' jumps. The arc is too short for these walks to cover the whole track, so the mean is less than 1 divided by the length of the arc, '+D.fmt(M/W,2)+'.')}
+P.drag({points:function(){return[xy((cell()+.5)/M,1)]},move:function(i,x,y){var a=(.25-Math.atan2(y,x)/2/Math.PI+1)%1;a=a>(1+W/M)/2?0:Math.min(a,W/M);u=Math.min(.99,Math.round(100*a*M/W)/100);U.set(u);n=0;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

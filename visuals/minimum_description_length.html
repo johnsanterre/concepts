@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is that change worth describing?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is that change worth describing?</h1>
+<p>A machine was tested 64 times. A dark bar is a failure. You may cut the record in at most seven places and describe each stretch between cuts by its own number of failures. Every cut must be named, which costs bits, and every stretch then needs fewer bits if it is nearly pure. Click near a gap to add or remove a cut, or drag a cut.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixty-four test results in a row, with movable cuts and the share of failures in each stretch"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Naming the cuts</th><td id="c1"></td></tr><tr><th scope="row">Failure counts</th><td id="c2"></td></tr><tr><th scope="row">Which tests failed</th><td id="c3"></td></tr><tr><th scope="row">Total bits</th><td id="c4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first record, does one cut pay for itself? Do two? Find the best cuts by hand before you ask for them. Then try the record with no pattern. How close can you come to 65 bits?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var DATA=['0000000011000100000110001111111111110111001111000000000010001000','','0000001000000000100000000000010011011111101110111110111111011101'],rec=0,cuts=[32],place=20,x,cum,out={},P=D.plot('cv',{x:[0,64],y:[-.5,1.12],ratio:.72,pad:[40,12,10,38]});
+(function(){var r=D.rng(12),s='';for(var i=0;i<64;i++)s+=r()<.5?'1':'0';DATA[1]=s})();
+D.buttons('ui',['A bad spell','No pattern','One change'],function(k){rec=k;cuts=[];load();draw()},{pick:0,label:'Record'});
+var A=D.slider('ui',{id:'at',label:'Gap after',min:1,max:63,step:1,value:place,on:function(v){place=v;draw()}});
+D.buttons('ui',['Cut or join at this gap','Remove all cuts','Show the shortest'],function(k){if(k==0)toggle(place);else if(k==1)cuts=[];else cuts=best().cuts.slice();draw()});
+function load(){x=DATA[rec].split('').map(Number);cum=[0];x.forEach(function(v,i){cum.push(cum[i]+v)})}
+var LF=[0];for(var i=1;i<=64;i++)LF.push(LF[i-1]+Math.log2(i));function lc(n,k){return LF[n]-LF[k]-LF[n-k]}
+function seg(i,j){return[Math.log2(j-i+1),lc(j-i,cum[j]-cum[i])]}
+function cost(c){var e=[0].concat(c,[64]),a=0,b=0;for(var i=0;i<e.length-1;i++){var s=seg(e[i],e[i+1]);a+=s[0];b+=s[1]}var n=4+lc(63,c.length);return{n:n,a:a,b:b,t:n+a+b}}
+var memo={};function best(){if(memo[rec])return memo[rec];var B=[[]],F=[[]],j,k,i,r=null;for(j=0;j<=64;j++){var s=j?seg(0,j):[0,0];B[0][j]=j?s[0]+s[1]:1e9}for(k=1;k<8;k++){B[k]=[];F[k]=[];for(j=0;j<=64;j++){B[k][j]=1e9;for(i=k;i<j;i++){var q=seg(i,j),v=B[k-1][i]+q[0]+q[1];if(v<B[k][j]){B[k][j]=v;F[k][j]=i}}}}
+ for(k=0;k<8;k++){var t=B[k][64]+4+lc(63,k);if(!r||t<r.t-1e-9){var c=[],e=64;for(i=k;i>0;i--){e=F[i][e];c.unshift(e)}r={t:t,cuts:c}}}return memo[rec]=r}
+function toggle(p){var i=cuts.indexOf(p);if(i>=0)cuts.splice(i,1);else if(cuts.length<7){cuts.push(p);cuts.sort(function(a,b){return a-b})}}
+function draw(){P.begin().axes([0,16,32,48,64],[0,.5,1],'test',null,null,function(v){return D.pct(v)});var i,e=[0].concat(cuts,[64]);
+ for(i=0;i<64;i++)P.rect(i+.12,-.4,i+.88,-.12,x[i]?D.ink:'#e4e2db');
+ for(i=0;i<e.length-1;i++){var f=(cum[e[i+1]]-cum[e[i]])/(e[i+1]-e[i]);P.rect(e[i],0,e[i+1],f,'#cfe2f7');P.line([e[i],f],[e[i+1],f],D.blue,3)}
+ cuts.forEach(function(c){P.line([c,-.45],[c,1.04],D.orange,2);P.dot(c,1.04,D.orange,6,'t')});P.dot(place,-.06,D.purple,5,'t');
+ var C=cost(cuts),b=best();out={rec:rec,cuts:cuts.slice(),C:C,best:b,x:x.join('')};D.say('c1',D.fmt(C.n,1));D.say('c2',D.fmt(C.a,1));D.say('c3',D.fmt(C.b,1));D.say('c4',D.fmt(C.t,1));
+ D.say('s','Sending the 64 results with no description takes 65 bits. '+(Math.abs(C.t-65)<.05?'Your description is about equally long.':C.t<65?'Your description is shorter, by '+D.fmt(65-C.t,1)+'.':'Your description is longer, by '+D.fmt(C.t-65,1)+'.'));
+ D.say('w',C.t<b.t+1e-6?(b.t<65?'No other set of cuts gives a shorter total under this code.':'No other set of cuts does better, and even this one does not beat sending the results plainly.'):'Some other set of cuts is shorter, by '+(C.t-b.t<.05?'less than 0.1':D.fmt(C.t-b.t,1))+' bits.'+(cuts.length==7?' All seven cuts are used.':''))}
+function press(px){var p=Math.max(1,Math.min(63,Math.round(px)));place=p;A.set(p);toggle(p);draw()}
+P.drag({points:function(){return cuts.map(function(c){return[c,1.04]})},move:function(i,px){var p=Math.max(1,Math.min(63,Math.round(px))),lo=i?cuts[i-1]+1:1,hi=i<cuts.length-1?cuts[i+1]-1:63;cuts[i]=Math.max(lo,Math.min(hi,p));place=cuts[i];A.set(place);draw()},press:function(px){press(px)}});
+window.T={state:function(){return out}};load();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

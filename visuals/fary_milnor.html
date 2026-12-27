@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Count the hilltops</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Count the hilltops</h1>
+<p>A closed loop hangs in space, and up on the screen is up. Each triangle marks a hilltop, a place where the loop is higher than just before and just after. Turn and tip the loop to make the number of hilltops small.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A closed curve in space with triangles at its local high points"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Total curvature, divided by 2&pi;</th><td id="K"></td></tr><tr><th scope="row">Average hilltops, random positions</th><td id="A"></td></tr><tr><th scope="row">Positions tried</th><td id="N"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>For each loop, search for a position with only one hilltop. For which loops can you find one? Then add random positions several times and compare the first two rows of the table.</p>
+<p>The total curvature is found by adding over 2400 short pieces, so it is a close approximation.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=2,a=20,b=65,n=1200,out,R=Math.PI/180,sum=0,num=0,rng=D.rng(7),G,V,K;
+var F=[function(t){return[Math.cos(t),Math.sin(t),.45*Math.sin(2*t)]},function(t){return[Math.cos(t),Math.sin(t),.3*Math.cos(6*t)]},function(t){return[(Math.sin(t)+2*Math.sin(2*t))/3,(Math.cos(t)-2*Math.cos(2*t))/3,-.4*Math.sin(3*t)]}],
+ G1=[function(t){return[-Math.sin(t),Math.cos(t),.9*Math.cos(2*t)]},function(t){return[-Math.sin(t),Math.cos(t),-1.8*Math.sin(6*t)]},function(t){return[(Math.cos(t)+4*Math.cos(2*t))/3,(-Math.sin(t)+4*Math.sin(2*t))/3,-1.2*Math.cos(3*t)]}];
+var P=D.plot('cv',{x:[-1.3,1.3],y:[-1.25,1.35],ratio:.9,equal:true});
+D.buttons('ui',['Bent loop','Wavy loop','Trefoil knot'],function(i){c=i;load();draw()},{pick:2,label:'Loop'});
+D.slider('ui',{id:'a',label:'Turn',min:0,max:360,step:5,value:a,show:function(v){return v+'\u00b0'},on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'Tip',min:0,max:180,step:5,value:b,show:function(v){return v+'\u00b0'},on:function(v){b=v;draw()}});
+D.buttons('ui',['Add 200 random positions'],function(){for(var i=0;i<200;i++){var u=[rng.n(),rng.n(),rng.n()];sum+=tops(u).length;num++}draw()});
+function dot(p,q){return p[0]*q[0]+p[1]*q[1]+p[2]*q[2]}
+function load(){var i,t,u,v,l,m=2400,x;G=[];V=[];for(i=0;i<n;i++){t=2*Math.PI*(i+.37)/n;G.push(F[c](t));V.push(G1[c](t))}K=0;for(i=0;i<=m;i++){v=G1[c](2*Math.PI*i/m);l=Math.sqrt(dot(v,v));v=v.map(function(x){return x/l});if(i){x=Math.hypot(v[0]-u[0],v[1]-u[1],v[2]-u[2]);K+=2*Math.asin(x/2)}u=v}sum=num=0}
+// a hilltop is where the climbing rate changes from plus to minus
+function tops(u){var s=V.map(function(v){return dot(v,u)}),r=[],i,last=0;for(i=n-1;i>=0&&!last;i--)if(Math.abs(s[i])>1e-9)last=s[i]>0?1:-1;for(i=0;i<n;i++){if(Math.abs(s[i])<=1e-9)continue;var g=s[i]>0?1:-1;if(last>0&&g<0){var j=(i+n-1)%n;r.push(dot(G[i],u)>=dot(G[j],u)?i:j)}last=g}return r}
+function draw(){var ca=Math.cos(a*R),sa=Math.sin(a*R),cb=Math.cos(b*R),sb=Math.sin(b*R),ex=[ca,-sa,0],up=[sb*sa,sb*ca,cb],back=[-cb*sa,-cb*ca,sb];
+ var S=G.map(function(p){return[dot(p,ex),dot(p,up),-dot(p,back)]}),m=tops(up),o=[],i;for(i=0;i<n;i+=4)o.push(i);o.sort(function(p,q){return S[p][2]-S[q][2]});P.begin();P.g.lineCap='round';o.forEach(function(i){var p=S[i],q=S[(i+4)%n];P.g.lineCap='butt';P.line(p,q,'#fff',11);P.g.lineCap='round';P.line(p,q,D.blue,4.5)});
+ m.forEach(function(i){P.dot(S[i][0],S[i][1]+.09,D.orange,8,'t','#fff')});
+ out={c:c,K:K/2/Math.PI,m:m.length,avg:num?sum/num:null,num:num,up:up};D.$('K').textContent='about '+D.fmt(out.K,3);D.$('A').textContent=num?D.fmt(out.avg,3):'none yet';D.$('N').textContent=D.fmt(num,0);
+ D.say('s',m.length==1?'One hilltop. The loop goes up once and comes down once.':m.length+' hilltops in this position.');
+ D.say('w',m.length==1?'Every level between the bottom and the top meets the loop in exactly two points, so this loop is not knotted.':c==2?'This loop is a knot, so no position shows a single hilltop. Its total curvature must be more than 2 times 2\u03c0.':'This loop is not knotted. '+(out.K>2?'Its total curvature is large only because it has many bends.':'Another position shows a single hilltop.'))}
+window.T={state:function(){return out},tops:function(u){return tops(u).length}};load();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

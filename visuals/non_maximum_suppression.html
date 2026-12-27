@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two people, five boxes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two people, five boxes</h1>
+<p>A detector has put three boxes on the person at the left and two on the person at the right. Boxes are numbered by score, highest first. Go through them in that order: keep a box, and remove every later box that overlaps it by more than the limit. Drag the triangle to move the right person and their boxes.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five numbered overlapping boxes on two standing figures, solid when kept and dashed when removed, with a movable figure"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Box</th><th scope="col">Score</th><th scope="col">On</th><th scope="col">Result</th></tr><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a limit that keeps exactly one box for each person. Move the people closer together and see how the range of working limits changes. Then set the limit to 0.3 and find the distance at which a real person is lost.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var O=[[1,0,0,.95],[2,.1,0,.9],[1,.5,.3,.8],[2,.75,-.3,.7],[1,-.6,-.2,.6]],W=4,HH=8,g=3.2,t=.5,out;
+var P=D.plot('cv',{x:[-3.2,10],y:[-6.4,8.6],ratio:1.05,equal:true,pad:[6,6,6,6]});
+D.slider('ui',{id:'t',label:'Overlap limit',min:0,max:1,step:.05,value:t,on:function(v){t=v;draw()}});
+var G=D.slider('ui',{id:'g',label:'Distance',min:.4,max:7,step:.2,value:g,on:function(v){g=v;draw()}});
+function boxes(){return O.map(function(o){var c=(o[0]==2?g:0)+o[1];return[c-W/2,o[2]-HH/2,c+W/2,o[2]+HH/2]})}
+function iou(a,b){var w=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])),h=Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return w*h/(2*W*HH-w*h)}
+function run(B,t){var by=[0,0,0,0,0];B.forEach(function(b,i){if(by[i])return;for(var j=i+1;j<5;j++)if(!by[j]&&iou(b,B[j])>t+1e-12)by[j]=i+1});return by}
+function count(by){var n=[0,0];by.forEach(function(q,i){if(!q)n[O[i][0]-1]++});return n}
+function man(x,c){P.dot(x,2.6,c,11);P.path([[x-1.1,1.5],[x+1.1,1.5],[x+.8,-3.6],[x-.8,-3.6]],null,0,c)}
+function draw(){var B=boxes(),by=run(B,t),n=count(by),good=[],i;P.begin();man(0,'#dddbd2');man(g,'#c9c7bb');
+ for(i=4;i>=0;i--){var b=B[i],k=!by[i];P.path([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]],[b[0],b[1]]],k?D.blue:D.orange,k?3.5:1.5,null,k?[]:[5,5])}
+ B.forEach(function(b,i){var y=8-i*.72,k=!by[i];P.line([b[0],b[3]],[b[0],y],k?D.blue:D.orange,1);P.text(String(i+1),b[0],y,k?D.blue:D.orange,'left',14,4,0,true)});
+ P.dot(g,-5.6,D.ink,10,'t');
+ for(i=0;i<=20;i++){var c=count(run(B,i/20));if(c[0]==1&&c[1]==1)good.push(i/20)}
+ out={t:t,g:g,by:by,n:n,good:good,B:B};
+ D.$('tb').innerHTML=by.map(function(q,i){return'<tr><td>'+(i+1)+'</td><td>'+D.fmt(O[i][3])+'</td><td>'+(O[i][0]==1?'left':'right')+'</td><td>'+(q?'removed by '+q:'kept')+'</td></tr>'}).join('');
+ var L=n[0]==1?'one box':n[0]+' boxes',R=n[1]==0?'no box':n[1]==1?'one box':n[1]+' boxes';
+ D.say('s','The left person keeps '+L+' and the right person keeps '+R+'. '+(n[1]==0?'A real person has been lost, because boxes on the other person removed both of theirs.':n[0]==1&&n[1]==1?'That is the right count.':'There are duplicates.'));
+ D.say('w',good.length?'At this distance, '+(good.length==1?'the only limit on the slider that keeps one box each is '+D.fmt(good[0]):'limits on the slider from '+D.fmt(good[0])+' to '+D.fmt(good[good.length-1])+' keep one box each')+'.':'At this distance, no limit on the slider keeps exactly one box for each person.')}
+function mv(x){g=Math.max(.4,Math.min(7,Math.round(x*5)/5));G.set(g);draw()}
+P.drag({points:function(){return[[g,-5.6]]},move:function(i,x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

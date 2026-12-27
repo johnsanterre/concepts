@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Find the right magnification</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Find the right magnification</h1>
+<p>An estimate gets closer to the truth as n grows, so its error shrinks to nothing. Multiply the error by a power of n and look again. The filled curve is the exact density of the magnified error. The dashed curve is the normal distribution with mean 0 and variance 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The density of the magnified error of an estimator, with a normal curve for comparison"></canvas><canvas id="cw" aria-label="The standard deviation of the magnified error at nine sample sizes"></canvas></div><div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For each estimator, look for the power that keeps the lower curve level as n grows. Is it the same for all three? Which of them then has the bell shape?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=[1,3,5,11,25,51,101,201,401],k=3,a=0,t=0,out,N=['Mean','Median','Largest'];
+var P=D.plot('cv',{x:[-4,4],y:[0,.5],ratio:.55,pad:[8,8,8,34]}),Q=D.plot('cw',{x:[-.3,8.3],y:[0,3],ratio:.42,pad:[38,10,20,34]});
+D.buttons('ui',N,function(i){t=i;draw()},{pick:0,label:'Estimator'});
+D.slider('ui',{id:'n',label:'Sample n',min:0,max:8,step:1,value:k,show:function(v){return String(L[v])},on:function(v){k=v;draw()}});
+D.slider('ui',{id:'a',label:'Power of n',min:0,max:1.2,step:.1,value:a,show:function(v){return D.fmt(v,1)},on:function(v){a=Math.round(v*10)/10;draw()}});
+function lf(n){for(var s=0,i=2;i<=n;i++)s+=Math.log(i);return s}
+// exact density of the error: exponential data with mean 1 for the mean and the median, uniform data on 0 to 1 for the largest
+function dens(t,n){var r=(n+1)/2,c=t==0?n*Math.log(n)-lf(n-1):lf(n)-2*lf(r-1);return function(e){var x;
+ if(t==0){x=1+e;return x<0||(x==0&&n>1)?0:Math.exp(c+(n>1?(n-1)*Math.log(x):0)-n*x)}
+ if(t==1){x=Math.LN2+e;return x<0||(x==0&&n>1)?0:Math.exp(c+(r>1?(r-1)*Math.log(1-Math.exp(-x)):0)-r*x)}
+ return e>0||e<-1?0:n*Math.pow(1+e,n-1)}}
+function mom(t,n){var m=0,v=0,i;if(t==0)return[0,1/Math.sqrt(n)];if(t==1){for(i=(n+1)/2;i<=n;i++){m+=1/i;v+=1/i/i}return[m-Math.LN2,Math.sqrt(v)]}return[-1/(n+1),Math.sqrt(n/(n+2))/(n+1)]}
+// largest gap between the cumulative curve of the magnified error and the normal one
+function gap(f,lo,hi,g){var K=6000,d=(hi-lo)/K,F=0,G=0,m=0,i,e,z,w=-9;for(i=0;i<K;i++){e=lo+(i+.5)*d;z=(lo+(i+1)*d)*g;F+=f(e)*d;while(w<z&&w<9){G+=Math.exp(-(w+.0005)*(w+.0005)/2)*.001/Math.sqrt(2*Math.PI);w+=.001}m=Math.max(m,Math.abs(F-G))}return{gap:m,total:F}}
+function draw(){var n=L[k],g=Math.pow(n,a),f=dens(t,n),m=mom(t,n),lo=t==0?-1:t==1?-Math.LN2:-1,hi=t==2?0:m[0]+Math.max(12*m[1],t<2&&n==1?16:0),i,z,pts=[],top=.5;
+ for(i=0;i<=800;i++){z=-4+i/100;var y=f(z/g)/g;pts.push([z,y]);top=Math.max(top,y*1.1)}
+ P.o.y=[0,top];P.begin();[-4,-3,-2,-1,0,1,2,3,4].forEach(function(u){P.text(String(u),u,0,D.ink2,'center',12,0,10)});P.path([[-4,0]].concat(pts,[[4,0]]),null,0,'#9dbfe9').path(pts,D.blue,2);
+ P.fn(function(u){return Math.exp(-u*u/2)/Math.sqrt(2*Math.PI)},D.orange,2.5,[8,5]).line([-4,0],[4,0],D.line,1).text(a==0?'error':'error times n to the power '+D.fmt(a,1),4,0,D.ink2,'right',12,0,25);
+ var S=L.map(function(v){return mom(t,v)[1]*Math.pow(v,a)});Q.begin();[0,1,2,3].forEach(function(v){Q.line([-.3,v],[8.3,v],D.grid,1).text(String(v),-.3,v,D.ink2,'right',12,-5,0)});L.forEach(function(v,i){if(Q.W>440||i%2==0)Q.text(String(v),i,0,D.ink2,'center',12,0,10)});
+ Q.text('sample size n',8.3,0,D.ink2,'right',12,0,25).text('spread of the magnified error',-.3,3,D.ink2,'left',12,0,-11);Q.clip();Q.path(S.map(function(v,i){return[i,v]}),D.blue,2);S.forEach(function(v,i){Q.dot(i,v,D.blue,i==k?7:4,'o',i==k)});Q.g.restore();
+ var q=gap(f,lo,hi,g),need=t==2?1:.5;out={n:n,a:a,t:t,sd:S[k],all:S,gap:q.gap,total:q.total,mean:m[0]*g};
+ D.say('s',['The mean of n exponential values','The median of n exponential values','The largest of n uniform values'][t]+': at n = '+n+' the magnified error has standard deviation '+D.fmt(S[k],3)+'.'+(a==.5&&t<2?' The largest gap between its cumulative curve and the normal one is '+D.fmt(q.gap,3)+'.':''));
+ D.say('w',a<need-.01?'This power is too weak. As n grows the magnified error still shrinks to zero, and no shape is left to see.':a>need+.01?'This power is too strong. As n grows the spread increases without limit.':t<2?'This power is right. The spread settles at 1, and the shape approaches the normal curve. This is asymptotic normality.':'This power is right, and it is 1 instead of one half. The spread settles at 1, and the shape approaches a one-sided exponential curve, which is not normal.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

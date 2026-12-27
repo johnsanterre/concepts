@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A survival curve from unfinished stories</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A survival curve from unfinished stories</h1>
+<p>Each row is one bicycle, followed from the left. A filled square marks its first repair. An open circle means that it was still fine when it was last seen. Tap a row to choose it, and drag its end to change the time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six rows, one per bicycle, each ending in a repair or in the last time it was seen"></canvas><canvas id="c2" aria-label="The Kaplan-Meier survival curve as a staircase, with a dashed curve that leaves out the unfinished rows"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Change the ending of one bicycle at a time and watch where the thick curve drops. Which single change moves the end of the curve the most? Can a dashed curve, which leaves out the unfinished rows, ever lie above the thick one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var U=[[2,1],[4,1],[4,0],[6,1],[7,0],[9,1]],k=2,out,big=[0,2,4,6,8,10];
+var P=D.plot('cv',{x:[0,10],y:[.3,6.7],ratio:.5,pad:[34,14,6,14],focus:true}),C=D.plot('c2',{x:[0,10],y:[0,1.05],ratio:.55,pad:[34,14,10,38]});
+var B=D.buttons('ui',['1','2','3','4','5','6'],function(i){k=i;sync();draw()},{pick:k,label:'Choose a bicycle'});
+var S=D.slider('ui',{id:'time',label:'Its last week',min:.5,max:10,step:.5,value:U[k][0],on:function(v){U[k][0]=v;draw()}});
+D.buttons('ui',['Switch repaired or still fine'],function(){U[k][1]=1-U[k][1];draw()});
+function sync(){B.set(k);S.set(U[k][0])}
+function km(A){var ts=A.filter(function(u){return u[1]}).map(function(u){return u[0]}).sort(function(a,b){return a-b}).filter(function(t,i,z){return!i||t!=z[i-1]}),s=1;return ts.map(function(t){var n=A.filter(function(u){return u[0]>=t}).length,d=A.filter(function(u){return u[1]&&u[0]==t}).length;s*=1-d/n;if(n==d)s=0;return{t:t,n:n,d:d,s:s}})}
+function stair(r,end){var p=[[0,1]],s=1;r.forEach(function(e){p.push([e.t,s],[e.t,e.s]);s=e.s});p.push([end,s]);return p}
+function draw(){var r=km(U),f=km(U.filter(function(u){return u[1]})),end=Math.max.apply(null,U.map(function(u){return u[0]})),ef=f.length?f[f.length-1].t:0;out={U:U.map(function(u){return u.slice()}),r:r,k:k};
+ P.begin();big.forEach(function(v){P.line([v,.3],[v,6.7],D.grid,1)});U.forEach(function(u,i){var y=6-i,c=i==k?D.blue:D.gray;P.text(String(i+1),0,y,i==k?D.blue:D.ink2,'right',13,-10,0,i==k);P.line([0,y],[u[0],y],c,i==k?5:3);if(u[1])P.dot(u[0],y,D.orange,8,'s');else P.dot(u[0],y,'#fff',7,'o',c)});
+ C.begin().axes(big,[0,.25,.5,.75,1],'weeks');if(f.length&&f.length)C.path(stair(f,ef),D.gray,2,null,[6,5]);C.path(stair(r,end),D.blue,4);U.forEach(function(u){if(!u[1]){var s=1;r.forEach(function(e){if(e.t<=u[0])s=e.s});C.line([u[0],s-.035],[u[0],s+.035],D.ink,2)}});
+ var t=U[k][0],e=r.filter(function(x){return x.t==t})[0],b=r.filter(function(x){return x.t<=t}).length,un=function(n,a){return n+' '+a+(n==1?'':'s')};
+ D.say('s',U[k][1]?'Week '+t+': '+un(e.n,'bicycle')+' at risk and '+un(e.d,'repair')+'. The curve is multiplied by '+(e.n-e.d)+'/'+e.n+' and becomes '+D.fmt(e.s,3)+'.':'Bicycle '+(k+1)+' was last seen in week '+t+', still fine. By itself this causes no drop. It was counted as at risk at '+un(b,'repair time')+'.');
+ var md=r.filter(function(x){return x.s<=.5+1e-12})[0];
+ D.say('w',!r.length?'No repair has been seen, so the curve stays at 1.':md?'The estimated median is week '+md.t+', where the curve first reaches 0.5 or less.':'The curve never reaches 0.5, so these data give no median.');
+ var L=U.filter(function(u){return u[0]==end&&!u[1]}).length;D.say('q',L?'At week '+end+' the last bicycle seen was still fine, so the curve ends at '+D.fmt(r.length?r[r.length-1].s:1,3)+' and says nothing about later weeks.':'The longest time ends in a repair, so the curve falls to 0 there.')}
+function row(y){return Math.max(0,Math.min(5,6-Math.round(y)))}
+P.drag({points:function(){return U.map(function(u,i){return[u[0],6-i]})},move:function(i,x){k=i;U[i][0]=Math.max(.5,Math.min(10,Math.round(2*x)/2));sync();draw()},press:function(x,y){k=row(y);sync();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

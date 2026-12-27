@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Will any job be late?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Will any job be late?</h1>
+<p>Three repeating tasks share one core. Each lane shows one task. An arrow marks the release of a job, which must finish by the next arrow in its lane. All three tasks are first released at 0. Change the running times and the rule, and drag the triangle to ask what the core does at a moment.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A time chart of 24 milliseconds with one lane for each of three tasks, showing when each runs and any missed deadline"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Find running times and a third period for which the first rule is late and the second is not. Can you find a case the other way round?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C=[1,2,3],T=[4,6,12],edf=0,at=9,out,END=24,col=[D.blue,D.orange,D.green];
+var P=D.plot('cv',{x:[0,24],y:[0,4],ratio:.72,pad:[50,12,12,38]});
+D.buttons('ui',['Shorter period first','Earliest deadline first'],function(k){edf=k;draw()},{pick:0,label:'Rule'});
+[4,6,8].forEach(function(m,i){D.slider('ui',{id:'c'+(i+1),label:'Task '+(i+1)+' runs',min:1,max:m,step:1,value:C[i],show:function(v){return v+' ms'},on:function(v){C[i]=v;draw()}})});
+D.buttons('ui',['Third period 12 ms','Third period 8 ms'],function(k){T[2]=k?8:12;draw()},{pick:0,label:'Period of task 3'});
+var A=D.slider('ui',{id:'at',label:'Moment',min:0,max:23,step:1,value:at,show:function(v){return v+' ms'},on:function(v){at=v;draw()}});
+// one step is 1 ms; the run stops at the first missed deadline
+function run(){var left=[0,0,0],due=[0,0,0],log=[],t,i;for(t=0;t<=END;t++){var late=[];for(i=0;i<3;i++)if(t%T[i]==0){if(left[i]>0)late.push(i);else{left[i]=C[i];due[i]=t+T[i]}}
+ if(late.length)return{log:log,miss:{t:t,who:late}};if(t==END)break;var r=[0,1,2].filter(function(i){return left[i]>0}),b=null;r.forEach(function(i){if(b==null||(edf&&due[i]<due[b]))b=i});log.push({run:b,wait:r.filter(function(i){return i!==b}),due:due.slice()});if(b!=null)left[b]--}return{log:log,miss:null}}
+function resp(i){var r=C[i],n,j;for(;;){n=C[i];for(j=0;j<i;j++)n+=Math.ceil(r/T[j])*C[j];if(n>T[i])return null;if(n==r)return r;r=n}}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function names(w){return(w.length>1?'tasks ':'task ')+list(w.map(function(i){return i+1}))}
+function draw(){var q=run(),n24=6*C[0]+4*C[1]+24/T[2]*C[2],U=n24/24,R=[0,1,2].map(resp),i,t,g=P.g,cut=q.log.length;
+ P.begin().axes([0,4,8,12,16,20,24],[],'ms');
+ P.rect(at,0,at+1,4,'#efeee9');
+ for(i=0;i<3;i++){var y=2.9-i*1.1;P.line([0,y],[24,y],D.line,1);P.text('Task '+(i+1),0,y+.35,col[i],'right',12,-6,0,true);
+  for(t=0;t<cut;t++)if(q.log[t].run===i)P.rect(t,y,t+1,y+.6,col[i],'#fff',1);
+  for(t=0;t<=24;t+=T[i]){if(q.miss&&t>q.miss.t)break;P.line([t,y],[t,y+.86],D.ink,1.5);P.dot(t,y+.86,D.ink,4,'t')}
+  if(q.miss&&q.miss.who.indexOf(i)>=0)P.dot(q.miss.t,y+.3,'#b3261e',9,'x')}
+ if(q.miss&&q.miss.t<24)P.rect(q.miss.t+.45,.15,24,3.95,'rgba(239,238,233,.6)');
+ P.dot(at+.5,.2,D.ink,9,'t');
+ out={C:C.slice(),T:T.slice(),edf:edf,at:at,U:U,R:R,miss:q.miss,run:q.log.map(function(e){return e.run})};
+ D.say('s',q.miss?'A deadline is missed at '+q.miss.t+' ms, by '+names(q.miss.who)+'. The chart stops there.':'Every deadline is met. After 24 ms the same pattern repeats.');
+ var u='The utilization is '+n24+'/24, or '+D.fmt(U,3)+'. ';
+ if(edf)D.say('w',u+(n24<=24?'It is at most 1, so this rule meets every deadline.':'It is above 1, so no rule can meet every deadline.'));
+ else{var bad=[0,1,2].filter(function(i){return R[i]==null});D.say('w',u+(bad.length?'The response time equation passes the period for '+names(bad)+'. '+(n24<=24?'Earliest deadline first would meet every deadline.':'No rule can meet every deadline when the utilization is above 1.'):'The worst response times are '+list(R)+' ms. None is longer than its period.'))}
+ var e=q.log[at],a='From '+at+' to '+(at+1)+' ms, ';
+ D.say('m',!e?a+'nothing is shown, because a deadline was missed earlier.':e.run==null?a+'the core is idle, because no job is ready.':a+'task '+(e.run+1)+' runs'+(e.wait.length?', while '+names(e.wait)+(e.wait.length>1?' wait. ':' waits. '):', and no other job is ready. ')+(edf?'Its deadline is '+e.due[e.run]+' ms'+(e.wait.length?', and no waiting job has an earlier one.':'.'):e.wait.length?'It has the shortest period of the ready tasks.':''))}
+function go(x){at=Math.max(0,Math.min(23,Math.floor(x)));A.set(at);draw()}
+P.drag({points:function(){return[[at+.5,.2]]},move:function(i,x){go(x)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

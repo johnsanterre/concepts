@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same work in a different order</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same work in a different order</h1>
+<p>A program reads all 256 numbers of a table once. The table is stored row after row, in blocks of 8 numbers. A small fast memory keeps the blocks used most recently. A read costs 1 ns, and 100 ns more when its block is not there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A 16 by 16 table of numbers, with the blocks now in fast memory shaded and the current read marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">So far</th><th scope="col">Whole table</th></tr><tr><th scope="row">Reads</th><td id="r0"></td><td id="r1"></td></tr><tr><th scope="row">Misses</th><td id="m0"></td><td id="m1"></td></tr><tr><th scope="row">Average time</th><td id="t0"></td><td id="t1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose column by column and make the fast memory one block larger at a time. At which size does the time suddenly drop? Explain that number from the shape of the table.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=16,B=8,ord=1,cap=8,k=60,out={},P=D.plot('cv',{x:[0,16],y:[0,16],ratio:1,pad:[8,8,26,8]});
+D.buttons('ui',['Row by row','Column by column'],function(v){pl.stop();ord=v;draw()},{pick:1,label:'Order of the reads'});
+D.slider('ui',{id:'cap',label:'Fast memory',min:1,max:20,step:1,value:8,show:function(v){return D.fmt(v,0)},on:function(v){cap=v;draw()}});
+var K=D.slider('ui',{id:'k',label:'Reads done',min:0,max:256,step:1,value:60,show:function(v){return D.fmt(v,0)},on:function(v){pl.stop();k=v;draw()}});
+D.buttons('ui',['Next read','Run'],function(v){if(v&&pl.on){pl.stop();return}if(k>=256)k=0;if(!v){pl.stop();k++;K.set(k);draw();return}pl.start()});
+var pl=D.play(function(){k=Math.min(256,k+1);K.set(k);draw();return k<256},45);
+function cell(i){return ord?[i%n,Math.floor(i/n)]:[Math.floor(i/n),i%n]}
+function run(m){var c=[],miss=0,last=null;for(var i=0;i<m;i++){var a=cell(i),b=a[0]*2+Math.floor(a[1]/B),j=c.indexOf(b);last=j<0;if(j>=0)c.splice(j,1);else{miss++;if(c.length>=cap)c.shift()}c.push(b)}return{c:c,miss:miss,last:last}}
+function ns(m,r){return r?D.fmt(1+100*m/r,1)+' ns':'none'}
+function draw(){var o=run(k),w=run(256),i,j;P.begin();
+ for(i=0;i<n;i++)for(j=0;j<2;j++)if(o.c.indexOf(2*i+j)>=0)P.rect(j*B+.08,15-i+.1,j*B+7.92,16-i-.1,'#cfe1f7',D.blue,1.5);else P.rect(j*B+.08,15-i+.1,j*B+7.92,16-i-.1,'#f3f2ee');
+ for(i=0;i<256;i++){var a=cell(i);P.dot(a[1]+.5,15.5-a[0],i<k?D.ink2:'#c3c2b7',i<k?3:2)}
+ if(k){a=cell(k-1);P.dot(a[1]+.5,15.5-a[0],o.last?D.orange:D.green,Math.min(9,.42*P.sx),o.last?'s':'o',true)}
+ P.text('shaded: blocks in fast memory',0,16,D.ink2,'left',12,2,-13);
+ out={ord:ord,cap:cap,k:k,miss:o.miss,all:w.miss,size:o.c.length};
+ D.$('r0').textContent=k;D.$('r1').textContent=256;D.$('m0').textContent=o.miss;D.$('m1').textContent=w.miss;D.$('t0').textContent=ns(o.miss,k);D.$('t1').textContent=ns(w.miss,256);
+ D.say('s',!k?'Nothing has been read yet.':o.last?'The last read was a miss (orange square). Its whole block of 8 was brought in.':'The last read was a hit (green circle). Its block was already there.');
+ D.say('w',w.miss===256?'In this order every one of the 256 reads misses, because each block is thrown out before it is used again.':'In this order only 1 read in 8 misses. Each block is brought in once and used 8 times.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

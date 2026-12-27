@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every row keeps its place</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every row keeps its place</h1>
+<p>Two runners each log four days. The upper bars are the distances, and each lower bar is the sum over the frame of its row: the row itself and the k − 1 rows before it. Drag the top of an upper bar to change a distance. Click a row to see its frame, which is shaded. Without a partition the eight rows form one line, runner A first.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight upper bars with the distances of two runners on four days, and below each one a bar with the sum over its frame. The frame of the chosen row is shaded."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="r"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose day 1 of runner B and compare the two ways to line up the rows. Then find the smallest k that turns the lower bars of both runners into running totals.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=[3,5,0,7,4,2,6,1],k=3,at=3,part=true,w=[],N=8,B0=8,T0=63,U=3,out,nm=function(i){return'day '+(i%4+1)+' of runner '+(i<4?'A':'B')};
+var P=D.plot('cv',{x:[-.6,7.6],y:[0,104],ratio:1,pad:[8,8,8,8]});
+D.buttons('ui',['Partition by runner','No partition'],function(b){part=!b;draw()},{pick:0,label:'Partition'});
+D.slider('ui',{id:'k',label:'Rows k',min:1,max:8,step:1,value:k,on:function(v){k=v;draw()}});
+var R=D.slider('ui',{id:'row',label:'Row',min:1,max:8,step:1,value:at+1,show:function(v){return(v<5?'A':'B')+((v-1)%4+1)},on:function(v){at=v-1;V.set(x[at]);draw()}});
+var V=D.slider('ui',{id:'km',label:'Its km',min:0,max:10,step:1,value:x[at],on:function(v){x[at]=v;draw()}});
+function first(i){return part&&i>3?4:0}
+function lo(i){return Math.max(first(i),i-k+1)}
+function draw(){var i,a,c,m,p,t;w=[];
+ // the sliding rule of the page: add the row that enters, subtract the row that leaves
+ for(i=0;i<N;i++){p=i-first(i);w.push((p?w[i-1]:0)+x[i]-(p>=k?x[i-k]:0))}
+ m=Math.max(20,Math.max.apply(0,w));a=lo(at);P.begin();
+ P.rect(a-.46,T0-1,at+.46,T0+U*10+4.5,'rgba(194,87,26,.16)');P.rect(at-.46,B0-1,at+.46,B0+40.5,'rgba(194,87,26,.16)');
+ if(part)P.line([3.5,1],[3.5,103],D.line,1.5,[5,4]);
+ P.line([-.5,T0],[7.5,T0],D.line,1).line([-.5,B0],[7.5,B0],D.line,1);
+ for(i=0;i<N;i++){c=i<4?D.blue:D.green;P.rect(i-.3,T0,i+.3,T0+U*x[i],c);P.line([i-.3,T0+U*x[i]],[i+.3,T0+U*x[i]],D.ink,3);P.text(x[i],i,T0+U*x[i],D.ink,'center',13,0,-10,i==at);
+  t=35*w[i]/m;P.rect(i-.3,B0,i+.3,B0+t,i==at?D.orange:'#b9b7ac');P.text(w[i],i,B0+t,D.ink,'center',13,0,-10,i==at);P.text('day '+(i%4+1),i,T0,D.ink2,'center',P.W<380?11:12,0,11);P.text('day '+(i%4+1),i,B0,D.ink2,'center',P.W<380?11:12,0,11)}
+ P.text('Runner A: km',-.5,101,D.blue,'left',13,0,0,true);P.text('Runner B: km',3.6,101,D.green,'left',13,0,0,true);P.text('Sum over the frame',-.5,52,D.ink2,'left',13,0,0,true);
+ var n=at-a+1,j=at-first(at),terms=x.slice(a,at+1).join(' + ');
+ out={x:x.slice(),k:k,at:at,part:part,w:w.slice(),lo:a,n:n};
+ D.say('s','The row for '+nm(at)+' has '+(n==1?'only itself in its frame, so its value is '+w[at]+'.':n+' rows in its frame: '+terms+' = '+w[at]+'.')+(n<k?' The line has no earlier rows, so the frame is shorter than k = '+k+'.':''));
+ D.say('r',j==0?'It is the first row of its line, so there is no earlier sum to start from.':'From the row before: '+w[at-1]+' + '+x[at]+(j>=k?' − '+x[at-k]+' = '+w[at]+'. One row enters and one leaves.':' = '+w[at]+'. One row enters and none leaves.'));
+ var mix=0;for(i=4;i<8;i++)if(lo(i)<4)mix++;
+ D.say('w','Eight rows went in and eight came out. Grouping by runner would leave two. '+(part?'With the partition, no frame reaches from runner B back to runner A.':mix?'Without the partition, '+mix+(mix==1?' row':' rows')+' of runner B also '+(mix==1?'adds':'add')+' distances of runner A.':'With k = 1 each frame is a single row, so the partition makes no difference.'))}
+function pick(i){at=Math.max(0,Math.min(7,Math.round(i)));R.set(at+1);V.set(x[at])}
+P.drag({points:function(){return x.map(function(v,i){return[i,T0+U*v]})},move:function(i,a,y){pick(i);x[i]=Math.max(0,Math.min(10,Math.round((y-T0)/U)));V.set(x[i]);draw()},press:function(a){pick(a);draw()},done:function(i){pick(i);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

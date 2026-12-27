@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One picture, two readings</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One picture, two readings</h1>
+<p>Twenty independent trials with an unknown chance p give a count. The shaded bars show every pair of count and p for which the exact two-sided test of p does not reject that count. Read along the dashed horizontal line and you have one test. Read up the dark bar and you have one interval. Drag the round marker, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Counts from 0 to 20 across, chances from 0 to 1 upward, with the pairs that are not rejected shaded, and a movable marker"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Put the marker inside the shaded band and read the three sentences. Then cross the edge of the band, once by moving sideways and once by moving up or down. What happens to the test, and what happens to the interval, at the same moment? What does a higher confidence level do to both?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=6,p=.5,al=.05,out,M=20,P=D.plot('cv',{x:[-.7,20.7],y:[0,1],ratio:.8,pad:[40,10,14,38]}),C=[1],i;for(i=1;i<=M;i++)C.push(C[i-1]*(M-i+1)/i);
+var XS=D.slider('ui',{id:'x',label:'Observed count',min:0,max:20,step:1,value:x,on:function(v){x=v;draw()}});
+var PS=D.slider('ui',{id:'p',label:'Claimed chance p',min:.01,max:.99,step:.01,value:p,on:function(v){p=Math.round(v*100)/100;draw()}});
+D.buttons('ui',['80%','95%','99%'],function(k){al=[.2,.05,.01][k];draw()},{pick:1,label:'Confidence level'});
+function pm(k,q){return C[k]*Math.pow(q,k)*Math.pow(1-q,M-k)}
+function low(k,q){var s=0;for(var j=0;j<=k;j++)s+=pm(j,q);return s}function up(k,q){var s=0;for(var j=k;j<=M;j++)s+=pm(j,q);return s}
+function keep(k,q){return low(k,q)>al/2&&up(k,q)>al/2}
+function root(f){var a=0,b=1,m;for(var j=0;j<50;j++){m=(a+b)/2;if(f(m))b=m;else a=m}return(a+b)/2}
+function ends(k){return[k===0?0:root(function(q){return up(k,q)>al/2}),k===M?1:root(function(q){return low(k,q)<=al/2})]}
+function draw(){var k,E,acc=[],e=0;P.begin().axes([0,5,10,15,20],[0,.2,.4,.6,.8,1],'count','');P.text('p',0,1,D.ink2,'left',12,4,-6);
+ for(k=0;k<=M;k++){E=ends(k);P.rect(k-.36,E[0],k+.36,E[1],k===x?'rgba(42,120,214,.75)':'rgba(42,120,214,.2)');if(keep(k,p))acc.push(k);else e+=pm(k,p)}
+ P.line([-.7,p],[20.7,p],D.ink,1.4,[6,4]);for(k=0;k<=M;k++)if(k!==x)P.dot(k,p,keep(k,p)?D.green:D.orange,keep(k,p)?4:3.6,keep(k,p)?'s':'x');P.dot(x,p,D.ink,8,'o','#fff');
+ E=ends(x);var ok=keep(x,p);out={x:x,p:p,al:al,ok:ok,acc:acc,E:E,e:e};
+ D.say('a','Across: the test of p = '+D.fmt(p)+' does not reject the counts '+acc[0]+(acc.length>1?' to '+acc[acc.length-1]:'')+' (green squares). If p really is '+D.fmt(p)+', it rejects with chance '+(e>0&&e<.0005?'below 0.1%':D.pct(e,1))+', at most the allowed '+D.pct(al)+'.');
+ D.say('b','Upward: for the count '+x+', the chances that are not rejected run from '+D.fmt(E[0],3)+' to '+D.fmt(E[1],3)+'. That is the '+D.pct(1-al)+' interval.');
+ D.say('c',ok?'The count '+x+' does not reject p = '+D.fmt(p)+', and p = '+D.fmt(p)+' is in the interval. These are the same fact.':'The count '+x+' rejects p = '+D.fmt(p)+', and p = '+D.fmt(p)+' is outside the interval. These are the same fact.')}
+function to(a,b){x=Math.max(0,Math.min(20,Math.round(a)));p=Math.max(.01,Math.min(.99,Math.round(b*100)/100));XS.set(x);PS.set(p);draw()}
+P.drag({points:function(){return[[x,p]]},move:function(i,a,b){to(a,b)},press:to});window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

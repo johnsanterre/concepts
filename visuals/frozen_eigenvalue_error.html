@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The frozen test can lie</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The frozen test can lie</h1>
+<p>A linear system x' = A(t)x has a matrix that turns at a steady speed. At every frozen moment both eigenvalues of A(t) are -1. The dashed curve shows the length of x if the turning stops at time 0. The blue curve shows the true length. The vertical scale multiplies by ten at each grid line.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Length of the state on a scale of powers of ten against time, with and without turning of the matrix"></canvas></div>
+<div><div id="ui"></div><canvas id="c2" aria-label="Present direction of the state on a circle and the direction in which its velocity points"></canvas><div class="say" aria-live="polite"><p id="e"></p><p id="s"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Begin with no turning and slowly lower the speed below zero. At which speed does growth first appear? Go on lowering it. Does a faster turning always do more harm?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=-2,a=45,t=2,TT=6,out;
+var P=D.plot('cv',{x:[0,TT],y:[-4,4],ratio:.8,pad:[52,10,10,38]}),Q=D.plot('c2',{x:[-1.9,1.9],y:[-1.35,1.35],ratio:.62,equal:true});
+D.slider('ui',{id:'w',label:'Turning speed',min:-6,max:2,step:.05,value:w,on:function(v){w=v;draw()}});
+D.slider('ui',{id:'a',label:'Start angle',min:0,max:180,step:5,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'t',label:'Time',min:0,max:TT,step:.05,value:t,on:function(v){t=v;draw()}});
+function rot(b,v){return[Math.cos(b)*v[0]-Math.sin(b)*v[1],Math.sin(b)*v[0]+Math.cos(b)*v[1]]}
+// in the turning frame the matrix is constant: -I+N with N=[[0,4+w],[-w,0]] and N*N = -w(4+w) I
+function state(w,t){var v=[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)],s=-w*(4+w),C,S,r;if(Math.abs(s)<1e-9){C=1;S=t}else if(s>0){r=Math.sqrt(s);C=Math.cosh(r*t);S=Math.sinh(r*t)/r}else{r=Math.sqrt(-s);C=Math.cos(r*t);S=Math.sin(r*t)/r}var e=Math.exp(-t);return rot(w*t,[e*(C*v[0]+S*(4+w)*v[1]),e*(C*v[1]-S*w*v[0])])}
+function len(v){return Math.hypot(v[0],v[1])}
+function A(t,x){var y=rot(-w*t,x);return rot(w*t,[-y[0]+4*y[1],-y[1]])}
+function draw(){var p=[],q=[],i,s=-w*(4+w);for(i=0;i<=240;i++){p.push([i*TT/240,Math.log10(len(state(w,i*TT/240)))]);q.push([i*TT/240,Math.log10(len(state(0,i*TT/240)))])}
+ var x=state(w,t),L=len(x),v=A(t,x),rate=(x[0]*v[0]+x[1]*v[1])/L/L,u=[x[0]/L,x[1]/L],z=[v[0]/L,v[1]/L],n=len(z);
+ P.begin().axes([0,1,2,3,4,5,6],[-4,-3,-2,-1,0,1,2,3,4],'time','length',null,function(k){return k<0?D.fmt(Math.pow(10,k),4):D.fmt(Math.pow(10,k),0)});P.clip();P.path(q,D.gray,2.5,null,[7,5]);P.path(p,D.blue,3);P.g.restore();if(Math.abs(Math.log10(L))<=4)P.dot(t,Math.log10(L),D.ink,6);
+ Q.begin();var c=[];for(i=0;i<=80;i++)c.push([Math.cos(i*Math.PI/40),Math.sin(i*Math.PI/40)]);Q.path(c,D.line,1.5);Q.line([0,0],u,D.blue,3);Q.line(u,[u[0]+z[0]/n*.7,u[1]+z[1]/n*.7],D.orange,3);Q.dot(u[0]+z[0]/n*.7,u[1]+z[1]/n*.7,D.orange,4);Q.dot(u[0],u[1],D.ink,6);Q.text('state',-1.85,1.2,D.blue,'left',12);Q.text('velocity',-1.85,-1.2,D.orange,'left',12);
+ out={w:w,a:a,t:t,L:L,rate:rate,s:s,x:x};
+ D.say('e',s>1?'At this speed the true rates are '+D.fmt(-1+Math.sqrt(s))+' and '+D.fmt(-1-Math.sqrt(s))+'. The first is positive, so typical starts grow.':s>1e-9?'At this speed the true rates are '+D.fmt(-1+Math.sqrt(s))+' and '+D.fmt(-1-Math.sqrt(s))+'. Both are negative, so every start dies out in the end.':s>-1e-9?'At this speed the true rate is -1, repeated. Every start dies out in the end.':'At this speed the true rates are a complex pair with real part -1. Every start dies out in the end.');
+ D.say('s','At time '+D.fmt(t)+' the length is '+(L<.01?L.toPrecision(2):D.fmt(L))+'. It started at 1.');
+ D.say('m',Math.abs(rate)<.005?'At this moment the length is nearly at rest.':'At this moment the length is '+(rate>0?'growing':'shrinking')+', at the relative rate '+D.fmt(rate)+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A hill with no top</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A hill with no top</h1>
+<p>Four measurements, 0, 1, 4 and 5, are described by two normal groups with equal shares. Group 2 is fixed, with mean 2.5 and spread 2. You control group 1. Drag the triangle to move its mean, and use the slider to shrink its spread. The curve is the density of the mixture.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The mixture density over a line with four data points and a movable triangle for the mean of group 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Point</th><th scope="col">Density there</th></tr><tr><th scope="row">0</th><td id="d0"></td></tr><tr><th scope="row">1</th><td id="d1"></td></tr><tr><th scope="row">4</th><td id="d2"></td></tr><tr><th scope="row">5</th><td id="d3"></td></tr><tr><th scope="row">Log-likelihood</th><td id="L"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Beat the sensible fit, which has a log-likelihood of -5.68. Then move the mean by 0.1 and watch the score. Why do the other three densities stop falling once group 1 is a needle?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[0,1,4,5],m=0,e=0,out,SQ=Math.sqrt(2*Math.PI);
+function n(x,a,s){return Math.exp(-(x-a)*(x-a)/2/s/s)/s/SQ}
+function f(x,s){return .5*n(x,m,s)+.5*n(x,2.5,2)}
+function ll(s){return X.reduce(function(a,x){return a+Math.log(f(x,s))},0)}
+var ref=X.reduce(function(a,x){return a+Math.log(.5*n(x,.5,.5)+.5*n(x,4.5,.5))},0);
+var P=D.plot('cv',{x:[-2,7],y:[-.12,1],ratio:.78,pad:[34,10,26,34]});
+function sp(v){var s=Math.pow(10,-v);return s>=.01?D.fmt(s,3):s.toFixed(Math.ceil(v)+1).replace(/0+$/,'')}
+var M=D.slider('ui',{id:'m',label:'Mean of 1',min:-1,max:6,step:.1,value:m,on:function(v){m=Math.round(v*10)/10;draw()}});
+D.slider('ui',{id:'e',label:'Shrink 1',min:0,max:6,step:.25,value:e,show:function(v){return v>2?'tiny':'x '+D.fmt(Math.pow(10,-v),2)},on:function(v){e=v;draw()}});
+D.buttons('ui',['Mean on 0','Mean on 4'],function(k){m=k?4:0;M.set(m);draw()});
+function draw(){var s=Math.pow(10,-e),i,p=[],l=ll(s),g=ll(s/10)-l,on=X.indexOf(m)>=0;
+ P.begin().axes([-2,0,2,4,6],[0,.25,.5,.75,1],'measurement');P.line([-2,0],[7,0],D.line,1);
+ for(i=0;i<=360;i++)p.push(-2+i/40);for(i=-60;i<=60;i++)p.push(m+s*i/12);p=p.filter(function(x){return x>=-2&&x<=7}).sort(function(a,b){return a-b});
+ P.clip();P.path(p.map(function(x){return[x,.5*n(x,2.5,2)]}),D.gray,1.5,null,[5,4]);P.path(p.map(function(x){return[x,Math.min(3,f(x,s))]}),D.blue,3);P.g.restore();
+ X.forEach(function(x){P.dot(x,0,D.ink,6)});P.dot(m,-.075,D.orange,9,'t');
+ var pk=f(m,s);if(pk>1)P.text('peak '+D.fmt(pk,pk<10?2:0)+', off the top',m,1,D.ink,m>2?'right':'left',12,m>2?8:-8,-13);
+ X.forEach(function(x,i){var v=f(x,s);D.$('d'+i).textContent=v>=100?D.fmt(v,0):D.fmt(v,4)});D.$('L').textContent=l.toFixed(2);
+ out={m:m,s:s,l:l,g:g,on:on,ref:ref};
+ D.say('s','Spread of group 1: '+sp(e)+'. '+(on?'Its mean is exactly on the point '+m+'. ':'Its mean is not on a data point. ')+'Making the spread ten times smaller would '+(g>=0?'raise':'lower')+' the log-likelihood by '+Math.abs(g).toFixed(2)+'.');
+ D.say('w',l>ref?'This beats the sensible fit with means 0.5 and 4.5, which scores '+ref.toFixed(2)+'. A higher likelihood is not a better description here.':'The sensible fit with means 0.5 and 4.5 and both spreads 0.5 scores higher, '+ref.toFixed(2)+'.')}
+P.drag({points:function(){return[[m,-.075]]},move:function(i,x){m=Math.max(-1,Math.min(6,Math.round(x*10)/10));M.set(m);draw()},press:function(x){m=Math.max(-1,Math.min(6,Math.round(x*10)/10));M.set(m);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

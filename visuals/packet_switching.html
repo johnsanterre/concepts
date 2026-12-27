@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How small should the packets be?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How small should the packets be?</h1>
+<p>A message of 80,000 bits crosses several links, and each link carries 1,000 bits per millisecond. A packet must arrive whole before it is sent on. Choose how many packets to cut the message into. Each bar is one packet on one link.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A time line for each link that shows when each packet is being sent on it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Value</th></tr><tr><th scope="row">Bits in each packet</th><td id="a0"></td></tr><tr><th scope="row">Time for one packet on a link</th><td id="a1"></td></tr><tr><th scope="row">Last packet arrives</th><td id="a2"></td></tr><tr><th scope="row">Share spent on headers</th><td id="a3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the header to zero. Is there a best number of packets? Now raise the header and look for the best number again. Which cost pulls each way?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var PS=[1,2,4,5,8,10,16,20,25,40,50,80,100],M=80000,pi=1,H=3,h=400,out={},P=D.plot('cv',{x:[0,420],y:[0,3],ratio:.72,pad:[46,14,12,40]});
+D.slider('ui',{id:'p',label:'Packets',min:0,max:12,step:1,value:1,show:function(v){return String(PS[v])},on:function(v){pi=v;draw()}});
+D.slider('ui',{id:'h',label:'Header, bits',min:0,max:2000,step:100,value:400,show:function(v){return D.fmt(v,0)},on:function(v){h=v;draw()}});
+D.slider('ui',{id:'n',label:'Links',min:1,max:5,step:1,value:3,show:function(v){return D.fmt(v,0)},on:function(v){H=v;draw()}});
+function bars(n){var t=(M/n+h)/1000,free=[],a=[],i,j;for(j=0;j<H;j++)free[j]=0;for(i=0;i<n;i++){var x=0;for(j=0;j<H;j++){x=Math.max(x,free[j]);a.push([i,j,x,x+t]);x+=t;free[j]=x}}return{a:a,end:free[H-1],t:t}}
+function draw(){var n=PS[pi],o=bars(n),best=PS.map(function(p){return bars(p).end}),m=Math.min.apply(null,best),bp=PS.filter(function(p,k){return best[k]<=m+1e-9})[0],one=best[0],i;P.o.y[1]=H;P.begin().axes([0,100,200,300,400],[],'milliseconds','');
+ for(i=0;i<H;i++)P.text('link '+(i+1),0,H-.5-i,D.ink2,'right',12,-6,0);
+ o.a.forEach(function(b){var y=H-.5-b[1];P.rect(b[2],y-.3,b[3],y+.3,b[0]%2?'#8fbbee':D.blue,n<=25?'#fff':null,1)});
+ P.line([o.end,0],[o.end,H],D.orange,2,[6,4]);out={n:n,h:h,H:H,end:o.end,t:o.t,best:bp,bars:o.a.length,all:best};
+ D.$('a0').textContent=D.fmt(M/n+h,0);D.$('a1').textContent=D.fmt(o.t)+' ms';D.$('a2').textContent=D.fmt(o.end,1)+' ms';D.$('a3').textContent=D.pct(h/(M/n+h),1);
+ D.say('s',n===1?'With one packet, every link after the first must wait for the whole message before it can begin. The message takes '+D.fmt(o.end,1)+' ms.':H===1?'With only one link there is nothing to overlap, so cutting the message does not make it faster.':'The links overlap: a later packet crosses one link while an earlier one crosses the next. The message takes '+D.fmt(o.end,1)+' ms, compared with '+D.fmt(one,1)+' ms as one packet.');
+ D.say('w',H===1?(h?'Every extra packet adds one more header, so one packet is best.':'Without headers, every number of packets takes the same time.'):h===0?'Without headers, smaller packets are always better. Of the sizes offered here, 100 packets is fastest.':o.end-m<1e-9?'Of the numbers offered here, none is faster than this one for this header.':n<bp?'More packets would be faster, because the links would overlap more.':'Fewer packets would be faster, because less time would go to headers.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

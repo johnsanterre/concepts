@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Segment tree</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><p class="net"><a href="index.html">All concepts</a></p><div class="top"><h1>Segment tree</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A segment tree stores one summary for each block of a repeatedly halved list, so that any interval can be summarized from a few blocks and any item can be changed quickly.</strong></p><p>A river gauge is read every hour. People ask for the lowest level between two hours, and readings are sometimes corrected. Scanning every interval is slow. A <strong>segment tree</strong> stores answers for a few well-chosen intervals.</p>
+<p>Take the whole list as one block. Halve it, halve the halves, and so on until every block is one item. The blocks form a <a href="tree_graph.html">tree</a>. Each block stores a <strong>summary</strong> of its items, computed from the summaries of its two halves. A list of \(n\ge1\) items has \(2n-1\) blocks, on \(\lceil\log_2 n\rceil+1\) levels.</p>
+<ul><li><strong>Change one item.</strong> Only the blocks that contain it change, one on each level. Recompute them from the bottom up.</li><li><strong>Ask about an interval.</strong> Start at the top. If a block lies inside the interval, use its summary and go no deeper. If it lies outside, ignore it. Otherwise ask both halves and combine the answers from left to right.</li></ul>
+<p><strong>Why a question is fast.</strong> A block that is partly inside and partly outside is cut by the left or the right end of the interval, so there are at most two such blocks on each level. Only their halves are visited on the next level. So at most four blocks per level are visited, and at most two per level are used.</p>
+<p>A change and a question each take \(O(\log n)\) combinations in the <strong>worst case</strong>. Building all the summaries takes \(n-1\) combinations.</p>
+<p><strong>What can be a summary?</strong> Any rule \(\circ\) that is <strong>associative</strong>, meaning \((a\circ b)\circ c=a\circ(b\circ c)\). Sum, minimum and matrix product all qualify. The rule need not be commutative or have an inverse. This is the gain over <a href="prefix_sum_array.html">prefix sums</a>, which need subtraction.</p></div><iframe src="../visuals/segment_tree.html" title="Picture to move: Segment tree" style="height:566px" loading="lazy"></iframe><div class="txt"><h4>Example</h4><p>The levels are 5, 2, 7, 4, 6, 1, 3, 8, and the summary is the minimum.</p>
+<table><tr><th>Blocks</th><th>Minimum</th></tr><tr><td>1 to 8</td><td>1</td></tr><tr><td>1 to 4, 5 to 8</td><td>2, 1</td></tr><tr><td>1 to 2, 3 to 4, 5 to 6, 7 to 8</td><td>2, 4, 1, 3</td></tr></table>
+<p><strong>Lowest level in hours 2 to 7.</strong> The interval is cut into four blocks: hour 2, hours 3 to 4, hours 5 to 6, and hour 7. Their summaries are 2, 4, 1 and 3. The answer is 1.</p>
+<p><strong>Correct hour 6 from 1 to 9.</strong> Three summaries are recomputed.</p>
+<ul><li>Hours 5 to 6: \(\min(6,9)=6\).</li><li>Hours 5 to 8: \(\min(6,3)=3\).</li><li>Hours 1 to 8: \(\min(2,3)=2\).</li></ul>
+<p>The same question now gives \(\min(2,4,6,3)=2\).</p><h4>Where it goes wrong</h4><p><strong>Storing something that cannot be combined.</strong> The averages of two blocks do not determine the average of both unless the lengths are known. Store the sum and the length instead.</p>
+<p><strong>Correcting by comparison only.</strong> When hour 6 rises from 1 to 9, comparing 9 with the old minimum 1 suggests no change. The parent must be recomputed from both halves.</p><h4>Try it</h4><p>Each day has a gain or a loss. You want the largest total of a nonempty run of consecutive days inside any interval. Which numbers should a block store so that two neighboring blocks can be combined? Combine the blocks \((3,-5,4)\) and \((2,-1,6)\).</p><details><summary>Show the solution</summary><p>A best run lies in the left half, or in the right half, or crosses the middle. A crossing run is an end piece of the left half followed by a starting piece of the right half. So store four numbers: the total, the best run from the start, the best run up to the end, and the best run anywhere.</p>
+<ul><li>Left block: total 2, from the start 3, up to the end 4, best 4.</li><li>Right block: total 7, from the start 7, up to the end 7, best 7.</li></ul>
+<p>Together:</p>
+<ul><li>total \(2+7=9\),</li><li>from the start \(\max(3,\,2+7)=9\),</li><li>up to the end \(\max(7,\,7+4)=11\),</li><li>best \(\max(4,\,7,\,4+7)=11\).</li></ul>
+<p>The best run is \(4,2,-1,6\).</p></details><h4>Check</h4><div class="q"><p>Each block may store only one number, namely the quantity itself. For which quantity can the number of a block not be computed from the numbers of its two halves?</p><button type="button">The greatest common divisor of positive integers</button><p class="why" role="status" hidden>Not this one. The divisor of both numbers together is the divisor of the whole block.</p><button type="button">The maximum</button><p class="why" role="status" hidden>Not this one. It is the larger of the two maxima.</p><button type="button">The product</button><p class="why" role="status" hidden>Not this one. Multiply the two products.</p><button type="button" data-ok=1>The lower median</button><p class="why" role="status" hidden>Right. Blocks \((1,2,3)\) and \((4,5,6)\) have medians 2 and 5 and joint lower median 3, while \((0,2,2)\) and \((5,5,5)\) have the same medians and joint lower median 2.</p></div><h4>How it connects</h4><ul><li><a href="merkle_tree.html">Merkle tree</a>: It has the same shape with a hash as the summary, so changing one item again changes one path of summaries.</li><li><a href="haar_wavelet.html">Haar wavelet</a>: For a list whose length is a power of two, this transform also computes one number per block from fine to coarse, namely the average of the block times the square root of its length.</li><li><a href="monoid_category.html">A monoid as a category</a>: An associative rule together with a neutral element is a monoid, and the neutral element is the right answer for an empty interval.</li><li><a href="parallel_work_span.html">Work and span</a>: Blocks on one level can be combined at the same time, so building the tree takes a number of rounds equal to its height.</li><li><a href="function_composition.html">Composition of functions</a>: If each item is a function, the summary can be the composition of a block, so a chain can be evaluated after one link has changed.</li><li><a href="order_statistic_tree.html">Augmented search tree</a>: It also stores a summary of each subtree, but its items can be inserted and deleted, not only changed.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random, math
+from functools import reduce
+class Seg:
+    def __init__(s, x, f): s.n, s.f, s.t, s.ops = len(x), f, {}, 0; s.build(list(x), 0, len(x))
+    def build(s, x, a, b):
+        if b - a == 1: s.t[a,b] = x[a]
+        else:
+            m = (a+b)//2; s.build(x,a,m); s.build(x,m,b); s.t[a,b] = s.f(s.t[a,m], s.t[m,b]); s.ops += 1
+    def ask(s, l, r):
+        s.seen, s.used = {}, []
+        def go(a, b, d):
+            s.seen[d] = s.seen.get(d, 0) + 1
+            if l &lt;= a and b &lt;= r: s.used.append((a, b, d)); return [s.t[a,b]]
+            if b &lt;= l or r &lt;= a: return []
+            m = (a+b)//2; return go(a,m,d+1) + go(m,b,d+1)
+        return reduce(s.f, go(0, s.n, 0))
+    def put(s, i, v):
+        path, a, b = [], 0, s.n
+        while b - a &gt; 1: path.append((a,b)); m = (a+b)//2; a, b = (a,m) if i &lt; m else (m,b)
+        s.t[a,b] = v
+        for a, b in reversed(path): m = (a+b)//2; s.t[a,b] = s.f(s.t[a,m], s.t[m,b])
+        return len(path)
+T = Seg([5,2,7,4,6,1,3,8], min)
+assert [T.t[k] for k in [(0,8),(0,4),(4,8),(0,2),(2,4),(4,6),(6,8)]] == [1,2,1,2,4,1,3]
+assert T.ask(1,7) == 1 and [(a+1,b) for a,b,_ in T.used] == [(2,2),(3,4),(5,6),(7,7)] and [T.t[a,b] for a,b,_ in T.used] == [2,4,1,3]
+assert T.put(5, 9) == 3 and [T.t[k] for k in [(4,6),(4,8),(0,8)]] == [6,3,2] and T.ask(1,7) == 2
+random.seed(4)
+for n in range(1, 34):
+    x = [chr(97 + random.randrange(26)) for _ in range(n)]; S = Seg(x, lambda a, b: a+b)
+    assert len(S.t) == 2*n-1 and S.ops == n-1
+    depth = set()
+    for l in range(n):
+        for r in range(l+1, n+1):
+            assert S.ask(l, r) == &quot;&quot;.join(x[l:r]); depth |= set(S.seen)
+            assert max(S.seen.values()) &lt;= 4 and all(sum(u[2] == d for u in S.used) &lt;= 2 for d in S.seen)
+    assert max(depth) == math.ceil(math.log2(n))
+def one(v): return (v, v, v, v)
+def join(a, b): return (a[0]+b[0], max(a[1], a[0]+b[1]), max(b[2], b[0]+a[2]), max(a[3], b[3], a[2]+b[1]))
+A, B = reduce(join, map(one, [3,-5,4])), reduce(join, map(one, [2,-1,6]))
+assert A == (2,3,4,4) and B == (7,7,7,7) and join(A, B) == (9,9,11,11) and sum([4,2,-1,6]) == 11
+h = [5,2,7,4,6,1,3,8]                     # Haar: average of a block times the root of its length
+while len(h) &gt; 1: h = [(p+q)/2**.5 for p, q in zip(h[::2], h[1::2])]
+assert abs(h[0] - 36/8*8**.5) &lt; 1e-9
+med = lambda x: sorted(x)[(len(x)-1)//2]
+assert med([1,2,3]) == med([0,2,2]) == 2 and med([4,5,6]) == med([5,5,5]) == 5
+assert med([1,2,3,4,5,6]) == 3 and med([0,2,2,5,5,5]) == 2
+</pre></details></div><section class="net"><h4>Problems that use this idea</h4><p><a href="../problem-pages/the_best_climb_on_a_cut_tape.html">The best climb on a cut tape</a></p></section><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="array.html">Array</a>, <a href="balanced_tree.html">Balanced tree</a>, <a href="cost_model.html">Cost model</a>, <a href="recursion.html">Recursion</a></p><p><b>Leads to.</b> <a href="fenwick_tree.html">Fenwick tree</a>, <a href="lazy_propagation.html">Lazy propagation</a></p><p><b>Inside.</b> <span title="">Data structures</span></p><p><b>Holds.</b> <a href="fenwick_tree.html">Fenwick tree</a>, <a href="lazy_propagation.html">Lazy propagation</a></p><p><b>Also connected.</b> <a href="monoid_category.html">A monoid as a category</a>, <a href="heap_array_layout.html">Array layout</a>, <a href="order_statistic_tree.html">Augmented search tree</a>, <a href="function_composition.html">Composition of functions</a>, <a href="haar_wavelet.html">Haar wavelet</a>, <a href="lowest_common_ancestor.html">Lowest common ancestor</a>, <a href="merkle_tree.html">Merkle tree</a>, <a href="persistent_structure.html">Persistent structure</a>, <a href="prefix_query.html">Prefix query</a>, <a href="prefix_sum_array.html">Prefix sums</a>, <a href="tree_graph.html">Trees as graphs</a>, <a href="parallel_work_span.html">Work and span</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How one flipped bit spreads</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How one flipped bit spreads</h1>
+<p>This toy cipher has 6-bit blocks, and it protects nothing. Each round adds a key, replaces each group of three bits through a table, and then reorders the bits. Choose one bit of the block to flip. Each cell shows how often that bit of the state changes, counted over all 64 blocks.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid with one row for each round and one column for each of six bits, showing how often each bit changes"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn off the reordering and look for the columns that stay at 0%. Then turn it on again and turn off the table. What do all the percentages have in common, and what would an attacker do with that?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[0,1,5,6,7,2,3,4],M=[0,2,4,1,3,5],K=[44,19,56,13,38],bit=0,tab=0,mx=0,out;
+var P=D.plot('cv',{x:[-1.5,6.1],y:[-.1,5.6],ratio:.76,pad:[2,2,4,4]});
+var L=D.slider('ui',{id:'bit',label:'Bit to flip',min:1,max:6,step:1,value:1,on:function(v){bit=v-1;draw()}});
+D.buttons('ui',['Table on','Table off'],function(k){tab=k;draw()},{pick:0,label:'The table'});
+D.buttons('ui',['Reordering on','Reordering off'],function(k){mx=k;draw()},{pick:0,label:'The reordering'});
+function rnd(v,k){v^=k;if(!tab)v=S[v>>3]<<3|S[v&7];if(mx)return v;for(var i=0,o=0;i<6;i++)o|=(v>>(5-i)&1)<<(5-M[i]);return o}
+function draw(){var C=[],r,x,i,a,b;for(r=0;r<5;r++)C.push([0,0,0,0,0,0]);for(x=0;x<64;x++){a=x;b=x^(32>>bit);for(r=0;r<5;r++){for(i=0;i<6;i++)C[r][i]+=(a^b)>>(5-i)&1;a=rnd(a,K[r]);b=rnd(b,K[r])}}
+ P.begin();for(i=0;i<6;i++)P.text('bit '+(i+1),i+.5,5.25,D.ink2,'center',12);
+ C.forEach(function(c,r){var y=4.05-r;P.text(r?'round '+r:'start',-1.45,y+.42,D.ink,'left',13);c.forEach(function(v,i){var f=v/64;P.rect(i+.04,y,i+.96,y+.85,'rgba(42,120,214,'+(.62*f)+')',v?D.blue:D.line,v?2:1);P.text(D.pct(f),i+.5,y+.42,D.ink,'center',13,0,0,v>0)})});
+ var z=C[4].filter(function(v){return v===0}).length,cert=C[4].every(function(v){return v===0||v===64});out={C:C,z:z,cert:cert};
+ D.say('s',z===0?'After round 4, this flip can change every bit.':'After round 4, there '+(z===1?'is 1 bit':'are '+z+' bits')+' that this flip never changes.');
+ D.say('w',cert?'Every change is certain or impossible, so the output difference can be predicted without the key.':'Some changes depend on the block, so the output difference cannot be predicted with certainty from the flip alone.')}
+P.drag({press:function(x,y){if(x>=0&&x<6&&y>4){bit=Math.floor(x);L.set(bit+1);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

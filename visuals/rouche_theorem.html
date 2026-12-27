@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A walker, a dog and a post</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A walker, a dog and a post</h1>
+<p>The point z goes once around the unit circle in the lower picture. In the upper picture the walker is at z³ and the dog is at z³ + az + b, so the leash is az + b. The post stands at 0. The walker circles the post three times. Drag z, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The path of the walker and the path of the dog around a post at zero, with the leash between them"></canvas><canvas id="cz" aria-label="The unit circle with the moving point z and the zeros of z cubed plus a z plus b"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Laps around the post</th></tr><tr><th scope="row">Walker (blue)</th><td id="n1"></td></tr><tr><th scope="row">Dog (orange)</th><td id="n2"></td></tr><tr><th scope="row">Longest leash</th><td id="l"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the longest leash under 1 and try to change the dog's laps. Then find a setting where the leash is longer than 1 at times and the dog still makes three laps. What do the zeros in the lower picture do when the laps change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.5,b=.3,t=40,out,P=D.plot('cv',{x:[-3.4,5.2],y:[-3.4,3.4],ratio:.8,equal:true,pad:[4,4,4,4]}),Q=D.plot('cz',{x:[-2,2],y:[-1.7,1.7],ratio:.8,equal:true,pad:[4,4,4,4]});
+D.slider('ui',{id:'a',label:'a',min:0,max:2,step:.05,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'b',min:0,max:2,step:.05,value:b,on:function(v){b=v;draw()}});
+var TS=D.slider('ui',{id:'t',label:'Angle of z',min:0,max:360,step:1,value:t,show:function(v){return v+'°'},on:function(v){t=v;draw()}});
+var pl=D.play(function(){t+=3;if(t>=360){t=360;TS.set(t);draw();return false}TS.set(t);draw()},50);
+D.buttons('ui',['Walk once around'],function(){t=0;pl.start()});
+function F(d){var u=d*Math.PI/180,fx=Math.cos(3*u),fy=Math.sin(3*u);return[fx,fy,fx+a*Math.cos(u)+b,fy+a*Math.sin(u)]}
+function mul(p,q){return[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]]}
+function roots(){if(a==0&&b==0)return[[0,0],[0,0],[0,0]];var z=[[1,0],[.4,.9],[-.65,.72]],k,i,j;for(k=0;k<400;k++)for(i=0;i<3;i++){var v=mul(mul(z[i],z[i]),z[i]);v=[v[0]+a*z[i][0]+b,v[1]+a*z[i][1]];var d=[1,0];for(j=0;j<3;j++)if(j!=i)d=mul(d,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);var m=d[0]*d[0]+d[1]*d[1];if(m<1e-30)continue;z[i]=[z[i][0]-(v[0]*d[0]+v[1]*d[1])/m,z[i][1]-(v[1]*d[0]-v[0]*d[1])/m]}return z}
+function draw(){var A=[],B=[],i,q,r=roots(),on=0,ins=0,L=Math.round(100*(a+b))/100;for(i=0;i<=360;i++){q=F(i);A.push([q[0],q[1]]);B.push([q[2],q[3]])}
+ r.forEach(function(z){var m=Math.hypot(z[0],z[1]);if(Math.abs(m-1)<1e-6)on++;else if(m<1)ins++});q=F(t);
+ P.begin();P.path(A,D.blue,2);P.path(B,D.orange,2.5);P.line([q[0],q[1]],[q[2],q[3]],D.ink,2);P.dot(0,0,D.ink,7,'s');P.dot(q[0],q[1],D.blue,8,'o',true);P.dot(q[2],q[3],D.orange,8,'t',true);P.text('Post at 0: black square',-3.3,3.1,D.ink2,'left',12);
+ Q.begin();A=[];for(i=0;i<=120;i++)A.push([Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60)]);Q.path(A,D.gray,2);r.forEach(function(z){Q.dot(z[0],z[1],D.orange,7,'x')});Q.dot(Math.cos(t*Math.PI/180),Math.sin(t*Math.PI/180),D.ink,8);Q.text('Crosses: zeros of z³ + az + b',-1.95,1.55,D.ink2,'left',12);
+ out={a:a,b:b,t:t,L:L,on:on,ins:ins,roots:r,p:q};D.$('n1').textContent='3';D.$('n2').textContent=on?'not defined':ins;D.$('l').textContent=D.fmt(L);
+ D.say('s',L<1?'The leash is always shorter than the walker’s distance to the post, which is 1. The dog must make the same three laps.':'At some moment the leash is '+(L>1?'longer than':'as long as')+' the walker’s distance to the post. The theorem makes no promise here.');
+ D.say('w',on?'The dog runs into the post, because a zero of z³ + az + b lies on the circle.':ins==3?'All three zeros of z³ + az + b are inside the circle'+(a==0&&b==0?', together at 0.':'.'):(ins==1?'One zero of z³ + az + b is':ins==0?'No zero of z³ + az + b is':'Two zeros of z³ + az + b are')+' inside the circle, which matches the number of laps.')}
+Q.drag({points:function(){return[[Math.cos(t*Math.PI/180),Math.sin(t*Math.PI/180)]]},move:function(i,x,y){pl.stop();t=Math.round((Math.atan2(y,x)*180/Math.PI+360)%360);TS.set(t);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

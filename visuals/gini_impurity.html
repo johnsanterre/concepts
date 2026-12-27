@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What a cut is worth</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What a cut is worth</h1>
+<p>A cut has divided some houseplants into two groups. Blue circles thrive and orange squares fail. The curve gives the impurity of a group for each share that fails. The dashed line joins the two groups, and the thick bar is the gain of the cut. Use the sliders, or drag L and R along the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Impurity curve with the left group, the right group, the parent above them and the gain as a vertical bar"></canvas><canvas id="bx" aria-label="The plants in the left group and in the right group"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Plants</th><th scope="col">Share failing</th><th scope="col">Impurity</th></tr><tr><th scope="row">Parent</th><td id="n0"></td><td id="p0"></td><td id="g0"></td></tr><tr><th scope="row">Left</th><td id="n1"></td><td id="p1"></td><td id="g1"></td></tr><tr><th scope="row">Right</th><td id="n2"></td><td id="p2"></td><td id="g2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Switch between the two measures without moving anything. Which one sees no value in the starting cut? Then find two different groups for which the Gini gain is zero. What do they have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[4,0,4,4],M=0,out,S;
+var P=D.plot('cv',{x:[-.06,1.06],y:[-.07,.56],ratio:.74,pad:[36,8,10,36]}),B=D.plot('bx',{x:[0,24],y:[0,5],ratio:.24,pad:[4,4,4,4]});
+function I(p){return M?Math.min(p,1-p):2*p*(1-p)}
+var pick=D.buttons('ui',['Gini impurity','Error rate'],function(k){M=k;draw()},{pick:0,label:'Measure'});
+S=['Left, thrive','Left, fail','Right, thrive','Right, fail'].map(function(n,i){return D.slider('ui',{id:'v'+i,label:n,min:0,max:10,step:1,value:V[i],on:function(v){V[i]=v;draw()}})});
+function grp(a,b){return{n:a+b,p:a+b?b/(a+b):null}}
+function draw(){var L=grp(V[0],V[1]),R=grp(V[2],V[3]),T=grp(V[0]+V[2],V[1]+V[3]),both=L.n&&R.n;
+ P.begin().axes([0,.25,.5,.75,1],[0,.1,.2,.3,.4,.5],'share of the group that fails');var cu=[],t;for(t=0;t<=200;t++)cu.push([t/200,I(t/200)]);P.path(cu,D.ink,2.5);
+ var avg=T.n?(L.n*(L.n?I(L.p):0)+R.n*(R.n?I(R.p):0))/T.n:0,gain=T.n?I(T.p)-avg:0;if(Math.abs(gain)<1e-12)gain=0;
+ if(both){P.line([L.p,I(L.p)],[R.p,I(R.p)],D.gray,2,[6,5]);if(gain>0)P.line([T.p,avg],[T.p,I(T.p)],D.green,7)}
+ if(T.n)P.dot(T.p,I(T.p),D.ink,8,'t');
+ var same=both&&Math.abs(L.p-R.p)<.04;
+ if(L.n){P.dot(L.p,I(L.p),D.purple,9,'o','#fff');P.text('L',L.p,I(L.p),D.purple,'center',15,L.p<.5?17:-17,same?-13:12,1)}
+ if(R.n){P.dot(R.p,I(R.p),D.purple,9,'s','#fff');P.text('R',R.p,I(R.p),D.purple,'center',15,R.p<.5?17:-17,same?17:12,1)}
+ B.begin();[[0,1,0],[2,3,12.6]].forEach(function(q,k){B.rect(q[2],.1,q[2]+11.4,4.9,'#fff',D.line,1.5);B.text(k?'Right':'Left',q[2]+.3,4.25,D.ink2,'left',12);var i,r=Math.min(6,B.W/75);for(i=0;i<V[q[0]];i++)B.dot(q[2]+.9+i*1.06,2.7,D.blue,r);for(i=0;i<V[q[1]];i++)B.dot(q[2]+.9+i*1.06,1.1,D.orange,r,'s')});
+ [T,L,R].forEach(function(g,i){D.$('n'+i).textContent=g.n;D.$('p'+i).textContent=g.n?D.fmt(g.p,3):'none';D.$('g'+i).textContent=g.n?D.fmt(I(g.p),3):'none'});
+ out={V:V.slice(),M:M,avg:avg,gain:gain,I0:T.n?I(T.p):0};
+ D.say('s',!both?'One side is empty, so nothing has been cut and there is no gain.':(gain>0?'The impurity falls from '+D.fmt(I(T.p),3)+' to a weighted average of '+D.fmt(avg,3):'The impurity is '+D.fmt(I(T.p),3)+' before the cut and on average after it')+'. The gain is '+D.fmt(gain,3)+'.');
+ D.say('w',!both?'Put at least one plant on each side.':gain>0?(avg<1e-12?'Both groups are pure, so no larger gain is possible for these plants.':'The curve lies above the dashed line at the parent, and the green bar is the difference.'):Math.abs(L.p-R.p)<1e-12?'Both groups have the same share as the parent. The cut tells us nothing about the outcome.':'The two groups differ, and this measure does not notice. Both points lie on the same straight side of the tent.')}
+P.drag({points:function(){return[grp(V[0],V[1]),grp(V[2],V[3])].map(function(g){return g.n?[g.p,I(g.p)]:[-9,-9]})},move:function(i,x){var n=V[2*i]+V[2*i+1],b=Math.max(0,Math.min(n,Math.round(x*n)));b=Math.min(10,Math.max(n-10,b));V[2*i+1]=b;V[2*i]=n-b;S[2*i].set(n-b);S[2*i+1].set(b);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

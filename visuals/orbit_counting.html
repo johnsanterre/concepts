@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every orbit has the same number of dots</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every orbit has the same number of dots</h1>
+<p>Each column is one way to color the beads of a ring, dark or light. Each row is one symmetry of the ring. A dot means that the symmetry leaves the coloring unchanged. The columns are grouped into orbits: the symmetries carry the colorings of one block into one another. Click a column, or move the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of dots with symmetries as rows and colorings as columns, grouped into orbits"></canvas><canvas id="rg" aria-label="The chosen coloring and the result of the chosen symmetry"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="s"></p><p id="v"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Count the dots in a wide block and in a narrow one. Why are they equal? Then allow flips and find two orbits that join, or explain why none do.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,flip=0,c=5,g=2,out,Cs,Gs,G,X,Os;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.62,pad:[62,6,8,24]}),Q=D.plot('rg',{x:[-3.2,3.2],y:[-1.25,1.25],ratio:.39,equal:true,pad:[2,2,2,2]});
+D.slider('ui',{id:'n',label:'Beads',min:3,max:5,step:1,value:n,on:function(v){n=v;make();draw()}});
+D.buttons('ui',['Turns only','Turns and flips'],function(k){flip=k;make();draw()},{pick:0,label:'Symmetries'});
+Cs=D.slider('ui',{id:'c',label:'Coloring',min:1,max:16,step:1,value:c+1,on:function(v){c=v-1;draw()}});
+Gs=D.slider('ui',{id:'g',label:'Symmetry',min:1,max:4,step:1,value:g+1,on:function(v){g=v-1;draw()}});
+function act(h,x){var y=[],i;for(i=0;i<n;i++)y[h.f?(((h.k-i)%n)+n)%n:(i+h.k)%n]=x[i];return y}
+function make(){var k,m,i,seen={};G=[];X=[];Os=[];for(k=0;k<n;k++)G.push({f:0,k:k,name:k?'turn '+k:'none'});if(flip)for(k=0;k<n;k++)G.push({f:1,k:k,name:'flip '+(k+1)});
+ for(m=0;m<1<<n;m++){var x=[];for(i=0;i<n;i++)x.push(m>>(n-1-i)&1);if(seen[x.join('')])continue;var O=[];G.forEach(function(h){var y=act(h,x),s=y.join('');if(!seen[s]){seen[s]=1;O.push(X.length);X.push(y)}});Os.push(O)}
+ c=Math.min(c,X.length-1);g=Math.min(g,G.length-1);Cs.el.max=X.length;Gs.el.max=G.length;Cs.set(c+1);Gs.set(g+1)}
+function ring(x,cx,mir){var i,t=2*Math.PI/n,g2=Q.g;g2.strokeStyle=D.line;g2.lineWidth=2;g2.beginPath();g2.arc(Q.X(cx),Q.Y(0),.85*Q.sx,0,7);g2.stroke();
+ if(mir!=null){var m=Math.PI/2-Math.PI*mir/n,u=[1.2*Math.cos(m),1.2*Math.sin(m)];Q.line([cx-u[0],-u[1]],[cx+u[0],u[1]],D.orange,2,[6,4])}
+ for(i=0;i<n;i++)Q.dot(cx+.85*Math.cos(Math.PI/2-t*i),.85*Math.sin(Math.PI/2-t*i),x[i]?D.ink:'#fff',9,'o',D.ink)}
+function draw(){var N=X.length,R=G.length,M=G.map(function(h){return X.map(function(x){return act(h,x).join('')===x.join('')})}),row=M.map(function(r){return r.filter(Boolean).length}),tot=row.reduce(function(a,b){return a+b},0);
+ P.begin();var w=1/N,h=1/R;Os.forEach(function(O,j){P.rect(O[0]*w,0,(O[O.length-1]+1)*w,1,j%2?'#fff':'#f1f0ea')});
+ P.rect(0,1-(g+1)*h,1,1-g*h,'rgba(194,87,26,.16)');P.rect(c*w,0,(c+1)*w,1,'rgba(42,120,214,.20)');
+ Os.forEach(function(O){P.line([O[0]*w,0],[O[0]*w,1],D.line,1)});P.rect(0,0,1,1,null,D.line);
+ var r=Math.max(2.5,Math.min(6,.36*w*P.sx));M.forEach(function(q,i){P.text(G[i].name,0,1-(i+.5)*h,i===g?D.ink:D.ink2,'right',12,-6,0,i===g);q.forEach(function(v,j){if(v)P.dot((j+.5)*w,1-(i+.5)*h,D.ink,r)})});
+ P.text('Colorings, one block for each orbit',.5,0,D.ink2,'center',12,0,13);
+ var y=act(G[g],X[c]),same=M[g][c],o=Os.filter(function(O){return O.indexOf(c)>=0})[0],st=M.filter(function(q){return q[c]}).length;
+ Q.begin();ring(X[c],-1.75,G[g].f?G[g].k:null);ring(y,1.75);Q.line([-.4,0],[.4,0],D.orange,3);Q.path([[.2,.17],[.45,0],[.2,-.17]],D.orange,3);
+ out={n:n,G:R,X:N,orbits:Os.length,row:row,total:tot,orbit:o.length,stab:st,same:same,x:X[c],y:y,sizes:Os.map(function(O){return O.length}),blocks:Os.map(function(O){var s=0;M.forEach(function(q){O.forEach(function(j){if(q[j])s++})});return s})};
+ D.say('s',tot+' dots / '+R+' symmetries = '+tot/R+' orbits.');
+ D.say('v','Chosen orbit: '+o.length+(o.length===1?' coloring, ':' colorings, each ')+'left unchanged by '+st+' of the '+R+' symmetries. That makes '+o.length+' x '+st+' = '+o.length*st+' dots, the same as the number of symmetries.');
+ D.say('w',(g===0?'Doing nothing':G[g].f?'This flip':'A turn by '+G[g].k+(G[g].k===1?' place':' places'))+' leaves '+row[g]+' of the '+N+' colorings unchanged, and the chosen one is '+(same?'among them.':'not among them.'))}
+P.drag({press:function(x,y){if(x>=0&&x<=1&&y>=0&&y<=1){c=Math.min(X.length-1,Math.floor(x*X.length));g=Math.min(G.length-1,Math.floor((1-y)*G.length));Cs.set(c+1);Gs.set(g+1);draw()}}});
+make();window.T={state:function(){return out},xy:function(i,j){return[P.X((j+.5)/X.length),P.Y(1-(i+.5)/G.length)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

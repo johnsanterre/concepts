@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Eight points, wide gaps, little energy</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Eight points, wide gaps, little energy</h1>
+<p>A transmitter may send any of these eight points. Drag them. Every disc has radius d/2, half of the smallest gap, so the closest pair just touches. The dashed circle has radius √E, where E is the average squared distance from the center.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight movable points in the plane, a disc around each, and a dashed circle that shows the average energy. Keys 1 to 8 pick a point and the arrow keys move it."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Gap d</th><th scope="col">d²</th><th scope="col">Energy E</th><th scope="col">d²/E</th></tr><tr><td id="d"></td><td id="d2"></td><td id="e"></td><td id="q"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p>With the keyboard, select the picture, press 1 to 8 to pick a point, and move it with the arrow keys. The noise is independent and normal in I and in Q, with standard deviation σ in each, and all eight points are equally likely.</p>
+<p class="try"><b>Try this</b>Change the scale. Which numbers change, and which one does not? Then start from the two rings and look for an arrangement with a larger d²/E. One exists.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=1+Math.sqrt(3),R=1/Math.sin(Math.PI/8),K=4/(3+Math.sqrt(3)),i,ring=[],grid=[],two=[[1,1],[1,-1],[-1,1],[-1,-1],[S,0],[-S,0],[0,S],[0,-S]];
+for(i=0;i<8;i++){ring.push([R*Math.cos(i*Math.PI/4),R*Math.sin(i*Math.PI/4)]);grid.push([-3+2*(i%4),i<4?-1:1])}
+var sets=[ring,grid,two],B=grid.map(cp),r=1,sg=.4,sel=0,out;function cp(p){return p.slice()}
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:1,equal:true,pad:[28,10,10,38],focus:true});
+var pick=D.buttons('ui',['Ring','Grid','Two rings'],function(k){B=sets[k].map(cp);r=1;Z.set(1);draw()},{pick:1,label:'Start from a shape with gap 2'});
+D.buttons('ui',['Move the mean to zero'],function(){var m=mean(pts());B=pts().map(function(p){return[p[0]-m[0],p[1]-m[1]]});r=1;Z.set(1);pick.set(null);draw()});
+var Z=D.slider('ui',{id:'r',label:'Scale r',min:.4,max:1.6,step:.05,value:1,on:function(v){r=v;draw()}});
+D.slider('ui',{id:'sg',label:'Noise σ',min:.1,max:1.5,step:.05,value:sg,on:function(v){sg=v;draw()}});
+function pts(){return B.map(function(p){return[p[0]*r,p[1]*r]})}
+function mean(p){var a=0,b=0;p.forEach(function(v){a+=v[0]/8;b+=v[1]/8});return[a,b]}
+// upper tail of the standard normal: a series near zero and a continued fraction far out
+function tail(x){var k,s,t;if(x<3){s=t=x;for(k=1;k<80;k++){t*=x*x/(2*k+1);s+=t}return .5-s*Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)}t=x;for(k=60;k>0;k--)t=x+k/t;return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)/t}
+function small(v){return v<1e-6?'less than one in a million':v<.001?D.fmt(v*1e6,0)+' in a million':D.pct(v,v<.1?2:1)}
+function draw(){var p=pts(),d=1e9,pair=[],E=0,far=0,m=mean(p),i,j,h;
+ for(i=0;i<8;i++){E+=(p[i][0]*p[i][0]+p[i][1]*p[i][1])/8;far=Math.max(far,Math.abs(p[i][0]),Math.abs(p[i][1]));for(j=0;j<i;j++){h=Math.hypot(p[i][0]-p[j][0],p[i][1]-p[j][1]);if(h<d-1e-9){d=h;pair=[i,j]}}}
+ if(d<1e-9)d=0;var L=Math.max(5,far*1.08),tk=[],st=L>9?4:2;P.o.x=[-L,L];P.o.y=[-L,L];for(i=-Math.floor(L/st)*st;i<=L;i+=st)tk.push(i);
+ P.begin().axes(tk,tk,'I','Q');P.clip();P.line([-L,0],[L,0],D.line,1).line([0,-L],[0,L],D.line,1);
+ p.forEach(function(c){P.dot(c[0],c[1],'rgba(42,120,214,.16)',Math.max(.1,d/2*P.sx),'o',false);var g=P.g;g.strokeStyle='rgba(42,120,214,.6)';g.lineWidth=1.2;g.stroke()});
+ var a=[];for(i=0;i<=120;i++)a.push([Math.sqrt(E)*Math.cos(i*Math.PI/60),Math.sqrt(E)*Math.sin(i*Math.PI/60)]);P.path(a,D.orange,2,null,[6,5]);
+ if(d>0)P.line(p[pair[0]],p[pair[1]],D.ink,2.5);
+ p.forEach(function(c,i){P.dot(c[0],c[1],D.blue,7,'o',document.activeElement===P.c&&i===sel)});var mm=Math.hypot(m[0],m[1]);if(mm>1e-6)P.dot(m[0],m[1],D.orange,6,'x');P.g.restore();
+ var q=E>1e-12?d*d/E:NaN,b=7*tail(d/2/sg);out={p:p,d:d,E:E,q:q,m:m,bound:b,r:r,sg:sg};
+ D.$('d').textContent=D.fmt(d,3);D.$('d2').textContent=D.fmt(d*d,3);D.$('e').textContent=D.fmt(E,3);D.$('q').textContent=D.fmt(q,3);
+ var c=q/K;D.say('s',d<=0?'Two points coincide, so the receiver can never tell those two apart.':Math.abs(c-1)<.0005?'At this gap, the shape needs the same energy as the two rings.':c<1?'At the same gap, the two rings would need '+D.pct(1-c,1)+' less energy than this shape.':'At the same gap, this shape needs '+D.pct(1-1/c,1)+' less energy than the two rings.');
+ D.say('m',mm>1e-6?'The mean, marked by the cross, is not at the center. Moving it there would lower E to '+D.fmt(E-mm*mm,3)+' and leave d alone.':'The mean is at the center, so sliding the whole set anywhere else would raise E.');
+ D.say('w',b>=1?'At this noise the bound, 7 times the normal tail beyond d/2σ, is 1 or more, so it promises nothing.':'At this noise the chance of a wrong symbol is at most 7 times the normal tail beyond d/2σ, which is '+small(b)+'.')}
+function mv(i,x,y){B=pts();r=1;Z.set(1);B[i]=[Math.max(-4.6,Math.min(4.6,x)),Math.max(-4.6,Math.min(4.6,y))];sel=i;pick.set(null);draw()}
+P.drag({points:pts,move:mv});
+P.c.addEventListener('keydown',function(e){var k={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key],p;if(e.key>='1'&&e.key<='8'&&e.key.length===1){sel=+e.key-1;draw()}else if(k){e.preventDefault();p=pts()[sel];mv(sel,p[0]+k[0],p[1]+k[1])}});
+['focus','blur'].forEach(function(n){P.c.addEventListener(n,function(){draw()})});
+window.T={state:function(){return out},put:function(a){B=a.map(cp);r=1;Z.set(1);pick.set(null);draw()},px:function(i){var q=P.c.getBoundingClientRect(),p=pts()[i];return[q.left+P.X(p[0]),q.top+P.Y(p[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

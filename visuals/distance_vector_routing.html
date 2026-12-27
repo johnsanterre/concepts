@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Costs without a map</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Costs without a map</h1>
+<p>Routers P, Q and R each keep one number, an estimate of the cost to reach T. In every round each router reads its neighbors' numbers from the round before, adds the cost of the link, and keeps the smallest sum. Arrows point to the neighbors that gave the smallest sum. Move the round.</p>
+<div class="wrap"><div><canvas id="net" aria-label="Four routers in a square with the cost on each link, the current estimates, and arrows to the next hops"></canvas><canvas id="cv" aria-label="The three estimates in each round, with dashed lines at the true least costs"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">P</th><th scope="col">Q</th><th scope="col">R</th></tr><tr><th scope="row">Best path so far</th><td id="a0"></td><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Left from start</th><td id="b0"></td><td id="b1"></td><td id="b2"></td></tr><tr><th scope="row">Estimate</th><td id="x0"></td><td id="x1"></td><td id="x2"></td></tr><tr><th scope="row">True cost</th><td id="t0"></td><td id="t1"></td><td id="t2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p>"Best path so far" is the least cost of a path to T with at most as many links as there have been rounds. "Left from start" is the cheapest walk of exactly that many links that avoids T, plus the starting estimate where it ends. The estimate is always the smaller of the two. "Old answers" starts from the values that were right when the link from R to T cost 1.</p>
+<p class="try"><b>Try this</b>Choose the old answers and raise the cost of R to T. Which router hears the bad news last? Then compare the start from zero with the start from infinity. Why can one of them need more than three rounds?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['P','Q','R','T'],XY=[[2,4.4],[2,1.6],[8,1.6],[8,4.4]],INF=Infinity,rt=1,k=2,st=0,K=8,out,col=[D.orange,D.blue,D.green],sh=['s','o','t'];
+function links(c){return[[0,3,10],[0,1,2],[1,2,3],[2,3,c]]}
+function offers(L,u,x){return L.filter(function(l){return l[0]==u||l[1]==u}).map(function(l){var v=l[0]==u?l[1]:l[0];return[v,l[2]+x[v]]})}
+function next(L,x,tv){return[0,1,2].map(function(u){return Math.min.apply(null,offers(L,u,x).map(function(o){return o[1]}))}).concat(tv)}
+function run(L,x,n,tv){var r=[x],i;for(i=0;i<n;i++)r.push(next(L,r[i],tv));return r}
+var A=D.plot('net',{x:[0,10],y:[0,6],ratio:.52}),P=D.plot('cv',{x:[0,K],y:[0,25],ratio:.6,pad:[34,14,12,38]});
+D.buttons('ui',['From infinity','From zero','Old answers'],function(i){st=i;draw()},{pick:0,label:'Starting estimates'});
+D.slider('ui',{id:'k',label:'Round',min:0,max:K,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'rt',label:'Cost R to T',min:1,max:20,step:1,value:rt,on:function(v){rt=v;draw()}});
+function f(v){return v===INF?'\u221e':D.fmt(v)}
+function arrow(u,v){var g=A.g,a=A.X(XY[u][0]),b=A.Y(XY[u][1]),c=A.X(XY[v][0]),d=A.Y(XY[v][1]),l=Math.hypot(c-a,d-b),p=(c-a)/l,q=(d-b)/l,o=5;a+=p*20-q*o;b+=q*20+p*o;c-=p*21+q*o;d-=q*21-p*o;g.strokeStyle=g.fillStyle=col[u];g.lineWidth=3;g.beginPath();g.moveTo(a,b);g.lineTo(c-p*7,d-q*7);g.stroke();g.beginPath();g.moveTo(c,d);g.lineTo(c-p*11-q*6,d-q*11+p*6);g.lineTo(c-p*11+q*6,d-q*11-p*6);g.fill()}
+function draw(){var L=links(rt),start=st==0?[INF,INF,INF,0]:st==1?[0,0,0,0]:run(links(1),[INF,INF,INF,0],3,0)[3],R=run(L,start,K,0),B=run(L,[INF,INF,INF,0],K,0),S=run(L,start.slice(0,3).concat(INF),K,INF),t=B[3],x=R[k],hop=[0,1,2].map(function(u){return k&&x[u]<INF?offers(L,u,R[k-1]).filter(function(o){return o[1]==x[u]}).map(function(o){return o[0]}):[]}),done=0;
+ while([0,1,2].some(function(u){return R[done][u]!=t[u]}))done++;
+ A.begin();L.forEach(function(l){A.line(XY[l[0]],XY[l[1]],D.line,2)});
+ [['10',5,4.4,0,-17],['2',2,3,-17,0],['3',5,1.6,0,18],[String(rt),8,3,18,0]].forEach(function(q){A.text(q[0],q[1],q[2],D.ink,'center',14,q[3],q[4])});
+ hop.forEach(function(h,u){h.forEach(function(v){arrow(u,v)})});
+ N.forEach(function(n,u){var c=u<3?col[u]:D.ink;A.dot(XY[u][0],XY[u][1],c,16);A.text(n,XY[u][0],XY[u][1],'#fff','center',14,0,0,1);var right=u>1;A.text(f(x[u]),XY[u][0],XY[u][1],c,right?'left':'right',20,right?23:-23,0,1)});
+ P.begin().axes([0,1,2,3,4,5,6,7,8],[0,5,10,15,20,25],'round','',null,function(v){return v==25?'\u221e':D.fmt(v)});P.rect(k-.22,0,k+.22,25,'rgba(11,11,11,.07)');
+ [0,1,2].forEach(function(u){P.line([0,t[u]],[K,t[u]],col[u],1.2,[5,5])});
+ [0,1,2].forEach(function(u){var y=R.map(function(r){return r[u]===INF?25:r[u]});P.path(y.map(function(v,i){return[i,v]}),col[u],1.6);y.forEach(function(v,i){P.dot(i,v,col[u],(i==k?7:4.5)-(u==1?.8:0),sh[u])})});
+ [0,1,2].forEach(function(u){D.$('a'+u).textContent=f(B[k][u]);D.$('b'+u).textContent=f(S[k][u]);D.$('x'+u).textContent=f(x[u]);D.$('t'+u).textContent=f(t[u])});
+ var hi=N.slice(0,3).filter(function(n,u){return x[u]>t[u]}),lo=N.slice(0,3).filter(function(n,u){return x[u]<t[u]});
+ function names(a){return a.length==3?'P, Q and R':a.join(' and ')}
+ D.say('s',!hi.length&&!lo.length?'All three estimates are right.':(hi.length?'The estimate'+(hi.length>1?'s':'')+' of '+names(hi)+(hi.length>1?' are':' is')+' still too high'+(lo.length?'. ':'.'):'')+(lo.length?'The estimate'+(lo.length>1?'s':'')+' of '+names(lo)+(lo.length>1?' are':' is')+' still too low.':''));
+ D.say('w',done==0?'From this start nothing ever has to change.':'From this start, all estimates are right from round '+done+' on.');
+ out={k:k,rt:rt,st:st,x:x.slice(0,3).map(f),rows:R.map(function(r){return r.slice(0,3).map(f)}),t:t.slice(0,3),b:B[k].slice(0,3).map(f),left:S[k].slice(0,3).map(f),hop:hop,done:done}}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

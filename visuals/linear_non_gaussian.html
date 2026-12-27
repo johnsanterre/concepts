@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A straight line can still show its direction</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A straight line can still show its direction</h1>
+<p>X causes Y along a straight line, with independent noise. Each panel shows what is left after a regression, one in each direction. Change the shape of the cause and the noise from a bell curve to a flat one.</p>
+<div class="wrap"><div><canvas id="a" aria-label="Residual of Y after regression on X, plotted against X"></canvas><canvas id="b" aria-label="Residual of X after regression on Y, plotted against Y"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Correlation</th><th scope="col">Correlation of squares</th></tr><tr><th scope="row">X to Y</th><td id="r1"></td><td id="d1"></td></tr><tr><th scope="row">Y to X</th><td id="r2"></td><td id="d2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start at the flat end and move toward the bell curve. At what point could you no longer say which panel is the true direction? Then change the slope. Which slopes make the direction hard to see?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=D.rng(8),Z=[],i,n=3000,sh=1,b=1,out;for(i=0;i<n;i++)Z.push([r.n(),(r()*2-1)*Math.sqrt(3),r.n(),(r()*2-1)*Math.sqrt(3)]);
+var A=D.plot('a',{x:[-3.5,3.5],y:[-3.5,3.5],ratio:.52,pad:[32,10,10,36]}),B=D.plot('b',{x:[-3.5,3.5],y:[-3.5,3.5],ratio:.52,pad:[32,10,10,36]});
+D.slider('ui',{id:'sh',label:'Flatness',min:0,max:1,step:.05,value:1,show:function(v){return D.pct(v)},on:function(v){sh=v;draw()}});D.slider('ui',{id:'slope',label:'Slope',min:.2,max:3,step:.1,value:1,on:function(v){b=v;draw()}});
+D.buttons('ui',['Bell curve','Flat'],function(k){sh=k;D.$('sh').value=k;D.$('sh').dispatchEvent(new Event('input'))});
+function st(v){var m=0,s=0;v.forEach(function(x){m+=x/n});v.forEach(function(x){s+=(x-m)*(x-m)/n});s=Math.sqrt(s);return v.map(function(x){return(x-m)/s})}
+function cor(u,v){u=st(u);v=st(v);return u.reduce(function(a,x,i){return a+x*v[i]/n},0)}
+function reg(x,y){x=st(x);y=st(y);var c=cor(x,y),e=st(y.map(function(v,i){return v-c*x[i]}));return{x:x,e:e,r:cor(x,e),d:cor(x.map(function(v){return v*v}),e.map(function(v){return v*v}))}}
+function draw(){var k=Math.sqrt((1-sh)*(1-sh)+sh*sh),X=Z.map(function(z){return((1-sh)*z[0]+sh*z[1])/k}),Y=Z.map(function(z,i){return b*X[i]+((1-sh)*z[2]+sh*z[3])/k}),f=reg(X,Y),g=reg(Y,X),L=.1;
+ out={sh:sh,b:b,f:[f.r,f.d],g:[g.r,g.d]};
+ [[A,f,'cause X','left over in Y',D.blue,'rgba(42,120,214,.3)'],[B,g,'effect Y','left over in X',D.orange,'rgba(194,87,26,.3)']].forEach(function(q){q[0].begin().axes([-3,-2,-1,0,1,2,3],[-2,0,2],q[2]+' (standard units)',q[3]);q[0].clip();for(var i=0;i<n;i++)q[0].dot(q[1].x[i],q[1].e[i],q[5],1.8);q[0].g.restore()});
+ D.$('r1').textContent=D.fmt(f.r);D.$('d1').textContent=D.fmt(f.d);D.$('r2').textContent=D.fmt(g.r);D.$('d2').textContent=D.fmt(g.d);
+ var F=Math.abs(f.d)>L,H=Math.abs(g.d)>L;D.say('s','Both ordinary correlations are zero, because a regression always makes them so. The squares can show a dependence that remains.');
+ D.say('w',H&&!F?'The leftover in X still depends on Y, and the leftover in Y does not depend on X. Only X to Y fits a line plus independent noise.':!H&&!F?(sh==0?'With bell curves for both, the two directions are equally good, and no sample size would change that.':'The dependence is too weak to call in these '+n+' points. This page asks for a correlation of squares beyond 0.1.'):'Both directions leave a dependence in this sample.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

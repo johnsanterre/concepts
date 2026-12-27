@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The curve that never calms down</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The curve that never calms down</h1>
+<p>The black line is the true spectral density of a series, multiplied by 2&pi;. The blue line is the estimate from one sample. With one frequency per value it is the raw periodogram. Averaging neighbors uses more frequencies per value.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A smooth true spectral density and a jagged estimate against frequency"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Leave the averaging at 1 and go from the shortest series to the longest. What changes in the picture, and what does not? Then find a setting that is both steady and close to the black line, and say why it needs a long series.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var e=8,m=1,seed=3,I,f,S,M,out;
+var P=D.plot('cv',{x:[0,Math.PI],y:[0,20],ratio:.78,pad:[34,10,14,34]});
+D.slider('ui',{id:'e',label:'Length',min:6,max:12,step:1,value:e,show:function(v){return String(1<<v)},on:function(v){e=v;gen();draw()}});
+D.slider('ui',{id:'m',label:'Average',min:1,max:31,step:2,value:m,on:function(v){m=v;draw()}});
+D.buttons('ui',['New sample'],function(){seed++;gen();draw()});
+function fft(a,b){var n=a.length,i,j=0,k,l,t;for(i=1;i<n;i++){for(k=n>>1;j&k;k>>=1)j^=k;j^=k;if(i<j){t=a[i];a[i]=a[j];a[j]=t;t=b[i];b[i]=b[j];b[j]=t}}for(l=2;l<=n;l<<=1)for(i=0;i<n;i+=l)for(k=0;k<l/2;k++){var g=-2*Math.PI*k/l,c=Math.cos(g),s=Math.sin(g),p=i+k,q=p+l/2,u=a[q]*c-b[q]*s,v=a[q]*s+b[q]*c;a[q]=a[p]-u;b[q]=b[p]-v;a[p]+=u;b[p]+=v}}
+function gen(){var n=1<<e,r=D.rng(seed*101+e),x=r.n()/.8,a=[],b=[],i;for(i=0;i<n;i++){a.push(x);b.push(0);x=.6*x+r.n()}out={x:a.slice()};fft(a,b);I=[];f=[];for(i=1;i<n/2;i++){I.push((a[i]*a[i]+b[i]*b[i])/n);f.push(1/(1.36-1.2*Math.cos(2*Math.PI*i/n)))}}
+function sm(v){var h=(m-1)/2;return v.map(function(q,i){var lo=Math.max(0,i-h),hi=Math.min(v.length-1,i+h),s=0,j;for(j=lo;j<=hi;j++)s+=v[j];return s/(hi-lo+1)})}
+function draw(){var n=1<<e,c=0,s=0,b=0;S=sm(I);M=sm(f);S.forEach(function(v,i){s+=Math.pow(v/M[i]-1,2)/S.length;b=Math.max(b,Math.abs(M[i]/f[i]-1));if(v>20)c++});s=Math.sqrt(s);
+P.begin().axes([0,1,2,3],[0,5,10,15,20],'radians per step');P.clip();P.path(S.map(function(v,i){return[2*Math.PI*(i+1)/n,v]}),D.blue,m>1?2.5:1.3);P.g.restore();P.fn(function(w){return 1/(1.36-1.2*Math.cos(w))},D.ink,2.5);
+out={x:out.x,n:n,m:m,I:I,f:f,S:S,M:M,scatter:s,bias:b,above:c};
+D.say('s','There are '+D.fmt(I.length,0)+' frequencies between 0 and \u03c0. In this sample the estimate scatters by '+D.pct(s)+' around its approximate expected value.');
+D.say('w',m==1?'The theory for long series gives 100% for a raw periodogram, whatever the length.':'The theory for long series gives about '+D.pct(1/Math.sqrt(m))+' for '+m+' frequencies averaged, except near the ends, where fewer are available.');
+D.say('b',(m==1?'Without averaging, the estimate keeps all the detail that the record allows.':'The averaged band is '+D.fmt(2*Math.PI*m/n,2)+' radians wide. Blurring alone shifts the curve by up to '+D.pct(b,b<.01?2:0)+' of its height.')+(c?' '+c+(c==1?' value lies':' values lie')+' above the top of the picture.':''))}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

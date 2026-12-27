@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A triangle that cannot grow past pi</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A triangle that cannot grow past pi</h1>
+<p>This is a hyperbolic triangle in the Poincar&eacute; disk, where angles look as they are and sizes do not. Drag its corners, or use the slider to send all three away from the center together. The bar shows a half turn, 180&deg;, filled by the three angles. What is left over is the area.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Disk with a hyperbolic triangle whose three corners can be moved"></canvas><canvas id="bar" aria-label="Bar of 180 degrees filled by the three angles, with the rest marked as area"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Longest side</th><td id="l"></td></tr><tr><th scope="row">Angle sum</th><td id="t"></td></tr><tr><th scope="row">Area = &pi; &minus; angle sum</th><td id="a"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Move the corners far out. The sides keep getting longer. What happens to the angles, and what does that do to the area? Then make the triangle tiny. Which rule of flat geometry do you get back?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var ang=[90,215,325],h=[2,2,2],out,R=Math.PI/180,H=7,C=[D.blue,D.orange,D.green]; // hyperbolic distance from the center, direction
+var P=D.plot('cv',{x:[-1.06,1.06],y:[-1.06,1.06],ratio:1,equal:true,pad:[3,3,3,3]}),Q=D.plot('bar',{x:[0,180],y:[0,1],ratio:.13,pad:[10,10,6,20]});
+var sl=D.slider('ui',{id:'h',label:'All corners, out',min:.1,max:H,step:.1,value:2,on:function(v){h=[v,v,v];draw()}});
+D.buttons('ui',['Start again'],function(){ang=[90,215,325];h=[2,2,2];sl.set(2);draw()});
+function up(i){var t=ang[i]*R;return[Math.cosh(h[i]),Math.sinh(h[i])*Math.cos(t),Math.sinh(h[i])*Math.sin(t)]}
+function ip(a,b){return a[1]*b[1]+a[2]*b[2]-a[0]*b[0]}function disk(a){return[a[1]/(1+a[0]),a[2]/(1+a[0])]}
+function seg(a,b,m){var c=Math.max(1,-ip(a,b)),d=Math.acosh(c),p=[],i;if(d<1e-9)return[disk(a)];for(i=0;i<=m;i++){var s=Math.sinh(d*(1-i/m))/Math.sinh(d),t=Math.sinh(d*i/m)/Math.sinh(d);p.push(disk([s*a[0]+t*b[0],s*a[1]+t*b[1],s*a[2]+t*b[2]]))}return p}
+// angle at a from the directions toward b and c, both measured after moving a to the center of the disk
+function dir(a,b){var A=disk(a),B=disk(b),x=B[0]-A[0],y=B[1]-A[1],u=1-(A[0]*B[0]+A[1]*B[1]),v=-(A[0]*B[1]-A[1]*B[0]);return Math.atan2(y*u-x*v,x*u+y*v)}
+function angle(a,b,c){var t=Math.abs(dir(a,b)-dir(a,c));return t>Math.PI?2*Math.PI-t:t}
+function draw(){var X=[up(0),up(1),up(2)],s=[],A=[],i,sum=0,L=0,poly=[];
+ for(i=0;i<3;i++){A[i]=angle(X[i],X[(i+1)%3],X[(i+2)%3]);sum+=A[i];s[i]=Math.acosh(Math.max(1,-ip(X[(i+1)%3],X[(i+2)%3])));L=Math.max(L,s[i]);poly=poly.concat(seg(X[i],X[(i+1)%3],120))}
+ var area=Math.max(0,Math.PI-sum),flat=area<.0005,shut=Math.min(s[0],s[1],s[2])<1e-6;P.begin();var c=[];for(i=0;i<=120;i++)c.push([Math.cos(i*3*R),Math.sin(i*3*R)]);P.path(c,D.ink,2,'#f7f9fc');
+ P.path(poly.concat([poly[0]]),D.ink,2.5,'rgba(120,60,160,.18)');for(i=0;i<3;i++){var q=disk(X[i]);P.dot(q[0],q[1],C[i],8,'ost'[i],'#fff')}
+ Q.begin();var x=0;for(i=0;i<3;i++){var w=A[i]/R;Q.rect(x,0,x+w,1,C[i],'#fff',1);x+=w}Q.rect(Math.min(x,180),0,180,1,'rgba(120,60,160,.25)',D.purple,1);Q.text('0\u00b0',0,0,D.ink2,'left',12,0,11);Q.text('180\u00b0',180,0,D.ink2,'right',12,0,11);
+ out={h:h.slice(),ang:ang.slice(),s:s,A:A,sum:sum,area:area};
+ D.say('s',shut?'Two corners are at the same place, so this is not a triangle.':'The angles are '+A.map(function(a){return D.fmt(a/R,1)+'\u00b0'}).join(', ')+'. They leave '+D.fmt(180-sum/R,1)+'\u00b0 of the half turn unused.');
+ D.say('w',shut?'Move one of them away.':area>3.1?'The area is close to its bound \u03c0, about 3.142, which no triangle reaches.':flat?'The triangle is very small, or its corners lie nearly on one line. There is almost no area.':'The area is '+D.fmt(100*area/Math.PI,1)+'% of the bound \u03c0.');
+ D.$('l').textContent=D.fmt(L);D.$('t').textContent=D.fmt(sum/R,1)+'\u00b0';D.$('a').textContent=D.fmt(area,3)}
+P.drag({points:function(){return[0,1,2].map(function(i){return disk(up(i))})},move:function(i,x,y){var r=Math.hypot(x,y);h[i]=Math.min(H,2*Math.atanh(Math.min(r,.9999)));ang[i]=(Math.atan2(y,x)/R+360)%360;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Count the holes by adding pieces</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Count the holes by adding pieces</h1>
+<p>Click the middle of an edge or a triangle to add it or take it away. A triangle brings its edges with it. Before each click, guess which number will change.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven points with the chosen edges and filled triangles"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th>Points</th><th>Edges</th><th>Triangles</th></tr><tr><th>Number</th><td id="n0"></td><td id="n1"></td><td id="n2"></td></tr><tr><th>Rank of boundary</th><td>0</td><td id="r1"></td><td id="r2"></td></tr></table><p style="margin-top:8px"><span class="k">Pieces:</span> <span id="b0"></span>. <span class="k">Holes:</span> <span id="b1"></span>.</p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Make a shape with one piece and exactly three holes. Then add one more edge or triangle at a time. Can a single edge change both numbers? Can a triangle whose edges are all there leave both unchanged?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[[0,0]],E=[],T=[],on={},cur=0,msg='',out,i;for(i=0;i<6;i++)V.push([Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3)]);
+for(i=1;i<=6;i++)E.push([0,i]);for(i=1;i<=6;i++)E.push([i,i%6+1].sort());for(i=1;i<=6;i++)T.push([0].concat([i,i%6+1].sort()));
+var A=E.concat(T);function key(a){return a.join('')}function cen(a){var x=0,y=0;a.forEach(function(i){x+=V[i][0]/a.length;y+=V[i][1]/a.length});return[x,y]}
+function sub(t){return[[t[0],t[1]],[t[0],t[2]],[t[1],t[2]]]}
+// rank over the field with two elements: columns are bit masks
+function rank(c){var p=[],r=0;c.forEach(function(v){p.forEach(function(q){v=Math.min(v,v^q)});if(v){p.push(v);p.sort(function(a,b){return b-a});r++}});return r}
+function calc(){var e=E.filter(function(a){return on[key(a)]}),t=T.filter(function(a){return on[key(a)]}),r1=rank(e.map(function(a){return 1<<a[0]|1<<a[1]})),r2=rank(t.map(function(a){return sub(a).reduce(function(m,s){return m|1<<E.findIndex(function(q){return key(q)==key(s)})},0)}));return{e:e,t:t,n:[7,e.length,t.length],r:[r1,r2],b:[7-r1,e.length-r1-r2,t.length-r2]}}
+function toggle(k){var a=A[k],o=calc(),was=on[key(a)],q;cur=k;S.set(k+1);if(was){delete on[key(a)];if(a.length==2)T.forEach(function(t){if(sub(t).some(function(s){return key(s)==key(a)}))delete on[key(t)]})}else{on[key(a)]=1;if(a.length==3)sub(a).forEach(function(s){on[key(s)]=1})}
+ q=calc();var d0=q.b[0]-o.b[0],d1=q.b[1]-o.b[1],one=q.n[1]+q.n[2]-o.n[1]-o.n[2];
+ msg=one==1?(a.length==2?(d0<0?'The new edge joined two pieces. No hole was made.':'The ends were already connected, so the new edge closed a loop.'):'The triangle filled one hole.'):one==-1?(a.length==2?(d0>0?'Without that edge, one piece fell into two.':'Without that edge, one hole opened up to the outside or into another hole.'):'Without that triangle, its rim surrounds a hole.'):'Several parts were added or removed at once. The number of pieces changed by '+D.fmt(d0,0)+' and the number of holes by '+D.fmt(d1,0)+'.'}
+var P=D.plot('cv',{x:[-1.25,1.25],y:[-1.12,1.12],ratio:.9,equal:true});
+var S=D.slider('ui',{id:'part',label:'Part',min:1,max:18,step:1,value:1,show:function(v){return D.fmt(v,0)},on:function(v){cur=v-1;draw()}});
+D.buttons('ui',['Add or remove this part','Points only','Everything'],function(k){if(!k)toggle(cur);else{on={};if(k==2)A.forEach(function(a){on[key(a)]=1});msg=k==2?'The sheet is complete.':'Seven separate points.'}draw()});
+function draw(){var c=calc();P.begin();T.forEach(function(t){if(on[key(t)])P.path(t.map(function(i){return V[i]}),null,0,'#cfe0f5')});
+ E.forEach(function(e){var o=on[key(e)];P.line(V[e[0]],V[e[1]],o?D.ink:D.line,o?4:1.2,o?[]:[4,5])});V.forEach(function(v){P.dot(v[0],v[1],D.ink,7)});var m=cen(A[cur]);P.dot(m[0],m[1],D.orange,6,'s','#fff');
+ D.$('n0').textContent=7;D.$('n1').textContent=c.n[1];D.$('n2').textContent=c.n[2];D.$('r1').textContent=c.r[0];D.$('r2').textContent=c.r[1];D.$('b0').textContent=c.b[0];D.$('b1').textContent=c.b[1];
+ D.say('s','Pieces: 7 minus '+c.r[0]+' is '+c.b[0]+'. Holes: '+c.n[1]+' minus '+c.r[0]+' minus '+c.r[1]+' is '+c.b[1]+'.');D.say('w',msg);out=c}
+P.drag({press:function(x,y){var b=1e9,k=-1;A.forEach(function(a,i){var m=cen(a),d=Math.hypot(m[0]-x,m[1]-y);if(d<b){b=d;k=i}});if(b<.3){toggle(k);draw()}}});
+[0,1,2,6,7,8,9].forEach(function(k){on[key(E[k])]=1});on[key(T[0])]=1;msg='The square mark shows the part that the button will change.';window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

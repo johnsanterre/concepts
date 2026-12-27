@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The committee that studies its mistakes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The committee that studies its mistakes</h1>
+<p>Round points are plus and square points are minus. Each round adds one rule, a single vertical or horizontal cut, chosen to have the smallest weighted error. The size of a point shows its weight after the round. The dashed line is the newest rule, and the pale colors show how the whole committee votes. Click a point to give it the wrong label, and click again to undo it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Labeled points whose sizes show their weights, the newest cut, and the regions of the committee's vote"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Weighted error of the newest rule</th><td id="e"></td></tr><tr><th scope="row">Its vote</th><td id="v"></td></tr><tr><th scope="row">Points the committee gets wrong</th><td id="m"></td></tr><tr><th scope="row">Upper bound from the theorem</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Add rounds one at a time and predict which points will grow. How many rounds does the committee need before it makes no mistake? Then click a point deep inside its own class, so that its label becomes wrong, and follow its size over more rounds.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=32,r=D.rng(5),pts=[],base=[],y,flip=[],T=1,out,p,d;while(pts.length<N){p=[r()*2-1,r()*2-1];d=p[0]*p[0]+p[1]*p[1];if(Math.abs(Math.sqrt(d)-.72)<.09||pts.some(function(q){return Math.hypot(q[0]-p[0],q[1]-p[1])<.17}))continue;if(d<.52&&base.filter(function(v){return v>0}).length>=N/2||d>=.52&&base.filter(function(v){return v<0}).length>=N/2)continue;pts.push(p);base.push(d<.52?1:-1);flip.push(false)}
+var P=D.plot('cv',{x:[-1.08,1.08],y:[-1.08,1.08],ratio:1,equal:true,pad:[4,4,4,4]});
+var S=D.slider('ui',{id:'T',label:'Rounds',min:0,max:40,step:1,value:T,on:function(v){T=v;draw()}});
+D.buttons('ui',['One more round','Start again'],function(k){T=k?0:Math.min(40,T+1);S.set(T);draw()});
+var pk=0,K=D.slider('ui',{id:'pk',label:'Chosen point',min:1,max:N,step:1,value:1,on:function(v){pk=v-1;draw()}});
+D.buttons('ui',['Flip the chosen label','Undo all flips'],function(k){if(k)flip=flip.map(function(){return false});else flip[pk]=!flip[pk];draw()});
+var C=[0,1].map(function(j){var a=pts.map(function(p){return p[j]}).sort(function(u,v){return u-v}),c=[-9];a.forEach(function(v,i){if(i)c.push((v+a[i-1])/2)});return c});
+function h(q,p){return p[q.j]>q.c?q.s:-q.s}
+function best(w){var b=null;[0,1].forEach(function(j){C[j].forEach(function(c){[1,-1].forEach(function(s){var q={j:j,c:c,s:s},e=0;pts.forEach(function(p,i){if(h(q,p)!=y[i])e+=w[i]});if(!b||e<b.e-1e-12){q.e=e;b=q}})})});return b}
+function run(){var w=pts.map(function(){return 1/N}),R=[],B=1,stop=0,t,q,z;for(t=0;t<T;t++){q=best(w);if(q.e<1e-9||q.e>.5-1e-9){stop=1;break}q.a=.5*Math.log((1-q.e)/q.e);q.miss=pts.map(function(p,i){return h(q,p)!=y[i]});R.push(q);B*=2*Math.sqrt(q.e*(1-q.e));w=w.map(function(v,i){return v*Math.exp(q.miss[i]?q.a:-q.a)});z=w.reduce(function(a,b){return a+b},0);w=w.map(function(v){return v/z})}return{w:w,R:R,B:B,stop:stop}}
+function F(R,p){var s=0;R.forEach(function(q){s+=q.a*h(q,p)});return s}
+function draw(){y=base.map(function(v,i){return flip[i]?-v:v});var U=run(),R=U.R,q=R[R.length-1],M=72,i,j,f;P.begin();
+ if(q)for(i=0;i<M;i++)for(j=0;j<M;j++){f=F(R,[-1.08+2.16*(i+.5)/M,-1.08+2.16*(j+.5)/M]);P.g.fillStyle=Math.abs(f)<1e-9?'#fff':f>0?'#d7e6f8':'#f8e3d6';P.g.fillRect(P.X(-1.08+2.16*i/M)-.3,P.Y(-1.08+2.16*(j+1)/M)-.3,2.16*P.sx/M+.6,2.16*P.sy/M+.6)}
+ if(q&&q.c>-2)P.line(q.j?[-1.08,q.c]:[q.c,-1.08],q.j?[1.08,q.c]:[q.c,1.08],D.ink,2.5,[8,6]);
+ var k=P.W/420;pts.forEach(function(p,i){P.dot(p[0],p[1],y[i]>0?D.blue:D.orange,Math.max(2.5,Math.min(26,6*Math.sqrt(U.w[i]*N)))*k,y[i]>0?'o':'s',flip[i])});P.g.strokeStyle=D.gray;P.g.lineWidth=1.5;P.g.beginPath();P.g.arc(P.X(pts[pk][0]),P.Y(pts[pk][1]),(Math.max(2.5,Math.min(26,6*Math.sqrt(U.w[pk]*N)))+5)*k,0,7);P.g.stroke();
+ var Fs=pts.map(function(p){return F(R,p)}),m=Fs.filter(function(f,i){return f*y[i]<=1e-12}).length,top=0,nf=flip.filter(Boolean).length;U.w.forEach(function(v,i){if(v>U.w[top]+1e-12)top=i});
+ out={T:R.length,w:U.w,y:y,pts:pts,F:Fs,e:q?q.e:null,a:q?q.a:null,miss:q?q.miss:null,B:U.B,m:m,top:top};
+ D.$('e').textContent=q?D.fmt(q.e,3):'none yet';D.$('v').textContent=q?D.fmt(q.a,3):'none yet';D.$('m').textContent=q?m+' of '+N:'no vote yet';D.$('b').textContent=D.fmt(U.B*N,2)+' of '+N;
+ D.say('s',!q?(U.stop?'The first rule would make no mistake, or would be no better than chance, so there is nothing to boost.':'No rule yet. All points have the same weight.'):(q.c<-2?'The newest rule gives every point the same answer, so it has no line. It missed ':'The newest rule missed ')+q.miss.filter(Boolean).length+' of the points. After reweighting they hold half of all the weight.');
+ var tie=pts.map(function(p,i){return i}).filter(function(i){return U.w[top]-U.w[i]<1e-9}),tf=tie.filter(function(i){return flip[i]}).length;
+ D.say('t',!q?'':(tie.length>1?'The '+tie.length+' heaviest points now carry '+D.fmt(100*U.w[top],1)+' percent of the weight each'+(nf?', and '+(tf?tf:'none')+' of them '+(tf==1?'has':'have')+' a label you flipped.':'.'):'The heaviest point now carries '+D.fmt(100*U.w[top],1)+' percent of the weight'+(nf?(tf?', and it is a point whose label you flipped.':', and it is not one whose label you flipped.'):'.'))+(U.stop?' Boosting stopped at round '+R.length+', because the next rule would have error 0 or no edge.':''))}
+P.c.addEventListener('click',function(ev){var b=P.c.getBoundingClientRect(),z=26,k=-1;pts.forEach(function(p,i){var d=Math.hypot(P.X(p[0])-ev.clientX+b.left,P.Y(p[1])-ev.clientY+b.top);if(d<z){z=d;k=i}});if(k<0)return;pk=k;K.set(k+1);flip[k]=!flip[k];draw()});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

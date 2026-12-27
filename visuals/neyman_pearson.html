@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Spend a false alarm budget</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:7em 1fr 3em}</style></head><body><main>
+<h1>Spend a false alarm budget</h1>
+<p>A machine makes one of five sounds. A gray bar shows how often a sound occurs when the machine is normal, and a blue bar shows how often it occurs when the machine is worn. Choose the sounds that set off the alarm, by pressing the bars or the buttons. In the lower picture each small dot is one of the 32 possible choices, the square is yours, and the orange line is the best that any test can do.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Pairs of bars for five sounds, with the chosen sounds marked"></canvas><canvas id="c2" aria-label="False alarm rate against power for all 32 choices of sounds, with the present choice marked and a line for the best possible tests"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With a budget of 20%, find the choice with the most power. In which order do the sounds enter as you raise the budget to 50%? What do the choices on the orange line have in common? Why is there no small dot on the line at a false alarm rate of exactly 10%?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDE',a=[5,5,10,30,50],b=[20,10,30,30,10],on=[0,0,0,1,0],B=30,out,P=D.plot('cv',{x:[-.6,4.6],y:[0,55],ratio:.5,pad:[42,10,12,30]}),R=D.plot('c2',{x:[0,100],y:[0,100],ratio:.62,pad:[42,22,14,38]});
+D.$('cv').style.cursor='pointer';D.$('c2').style.cursor='default';
+var order=[0,2,1,3,4],hull=[[0,0]];order.forEach(function(i){var h=hull[hull.length-1];hull.push([h[0]+a[i],h[1]+b[i]])});
+function sum(v,s){return s.reduce(function(t,o,i){return t+(o?v[i]:0)},0)}
+var all=[],m;for(m=0;m<32;m++){var s=[0,1,2,3,4].map(function(i){return m>>i&1});all.push([sum(a,s),sum(b,s)])}
+function flip(i){on[i]=on[i]?0:1;draw()}
+D.slider('ui',{id:'B',label:'Budget',min:5,max:100,step:5,value:B,show:function(v){return v+'%'},on:function(v){B=v;draw()}});
+var T=D.buttons('ui',N.split('').map(function(c){return'Sound '+c}),flip,{label:'Sounds that set off the alarm'});
+function top(x){for(var i=1;i<hull.length;i++)if(x<=hull[i][0])return hull[i-1][1]+(x-hull[i-1][0])*(hull[i][1]-hull[i-1][1])/(hull[i][0]-hull[i-1][0]);return 100}
+function draw(){var f=sum(a,on),p=sum(b,on),best=0;all.forEach(function(q){if(q[0]<=B)best=Math.max(best,q[1])});
+ T.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!on[i]))});
+ P.begin().axes([],[0,10,20,30,40,50],'',null,null,function(v){return v+'%'});
+ a.forEach(function(q,i){if(on[i])P.rect(i-.46,0,i+.46,54,'rgba(194,87,26,.13)',D.orange,2);P.rect(i-.34,0,i-.03,a[i],D.gray).rect(i+.03,0,i+.34,b[i],D.blue);P.text(N[i],i,0,D.ink,'center',14,0,13,on[i])});
+ R.begin().axes([0,20,40,60,80,100],[0,20,40,60,80,100],'false alarm rate (across) and power (up)','',function(v){return v+'%'},function(v){return v+'%'});
+ R.rect(0,0,B,100,'rgba(47,125,79,.08)');R.line([B,0],[B,100],D.green,2,[6,4]);R.path(hull,D.orange,2.5);all.forEach(function(q){R.dot(q[0],q[1],D.gray,3)});R.dot(f,p,D.blue,8,'s','#0b0b0b');
+ out={f:f,p:p,B:B,best:best,top:top(B),on:on.slice()};
+ D.say('s',(f===0?'No sound sets off the alarm, so there are no false alarms and nothing is caught.':'The alarm sounds for '+f+'% of normal machines and catches '+p+'% of worn ones.')+(f>B?' That is over the budget.':''));
+ D.say('w',f>B?'Remove a sound, or raise the budget.':p===best?'No other set of whole sounds within the budget catches more.'+(top(B)>best+1e-9?' A test that uses a coin toss on one sound could reach '+D.fmt(top(B),1)+'%.':''):'Another set within the budget catches '+best+'%.')}
+P.drag({press:function(x){var i=Math.round(x);if(i>=0&&i<5)flip(i)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the water get through?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the water get through?</h1>
+<p>Every channel of this grid holds a fixed random number between 0 and 1. The channel is open when its number is below p. Water enters all along the left edge, and wet channels are thick and blue. Move p, on the slider or by dragging the triangle under the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square grid of open channels, with the channels reached from the left edge drawn thick"></canvas></div>
+<div><div id="ui"></div><canvas id="cu" aria-label="Share of 400 random grids that let water through, against p"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the value of p at which the water first gets through this grid. Then compare the curve for the three sizes. What happens to its steepness, and near which p do the curves cross?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var SZ=[6,14,30],n=14,p=.4,seed=3,g,runs={},out,P,Q;
+Q=D.plot('cu',{x:[0,1],y:[-.12,1.05],ratio:.6,pad:[42,14,10,38]});
+var sl=D.slider('ui',{id:'p',label:'p',min:0,max:1,step:.01,value:p,show:function(v){return v.toFixed(2)},on:function(v){p=v;draw()}});
+D.buttons('ui',['Small','Medium','Large'],function(k){n=SZ[k];gen();draw()},{pick:1,label:'Grid size'});
+D.buttons('ui',['New grid'],function(){seed++;gen();draw()});
+P=D.plot('cv',{x:[-.04,1.04],y:[-.04,1.04],ratio:1});
+// n+1 columns and n rows of points; vertical channels only in the inner columns, because the left edge is all wet and the right edge is the exit
+function bonds(n){var B=[],r,c;for(r=0;r<n;r++)for(c=0;c<n;c++)B.push([r,c,r,c+1]);for(r=0;r<n-1;r++)for(c=1;c<n;c++)B.push([r,c,r+1,c]);return B}
+function make(n,rng){var B=bonds(n);B.forEach(function(b){b.u=rng()});return B}
+// smallest value that lets water through: open channels in order of their numbers and merge clusters
+function level(n,B){var W=n+1,f=[],i;for(i=0;i<n*W+2;i++)f.push(i);var L=n*W,R=L+1;function id(r,c){return c===0?L:c===n?R:r*W+c}function find(x){while(f[x]!==x){f[x]=f[f[x]];x=f[x]}return x}
+ var o=B.slice().sort(function(a,b){return a.u-b.u});for(i=0;i<o.length;i++){f[find(id(o[i][0],o[i][1]))]=find(id(o[i][2],o[i][3]));if(find(L)===find(R))return o[i].u}}
+function gen(){g=make(n,D.rng(seed*7919+n));g.level=level(n,g);if(!runs[n]){var r=D.rng(100+n),a=[];for(var i=0;i<400;i++)a.push(level(n,make(n,r)));runs[n]=a.sort(function(x,y){return x-y})}}
+function share(p){var k=0,a=runs[n];while(k<400&&a[k]<p)k++;return k/400}
+function draw(){var W=n+1,adj=[],wet=[],st=[],i;for(i=0;i<n*W;i++)adj.push([]);
+ var op=g.filter(function(b){return b.u<p});op.forEach(function(b){var x=b[0]*W+b[1],y=b[2]*W+b[3];adj[x].push(y);adj[y].push(x)});
+ for(i=0;i<n;i++){wet[i*W]=1;st.push(i*W)}while(st.length){var u=st.pop();adj[u].forEach(function(v){if(!wet[v]&&v%W<=n){wet[v]=1;if(v%W<n)st.push(v)}})}
+ var through=false,count=0;for(i=0;i<n;i++)through=through||!!wet[i*W+n];
+ function X(c){return c/n}function Y(r){return n>1?r/(n-1):.5}
+ P.begin();op.forEach(function(b){var w=wet[b[0]*W+b[1]]&&b[1]<n||wet[b[2]*W+b[3]]&&b[3]<n;if(w)count++;P.line([X(b[1]),Y(b[0])],[X(b[3]),Y(b[2])],w?D.blue:'#b9b7ad',w?(n>20?3:5):(n>20?1.2:2))});
+ P.line([0,-.03],[0,1.03],D.blue,6);P.line([1,-.03],[1,1.03],through?D.blue:D.ink,through?6:2);
+ var q=share(p);Q.begin().axes([0,.25,.5,.75,1],[0,.5,1],'p',null,null,function(v){return D.pct(v)});
+ var c=[[0,0]];runs[n].forEach(function(v,i){c.push([v,i/400]);c.push([v,(i+1)/400])});c.push([1,1]);Q.path(c,D.orange,3);Q.line([p,0],[p,1.05],D.line,1.5);Q.dot(p,q,D.orange,6);Q.dot(p,-.07,D.ink,9,'t');
+ out={n:n,p:p,through:through,level:g.level,share:q,open:op.length,all:g.length,wet:count,B:g.map(function(b){return[b[0],b[1],b[2],b[3],b.u]})};
+ D.say('s',through?'Water gets through this grid. It reaches the right edge.':'Water does not get through this grid. No open route joins the left edge to the right edge.');
+ D.say('t',op.length+' of the '+g.length+' channels are open. Of 400 other random grids of this size, '+Math.round(q*400)+' let water through at this p. The curve shows that share.')}
+Q.drag({points:function(){return[[p,-.07]]},move:function(i,x){p=Math.round(x*100)/100;sl.set(p);draw()},press:function(x){p=Math.max(0,Math.min(1,Math.round(x*100)/100));sl.set(p);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

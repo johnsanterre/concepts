@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How wide a margin should you ask for?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How wide a margin should you ask for?</h1>
+<p>A linear classifier with weights of length 1 has been trained on n simulated cases of length at most 1. The bound on its error adds three parts, and two of them depend on the width that you ask for. The picture shows each part as a height. Drag the triangle to change the width.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three curves against the width: the share of cases below the width rises, the capacity part falls, and their sum with a constant has a low point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" style="color:#2a78d6">Cases below the width (solid blue)</th><td id="a"></td></tr><tr><th scope="row" style="color:#c2571a">Capacity, 2 / (width &times; root n) (dashed)</th><td id="b"></td></tr><tr><th scope="row">Chance part, 5% failure</th><td id="c"></td></tr><tr><th scope="row">Bound (thick black)</th><td id="t"></td></tr><tr><th scope="row" style="color:#2f7d4f">True error (dotted green)</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the width with the smallest bound. Then use more cases. Which way does the best width move, and why? Next, bring the cases closer to the line. Can the bound still say anything?</p>
+<p>Each value on the black curve is a guarantee for one width fixed before the data. Choosing the lowest point after looking would cost a little more, which is not shown.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var g=.1,ln=3,mu=.4,sd=.15,M=[],out,P=D.plot('cv',{x:[0,.8],y:[0,1.2],ratio:.8,pad:[36,10,10,38]});
+var G=D.slider('ui',{id:'g',label:'Width',min:.01,max:.8,step:.01,value:g,on:function(v){g=v;draw()}});
+D.slider('ui',{id:'n',label:'Cases n',min:2,max:5,step:.25,value:ln,show:function(v){return D.fmt(Math.round(Math.pow(10,v)),0)},on:function(v){ln=v;gen();draw()}});
+D.slider('ui',{id:'m',label:'Mean margin',min:0,max:.6,step:.05,value:mu,on:function(v){mu=v;gen();draw()}});
+function gen(){var r=D.rng(7),n=Math.round(Math.pow(10,ln)),i;M=[];for(i=0;i<n;i++)M.push(Math.max(-1,Math.min(1,mu+sd*r.n())));M.sort(function(a,b){return a-b})}
+function share(v){var a=0,b=M.length,c;while(a<b){c=a+b>>1;if(M[c]<v)a=c+1;else b=c}return a/M.length}
+function cdf(z){var s=0,i,N=2000,h=(z+8)/N;for(i=0;i<=N;i++){var x=-8+i*h;s+=(i==0||i==N?1:i%2?4:2)*Math.exp(-x*x/2)}return s*h/3/Math.sqrt(2*Math.PI)}
+function parts(v){var n=M.length,a=share(v),b=2/(v*Math.sqrt(n)),c=Math.sqrt(Math.log(20)/(2*n));return{a:a,b:b,c:c,t:a+b+c}}
+function draw(){var A=[],B=[],T=[],i,best=.01,q,p=parts(g),tr=cdf(-mu/sd);for(i=1;i<=80;i++){q=parts(i/100);A.push([i/100,q.a]);B.push([i/100,q.b]);T.push([i/100,q.t]);if(q.t<parts(best).t-1e-12)best=i/100}
+ P.begin().axes([0,.2,.4,.6,.8],[0,.25,.5,.75,1],'width');P.clip();P.line([0,1],[.8,1],D.line,1.5);P.line([g,0],[g,1.2],D.line,1.5);P.path(A,D.blue,2.5);P.path(B,D.orange,2.5,null,[7,5]);P.line([0,tr],[.8,tr],D.green,2.5,[2,4]);P.path(T,D.ink,4);if(p.t<=1.2)P.dot(g,p.t,D.ink,6);P.g.restore();P.dot(g,.03,D.ink,9,'t');
+ out={g:g,n:M.length,mu:mu,p:p,best:best,bt:parts(best).t,tr:tr};function f(i,v){D.$(i).textContent=D.fmt(v,3)}f('a',p.a);f('b',p.b);f('c',p.c);f('t',p.t);f('e',tr);
+ D.say('s',p.t>=1?'The bound is 1 or more, so at this width it says nothing.':p.t>=.5?'The bound is below 1, but no better than what a coin promises.':'With this width, the guarantee is an error of at most '+D.fmt(100*p.t,1)+'%, up to rounding.');
+ D.say('w',Math.abs(best-g)<.005?'No other width on this slider gives a smaller bound.':best>g?'A larger width gives a smaller bound here: the capacity part would fall by more than the share of cases below the width rises.':'A smaller width gives a smaller bound here: fewer cases would fall below the width, and that saves more than the capacity part adds.')}
+function mv(x){g=Math.max(.01,Math.min(.8,Math.round(x*100)/100));G.set(g);draw()}
+P.drag({points:function(){return[[g,.03]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

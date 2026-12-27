@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A blur that gets out of the way</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A blur that gets out of the way</h1>
+<p>The dashed gray graph is a function. The solid blue graph is the same function after each value is replaced by a weighted average of its neighbors. The orange kernel below shows the weights, and its area is always 1. Make it narrower, and drag the point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A function, its averaged version, and a movable point"></canvas><canvas id="k" aria-label="The averaging kernel, centered at the movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>For each of the three functions, shrink the width as far as it goes and watch the largest gap. For which function does the largest gap refuse to shrink, and where is it? When the width is cut in half, how much does the gap shrink for the wave, and how much for the corner?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kf=1,kk=0,x0=0,out,P=D.plot('cv',{x:[-3,3],y:[-1.3,3.1],ratio:.62,pad:[30,10,10,24]}),Q=D.plot('k',{x:[-3,3],y:[0,5.4],ratio:.28,pad:[30,10,8,20]});
+D.buttons('ui',['Wave','Corner','Step'],function(k){kf=k;draw()},{pick:1,label:'Function'});D.buttons('ui',['Box kernel','Normal kernel'],function(k){kk=k;draw()},{pick:0,label:'Kernel'});
+var E=D.slider('ui',{id:'e',label:'Width ε',min:.1,max:1,step:.05,value:.6,on:draw}),X=D.slider('ui',{id:'x',label:'Point x',min:-3,max:3,step:.05,value:0,on:function(v){x0=v;draw()}});
+function erf(x){var s=x<0?-1:1;x=Math.abs(x);if(x>5)return s;for(var n=0,t=x,a=x;n<120;n++){t*=-x*x/(n+1);a+=t/(2*n+3)}return s*a*2/Math.sqrt(Math.PI)}
+function Phi(x){return(1+erf(x/Math.SQRT2))/2}
+function f(x){return kf==0?Math.sin(2*x):kf==1?Math.abs(x):x>=0?1:0}
+// exact averages, from the antiderivative for the box and from the normal integral for the other kernel
+function A(x,e){if(kf==0)return Math.sin(2*x)*(kk?Math.exp(-2*e*e):Math.sin(2*e)/(2*e));if(kf==1)return kk?x*(2*Phi(x/e)-1)+2*e*Math.exp(-x*x/(2*e*e))/Math.sqrt(2*Math.PI):Math.abs(x)>=e?Math.abs(x):(x*x+e*e)/(2*e);return kk?Phi(x/e):Math.max(0,Math.min(1,(x+e)/(2*e)))}
+function gap(e){return kf==0?1-(kk?Math.exp(-2*e*e):Math.sin(2*e)/(2*e)):kf==1?(kk?2*e/Math.sqrt(2*Math.PI):e/2):.5}
+function K(y,e){return kk?Math.exp(-y*y/(2*e*e))/(e*Math.sqrt(2*Math.PI)):Math.abs(y)<=e?1/(2*e):0}
+function draw(){var e=E.get(),i,a=[],v=A(x0,e);P.begin();P.axes([-3,-2,-1,0,1,2,3],[-1,0,1,2,3]);
+ if(kf==2)P.line([-3,0],[0,0],D.gray,2,[6,4]).line([0,1],[3,1],D.gray,2,[6,4]);else P.fn(f,D.gray,2,[6,4]);
+ for(i=0;i<=600;i++)a.push([-3+i/100,A(-3+i/100,e)]);P.path(a,D.blue,3);P.line([x0,f(x0)],[x0,v],D.purple,2);P.dot(x0,f(x0),D.gray,6,'s').dot(x0,v,D.blue,8,'o',true);
+ Q.begin();Q.axes([-3,-2,-1,0,1,2,3],[0,2,4]);Q.clip();a=[];if(kk)for(i=-300;i<=300;i++)a.push([x0+5*e*i/300,K(5*e*i/300,e)]);else a=[[x0-e,0],[x0-e,1/(2*e)],[x0+e,1/(2*e)],[x0+e,0]];Q.path(a,D.orange,2,'#f6ddcc');Q.g.restore();
+ out={kf:kf,kk:kk,e:e,x:x0,f:f(x0),avg:v,gap:gap(e)};
+ D.say('s','At x = '+D.fmt(x0,2)+' the function is '+D.fmt(f(x0),3)+' and the average is '+D.fmt(v,3)+'.');
+ D.say('w',kf==2?'The largest gap is 0.5, next to the jump, for every width. The averages approach the step at each other point, but not uniformly.':'The largest gap over all x is '+D.fmt(gap(e),3)+(kf==1?', at the corner.':', at the tops and bottoms of the wave.'));
+ D.say('m',kk?'For the normal kernel, the width is its standard deviation.':'For the box kernel, the average runs over the points within the width on each side.')}
+P.drag({points:function(){return[[x0,A(x0,E.get())]]},move:function(i,x){x0=Math.round(x*20)/20;X.set(x0);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

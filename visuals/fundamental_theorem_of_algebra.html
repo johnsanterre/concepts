@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Counting turns to find roots</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Counting turns to find roots</h1>
+<p>The point z walks once around a circle of radius ρ in the first picture. The second picture shows the loop drawn by p(z) at the same time. Its distances from 0 are compressed so that small and large loops both fit. The directions are true.</p>
+<div class="wrap"><div><canvas id="cz" aria-label="The complex plane with a circle of radius rho and a point z on it"></canvas><canvas id="cw" aria-label="The loop drawn by p of z around the origin, with distances compressed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p>p(z) = <span class="k" id="pf"></span></p><p>Turns of the loop around 0: <span class="k" id="n"></span></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with a small circle and let it grow. Stop when the number of turns changes. What does the loop do at that moment, and what does it say about the size of a root? Then show the roots and check.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// coefficients from the constant term upward, real and imaginary part
+var L=[{t:'z² + 1',c:[[1,0],[0,0],[1,0]]},{t:'z³ − 2z + 2',c:[[2,0],[-2,0],[0,0],[1,0]]},{t:'z⁵ − z + i',c:[[0,1],[-1,0],[0,0],[0,0],[0,0],[1,0]]}],k=1,r=.6,a=40,show=false,out;
+function mul(a,b){return[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]]}function ev(c,z){var s=[0,0],i;for(i=c.length-1;i>=0;i--){s=mul(s,z);s=[s[0]+c[i][0],s[1]+c[i][1]]}return s}
+function div(a,b){var d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]}
+L.forEach(function(p){var n=p.c.length-1,z=[],i,j,m,q=[1,0];for(i=0;i<n;i++){z.push(q);q=mul(q,[.4,.9])}for(m=0;m<300;m++)for(i=0;i<n;i++){q=[1,0];for(j=0;j<n;j++)if(j!=i)q=mul(q,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);var d=div(ev(p.c,z[i]),q);z[i]=[z[i][0]-d[0],z[i][1]-d[1]]}p.z=z});
+var P=D.plot('cz',{x:[-2.2,2.2],y:[-2.2,2.2],ratio:.62,pad:[8,8,8,26],equal:true}),Q=D.plot('cw',{x:[-1.05,1.05],y:[-1.05,1.05],ratio:.62,pad:[8,8,8,8],equal:true});
+D.buttons('ui',L.map(function(p){return p.t}),function(i){k=i;draw()},{pick:1,label:'Polynomial'});
+D.slider('ui',{id:'r',label:'Radius ρ',min:.05,max:2,step:.01,value:r,on:function(v){r=v;draw()}});
+var S=D.slider('ui',{id:'a',label:'Place of z',min:0,max:360,step:1,value:a,show:function(v){return v+'°'},on:function(v){a=v;draw()}});
+var bt=D.buttons('ui',['Show the roots'],function(){show=!show;bt.el[0].textContent=show?'Hide the roots':'Show the roots';draw()});
+function sq(w){var m=Math.hypot(w[0],w[1]),s=1/(1+m);return[w[0]*s,w[1]*s]}
+function at(d){return[r*Math.cos(d*Math.PI/180),r*Math.sin(d*Math.PI/180)]}
+function draw(){var p=L[k],n=p.c.length-1,N=7200,i,w,o=null,T=0,c=[],near=9;
+ for(i=0;i<=N;i++){w=ev(p.c,at(i*360/N));if(o)T+=Math.atan2(o[0]*w[1]-o[1]*w[0],o[0]*w[0]+o[1]*w[1]);o=w;if(i%8==0)c.push(sq(w))}
+ p.z.forEach(function(z){near=Math.min(near,Math.abs(Math.hypot(z[0],z[1])-r))});var ok=near>.006,t=Math.round(T/2/Math.PI);
+ P.begin().axes([-2,-1,0,1,2],[]);P.line([-9,0],[9,0],D.line,1).line([0,-2.2],[0,2.2],D.line,1);var C=[];for(i=0;i<=180;i++)C.push(at(2*i));P.path(C,D.blue,3);
+ if(show)p.z.forEach(function(z){P.dot(z[0],z[1],D.purple,6,'s')});var z=at(a);P.dot(z[0],z[1],D.orange,8,'o',true);P.text('Plane of z',-2.2,2.2,D.ink2,'left',13,8-P.X(-2.2),8,true);
+ Q.begin();Q.line([-1,0],[1,0],D.grid,1).line([0,-1],[0,1],D.grid,1);Q.path(c,D.blue,2.5);w=ev(p.c,z);var v=sq(w);Q.line([0,0],v,D.orange,2);Q.dot(0,0,D.ink,6,'x');Q.dot(v[0],v[1],D.orange,8,'o',true);Q.text('Plane of p(z)',-1.05,1.05,D.ink2,'left',13,8-Q.X(-1.05),8,true);
+ out={k:k,r:r,n:n,t:t,ok:ok,roots:p.z,w:w,inside:p.z.filter(function(z){return Math.hypot(z[0],z[1])<r}).length};D.$('pf').textContent=p.t;D.$('n').textContent=ok?t:'not clear at this radius';
+ if(!ok){D.say('s','The loop passes through 0 or very close to it. There is a root whose size is within 0.006 of '+D.fmt(r,2)+'.');D.say('w','Make the circle a little smaller and then a little larger, and compare the number of turns.');return}
+ D.say('s',t==0?'The loop does not go around 0, so no root lies inside this circle.':t==1?'The loop goes around 0 once, so one root lies inside this circle.':'The loop goes around 0 '+t+' times, so '+t+' roots lie inside this circle, counted with multiplicity.');
+ D.say('w',t==n?'This is the degree. On every larger circle the number of turns is the same, because no roots are left outside.':'For a large enough circle there are '+n+' turns, as for the leading power alone. So the loop must pass through 0 at some larger radius.')}
+P.drag({points:function(){return[at(a)]},move:function(i,x,y){if(Math.hypot(x,y)<1e-6)return;a=(Math.round(Math.atan2(y,x)*180/Math.PI)+360)%360;S.set(a);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

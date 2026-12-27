@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Interrupt the long task, or wait?</title><link rel="stylesheet" href="demo.css"><style>#ui label{grid-template-columns:6.6em 1fr 4.2em}.key{font-size:14px}.say th:first-child{text-align:left}.say table{margin-bottom:10px}</style></head><body><main>
+<h1>Interrupt the long task, or wait?</h1>
+<p>The long task L needs 20 ms and starts at time 0. A new task S arrives while L is running. The upper row lets L finish first. The lower row stops L, runs S, and then continues L. Every change of task costs a switch. Drag the triangle to move the arrival of S.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two time lines of one core, without and with preemption, showing the long task L, the new task S and the switches"></canvas>
+<p class="key">Tall blue bar: L runs. Low orange bar: S runs. Gray bar: a switch. Dashed line: S arrives.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Turnaround, ms</th><th scope="col">S</th><th scope="col">L</th><th scope="col">Sum</th></tr><tr><th scope="row">Wait</th><td id="ws"></td><td id="wl"></td><td id="wt"></td></tr><tr><th scope="row">Preempt</th><td id="ps"></td><td id="pl"></td><td id="pt"></td></tr></table><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the arrival of S later until the two sums are equal. How much of L is left at that moment? Then make the switch longer. Must S arrive earlier or later for preemption to pay?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=20,at=3,b=2,sw=.5,out;
+var P=D.plot('cv',{x:[0,40],y:[0,4],ratio:.66,pad:[14,14,12,38]});function ms(v){return D.fmt(v,2)+' ms'}
+var A=D.slider('ui',{id:'at',label:'S arrives at',min:0,max:19.5,step:.5,value:at,show:ms,on:function(v){at=v;draw()}}),
+B=D.slider('ui',{id:'b',label:'S needs',min:1,max:15,step:.5,value:b,show:ms,on:function(v){b=v;draw()}}),
+W=D.slider('ui',{id:'sw',label:'One switch',min:0,max:2,step:.25,value:sw,show:ms,on:function(v){sw=v;draw()}});
+D.buttons('ui',['Start again'],function(){at=3;b=2;sw=.5;A.set(at);B.set(b);W.set(sw);draw()});
+// Lay the pieces of a plan one after another on the core.
+function lay(p){var t=0,o=[],end={};p.forEach(function(q){o.push({n:q[0],a:t,b:t+q[1]});t+=q[1];end[q[0]]=t});return{bars:o,L:end.L,S:end.S-at,sum:end.L+end.S-at}}
+function row(R,y){R.bars.forEach(function(q){if(q.b<=q.a)return;var h=q.n==='L'?.42:q.n==='S'?.28:.14;P.rect(q.a,y-h,q.b,y+h,q.n==='L'?D.blue:q.n==='S'?D.orange:D.gray);if((q.b-q.a)*P.sx>12)if(q.n!=='x')P.text(q.n,(q.a+q.b)/2,y,'#fff','center',14,0,1,true)})}
+function draw(){var r=L-at,w=lay([['L',L],['x',sw],['S',b]]),p=lay([['L',at],['x',sw],['S',b],['x',sw],['L',r]]);
+ P.begin().axes([0,5,10,15,20,25,30,35,40],[],'time in ms');P.line([at,0],[at,3.34],D.ink,1.5,[5,4]);
+ row(w,2.8);row(p,1.2);P.text('No preemption',0,3.62,D.ink,'left',14,2,-6,true);
+ // the name of the lower row stands right of the dashed line or left of it, wherever there is room
+ var name='Preemption',x=P.X(at),wide=100;P.text(name,0,1.95,D.ink,'left',14,x-P.X(0)>wide?2:x-P.X(0)+8,-2,true);
+ P.dot(at,.14,D.ink,8,'t');
+ function c(i,v){D.$(i).textContent=D.fmt(v,2)}c('ws',w.S);c('wl',w.L);c('wt',w.sum);c('ps',p.S);c('pl',p.L);c('pt',p.sum);
+ var gain=w.S-p.S,loss=p.L-w.L,d=gain-loss;
+ D.say('s',Math.abs(d)<1e-9?'The two sums are equal: S gains exactly what L loses.':d>0?'Preempting gives the smaller sum, by '+ms(d)+'.':'Waiting gives the smaller sum, by '+ms(-d)+'.');
+ D.say('w','Preempting lets S finish '+ms(gain)+' sooner, which is all that L had left. L finishes '+ms(loss)+' later: '+D.fmt(b,2)+' for S and '+D.fmt(2*sw,2)+' for the two switches.'+(d<-1e-9?' For S alone, preempting is still better.':''));
+ out={at:at,b:b,s:sw,r:r,wait:w,pre:p,d:d}}
+function mv(x){at=Math.max(0,Math.min(19.5,Math.round(2*x)/2));A.set(at);draw()}
+P.drag({points:function(){return[[at,.14]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out},px:function(v){return[P.X(v),P.Y(.14)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

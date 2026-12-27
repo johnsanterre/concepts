@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does a 95 percent interval keep its promise?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does a 95 percent interval keep its promise?</h1>
+<p>A share p of all requests fail. You examine n of them and count the failures. Each possible count gives one interval, drawn as a line. The bars at the right show how likely each count is. Drag the triangle to change the true share p.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One interval for every possible count, with a movable line at the true share and a bar for the probability of each count"></canvas><canvas id="cw" aria-label="Coverage for every true share from 0 to 1, with the promised 95 percent as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="u"></p></div>
+<p>Solid lines with a round end contain p. Dashed lines with a cross miss it. The lower picture shows the total chance of a hit for every p.</p></div></div>
+<p class="try"><b>Try this</b>With the simple recipe, move p slowly toward 0. Which single count does most of the damage? Raise n and see whether the trouble goes away. Then change the recipe.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=10,p=.1,m=0,out;
+var P=D.plot('cv',{x:[0,1.5],y:[0,1],ratio:.8,pad:[42,8,22,38]}),Q=D.plot('cw',{x:[0,1.5],y:[0,1.05],ratio:.42,pad:[42,8,10,38]});
+var N=D.slider('ui',{id:'n',label:'Sample n',min:5,max:20,step:1,value:n,on:function(v){n=v;draw()}});
+var S=D.slider('ui',{id:'p',label:'True p',min:.01,max:.99,step:.01,value:p,on:function(v){p=v;draw()}});
+D.buttons('ui',['Simple recipe','Add 2 and 2','Wilson'],function(k){m=k;draw()},{pick:0,label:'Recipe'});
+function iv(k){var z=1.96,h,e,c;if(m==2){h=k/n;c=(h+z*z/2/n)/(1+z*z/n);e=z/(1+z*z/n)*Math.sqrt(h*(1-h)/n+z*z/4/n/n);return[c-e,c+e]}var K=m?k+2:k,M=m?n+4:n;h=K/M;e=z*Math.sqrt(h*(1-h)/M);return[h-e,h+e]}
+function pr(k,q){var c=1,i;for(i=1;i<=k;i++)c=c*(n-k+i)/i;return c*Math.pow(q,k)*Math.pow(1-q,n-k)}
+function cov(q,I){var s=0;I.forEach(function(a,k){if(a[0]<=q&&q<=a[1])s+=pr(k,q)});return s}
+function draw(){var I=[],k,miss=[],big=0;for(k=0;k<=n;k++)I.push(iv(k));var y=function(k){return(k+.8)/(n+1.6)},c=cov(p,I),W=I.map(function(a,k){return pr(k,p)}),mx=Math.max.apply(null,W);
+ P.begin();[0,.25,.5,.75,1].forEach(function(v){P.line([v,0],[v,1],D.grid,1);P.text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});P.line([0,0],[1,0],D.line,1);P.text('true share p',1,0,D.ink2,'right',12,0,26);P.text('its chance',1.08,1,D.ink2,'left',12,0,-10);P.text('count',0,1,D.ink2,'right',12,4,-10);
+ P.line([p,0],[p,1],D.ink,2);
+ I.forEach(function(a,k){var h=a[0]<=p&&p<=a[1],col=h?D.blue:D.orange,l=Math.max(0,a[0]),r=Math.min(1,a[1]);if(!h){miss.push(k);if(W[k]>big)big=W[k]}if(n<13||k%2==0)P.text(k,0,y(k),D.ink2,'right',12,-8,0);P.line([l,y(k)],[r,y(k)],col,3,h?[]:[6,4]);P.dot(r,y(k),col,4,h?'o':'x');P.rect(1.08,y(k)-.28/(n+1.6),1.08+.4*W[k]/mx,y(k)+.28/(n+1.6),col)});
+ P.dot(p,0,D.ink,9,'t');
+ Q.begin();[0,.25,.5,.75,1].forEach(function(v){Q.line([v,0],[v,1.05],D.grid,1);Q.text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});[0,.5,1].forEach(function(v){Q.line([0,v],[1,v],D.grid,1);Q.text(100*v+'%',0,v,D.ink2,'right',12,-5,0)});Q.text('true share p',1,0,D.ink2,'right',12,0,26);
+ var pts=[];for(k=1;k<800;k++)pts.push([k/800,cov(k/800,I)]);Q.line([0,.95],[1,.95],D.ink2,1.5,[6,5]);Q.path(pts,D.blue,2);Q.dot(p,c,D.ink,6);Q.text('95% promised',1.03,.95,D.ink2,'left',12);Q.text('real coverage',1.03,.72,D.blue,'left',12);
+ out={n:n,p:p,m:m,c:c,miss:miss,I:I,W:W};
+ D.say('s','When p is '+D.fmt(p)+', this recipe contains the truth '+D.fmt(100*c,1)+'% of the time.');
+ D.say('w',Math.abs(c-.95)<.005?'That is within half a point of the 95% promised.':c<.95?'That is '+D.fmt(95-100*c,1)+' points less than the 95% promised.':'That is '+D.fmt(100*c-95,1)+' points more than the 95% promised.');
+ if(!miss.length)D.say('u','No count misses here.');else{var b=miss.reduce(function(a,k){return W[k]>W[a]?k:a},miss[0]);D.say('u','The most likely count that misses is '+b+', with chance '+(W[b]<.0005?'below 0.1%':D.fmt(100*W[b],1)+'%')+'.')}}
+function mv(x){p=Math.max(.01,Math.min(.99,Math.round(100*x)/100));S.set(p);draw()}
+P.drag({points:function(){return[[p,0]]},move:function(i,x){mv(x)},press:function(x){if(x<=1)mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

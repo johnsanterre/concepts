@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Reading a sudden change of target</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Reading a sudden change of target</h1>
+<p>At time 0 the target jumps from 0 to 1. The blue curve is the output of a second-order system, and the dashed curve is the start setting, kept for comparison. The gray band is within 2 percent of the final value. Drag the peak, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Output against time after a step, with the peak and the settling time marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Rise, 10 to 90 percent</th><td id="r"></td></tr><tr><th scope="row">Overshoot</th><td id="o"></td></tr><tr><th scope="row">Settling, 2 percent</th><td id="t"></td></tr><tr><th scope="row">Rule 4/(damping × speed)</th><td id="q"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Change the speed and watch the overshoot. Then find the damping with the shortest settling time at a fixed speed. Is it the damping with no overshoot? When is the rule of thumb poor?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var z=.3,w=5,out;
+var P=D.plot('cv',{x:[0,4],y:[0,1.9],ratio:.74,pad:[38,14,12,36]});
+var A=D.slider('ui',{id:'z',label:'Damping ratio',min:.1,max:1.5,step:.01,value:z,on:function(v){z=v;draw()}});
+var B=D.slider('ui',{id:'w',label:'Speed, rad/s',min:2,max:12,step:.1,value:w,on:function(v){w=v;draw()}});
+function y(t,z,w){var a,b,c;if(Math.abs(z-1)<1e-9)return 1-Math.exp(-w*t)*(1+w*t);if(z<1){a=Math.sqrt(1-z*z);return 1-Math.exp(-z*w*t)*(Math.cos(a*w*t)+z/a*Math.sin(a*w*t))}a=Math.sqrt(z*z-1);b=w*(z-a);c=w*(z+a);return 1-(c*Math.exp(-b*t)-b*Math.exp(-c*t))/(c-b)}
+function root(v,a,b){var i,m,s=y(a,z,w)<v;for(i=0;i<60;i++){m=(a+b)/2;if((y(m,z,w)<v)==s)a=m;else b=m}return(a+b)/2}
+function cross(v){var h=.01/w,t=0;while(y(t+h,z,w)<v)t+=h;return root(v,t,t+h)}
+function settle(){var h=.01/w,t=60/w,e;while(Math.abs(y(t,z,w)-1)<=.02)t-=h;e=y(t,z,w)>1?1.02:.98;return root(e,t,t+h)}
+function draw(){var over=z<1?Math.exp(-Math.PI*z/Math.sqrt(1-z*z)):0,tp=z<1?Math.PI/(w*Math.sqrt(1-z*z)):null,ts=settle(),tr=cross(.9)-cross(.1),q=4/(z*w);
+ P.begin();P.rect(0,.98,4,1.02,'#e6e4dc');P.axes([0,1,2,3,4],[0,.5,1,1.5],'seconds');P.fn(function(t){return y(t,.3,5)},D.gray,1.5,[6,5]);P.fn(function(t){return y(t,z,w)},D.blue,3);
+ if(ts<=4){P.line([ts,0],[ts,y(ts,z,w)],D.green,2);P.dot(ts,y(ts,z,w),D.green,6,'s')}if(tp!=null&&tp<=4)P.dot(tp,1+over,D.orange,8,'o',true);
+ out={z:z,w:w,over:over,tp:tp,ts:ts,tr:tr,rule:q};D.$('r').textContent=D.fmt(tr)+' s';D.$('o').textContent=z>=1?'none':over<.0005?'under 0.1%':D.pct(over,1);D.$('t').textContent=D.fmt(ts)+' s';D.$('q').textContent=D.fmt(q)+' s';
+ D.say('s',(z>=1?'With damping 1 or more, the output climbs to the final value and never passes it.':over>.02?'The output passes the final value by more than the band, so it must come back before it can settle.':'The output passes the final value, but the peak stays inside the band.')+(ts>4?' It settles after the end of the picture.':''))}
+P.drag({points:function(){return out.tp!=null&&out.tp<=4?[[out.tp,1+out.over]]:[]},move:function(i,x,v){var o=Math.max(.0002,Math.min(.95,v-1)),L=Math.log(1/o);z=Math.max(.1,Math.min(.93,Math.round(100*L/Math.sqrt(Math.PI*Math.PI+L*L))/100));w=Math.max(2,Math.min(12,Math.round(10*Math.PI/(Math.max(.05,x)*Math.sqrt(1-z*z)))/10));A.set(z);B.set(w);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

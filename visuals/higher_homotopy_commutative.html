@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can f get past g?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can f get past g?</h1>
+<p>The large frame is the unit square, or the unit line. The map f has been squeezed into the blue round-cornered box and g into the orange box. Everywhere else, and on the edge of each box, the value is the base point. The boxes may touch but never overlap. Drag them, or use the sliders, and try to bring f to the right of g.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A frame with two boxes f and g that can slide but not overlap"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Exchange the two boxes in the square. Then choose the line and try again. Which step of your route is missing there, and what does this say about loops and about maps of a sphere?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=.3,f,g,dim=2,out,SL=[],route=[],passed=false,P=D.plot('cv',{x:[-.04,1.04],y:[-.04,1.04],ratio:1,equal:true});
+D.buttons('ui',['Square','Line'],function(k){dim=2-k;start()},{pick:0,label:'Dimension'});
+function sl(id,lab,o,k){SL.push([D.slider('ui',{id:id,label:lab,min:0,max:.7,step:.01,value:0,on:function(v){stop();go(o(),k?o()[0]:v,k?v:o()[1]);draw()}}),o,k])}
+sl('fx','f across',F,0);sl('fy','f up',F,1);sl('gx','g across',G,0);sl('gy','g up',G,1);
+D.buttons('ui',['Show one route','Start again'],function(k){start();if(k==0){route=dim==2?[[0,0,.7],[1,.7,0],[0,.7,.7],[1,0,0],[0,.7,.35],[1,0,.35]]:[[0,.7,.35]];A.start()}},{});
+function F(){return f}function G(){return g}
+function hit(a,b){return Math.abs(a[0]-b[0])<w-1e-9&&(dim==1||Math.abs(a[1]-b[1])<w-1e-9)}
+// move box a toward (x,y) in small steps, first across and up together, then each alone, and stop at the other box
+function go(a,x,y){var b=a===f?g:f,h=.005,k;x=Math.max(0,Math.min(.7,x));y=dim==1?.35:Math.max(0,Math.min(.7,y));for(k=0;k<600;k++){var dx=Math.max(-h,Math.min(h,x-a[0])),dy=Math.max(-h,Math.min(h,y-a[1]));if(!dx&&!dy)break;var c=[[dx,dy],[dx,0],[0,dy]].filter(function(d){return(d[0]||d[1])&&!hit([a[0]+d[0],a[1]+d[1]],b)})[0];if(!c)break;a[0]+=c[0];a[1]+=c[1]}}
+var A=D.play(function(){var r=route[0];if(!r)return false;var a=r[0]?g:f,x=a[0],y=a[1],q=.02;go(a,x+Math.max(-q,Math.min(q,r[1]-x)),y+Math.max(-q,Math.min(q,r[2]-y)));if(Math.hypot(a[0]-r[1],a[1]-r[2])<1e-6||Math.hypot(a[0]-x,a[1]-y)<1e-6)route.shift();draw();return route.length>0},25);
+function stop(){A.stop();route=[]}
+function start(){stop();f=[.1,.35];g=[.6,.35];passed=false;draw()}
+function box(a,n,col,r){var c=P.g,x=P.X(a[0]),y=P.Y(a[1]+w),s=w*P.sx,h=dim==1?26:s,i;if(dim==1)y=P.Y(.5)-13;for(i=0;i<4;i++){var q=i*(dim==1?3:s/9);c.beginPath();if(r&&c.roundRect)c.roundRect(x+q,y+q,s-2*q,h-2*q,Math.max(0,14-q/2));else c.rect(x+q,y+q,s-2*q,h-2*q);c.fillStyle=i?col+['','30','60','b0'][i]:'#fff';c.fill();if(!i){c.strokeStyle=col;c.lineWidth=2.5;c.stroke()}}
+ P.text(n,a[0]+w/2,dim==1?.5:a[1]+w/2,D.ink,'center',20,0,dim==1?-30:0,true)}
+function draw(){P.begin();if(dim==2)P.rect(0,0,1,1,'#f3f2ec',D.ink,2);else{P.line([0,.5],[1,.5],D.ink,3);P.dot(0,.5,D.ink,5).dot(1,.5,D.ink,5)}
+ box(f,'f',D.blue,true);box(g,'g',D.orange,false);SL.forEach(function(s){s[0].set(s[1]()[s[2]]);s[0].el.disabled=dim==1&&s[2]==1});
+ var o=f[0]+w<=g[0]+1e-9?'fg':g[0]+w<=f[0]+1e-9?'gf':'stack',touch=dim==1&&Math.abs(Math.abs(f[0]-g[0])-w)<.011;if(o=='gf')passed=true;
+ out={f:f.slice(),g:g.slice(),dim:dim,order:o,overlap:hit(f,g)};
+ D.say('s',o=='fg'?'All of f lies to the left of g. Stretch both boxes and this is the product f, then g.':o=='gf'?'All of f lies to the right of g. Stretch both boxes and this is the product g, then f.':'Neither box lies wholly to the left of the other. A level line separates them, with '+(f[1]>g[1]?'f above g.':'g above f.'));
+ D.say('d',dim==1?(touch?'The boxes touch, and there is no way around. On a line their order cannot change.':'On a line the boxes can only move until they touch.'):o=='gf'?'You have a deformation from one product to the other, so the two classes commute.':passed?'The exchange has been made once already, and it can be undone in the same way.':'In a square one box can go over or under the other.')}
+P.drag({points:function(){return[f,g].map(function(a){return[a[0]+w/2,dim==1?.5:a[1]+w/2]})},move:function(i,x,y){stop();go(i?g:f,x-w/2,y-w/2);draw()}});
+window.T={state:function(){return out},screen:function(i){var a=i?g:f;return[P.X(a[0]+w/2),P.Y(dim==1?.5:a[1]+w/2)]}};f=[.1,.35];g=[.6,.35];D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

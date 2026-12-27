@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Many members, one set of points</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Many members, one set of points</h1>
+<p>The squares are ten noisy measurements of the dashed curve. Each thin line is one member, a small network or, if you choose it, a straight line. All members are trained on this page on the same ten points, and only their random starts differ. The thick line is the average. Drag the triangle to ask for a prediction at another place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Ten measured points, the curves of the trained members, their average, and a movable place"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Average prediction</th><td id="tm"></td></tr><tr><th scope="row">Spread of the members</th><td id="ts"></td></tr><tr><th scope="row">Distance from the truth</th><td id="te"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a place where the members agree and are still wrong. Then switch to straight lines, which are also trained from different random starts. What has happened to the spread, and does it mean that the answer is safe?</p>
+<p>The spread is the standard deviation of the members' predictions, dividing by the number of members. A network has one hidden layer of 12 tanh units.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[],Yd=[],i,H=12,MM=10,M=10,at=2.4,kind=0,seed=3,nets,lines,out,r0=D.rng(11);function truth(x){return Math.sin(2*x)+.3*x}
+for(i=0;i<10;i++){X.push(Math.round((-1.35+.3*i)*100)/100);Yd.push(truth(X[i])+.1*r0.n())}
+function f(w,x){var s=w[3*H],j;for(j=0;j<H;j++)s+=w[2*H+j]*Math.tanh(w[j]*x+w[H+j]);return s}
+function net(r){var n=3*H+1,w=[],m=[],v=[],g,t,i,j,L=X.length;for(j=0;j<n;j++){w.push(j<H?2*r.n():j<2*H?2*r.n():j<3*H?.4*r.n():0);m.push(0);v.push(0)}
+ for(t=1;t<=2500;t++){g=new Array(n).fill(0);for(i=0;i<L;i++){var h=[],s=w[3*H],e;for(j=0;j<H;j++){h[j]=Math.tanh(w[j]*X[i]+w[H+j]);s+=w[2*H+j]*h[j]}e=2*(s-Yd[i])/L;g[3*H]+=e;for(j=0;j<H;j++){g[2*H+j]+=e*h[j];var q=e*w[2*H+j]*(1-h[j]*h[j]);g[H+j]+=q;g[j]+=q*X[i]}}
+  for(j=0;j<n;j++){m[j]=.9*m[j]+.1*g[j];v[j]=.999*v[j]+.001*g[j]*g[j];w[j]-=.01*(m[j]/(1-Math.pow(.9,t)))/(Math.sqrt(v[j]/(1-Math.pow(.999,t)))+1e-8)}}return w}
+function line(r){var a=3*r.n(),b=3*r.n(),t,i,L=X.length;for(t=0;t<2000;t++){var ga=0,gb=0;for(i=0;i<L;i++){var e=2*(a+b*X[i]-Yd[i])/L;ga+=e;gb+=e*X[i]}a-=.1*ga;b-=.1*gb}return[a,b]}
+function train(){var r=D.rng(seed),m;nets=[];lines=[];for(m=0;m<MM;m++){nets.push(net(r));lines.push(line(r))}}
+function pr(m,x){return kind?lines[m][0]+lines[m][1]*x:f(nets[m],x)}
+function stat(x){var s=0,q=0,m,v=[];for(m=0;m<M;m++){v.push(pr(m,x));s+=v[m]/M}v.forEach(function(a){q+=(a-s)*(a-s)/M});return{mean:s,sd:Math.sqrt(q),v:v}}
+var P=D.plot('cv',{x:[-3,3],y:[-4,4],ratio:.8,pad:[30,10,10,36]});
+var A=D.slider('ui',{id:'at',label:'Place x',min:-3,max:3,step:.05,value:at,on:function(v){at=v;draw()}});
+D.slider('ui',{id:'M',label:'Members',min:2,max:10,step:1,value:M,on:function(v){M=v;draw()}});
+D.buttons('ui',['Networks','Straight lines'],function(k){kind=k;draw()},{pick:0,label:'Kind of model'});
+D.buttons('ui',['New random starts'],function(){seed++;train();draw()});
+function draw(){var g=[],x,m,av=[];for(i=0;i<=120;i++)g.push(-3+i*.05);P.begin().axes([-3,-2,-1,0,1,2,3],[-4,-2,0,2,4],'x');P.clip();P.line([at,-4],[at,4],D.line,1.5);
+ for(m=0;m<M;m++)P.path(g.map(function(x){return[x,pr(m,x)]}),'rgba(42,120,214,.45)',1.3);P.path(g.map(function(x){return[x,stat(x).mean]}),D.blue,3.5);P.fn(truth,D.ink,2,[7,5]);X.forEach(function(x,i){P.dot(x,Yd[i],D.orange,5,'s','#fff')});P.g.restore();P.dot(at,-3.75,D.ink,9,'t');
+ var S=stat(at),b=0,rm=0;X.forEach(function(x,i){b+=stat(x).sd/X.length;for(m=0;m<M;m++)rm=Math.max(rm,Math.abs(pr(m,x)-Yd[i]))});var er=Math.abs(S.mean-truth(at));
+ out={mean:S.mean,sd:S.sd,v:S.v,base:b,err:er,rm:rm,at:at,kind:kind,M:M};D.$('tm').textContent=D.fmt(S.mean);D.$('ts').textContent=D.fmt(S.sd,3);D.$('te').textContent=D.fmt(er);
+ var inside=at>=X[0]-1e-9&&at<=X[9]+1e-9;
+ D.say('s',(inside?'This place is within the range of the measured points. ':'This place is outside the range of the measured points. ')+(S.sd<5e-4?'The members agree to three decimals.':'The spread here is '+(S.sd>1.05*b?D.fmt(S.sd/b,1)+' times its average at the measured points.':S.sd<b/1.05?'smaller than its average at the measured points.':'about the same as its average at the measured points.')));
+ D.say('w',er>2*S.sd&&er>.2?'The distance from the truth is more than twice the spread, so the spread gives too little warning here.':er>S.sd?'The distance from the truth is larger than the spread.':'The distance from the truth is no larger than the spread.')}
+function go(x){at=Math.max(-3,Math.min(3,Math.round(x*20)/20));A.set(at);draw()}
+P.drag({points:function(){return[[at,-3.75]]},move:function(i,x){go(x)},press:function(x){go(x)}});
+window.T={state:function(){return out}};train();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

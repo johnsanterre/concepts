@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sharp or free of false peaks</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Sharp or free of false peaks</h1>
+<p>A block edge should move to the right without changing (dashed line). Each new cell value is a fixed weighted sum of three old values. The mix slider goes from the upwind weights at 0 to the Lax-Wendroff weights at 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Cell values of a computed moving edge, and the exact edge as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Weight of left cell</th><td id="c0"></td></tr><tr><th scope="row">Weight of same cell</th><td id="c1"></td></tr><tr><th scope="row">Weight of right cell</th><td id="c2"></td></tr><tr><th scope="row">Variance of the weights</th><td id="v"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a mix with no negative weight and with variance 0, for a step of less than one cell. Then set the step to one full cell. Why is that case different?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var nu=.5,m=1,n=12,N=60,out;
+var P=D.plot('cv',{x:[0,46],y:[-.35,1.45],ratio:.68,pad:[36,10,10,38]});
+D.slider('ui',{id:'m',label:'Mix',min:0,max:1,step:.1,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'nu',label:'Cells per step',min:.1,max:1,step:.1,value:nu,on:function(v){nu=v;draw()}});
+D.slider('ui',{id:'n',label:'Steps taken',min:0,max:30,step:1,value:n,on:function(v){n=v;draw()}});
+function draw(){var q=nu*(1-nu),c=[nu-m*q/2,1-nu+m*q,-m*q/2],u=[],i,t;for(i=-40;i<N;i++)u.push(i<10?1:0);
+ for(t=0;t<n;t++)u=u.map(function(z,i){return c[0]*(i?u[i-1]:1)+c[1]*z+c[2]*(i+1<u.length?u[i+1]:0)});
+ var hi=Math.max.apply(0,u),lo=Math.min.apply(0,u),v=c[0]+c[2]-Math.pow(c[2]-c[0],2);if(Math.abs(v)<1e-12)v=0;var neg=c[2]<-1e-12;
+ P.begin().axes([0,10,20,30,40],[0,.5,1],'cell');P.path([[0,1],[10+nu*n,1],[10+nu*n,0],[46,0]],D.gray,2,null,[6,5]);
+ for(i=0;i<46;i++){var y=u[i+40];P.dot(i+.5,y,y>1+1e-9||y<-1e-9?D.orange:D.blue,P.W<420?3.5:5,y>1+1e-9||y<-1e-9?'t':'o')}
+ out={c:c,hi:hi,lo:lo,v:v,u:u.slice(40),n:n};['c0','c1','c2'].forEach(function(k,i){D.$(k).textContent=D.fmt(c[i],4)});D.$('v').textContent=D.fmt(v,4);
+ function a(z){return z<5e-4?'less than 0.001':D.fmt(z,3)}
+ var o=hi-1>1e-9,b=-lo>1e-9;D.say('s',n==0?'No step has been taken yet, so the edge is exact.':o||b?'False values are present: '+(o?'the largest is above 1 by '+a(hi-1):'')+(o&&b?', and ':'')+(b?'the smallest is below 0 by '+a(-lo):'')+'.':'At this moment every value lies between 0 and 1.');
+ D.say('w',nu==1?'The edge moves one whole cell per step, so every mix just copies the left cell.':neg&&v==0?'The variance is 0, so the scheme is second order, but one weight is negative.':neg?'One weight is negative, and the variance is not 0, so the scheme is only first order as well.':'No weight is negative, but the variance is not 0. The scheme is first order and smears the edge.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

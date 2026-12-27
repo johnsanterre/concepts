@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Choose the arm that could be best</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Choose the arm that could be best</h1>
+<p>Three arms pay 1 or 0, each with its own fixed chance that the player does not know. The dot is the average payoff so far. The bar above it is the bonus for uncertainty, and its top is the index. The rule always takes the largest index. You can also choose an arm yourself, or tap its bar.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three arms, each with a dot for its average payoff and a bar above it that ends at its index"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Tries</th><th scope="col">Average</th><th scope="col">Bonus</th><th scope="col">Index</th></tr><tr><th scope="row">A</th><td id="a0"></td><td id="a1"></td><td id="a2"></td><td id="a3"></td></tr><tr><th scope="row">B</th><td id="b0"></td><td id="b1"></td><td id="b2"></td><td id="b3"></td></tr><tr><th scope="row">C</th><td id="c0"></td><td id="c1"></td><td id="c2"></td><td id="c3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Follow the rule for a few hundred rounds and watch the three index values. Why do they stay close together? Then set the bonus size to 0, and press "New luck" and "100 times" in turn, several times. Does the rule settle on the same arm every time? When it settles on a worse arm, what could make it leave?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mu=[.55,.7,.4],L=['A','B','C'],col=[D.blue,D.orange,D.green],c=1,show=false,seed=1,r,n,x,t,out;
+function reset(){r=[0,1,2].map(function(a){return D.rng(100*seed+a)});n=[0,0,0];x=[0,0,0];t=0;[0,1,2].forEach(pull)}
+function pull(a){n[a]++;x[a]+=r[a]()<mu[a]?1:0;t++}
+function bonus(a){return c*Math.sqrt(2*Math.log(t)/n[a])}function idx(a){return x[a]/n[a]+bonus(a)}
+function top(f){var b=0;for(var a=1;a<3;a++)if(f(a)>f(b)+1e-12)b=a;return b}
+var P=D.plot('cv',{x:[0,3],y:[0,2],ratio:.8,pad:[34,10,12,30]});
+D.buttons('ui',['Follow the rule once','100 times'],function(j){for(var i=0;i<(j?100:1);i++)pull(top(idx));draw()});
+D.buttons('ui',['Choose A','Choose B','Choose C'],function(a){pull(a);draw()});
+D.slider('ui',{id:'c',label:'Bonus size',min:0,max:1,step:.1,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['Start again','New luck','Show the true chances'],function(j){if(j==2){show=!show}else{if(j==1)seed++;reset()}draw()});
+function draw(){var I=[0,1,2].map(idx),A=[0,1,2].map(function(a){return x[a]/n[a]}),b=top(idx),m=top(function(a){return A[a]}),hi=Math.max(1,I[0],I[1],I[2]),ys=[],v;P.o.y[1]=hi<=1.0001?1.1:Math.ceil(hi*2+.2)/2;for(v=0;v<=P.o.y[1]+1e-9;v+=P.o.y[1]>2.4?1:.5)ys.push(v);
+ P.begin();P.axes([],ys);[0,1,2].forEach(function(a){var q=a+.5;P.rect(q-.16,A[a],q+.16,I[a],a===b?col[a]:'rgba(138,136,127,.35)');P.line([q-.24,I[a]],[q+.24,I[a]],a===b?col[a]:D.gray,3);P.dot(q,A[a],D.ink,6);if(show)P.line([q-.42,mu[a]],[q+.42,mu[a]],D.purple,2,[5,4]);P.text(L[a]+', '+n[a]+(n[a]===1?' try':' tries'),q,0,D.ink,'center',13,0,15,a===b);
+  ['a','b','c'].forEach(function(k,j){if(j===a){D.$(k+0).textContent=n[a];D.$(k+1).textContent=D.fmt(A[a],3);D.$(k+2).textContent=D.fmt(bonus(a),3);D.$(k+3).textContent=D.fmt(I[a],3)}})});
+ var loss=n.reduce(function(s,k,a){return s+k*(.7-mu[a])},0),tie=I.filter(function(v){return v>I[b]-1e-12}).length>1;
+ out={n:n.slice(),x:x.slice(),t:t,c:c,I:I,next:b,loss:loss,show:show};
+ D.say('s',tie?'Several arms share the largest index, and the rule takes the first of them, '+L[b]+'.':A[b]>=A[m]-1e-12?L[b]+' is next. It has the largest index, and no arm has a better average.':L[b]+' is next, although '+L[m]+' has a better average. '+L[b]+' was tried fewer times, so its bonus is larger.');
+ D.say('w',(show?'The dashed lines are the true chances. ':'')+'Rounds so far: '+t+'. Compared with always taking the best arm, these choices lose '+D.fmt(loss,1)+' on average.')}
+P.drag({press:function(q){pull(Math.max(0,Math.min(2,Math.floor(q))));draw()}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

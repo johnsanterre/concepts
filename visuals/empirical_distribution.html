@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A staircase that finds the curve</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A staircase that finds the curve</h1>
+<p>Waiting times are drawn from an exponential distribution with mean 5 minutes. The staircase rises by 1/n at each wait that was observed. The smooth dashed curve is the truth, which a real study could not see. The shaded band is drawn around the staircase from the data alone.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The empirical cumulative staircase of a sample with a band around it and the true curve. A vertical reading line can be dragged"></canvas></div><div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Draw new samples until the true curve leaves the band. How many samples did it take? Then draw 1000 samples at once, at several values of n. Does the share that succeed depend much on n?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=12,x=4,seed=11,many=null,S=[],out;
+var P=D.plot('cv',{x:[0,20],y:[0,1],ratio:.75,pad:[38,10,12,36]});
+D.slider('ui',{id:'n',label:'Patients n',min:2,max:300,step:1,value:n,on:function(v){n=v;many=null;draw()}});
+var X=D.slider('ui',{id:'x',label:'Read at',min:0,max:20,step:.1,value:x,show:function(v){return D.fmt(v,1)},on:function(v){x=v;draw()}});
+D.buttons('ui',['New sample','Draw 1000 samples'],function(k){if(k==0){seed++;many=null;take()}else{var r=D.rng(9000+n),c=0,i;for(i=0;i<1000;i++)if(gap(waits(r,n))<=eps(n))c++;many=c}draw()});
+function waits(r,n){for(var a=[],i=0;i<n;i++)a.push(-5*Math.log(1-r()));return a.sort(function(a,b){return a-b})}
+function take(){var r=D.rng(seed);S=[];for(var i=0;i<300;i++)S.push(-5*Math.log(1-r()))}
+function F(t){return t<=0?0:1-Math.exp(-t/5)}function eps(n){return Math.sqrt(Math.log(40)/2/n)}
+function gap(a){var n=a.length,m=0;a.forEach(function(v,i){m=Math.max(m,(i+1)/n-F(v),F(v)-i/n)});return m}
+function draw(){var a=S.slice(0,n).sort(function(p,q){return p-q}),e=eps(n),c=a.filter(function(v){return v<=x}).length,h=c/n,g=gap(a),st=[[0,0]],i,cl=function(v){return Math.max(0,Math.min(1,v))};
+ a.forEach(function(v,i){st.push([v,i/n],[v,(i+1)/n])});st.push([Math.max(20,a[n-1]),1]);
+ P.begin();P.clip();P.path(st.map(function(p){return[p[0],cl(p[1]+e)]}).concat(st.slice().reverse().map(function(p){return[p[0],cl(p[1]-e)]})),null,0,'#dce9f8');P.g.restore();
+ P.axes([0,5,10,15,20],[0,.2,.4,.6,.8,1],'minutes waited','');P.clip();P.path(st,D.blue,2.5);P.g.restore();P.fn(F,D.orange,2.5,[8,5]);
+ if(n<=40)a.forEach(function(v){if(v<=20)P.line([v,0],[v,.025],D.ink,1.5)});
+ P.line([x,0],[x,1],D.green,1.5).dot(x,h,D.green,8,'s',true);
+ out={n:n,a:a,h:h,x:x,gap:g,eps:e,inside:g<=e,many:many};
+ D.say('s','Of '+n+' patients, '+c+' waited at most '+D.fmt(x,1)+' minutes, so the staircase reads '+D.fmt(h,3)+' there. The true value is '+D.fmt(F(x),3)+'.');
+ D.say('w',many!==null?'In '+many+' of 1000 new samples of this size, the band contained the whole true curve. The guarantee is at least 95 percent in the long run.':'The largest vertical gap anywhere is '+D.fmt(g,3)+', and the band reaches '+D.fmt(e,3)+' up and down. '+(g<=e?'The whole true curve is inside the band.':'The true curve leaves the band somewhere. This happens in at most 5 percent of samples.'))}
+P.drag({points:function(){var h=S.slice(0,n).filter(function(v){return v<=x}).length/n;return[[x,h]]},move:function(i,u){x=Math.round(u*10)/10;X.set(x);many=null;draw()}});
+take();window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

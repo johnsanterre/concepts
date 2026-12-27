@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Four blocks, one hundred erases each</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Four blocks, one hundred erases each</h1>
+<p>The drive dies when the first block reaches 100 erases. The bars show the counts at that moment. A quiet block holds data that never changes, so the user's work never erases it. The drive may spend one extra erase, after a chosen number of user erases, to move quiet data into the most worn block and release a fresher one.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:default" aria-label="Four bars with the erase count of each block at the end of the drive's life, the limit of 100 and the average count"></canvas></div>
+<div><div id="ui"></div><p>Solid blue counts erases for the user. Striped orange counts erases spent on moves. The dashed line is the average count.</p><div class="say" aria-live="polite"><p id="s"></p><p id="u"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep two quiet blocks and find the pause between moves that gives the user the most erases. Why is moving after every single erase worse? Then set the quiet blocks to zero.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=4,E=100,quiet=2,every=0,out;
+var P=D.plot('cv',{x:[0,4],y:[0,100],ratio:.85,pad:[36,10,28,66]});
+D.slider('ui',{id:'q',label:'Quiet blocks',min:0,max:3,step:1,value:quiet,on:function(v){quiet=v;draw()}});
+D.slider('ui',{id:'e',label:'Move after',min:0,max:50,step:1,value:every,show:function(v){return v?String(v):'never'},on:function(v){every=v;draw()}});
+// the rule: the user takes the least worn free block; a move frees the least worn quiet block and fills the most worn free one
+function life(Q,ev){var c=[0,0,0,0],m=[0,0,0,0],q=[],user=0,i,a,b;for(i=0;i<N;i++)q.push(i>=N-Q);function pick(isQ,s){var r=-1;for(var j=0;j<N;j++)if(q[j]===isQ&&(r<0||s*c[j]<s*c[r]))r=j;return r}
+ while(true){i=pick(false,1);c[i]++;user++;if(c[i]>=E)break;if(ev&&Q&&user%ev===0){a=pick(true,1);b=pick(false,-1);if(c[b]>c[a]){q[a]=false;q[b]=true;c[a]++;m[a]++;if(c[a]>=E)break}}}
+ return{c:c,m:m,q:q,user:user,moves:m.reduce(function(x,y){return x+y},0)}}
+function draw(){var r=life(quiet,every),n=life(quiet,0),tot=r.user+r.moves,av=tot/N,g=P.g;out={r:r,never:n.user,tot:tot,av:av};
+ P.begin().axes([],[0,25,50,75,100]);
+ r.c.forEach(function(v,i){var x0=i+.18,x1=i+.82,uu=v-r.m[i];P.rect(x0,0,x1,uu,D.blue);if(r.m[i]){P.rect(x0,uu,x1,v,'#f3d9c8',D.orange,1.5);g.save();g.beginPath();g.rect(P.X(x0),P.Y(v),P.X(x1)-P.X(x0),P.Y(uu)-P.Y(v));g.clip();for(var k=P.X(x0)-400;k<P.X(x1);k+=8){g.beginPath();g.moveTo(k,P.Y(uu));g.lineTo(k+400,P.Y(uu)-400);g.strokeStyle=D.orange;g.lineWidth=2;g.stroke()}g.restore()}
+  P.text('Block '+(i+1),i+.5,0,D.ink,'center',13,0,13);P.text(String(v),i+.5,0,D.ink,'center',14,0,31,true);P.text(r.q[i]?'quiet':'free',i+.5,0,D.ink2,'center',13,0,49)});
+ P.line([0,100],[4,100],D.ink,2);P.text('Limit: 100 erases',4,100,D.ink,'right',13,0,-13);P.line([0,av],[4,av],D.ink,2,[6,5]);
+ D.say('s','The first block fails after '+r.user+' erases for the user'+(r.moves?' and '+r.moves+' for moves':'')+'.');
+ D.say('u','The average count is then '+D.fmt(av,2)+', so '+D.fmt(100*tot/(N*E),1)+'% of the 400 available erases were spent.');
+ var d=r.user-n.user;D.say('w',!quiet?'Every block is free, so taking the least worn one already levels the wear and there is nothing to move.':!every?'The quiet blocks were never erased, and their supply is lost.':!r.moves?'No move happened before the end.':d>0?'The moves gave the user '+d+' more erases than the '+n.user+' without them.':d<0?'The moves cost the user '+(-d)+' of the '+n.user+' erases available without them.':'The moves gained the user nothing over the '+n.user+' erases without them.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

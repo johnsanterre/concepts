@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When may the window close?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When may the window close?</h1>
+<p>Nine records arrive from left to right, and the height of each is its event time. The stepped line is the watermark W = M − D, where M is the largest event time seen so far. The window [10, 20) is shaded, and it closes when W reaches 20. Drag a record up or down, or change the allowance D.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Nine movable records by order of arrival and event time, a stepped watermark line below the largest record so far, and a shaded window from 10 to 20"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c"></p><p id="w"></p><p>A circle is counted in the window, a cross came after the window closed, and a gray square belongs to another window.</p></div></div></div>
+<p class="try"><b>Try this</b>Find an allowance D that counts every record of the window. What must the last record then be, so that the window closes at all? Next, move the first record to 40 and explain what happens to the count.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=[12,17,15,21,24,19,26,13,31],D0=5,n=9,at=7,A=10,B=20,out;
+var P=D.plot('cv',{x:[.5,10],y:[-4,49],ratio:.88,pad:[30,8,10,36]});
+D.slider('ui',{id:'D',label:'D',min:0,max:16,step:1,value:D0,on:function(v){D0=v;draw()}});
+D.slider('ui',{id:'n',label:'Arrived',min:1,max:9,step:1,value:n,on:function(v){n=v;draw()}});
+var R=D.slider('ui',{id:'rec',label:'Record no.',min:1,max:9,step:1,value:at+1,on:function(v){at=v-1;V.set(F[at]);draw()}});
+var V=D.slider('ui',{id:'e',label:'Its time',min:0,max:40,step:1,value:F[at],on:function(v){F[at]=v;draw()}});
+function draw(){var M=-Infinity,W=[],kind=[],late=[],closed=0,cnt=0,missed=0,gap=0,who=0,i,e,pts=[];
+ for(i=0;i<n;i++){e=F[i];late.push(e<M-D0);if(i&&M-e>gap){gap=M-e;who=i+1}
+  if(e>=A&&e<B){if(closed){missed++;kind.push('missed')}else{cnt++;kind.push('counted')}}else kind.push('other');
+  M=Math.max(M,e);W.push(M-D0);if(!closed&&M-D0>=B)closed=i+1}
+ P.begin();P.rect(.5,A,10,B,'rgba(42,120,214,.10)');P.axes([1,2,3,4,5,6,7,8,9],[0,10,20,30,40],'order of arrival','event time');
+ P.clip();W.forEach(function(w,i){if(i)pts.push([i+1,W[i-1]]);pts.push([i+1,w])});pts.push([n+(n<9?1:.9),W[n-1]]);P.path(pts,D.orange,3);
+ if(closed)P.line([closed,-4],[closed,43.5],D.orange,1.5,[4,4]);P.g.restore();
+ F.forEach(function(v,i){var x=i+1;if(i>=n){P.dot(x,v,'#dddbd2',5);return}if(i==at){P.g.beginPath();P.g.arc(P.X(x),P.Y(v),12,0,7);P.g.strokeStyle=D.ink;P.g.lineWidth=1.5;P.g.stroke()}
+  if(kind[i]=='other')P.dot(x,v,D.gray,6,'s','#fff');else if(kind[i]=='counted')P.dot(x,v,D.blue,7,'o','#fff');else P.dot(x,v,D.ink,6,'x')});
+ var w=W[n-1],nl=late.filter(Boolean).length,r=function(k){return k+(k==1?' record':' records')};
+ out={F:F.slice(),D:D0,n:n,W:W,closed:closed,count:cnt,missed:missed,late:late,gap:gap};
+ D.say('s',closed?'The window closed when record '+closed+' arrived with event time '+F[closed-1]+', because W became '+W[closed-1]+'.':'The window is still open. W is '+w+', and a record with event time '+(B+D0)+' or more is needed to close it.'+(W[0]<-4?' The line starts below the edge of the picture.':''));
+ D.say('c',closed?'It reported '+cnt+'. '+(missed?'After that came '+r(missed)+' of this window, so the true count so far is '+(cnt+missed)+'.':'No record of this window has come after that, so the count is right so far.'):'It holds '+r(cnt)+' so far, and nothing has been published.');
+ D.say('w',gap?'The record furthest behind is number '+who+', which is '+gap+' below the largest before it. '+(gap>D0?'That is more than D = '+D0+', so '+(nl==1?'one record is':nl+' records are')+' late.':'That is not more than D = '+D0+', so no record is late.'):'No record is below the largest before it, so none is late with any D.')}
+function mv(i,y){at=i;F[i]=Math.max(0,Math.min(40,Math.round(y)));R.set(i+1);V.set(F[i]);draw()}
+P.drag({points:function(){return F.map(function(v,i){return[i+1,v]})},move:function(i,x,y){mv(i,y)},done:function(i){mv(i,F[i])}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

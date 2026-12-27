@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The part of the diagram above N</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The part of the diagram above N</h1>
+<p>The first diagram shows every subgroup of a group. The number in each mark is its size, the label names elements that generate it, and lines lead up to larger subgroups. Click a subgroup to call it N. If N is normal, the second diagram shows all subgroups of the quotient by N, computed from its own multiplication table, each placed where its partner is.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Diagram of all subgroups, with those that contain N marked"></canvas><canvas id="cq" aria-label="Diagram of all subgroups of the quotient by N"></canvas></div>
+<div><div id="g"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose each subgroup in turn as N and compare the two diagrams. Which choices leave the second diagram empty? How do the sizes in the second diagram come from those in the first? Which subgroups never appear in it for the N that you chose?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var O={x:[-2.6,2.9],y:[-.1,3.1],ratio:.66,pad:[4,4,28,28]},P=D.plot('cv',O),Q=D.plot('cq',O),id=0,sel=3,G,out;
+function square(){return{n:8,op:function(a,b){var f=a>3,k=((a%4)+(f?-1:1)*(b%4)+4)%4;return k+(f!==(b>3)?4:0)},
+ subs:[[[0],'e',0,0],[[0,4],'s',-2,1],[[0,6],'r²s',-1,1],[[0,2],'r²',0,1],[[0,5],'rs',1,1],[[0,7],'r³s',2,1],[[0,2,4,6],'r², s',-1.3,2],[[0,1,2,3],'r',0,2],[[0,2,5,7],'r², rs',1.3,2],[[0,1,2,3,4,5,6,7],'r, s',0,3]]}}
+function clock(){function m(d){var a=[],i;for(i=0;i<12;i+=d)a.push(i);return a}return{n:12,op:function(a,b){return(a+b)%12},subs:[[m(12),'0',0,0],[m(6),'6',-1,1],[m(4),'4',1,1],[m(3),'3',-1.6,2],[m(2),'2',.4,2],[m(1),'1',-.4,3]]}}
+var L=[square(),clock()];
+D.buttons('g',['Symmetries of a square','Remainders modulo 12'],function(i){id=i;sel=i?1:3;draw()},{pick:0,label:'Group'});
+D.buttons('ui',['Next subgroup'],function(){sel=(sel+1)%L[id].subs.length;draw()});
+function has(a,b){return b.every(function(x){return a.indexOf(x)>=0})}
+function close(a,op,e){var S=[e],i,j,c,n;a.forEach(function(x){if(S.indexOf(x)<0)S.push(x)});do{n=S.length;for(i=0;i<S.length;i++)for(j=0;j<S.length;j++){c=op(S[i],S[j]);if(S.indexOf(c)<0)S.push(c)}}while(S.length>n);return S.sort(function(x,y){return x-y})}
+function every(n,op,e){var A=[close([],op,e)],K={},i,g,h;K[A[0].join()]=1;for(i=0;i<A.length;i++)for(g=0;g<n;g++){h=close(A[i].concat([g]),op,e);if(!K[h.join()]){K[h.join()]=1;A.push(h)}}return A}
+function coset(g,N){return N.map(function(x){return G.op(g,x)}).sort(function(a,b){return a-b})}
+function quotient(N){var C=[],i,j,k,c,ok=true,T=[];for(i=0;i<G.n;i++){c=coset(i,N).join();if(C.indexOf(c)<0)C.push(c)}var of=function(g){return C.indexOf(coset(g,N).join())};
+ for(i=0;i<C.length;i++){T.push([]);for(j=0;j<C.length;j++){var v={};C[i].split(',').forEach(function(a){C[j].split(',').forEach(function(b){v[of(G.op(+a,+b))]=1})});k=Object.keys(v);if(k.length>1)ok=false;T[i].push(+k[0])}}return{ok:ok,C:C,T:T,of:of}}
+function diagram(R,nodes,style){R.begin();nodes.forEach(function(a){nodes.forEach(function(b){if(a.set.length<b.set.length&&has(b.set,a.set)&&!nodes.some(function(c){return c!==a&&c!==b&&has(b.set,c.set)&&has(c.set,a.set)})){var hot=style(a).hot&&style(b).hot;R.line([a.x,a.y],[b.x,b.y],hot?D.orange:D.line,hot?3:1.5)}})});
+ nodes.forEach(function(a){var s=style(a);R.dot(a.x,a.y,s.col,s.r||12,s.hot?'s':'o',s.ring);R.text(String(a.num),a.x,a.y,'#fff','center',13,0,0,true);var g=R.g,w,dx=0,dy=0,al='left';if(a.y===0){dy=22;al='center'}else if(a.y===3){dy=-22;al='center'}else dx=17;g.font=(s.sel?'650 ':'')+'13px system-ui';w=g.measureText(a.label).width;g.fillStyle='#fff';if(dx)g.fillRect(R.X(a.x)+dx-1,R.Y(a.y)-8,w+2,16);R.text(a.label,a.x,a.y,D.ink,al,13,dx,dy,s.sel)})}
+function draw(){G=L[id];var N=G.subs[sel][0],q=quotient(N),nodes=G.subs.map(function(s,i){return{set:s[0],label:s[1],x:s[2],y:s[3],num:s[0].length,i:i}}),up=nodes.filter(function(a){return has(a.set,N)}),name=G.subs[sel][1];
+ diagram(P,nodes,function(a){var h=has(a.set,N);return{hot:h,sel:a.i===sel,col:h?'#a84610':D.gray,ring:a.i===sel}});
+ var QS=[],pl=[];if(q.ok){QS=every(q.C.length,function(a,b){return q.T[a][b]},q.of(0));QS.forEach(function(S){var pre=[],i;for(i=0;i<G.n;i++)if(S.indexOf(q.of(i))>=0)pre.push(i);var m=nodes.filter(function(a){return a.set.join()===pre.join()})[0];if(m)pl.push({set:S,label:m.label,x:m.x,y:m.y,num:S.length})});diagram(Q,pl.map(function(a){return a}),function(a){return{hot:true,col:'#a84610'}})}else{Q.begin();Q.text('N is not normal. There is no quotient group.',.15,1.5,D.ink2,'center',13)}
+ out={group:id,N:N,up:up.length,ok:q.ok,qn:q.C.length,qsubs:QS.length,placed:pl.length,total:every(G.n,G.op,0).length,listed:nodes.length,sizes:up.map(function(a){return a.num/N.length}).sort().join(),qsizes:QS.map(function(a){return a.length}).sort().join()};
+ D.say('s','N has '+N.length+(N.length===1?' element':' elements')+' and is generated by '+name+'. '+(up.length===1?'One subgroup contains':up.length+' of the '+nodes.length+' subgroups contain')+' N, counting N itself.');
+ D.say('w',q.ok?'N is normal. The quotient has '+q.C.length+(q.C.length===1?' element':' elements')+' and '+QS.length+(QS.length===1?' subgroup':' subgroups')+', one for each marked subgroup above.':'N is not normal. Products of two of its cosets can land in more than one coset, so the cosets do not form a group.');
+ D.say('c',q.ok?'Each size in the second diagram is the size in the first divided by '+N.length+'. The labels in the second diagram name the partners.':'')}
+P.drag({press:function(x,y){var b=.45,j=-1;L[id].subs.forEach(function(s,i){var d=Math.hypot(s[2]-x,s[3]-y);if(d<b){b=d;j=i}});if(j>=0){sel=j;draw()}}});
+window.T={state:function(){return out},pos:function(i){var s=L[id].subs[i];return[P.X(s[2]),P.Y(s[3])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

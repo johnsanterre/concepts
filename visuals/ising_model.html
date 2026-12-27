@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Neighbors that prefer to agree</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Neighbors that prefer to agree</h1>
+<p>A grid of 40 by 40 sites, each up (blue) or down (white). The edges wrap around. In one sweep, a site is picked at random 1,600 times. The picked site looks at its four neighbors and draws a new value, which leans toward their majority when K is above 0. Moving the slider runs 40 sweeps.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A 40 by 40 grid of blue and white cells"></canvas></div>
+<div><div id="ui"></div><canvas id="c2" aria-label="Exact share of agreeing neighbors on an infinite grid against the coupling, with a dot for this grid"></canvas><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Set K to 0.6 and compare a random start with a start where all sites are alike. Do they reach the same picture after 200 sweeps? Then do the same at 0.3. Why does the starting point matter so much more in one case?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=40,K=.4,g=D.rng(11),s=[],sw=0,out,KC=Math.log(1+Math.SQRT2)/2;
+var P=D.plot('cv',{x:[0,n],y:[0,n],equal:true,ratio:1,pad:[4,4,4,4]}),Q=D.plot('c2',{x:[0,.8],y:[.45,1.02],ratio:.6,pad:[42,12,12,38]});
+var S=D.slider('ui',{id:'K',label:'Coupling K',min:0,max:.8,step:.02,value:K,on:function(v){K=v;run(40);draw()}});
+D.buttons('ui',['1 sweep','20 sweeps','200 sweeps'],function(k){run([1,20,200][k]);draw()});
+D.buttons('ui',['Random start','All alike'],function(k){fill(k);draw()});
+function fill(k){sw=0;for(var i=0;i<n*n;i++)s[i]=k?1:g()<.5?1:-1}
+function nb(i){var x=i%n,y=(i-x)/n;return s[y*n+(x+1)%n]+s[y*n+(x+n-1)%n]+s[((y+1)%n)*n+x]+s[((y+n-1)%n)*n+x]}
+function run(k){for(var t=k*n*n;t>0;t--){var i=g.i(n*n);s[i]=g()<1/(1+Math.exp(-2*K*nb(i)))?1:-1}sw+=k}
+// Onsager's exact energy on the infinite square grid, with the elliptic integral computed by the arithmetic-geometric mean
+function exact(K){if(K<1e-9)return .5;var t=2*Math.pow(Math.tanh(2*K),2)-1,a=1,b=Math.abs(t),c,i;if(b<1e-13)c=0;else{for(i=0;i<60;i++){var u=(a+b)/2;b=Math.sqrt(a*b);a=u}c=t/a}return .5+.25*(1+c)/Math.tanh(2*K)}
+function draw(){var i,m=0,e=0;for(i=0;i<n*n;i++){m+=s[i];e+=s[i]*nb(i)}var ag=.5+e/(4*n*n)/2,up=(1+m/(n*n))/2;
+ P.begin();for(i=0;i<n*n;i++)if(s[i]>0){var x=i%n,y=(i-x)/n;P.rect(x,y,x+1.03,y+1.03,D.blue)}P.rect(0,0,n,n,null,D.line,1);
+ var c=[];for(i=0;i<=160;i++)c.push([i*.005,exact(i*.005)]);Q.begin().axes([0,.2,.4,.6,.8],[.5,.75,1],'coupling K','',null,D.pct);Q.line([KC,.45],[KC,1.02],D.line,1.5,[4,4]);Q.path(c,D.ink2,2.5);Q.dot(K,ag,D.orange,6,'o',true);
+ out={K:K,agree:ag,up:up,sweeps:sw,exact:exact(K)};
+ D.say('s','Here '+D.pct(ag,1)+' of neighboring pairs agree, and '+D.pct(up,1)+' of the sites are up. Sweeps since the last start: '+D.fmt(sw,0)+'.');
+ D.say('w','On an infinite grid, exactly computed, the share of agreeing pairs at this K is '+D.pct(exact(K),1)+' (dark curve). '+(K==0?'With no coupling, neighbors ignore each other.':K<KC?'K is below the critical value 0.441, so on an infinite grid distant sites forget each other.':'K is above the critical value 0.441, so on an infinite grid one direction can hold the majority everywhere.'));
+ D.say('u',sw==0?'This is only a starting picture. It need not follow the model until enough sweeps have run.':'')}
+fill(0);run(40);window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

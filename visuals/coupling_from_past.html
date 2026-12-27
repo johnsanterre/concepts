@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Look back until the start cannot matter</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Look back until the start cannot matter</h1>
+<p>Four people stand on four floors. Each step one coin moves all of them: u is one floor up, d is one floor down, and nobody can leave the building. The coins near time 0 are fixed. Start further back in the past until all four agree at time 0. Where all four move together, one black line is drawn.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four paths over four floors from a start in the past to time zero, moved by shared coins"></canvas><canvas id="c2" aria-label="Shares of the four floors among outputs of two methods, with a dashed line at one quarter"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the first start that works, then go back even further. What happens to the value at time 0? Then compare the two methods below the paths. Why can a forward run that stops at the meeting never return a middle floor?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=60,H=4,T=4,seed=12,co,first,cnt=null,out,R2=D.rng(77);
+function step(x,u){return u?Math.min(H,x+1):Math.max(1,x-1)}
+// co[t] moves the state from time -t to -t+1
+function gen(){var r=D.rng(seed),i;co=[0];for(i=1;i<=N;i++)co.push(r()<.5?1:0);first=null;for(i=1;i<=N&&first==null;i++){var e=ends(i);if(e[0]==e[H-1])first=i}}
+function ends(k){return paths(k).map(function(p){return p[k]})}
+function paths(k){var o=[],x,t,p;for(x=1;x<=H;x++){p=[x];for(t=k;t>=1;t--)p.push(step(p[p.length-1],co[t]));o.push(p)}return o}
+var P=D.plot('cv',{x:[-12,0],y:[.2,4.4],ratio:.62,pad:[40,16,8,40]}),Q=D.plot('c2',{x:[.4,4.6],y:[0,.6],ratio:.4,pad:[40,14,20,38]});
+var ts=D.slider('ui',{id:'T',label:'Start back',min:1,max:N,step:1,value:T,on:function(v){T=v;draw()}});
+D.buttons('ui',['First start that works','New coins'],function(k){if(k){seed++;gen();T=1}else T=first||N;ts.set(T);draw()});
+D.buttons('ui',['Run 4,000 of each method'],function(){cnt=[Array(H).fill(0),Array(H).fill(0)];var i,c,m,lo,hi,t,k;for(i=0;i<4000;i++){
+  // from the past: keep the coins, add older ones, follow the lowest and highest start
+  c=[];for(;;){c.push(R2()<.5?1:0);lo=1;hi=H;for(t=c.length-1;t>=0;t--){lo=step(lo,c[t]);hi=step(hi,c[t])}if(lo==hi)break}cnt[0][lo-1]++;
+  lo=1;hi=H;while(lo<hi){k=R2()<.5?1:0;lo=step(lo,k);hi=step(hi,k)}cnt[1][lo-1]++}draw()});
+var col=[D.blue,D.orange,D.green,D.purple];
+function draw(){var W=Math.max(12,T),ps=paths(T),e=ends(T),i,met=null,tk=[],q=W<=12?3:W<=24?6:W<=36?12:15;P.o.x=[-W,0];for(i=0;i>=-W;i-=q)tk.push(i);P.begin();P.g.lineJoin='round';P.axes(tk,[1,2,3,4],'time','');
+ for(i=0;i<=T&&met==null;i++)if(ps[0][i]==ps[H-1][i])met=i-T;
+ ps.forEach(function(p,j){P.path(p.map(function(y,i){return[i-T,y]}),col[j],T>24?5-j:9-2*j)});if(met!=null)P.path(ps[0].map(function(y,i){return[i-T,y]}).slice(met+T),D.ink,T>24?2:4);ps.forEach(function(p,j){P.dot(-T,p[0],col[j],6,['o','s','t','o'][j],'#fff')});
+ for(i=T;i>=1;i--)if(P.sx>=9)P.text(co[i]?'u':'d',-i+.5,.42,D.ink2,'center',12);
+ var ok=e[0]==e[H-1];if(ok)P.dot(0,e[0],D.ink,8,'s','#fff');out={T:T,first:first,ends:e,met:met,co:co.slice(1),cnt:cnt};
+ D.say('a','All four start at time -'+T+'. At time 0 '+(ok?'they are all on floor '+e[0]+'. That is the output.':'they are on '+e.filter(function(x,i){return e.indexOf(x)==i}).length+' different floors, so this start is too recent.'));
+ D.say('b',!ok?'Keep the coins you have, and go further back.':T==first?'This is the first start that works. The paths met at time '+(met===0?0:met)+'.':'Any earlier start would also give floor '+e[0]+', because everyone has already met by time 0.');
+ Q.begin().axes([1,2,3,4],[0,.25,.5],'floor','');[0,1].forEach(function(m){for(i=0;i<H;i++)if(cnt){var s=cnt[m][i]/4000;Q.rect(i+1+(m?.04:-.34),0,i+1+(m?.34:-.04),s,m?'#fff':D.blue,m?D.orange:D.blue,m?2.5:1)}});Q.line([.4,.25],[4.6,.25],D.ink,1.5,[6,5]);
+ D.say('r',cnt?'Floor 2 came out in '+D.fmt(cnt[0][1]/40,1)+'% of the runs from the past (filled bars) and in '+D.fmt(cnt[1][1]/40,1)+'% of the forward runs that stop at the meeting (open bars). The long-run law gives 25% to each floor.':'Run both methods to compare them with the long-run law, which is 25% for each floor (dashed line).')}
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

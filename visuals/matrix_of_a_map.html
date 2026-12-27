@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One map, many matrices</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One map, many matrices</h1>
+<p>The map stays fixed. The solid arrows are your basis, and the dashed arrows are where the map sends them. Column 1 of the matrix tells how to build the first image from b1 and b2, and column 2 does the same for the second image. Drag the tips of b1 and b2.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two solid basis arrows and their dashed images under a fixed linear map, on a grid made from the basis"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>For the stretch, find a basis that makes the matrix diagonal. What do the arrows and their images have in common at that moment? Then try to do the same for the quarter turn.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MAP=[[[2,1],[1,2]],[[1,1],[0,1]],[[0,-1],[1,0]]],k=0,b=[[1,0],[0,1]],sel=0,out,C=[D.blue,D.orange];
+var P=D.plot('cv',{x:[-5,5],y:[-5,5],ratio:.95,equal:true});
+D.buttons('ui',['Stretch','Shear','Quarter turn'],function(i){k=i;draw()},{pick:0,label:'Map'});
+var pick=D.buttons('ui',['Move b1','Move b2'],function(i){sel=i;sync();draw()},{pick:0,label:'Basis arrow to move'});
+var X=D.slider('ui',{id:'x',label:'Across',min:-1.5,max:1.5,step:.25,value:1,on:function(v){b[sel][0]=v;draw()}}),Y=D.slider('ui',{id:'y',label:'Up',min:-1.5,max:1.5,step:.25,value:0,on:function(v){b[sel][1]=v;draw()}});
+D.buttons('ui',['Back to the standard basis'],function(){b=[[1,0],[0,1]];sync();draw()});
+function sync(){X.set(b[sel][0]);Y.set(b[sel][1])}
+function ap(v){var m=MAP[k];return[m[0][0]*v[0]+m[0][1]*v[1],m[1][0]*v[0]+m[1][1]*v[1]]}
+function arrow(v,col,w,dash){var l=Math.hypot(v[0],v[1]);P.line([0,0],v,col,w,dash);if(l<1e-9)return;var a=[v[0]/l,v[1]/l],h=.32;P.path([v,[v[0]-h*a[0]-.17*a[1],v[1]-h*a[1]+.17*a[0]],[v[0]-h*a[0]+.17*a[1],v[1]-h*a[1]-.17*a[0]]],null,0,col)}
+function name(s,v,col,sd){var l=Math.hypot(v[0],v[1])||1;P.text(s,v[0],v[1],col,'center',14,14*v[0]/l-sd*13*v[1]/l,-14*v[1]/l-sd*13*v[0]/l,1)}
+function draw(){var i,d=b[0][0]*b[1][1]-b[0][1]*b[1][0],t=b.map(ap),M=null,ok=Math.abs(d)>1e-9;P.begin();P.clip();
+ if(ok){for(i=-40;i<=40;i++){[0,1].forEach(function(j){var p=b[1-j],q=b[j],L=Math.hypot(q[0],q[1]);P.line([i*p[0]-60*q[0],i*p[1]-60*q[1]],[i*p[0]+60*q[0],i*p[1]+60*q[1]],i?D.grid:D.line,1)})}
+  M=[[0,0],[0,0]];t.forEach(function(w,j){M[0][j]=(w[0]*b[1][1]-w[1]*b[1][0])/d;M[1][j]=(b[0][0]*w[1]-b[0][1]*w[0])/d})}
+ t.forEach(function(w,j){arrow(w,C[j],2.5,[7,5])});b.forEach(function(w,j){arrow(w,C[j],j===sel?6:4)});P.g.restore();
+ var sd=d>=0?-1:1;b.forEach(function(w,j){if(Math.hypot(w[0],w[1])>1e-9){var g=Math.hypot(w[0]-t[j][0],w[1]-t[j][1]),e=j?-sd:sd,n='b'+(j+1);if(g<1e-9)name(n+' = T('+n+')',w,C[j],2.6*e);else{name(n,w,C[j],e);name('T('+n+')',t[j],C[j],g<1.3?-2*e:2*e)}}});
+ out={M:M,b:b,t:t};
+ if(!ok){D.$('m').innerHTML='<span class="k">No matrix</span>';D.say('s','b1 and b2 lie on one line, so they are not a basis of the plane.');D.say('w','Move one of them off the line.');return}
+ var f=D.fmt;D.$('m').innerHTML='<table><caption style="text-align:left;white-space:nowrap">Matrix in your basis</caption><tr><th style="color:'+C[0]+'">T(b1)</th><th style="color:'+C[1]+'">T(b2)</th></tr><tr><td>'+f(M[0][0])+'</td><td>'+f(M[0][1])+'</td></tr><tr><td>'+f(M[1][0])+'</td><td>'+f(M[1][1])+'</td></tr></table>';
+ function say(j){return'T(b'+(j+1)+') = '+f(M[0][j])+' b1 '+(M[1][j]<-.004?'- ':'+ ')+f(Math.abs(M[1][j]))+' b2. '}
+ D.say('s',say(0)+say(1));
+ var z=[Math.abs(M[1][0])<1e-9,Math.abs(M[0][1])<1e-9];
+ D.say('w',z[0]&&z[1]?'The matrix is diagonal. Each basis arrow is sent to a multiple of itself.':z[0]||z[1]?'The map sends b'+(z[0]?1:2)+' to a multiple of itself, so column '+(z[0]?1:2)+' has a zero off the diagonal.':'Neither basis arrow keeps its line, so both columns mix b1 and b2 or trade one for the other.')}
+P.drag({points:function(){return b},move:function(i,x,y){sel=i;pick.set(i);function q(v){return Math.max(-1.5,Math.min(1.5,Math.round(v*4)/4))}b[i]=[q(x),q(y)];sync();draw()}});
+sync();window.T={state:function(){return{M:out.M,b:b,map:MAP[k]}}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

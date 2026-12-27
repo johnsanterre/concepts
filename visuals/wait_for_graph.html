@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Who is waiting for whom?</title><link rel="stylesheet" href="demo.css"><style>#ui label.pick{grid-template-columns:6.4em 1fr}#ui label.pick select{margin:2px 0}#ui .row{margin-top:8px}.key{font-size:14px}</style></head><body><main>
+<h1>Who is waiting for whom?</h1>
+<p>An arrow from A to B means that A is waiting for something that B holds. Drag from one task to another to draw its arrow, or drag to an empty place to remove it. Each task waits for at most one other, and a running task always finishes and releases what it holds.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five tasks A to E in a ring, with an arrow from each waiting task to the task it waits for"></canvas>
+<p class="key">Green circle: running. Blue circle: waiting, and will get its turn. Orange square: on a cycle. Purple triangle: stuck behind a cycle.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Let C wait for D and see who is stuck. Then find a single arrow whose removal frees everybody, and one whose removal helps nobody else. What is the smallest number of arrows that can stop all five tasks?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDE'.split(''),g,last,sel=[],pull=null,out;
+var pos=N.map(function(n,i){var a=Math.PI/2-2*Math.PI*i/5;return[Math.cos(a),Math.sin(a)]});
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.2,1.3],ratio:.86,equal:true});
+N.forEach(function(n,i){var l=document.createElement('label'),t=document.createElement('span'),s=document.createElement('select');l.className='pick';t.textContent=n+' waits for';s.id='p'+n;s.add(new Option('nobody (running)','-1'));N.forEach(function(m,j){if(j!==i)s.add(new Option(m,j))});s.onchange=function(){put(i,+s.value)};l.appendChild(t);l.appendChild(s);D.$('ui').appendChild(l);sel.push(s)});
+D.buttons('ui',['Start again','Remove all arrows'],function(k){g=k?[-1,-1,-1,-1,-1]:[1,2,-1,1,-1];last=null;draw()});
+// The walk of the page: before i starts to wait for j, follow the arrows from j.
+function put(i,j){var h=g.slice(),v=j,path=[j],seen={};h[i]=-1;if(j>=0){seen[j]=1;while(v!==i&&h[v]>=0){v=h[v];path.push(v);if(seen[v])break;seen[v]=1}last={from:i,to:j,path:path,hit:v===i,old:v!==i&&h[v]>=0}}else last=g[i]>=0?{from:i,to:-1}:last;g[i]=j;draw()}
+function judge(){return N.map(function(n,i){var v=i,k;for(k=0;k<5&&g[v]>=0;k++)v=g[v];if(g[v]<0)return i===v?'run':'wait';v=g[i];for(k=0;k<5;k++){if(v===i)return'cycle';v=g[v]}return'behind'})}
+function names(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function arrow(a,b,col,w,dash,free){var x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),d=Math.hypot(x1-x0,y1-y0);if(d<30)return;var u=(x1-x0)/d,v=(y1-y0)/d,o=free?0:6,c=P.g,e=free?2:25;x0+=u*24-v*o;y0+=v*24+u*o;x1-=u*e+v*o;y1-=v*e-u*o;c.strokeStyle=c.fillStyle=col;c.lineWidth=w;c.setLineDash(dash||[]);c.beginPath();c.moveTo(x0,y0);c.lineTo(x1-u*9,y1-v*9);c.stroke();c.setLineDash([]);c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-u*13-v*6,y1-v*13+u*6);c.lineTo(x1-u*13+v*6,y1-v*13-u*6);c.closePath();c.fill()}
+function draw(){var J=judge(),C={run:D.green,wait:D.blue,cycle:D.orange,behind:D.purple},H={run:'o',wait:'o',cycle:'s',behind:'t'};P.begin();
+ g.forEach(function(j,i){if(j>=0)arrow(pos[i],pos[j],J[i]==='cycle'?D.orange:J[i]==='behind'?D.purple:D.ink2,J[i]==='cycle'?3.5:2)});if(pull)arrow(pos[pull.i],pull.p,D.gray,2,[5,4],true);
+ N.forEach(function(n,i){P.dot(pos[i][0],pos[i][1],C[J[i]],J[i]==='behind'?21:19,H[J[i]]);P.text(n,pos[i][0],pos[i][1],'#fff','center',16,0,J[i]==='behind'?3:1,true);sel[i].value=g[i]});
+ function who(k){return N.filter(function(n,i){return J[i]===k})}var c=who('cycle'),b=who('behind'),w=who('wait'),r=who('run'),t;
+ // five tasks can hold two separate cycles, so list each one
+ var cyc=[],done={};N.forEach(function(n,i){if(J[i]!=='cycle'||done[i])return;var v=i,a=[];do{a.push(N[v]);done[v]=1;v=g[v]}while(v!==i);cyc.push(a)});
+ if(!c.length)t='There is no cycle, so there is no deadlock. '+(w.length?names(w)+(w.length>1?' wait, and every path ends at a running task.':' waits, and its path ends at a running task.'):'Nobody waits.');
+ else t='Deadlock: '+cyc.map(function(a){return a.concat(a[0]).join(' \u2192 ')}).join(', and ')+'. '+(b.length?names(b)+(b.length>1?' are':' is')+' stuck behind '+(cyc.length>1?'a':'the')+' cycle. ':'')+(r.length+w.length?'Only '+names(r.concat(w).sort())+' can still finish.':'No task can move.');
+ D.say('s',t);
+ if(!last)t='Draw a new arrow, and the test for a new cycle appears here.';
+ else if(last.to<0)t='An arrow from '+N[last.from]+' was removed. Removing an arrow can never close a cycle.';
+ else{var q=last.path.map(function(i){return N[i]}),m=q.length-1,f=N[last.from];t='Test for the arrow '+f+' \u2192 '+N[last.to]+': follow the arrows from '+q[0]+'. ';t+=last.hit?'The walk '+q.join(' \u2192 ')+' reaches '+f+' in '+m+(m===1?' step':' steps')+', so this arrow closes a cycle.':last.old?'The walk '+q.join(' \u2192 ')+' goes round an older cycle and never meets '+f+', so this arrow closes no new one.':(m?'The walk '+q.join(' \u2192 ')+' ends at '+q[m]+', which is running':q[0]+' is running, so the walk ends at once')+'. No cycle closes.'}
+ D.say('w',t);out={g:g.slice(),kind:J,cycles:cyc,last:last}}
+P.drag({points:function(){return pos},move:function(i,x,y){pull={i:i,p:[x,y]};draw()},done:function(i){var q=pull;pull=null;if(!q)return;var j=-1;pos.forEach(function(p,k){if(Math.hypot(P.X(p[0])-P.X(q.p[0]),P.Y(p[1])-P.Y(q.p[1]))<30)j=k});if(j===i)draw();else put(i,j)}});
+window.T={state:function(){return out},at:function(i){var r=P.c.getBoundingClientRect();return[P.X(pos[i][0]),P.Y(pos[i][1])]}};g=[1,2,-1,1,-1];last=null;D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

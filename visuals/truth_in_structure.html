@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Checking a sentence, one member at a time</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:pointer}#pairs .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}</style></head><body><main>
+<h1>Checking a sentence, one member at a time</h1>
+<p>Row x and column y hold a dot when x beats y. The sentence in bold is about these dots. Click a cell to change a fact, or choose a cell with the sliders. Each line of the outer quantifier gets its own verdict, and the verdicts together decide the sentence.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of facts with one row for each x and one column for each y, and a verdict for each line of the outer quantifier"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="q"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the three-way game and find a sentence that is false. Change as few cells as you can to make it true. Then make "every x beats some y" true while "some x beats every y" stays false, with five dots.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,R,k=0,cx=0,cy=0,out,A,B;
+// each sentence: outer quantifier, outer variable, inner quantifier
+var Q=[['all','x','some','For every x there is a y such that x beats y.'],['some','y','all','There is a y such that every x beats y.'],['some','x','all','There is an x that beats every y.'],['all','y','some','For every y there is an x that beats y.'],['all','x','all','Every x beats every y.'],['some','x','some','Some x beats some y.']];
+function start(){R=[];for(var i=0;i<4;i++){R.push([0,0,0,0]);if(i<3)R[i][(i+1)%3]=1}R[3]=[1,0,0,0]}
+start();
+var P=D.plot('cv',{x:[-.6,5.1],y:[-5,.9],ratio:1.0,equal:true});
+D.buttons('ui',['every x, some y','some y, every x','some x, every y','every y, some x','every x, every y','some x, some y'],function(i){k=i;draw()},{pick:0,label:'Sentence'});
+D.slider('ui',{id:'n',label:'Members',min:2,max:4,step:1,value:3,on:function(v){n=v;cx=Math.min(cx,n-1);cy=Math.min(cy,n-1);A.set(cx+1);B.set(cy+1);draw()}});
+A=D.slider('ui',{id:'cx',label:'Row x',min:1,max:4,step:1,value:1,on:function(v){cx=Math.min(v,n)-1;A.set(cx+1);draw()}});
+B=D.slider('ui',{id:'cy',label:'Column y',min:1,max:4,step:1,value:1,on:function(v){cy=Math.min(v,n)-1;B.set(cy+1);draw()}});
+D.buttons('ui',['Change this cell','Three-way game','Clear all'],function(i){if(i==0)R[cx][cy]=1-R[cx][cy];if(i==1){n=3;D.$('n').value=3;D.$('n').dispatchEvent(new Event('input'));start()}if(i==2)R=R.map(function(){return[0,0,0,0]});draw()});
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var q=Q[k],row=q[1]=='x',L=[],i,j,t;for(i=0;i<n;i++){t=0;for(j=0;j<n;j++)t+=row?R[i][j]:R[j][i];L.push({c:t,v:q[2]=='all'?t==n:t>0})}
+ var good=L.map(function(l,i){return l.v?i+1:0}).filter(Boolean),bad=L.map(function(l,i){return l.v?0:i+1}).filter(Boolean),T=q[0]=='all'?!bad.length:good.length>0;
+ out={n:n,k:k,R:R.map(function(r){return r.slice()}),lines:L,truth:T};
+ var z=4/n,X=function(v){return v*z};P.begin();for(i=0;i<n;i++){P.text('y = '+(i+1),X(i+.5),.3,D.ink2,'center',13);P.text('x = '+(i+1),-.1,-X(i+.5),D.ink2,'right',13);for(j=0;j<n;j++){P.rect(X(j),-X(i+1),X(j+1),-X(i),(row?L[i]:L[j]).v?'#eef4fc':'#fff',D.line,1);if(R[i][j])P.dot(X(j+.5),-X(i+.5),D.blue,11)}}
+ P.rect(X(cy)+.05,-X(cx+1)+.05,X(cy+1)-.05,-X(cx)-.05,null,D.ink,2);
+ for(i=0;i<n;i++){var w=L[i].v?'holds':'fails',c=L[i].v?D.green:D.orange;row?P.text(w,4.1,-X(i+.5),c,'left',13,0,0,true):P.text(w,X(i+.5),-4.3,c,'center',13,0,0,true)}
+ D.say('q',q[3]);var nm=(row?'x':'y')+' = ',in1=q[2]=='all'?'a full '+(row?'row':'column'):'a dot in its '+(row?'row':'column');
+ D.say('s','The sentence is '+(T?'true. ':'false. ')+(q[0]=='all'?(T?'Every '+(row?'row':'column')+' passes: each has '+(q[2]=='all'?'all its dots':'at least one dot')+'.':'It fails at '+nm+list(bad)+', and one failure is enough to refute "every".'):(T?'It holds at '+nm+list(good)+', and one success is enough for "some".':'No '+(row?'row':'column')+' has '+(q[2]=='all'?'all its dots':'any dot')+', so every choice of '+(row?'x':'y')+' fails.')));
+ D.say('w','Line by line, that is '+n+' times '+n+' = '+n*n+' cells at most.')}
+P.drag({press:function(x,y){var j=Math.floor(x*n/4),i=Math.floor(-y*n/4);if(i>=0&&i<n&&j>=0&&j<n){cx=i;cy=j;A.set(i+1);B.set(j+1);R[i][j]=1-R[i][j];draw()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

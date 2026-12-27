@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two labels for one line</title><link rel="stylesheet" href="demo.css"><style>#tb td,#tb th{text-align:left}#tb{margin-bottom:10px}</style></head><body><main>
+<h1>Two labels for one line</h1>
+<p>Two caches, A and B, may each keep a copy of the same line, and each keeps a label beside it. A square of the picture is one pair of labels. The dark square is the pair now, and the dashed square is the pair before the last step, if that step changed it. A cross marks a pair that can never occur while no request is in progress.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of label pairs for cache A and cache B, with the present pair dark and the impossible pairs crossed"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="tb"><tr><th></th><th scope="col">A</th><th scope="col">B</th></tr><tr><th scope="row">Label</th><td id="la"></td><td id="lb"></td></tr><tr><th scope="row">Read without asking</th><td id="ra"></td><td id="rb"></td></tr><tr><th scope="row">Write without asking</th><td id="wa"></td><td id="wb"></td></tr><tr><th scope="row">Copy back when discarded</th><td id="ca"></td><td id="cb"></td></tr></table><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Cache A has just read the line. Let it write, and compare the two totals of requests. Then find a pair of labels in which a cache is alone with its copy and must still ask before it writes. How did it get there?</p>
+<p>Both schemes always carry out the same steps from the same start, with all labels at I. Only requests are counted. Copying a changed line back to memory is not counted as a request.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var four=1,S,prev,req,msg,last,N={I:'Invalid',S:'Shared',E:'Exclusive',M:'Modified'},C=['A','B'];
+var P=D.plot('cv',{x:[-.62,4.04],y:[-.04,4.62],ratio:1,pad:[2,2,2,2]});
+D.buttons('ui',['Three states','Four states'],function(k){four=k;draw()},{pick:1,label:'Scheme'});
+D.buttons('ui',['A reads','A writes','A discards'],function(k){act(0,k)});
+D.buttons('ui',['B reads','B writes','B discards'],function(k){act(1,k)});
+D.buttons('ui',['Start again'],function(){reset();draw()});
+function step(s,c,op,f){var t=s.slice(),o=1-c,m=0,back=0;if(op==0){if(s[c]=='I'){m=1;t[c]=f&&s[o]=='I'?'E':'S';if(s[o]=='M')back=1;if(s[o]!='I')t[o]='S'}}else if(op==1){if(s[c]=='I'||s[c]=='S'){m=1;if(s[o]=='M')back=1;t[o]='I'}t[c]='M'}else{if(s[c]=='M')back=1;t[c]='I'}return{t:t,m:m,back:back}}
+function act(c,op){last=[];prev=S.map(function(x){return x.slice()});[0,1].forEach(function(f){var r=step(S[f],c,op,f);last[f]={c:c,op:op,m:r.m,back:r.back};S[f]=r.t;req[f]+=r.m});draw()}
+function reset(){S=[['I','I'],['I','I']];prev=null;last=null;req=[0,0]}
+function can(a,b){return!((a=='M'||a=='E')&&b!='I'||(b=='M'||b=='E')&&a!='I')}
+function told(){var s=S[four],l=last&&last[four];if(!l)return'Neither cache holds the line. Any read or write must begin with a request.';var c=l.c,X='Cache '+C[c],O='cache '+C[1-c],b=prev[four],from=b[c],to=s[c],h=b[1-c];
+ if(l.op==2)return from=='I'?X+' had no copy to discard, so nothing changed.':l.back?X+' discarded a copy in M. It was the only current one, so it was first copied back to memory.':X+' discarded its copy without a message. Memory was already current.';
+ if(l.op==0)return l.m?X+' sent a request to read. '+(h=='I'?(to=='E'?'It learned that no other cache has a copy, so its label is E.':'Its label is S'+(four?'.':', although no other cache has a copy.')):'Its label is S'+(h=='S'?', and '+O+' stays in S.':', and '+O+' moved from '+h+' to S.')+(l.back?' The changed line was also copied to memory.':'')):X+' read its own copy without a message. No label changed.';
+ return!l.m?(from=='E'?X+' wrote without a message. E had promised that no other cache has a copy, so only the label changed, to M.':X+' wrote again without a message. It was already in M.'):X+' sent a request to write. '+(h=='I'?(from=='S'?'No other copy existed, but S could not tell it that.':'It had no copy of its own.'):'The copy in '+O+' was removed.')+' Its label is now M.'}
+function draw(){var L=four?['I','S','E','M']:['I','S','M'],n=L.length,z=4/n,s=S[four],p=prev&&prev[four],k=0,g=.05;P.begin();P.text('Cache B',2,4.62,D.ink2,'center',13,0,9);P.g.save();P.g.translate(P.X(-.62)+9,P.Y(2));P.g.rotate(-Math.PI/2);P.g.fillStyle=D.ink2;P.g.textAlign='center';P.g.fillText('Cache A',0,0);P.g.restore();
+ L.forEach(function(a,i){P.text(a,(i+.5)*z,4,D.ink,'center',15,0,-10,1);P.text(a,0,4-(i+.5)*z,D.ink,'right',15,-6,0,1);L.forEach(function(b,j){var x=j*z,y=4-i*z,on=s[0]==a&&s[1]==b,ok=can(a,b);if(ok)k++;P.rect(x+g,y-g,x+z-g,y-z+g,on?D.ink:ok?'#e4eefa':'#f5f4ef',on?D.ink:D.line,1);
+  if(ok)P.text(a+' '+b,x+z/2,y-z/2,on?'#fff':D.ink,'center',on?20:16,0,0,on);else P.dot(x+z/2,y-z/2,D.line,7,'x');
+  if(p&&p[0]==a&&p[1]==b&&!on){P.path([[x+.12,y-.12],[x+z-.12,y-.12],[x+z-.12,y-z+.12],[x+.12,y-z+.12],[x+.12,y-.12]],D.blue,2.5,null,[6,4])}})});
+ ['a','b'].forEach(function(c,i){var v=s[i];D.say('l'+c,v+', '+N[v]);D.say('r'+c,v=='I'?'no':'yes');D.say('w'+c,v=='E'||v=='M'?'yes':'no');D.say('c'+c,v=='M'?'yes':'no')});
+ D.say('s',told());D.say('w','Requests so far: '+req[0]+' with three states and '+req[1]+' with four. In this scheme, '+k+' of the '+n*n+' pairs can occur.')}
+window.T={state:function(){return{S:S,req:req,four:four,can:['I','S','E','M'].map(function(a){return['I','S','E','M'].map(function(b){return can(a,b)})})}}};reset();act0();D.ready(draw);
+function act0(){last=[];prev=S.map(function(x){return x.slice()});[0,1].forEach(function(f){var r=step(S[f],0,0,f);last[f]={c:0,op:0,m:r.m,back:r.back};S[f]=r.t;req[f]+=r.m})}
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

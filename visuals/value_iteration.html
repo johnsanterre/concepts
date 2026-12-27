@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>News of a prize travels one step per round</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>News of a prize travels one step per round</h1>
+<p>A robot moves one cell at a time. Entering the square prize pays 10 and ends the run. Entering the round prize pays 4 and ends the run. Dark cells are walls. Every cell starts with value 0, and each round looks one step ahead using the values of the round before. Tap a free cell to move the round prize there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of cells with their present values and arrows for the best looking moves, a square prize, a round prize and walls"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="b"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set a small chance to slip, and press "One round" until every arrow is a best move. Are the values finished at that moment? Then lower the discount. Which cells change their mind about where to go, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C=6,R=4,wall={8:1,14:1,15:1},big=5,pos=0,small=18,g=.9,slip=0,k=0,V,Vs,d=0,out,M=[[1,0],[0,-1],[-1,0],[0,1]],free=[],i;for(i=0;i<C*R;i++)if(!wall[i]&&i!==big)free.push(i);pos=free.indexOf(small);
+function go(s,m){var x=s%C+M[m][0],y=Math.floor(s/C)+M[m][1],t=y*C+x;return x<0||y<0||x>=C||y>=R||wall[t]?s:t}
+function one(s,m,V){var t=go(s,m);return t===big?10:t===small?4:g*V[t]}
+function q(s,m,V){return(1-slip)*one(s,m,V)+slip/2*(one(s,(m+1)%4,V)+one(s,(m+3)%4,V))}
+function live(s){return!wall[s]&&s!==big&&s!==small}
+function best(s,V){return Math.max(q(s,0,V),q(s,1,V),q(s,2,V),q(s,3,V))}
+function round(V){return V.map(function(v,s){return live(s)?best(s,V):0})}
+function gap(a,b){return Math.max.apply(null,a.map(function(v,i){return Math.abs(v-b[i])}))}
+function reset(){var i;k=0;d=0;V=[];for(i=0;i<C*R;i++)V.push(0);Vs=V;for(i=0;i<900;i++)Vs=round(Vs)}
+function step(){var n=round(V);d=gap(n,V);V=n;k++}
+var P=D.plot('cv',{x:[0,C],y:[0,R],ratio:.68,pad:[3,3,3,3]});
+D.buttons('ui',['One round','Ten rounds','Start again'],function(j){if(j==2)reset();else for(var i=0;i<(j?10:1);i++)step();draw()});
+D.slider('ui',{id:'g',label:'Discount',min:.3,max:.95,step:.05,value:g,on:function(v){g=v;reset();draw()}});
+D.slider('ui',{id:'slip',label:'Chance to slip sideways',min:0,max:.4,step:.1,value:0,on:function(v){slip=v;reset();draw()}});
+var S=D.slider('ui',{id:'at',label:'Round prize',min:1,max:free.length,step:1,value:pos+1,on:function(v){small=free[v-1];reset();draw()}});
+function draw(){var g2,bad=0,none=0,e=gap(V,Vs),bd=k?g*d/(1-g):null;P.begin();
+ for(var s=0;s<C*R;s++){var x=s%C,y=R-1-Math.floor(s/C);P.rect(x,y,x+1,y+1,wall[s]?'#52514e':s===big||s===small?'#fff':'rgba(42,120,214,'+(.55*V[s]/10).toFixed(3)+')',D.line,1);
+  if(s===big){P.dot(x+.5,y+.62,D.orange,11,'s');P.text('10',x+.5,y+.2,D.ink,'center',13,0,0,true)}else if(s===small){P.dot(x+.5,y+.62,D.green,10);P.text('4',x+.5,y+.2,D.ink,'center',13,0,0,true)}
+  else if(!wall[s]){var b=best(s,V),bs=best(s,Vs),wrong=false;P.text(D.fmt(V[s],2),x+.5,y+.17,D.ink,'center',12);
+   if(b<1e-12)none++;else{for(var m=0;m<4;m++)if(q(s,m,V)>b-1e-9){if(q(s,m,Vs)<bs-1e-9)wrong=true;var cx=x+.5,cy=y+.66,a=M[m][0]*.18,c=-M[m][1]*.18;P.line([cx,cy],[cx+a,cy+c],D.ink,2);var px=-c*.4,py=a*.4;P.path([[cx+a*1.25,cy+c*1.25],[cx+a*.6+px,cy+c*.6+py],[cx+a*.6-px,cy+c*.6-py]],null,0,D.ink)}if(wrong)bad++}}}
+ out={k:k,V:V,Vs:Vs,err:e,bound:bd,bad:bad,none:none,g:g,small:small,d:d,slip:slip};
+ D.say('s','Rounds done: '+k+'. The largest error of any value is '+D.fmt(e,3)+'.');
+ D.say('b',k?'The last round changed no value by more than '+D.fmt(d,3)+', which guarantees an error of at most '+D.fmt(bd,3)+'.':'The first round will reach only the cells next to a prize'+(slip?', or a slip away from one.':'.'));
+ D.say('w',none+bad===0?(e<5e-4?'Every arrow is a best move, and the values are finished to three decimals.':'Every arrow is already a best move, although the values are not finished.'):(none?none+(none===1?' cell sees':' cells see')+' no prize yet. ':'')+(bad?bad+(bad===1?' cell has':' cells have')+' an arrow that is not a best move in the long run.':'All arrows shown are best moves.'))}
+P.drag({press:function(x,y){var s=(R-1-Math.floor(y))*C+Math.floor(x),j=free.indexOf(s);if(j<0)return;small=s;S.set(j+1);reset();draw()}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

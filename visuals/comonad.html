@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A value and its surroundings</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A value and its surroundings</h1>
+<p>Six readings stand in a ring. A rule stands at one place, looks at the readings around it, and returns one number. The upper row holds the readings, the middle row holds rule 1 used at every place, and the lower row holds rule 2 used on the middle row. Drag an upper bar, or choose a place and use the slider. Each row has its own scale, so compare the printed numbers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three rows of six bars: the readings, the result of rule 1, and the result of rule 2"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose one place and find out which readings can change the lower bar there, by moving them one at a time. How many are there for each pair of rules? Then find two rules whose order matters.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[6,0,3,9,0,0],N=6,at=0,r=[0,2],out;
+var R=[{n:'Average of 3',s:[-1,0,1],f:function(a){return(a[0]+a[1]+a[2])/3}},{n:'Largest of 3',s:[-1,0,1],f:function(a){return Math.max(a[0],a[1],a[2])}},{n:'Next minus here',s:[0,1],f:function(a){return a[1]-a[0]}},{n:'Extract (here only)',s:[0],f:function(a){return a[0]}}];
+function m(i){return(i%N+N)%N}
+function ext(k,v){return v.map(function(_,p){return R[k].f(R[k].s.map(function(d){return v[m(p+d)]}))})}
+var P=D.plot('cv',{x:[-.6,5.6],y:[0,30],ratio:1.02,pad:[4,4,4,4]}),Y=[20,10,3.6],u=.62;
+function sel(id,lab,k){var l=document.createElement('label'),t=document.createElement('span'),e=document.createElement('select');l.className='pick';t.textContent=lab;e.id=id;R.forEach(function(q,i){var o=document.createElement('option');o.value=i;o.textContent=q.n;e.appendChild(o)});e.value=r[k];e.addEventListener('input',function(){r[k]=+e.value;draw()});l.appendChild(t);l.appendChild(e);D.$('ui').appendChild(l)}
+sel('r1','Rule 1',0);sel('r2','Rule 2',1);
+var pl=D.slider('ui',{id:'at',label:'Place',min:0,max:5,step:1,value:0,show:function(v){return D.fmt(v,0)},on:function(v){at=v;S.set(V[at]);draw()}});
+var S=D.slider('ui',{id:'val',label:'Reading',min:0,max:9,step:1,value:6,show:function(v){return D.fmt(v,0)},on:function(v){V[at]=v;draw()}});
+function draw(){var a=ext(r[0],V),b=ext(r[1],a),near=R[r[1]].s.map(function(d){return m(at+d)}),far=[];near.forEach(function(q){R[r[0]].s.forEach(function(d){var z=m(q+d);if(far.indexOf(z)<0)far.push(z)})});far.sort();
+ out={V:V.slice(),mid:a,low:b,at:at,near:near,far:far,r:r.slice()};P.begin();
+ var neg=r[0]===2,Y=[20,neg?13.4:10,3.6],K=[u,neg?.36:u,neg&&r[1]===2?.14:.36];
+ [V,a,b].forEach(function(row,j){P.text(['Readings','After rule 1','After rule 2'][j],-.55,[28.6,18.6,8.5][j],D.ink2,'left',13,0,0,1);
+  P.line([-.55,Y[j]],[5.55,Y[j]],D.line,1.5);row.forEach(function(v,i){var on=j===0?far.indexOf(i)>=0:j===1?near.indexOf(i)>=0:i===at,k=K[j];
+   P.rect(i-.3,Y[j],i+.3,Y[j]+v*k,on?[D.blue,D.green,D.orange][j]:'#dcdad2',on?D.ink:null,1.5);if(!v)P.line([i-.3,Y[j]],[i+.3,Y[j]],on?D.ink:D.line,3);
+   P.text(D.fmt(v,1),i,Y[j]+(v>0?v*k:0),D.ink,'center',13,0,-9,on)})});
+ for(var i=0;i<6;i++)P.text(String(i),i,0,D.ink2,'center',12,0,-4);
+ D.say('s','At place '+at+', rule 2 returns '+D.fmt(b[at],2)+'. It reads '+near.length+(near.length>1?' middle bars':' middle bar')+', and those were made from the '+(far.length>1?far.length+' readings':'single reading')+' in blue.');
+ D.say('t','The value extracted at this place, before any rule, is '+D.fmt(V[at],0)+'.');
+ var c=ext(r[0],ext(r[1],V)),d=Math.max.apply(null,b.map(function(x,i){return Math.abs(x-c[i])}));out.swap=d;
+ D.say('w',r[0]===r[1]?'Both rules are the same, so exchanging them changes nothing.':r[0]===3||r[1]===3?'Extract only returns the value at its place, so joining it to another rule leaves that rule as it was.':d<1e-9?'With these readings, exchanging the two rules gives the same lower row.':'With these readings, exchanging the two rules gives a different lower row.')}
+P.drag({points:function(){return V.map(function(v,i){return[i,Y[0]+v*u]})},move:function(i,x,y){at=i;pl.set(i);V[i]=Math.max(0,Math.min(9,Math.round((y-Y[0])/u)));S.set(V[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

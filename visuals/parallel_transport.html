@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An arrow that never turns, and comes home turned</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An arrow that never turns, and comes home turned</h1>
+<p>The arrow starts at the front of the globe, level with the ground and pointing south. It is carried east along a circle of latitude by parallel transport, so it is never turned about the vertical. The gray arrows are its earlier positions. The dial shows its direction as a compass at that place would.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A globe with a circle of latitude and an arrow carried along it"></canvas><canvas id="cm" style="max-width:190px;display:block;margin:6px auto 0" aria-label="A compass dial with the present direction of the arrow"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Make a full trip on the equator, and then at 30 degrees. Can you find a latitude where the arrow comes home pointing almost due west? Near the pole the arrow turns by almost a full circle on the dial. Why does it hardly turn on the globe?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var la=30,th=90,R=Math.PI/180,el=50*R,out,P=D.plot('cv',{x:[-1.16,1.16],y:[-1.12,1.12],ratio:.96,equal:true}),C=D.plot('cm',{x:[-1.5,1.5],y:[-1.5,1.5],ratio:1,equal:true});
+D.slider('ui',{id:'la',label:'Latitude, north',min:0,max:85,step:1,value:la,show:function(v){return v+'°'},on:function(v){la=v;draw()}});
+D.slider('ui',{id:'th',label:'Carried east by',min:0,max:360,step:5,value:th,show:function(v){return v+'°'},on:function(v){th=v;draw()}});
+// view from longitude 0, raised by el: screen right is east at the front
+function pr(v){return[v[1],v[2]*Math.cos(el)-v[0]*Math.sin(el),v[0]*Math.cos(el)+v[2]*Math.sin(el)]}
+function at(t){var s=Math.sin(la*R),c=Math.cos(la*R);return{n:[c*Math.cos(t),c*Math.sin(t),s],so:[s*Math.cos(t),s*Math.sin(t),-c],ea:[-Math.sin(t),Math.cos(t),0]}}
+function vec(t){var f=at(t),k=t*Math.sin(la*R),a=Math.cos(k),b=-Math.sin(k);return{p:f.n,v:[0,1,2].map(function(i){return a*f.so[i]+b*f.ea[i]}),a:a,b:b}}
+function arrow(Q,x0,y0,x1,y1,col,w){var a=Math.atan2(y1-y0,x1-x0),L=Math.hypot(x1-x0,y1-y0),h=Math.min(.09*(Q===C?1.8:1),L*.6);Q.line([x0,y0],[x1,y1],col,w);[2.6,-2.6].forEach(function(d){Q.line([x1,y1],[x1+h*Math.cos(a+d),y1+h*Math.sin(a+d)],col,w)})}
+function show(t,col,w){var q=vec(t),L=.3,a=pr(q.p),b=pr(q.p.map(function(x,i){return x+L*q.v[i]}));P.g.globalAlpha=a[2]>=0?1:col==D.orange?.75:.3;arrow(P,a[0],a[1],b[0],b[1],col,w);P.dot(a[0],a[1],col,w+1.5);P.g.globalAlpha=1}
+var N=['north','northeast','east','southeast','south','southwest','west','northwest'];
+function draw(){var i,a=[],t,q;P.begin();for(i=0;i<=90;i++){t=i*4*R;a.push([Math.cos(t),Math.sin(t)])}P.path(a,D.line,1.5,'#f7f9fc');
+ function ring(f,col,w){for(var i=0;i<120;i++){var u=pr(f(i*3*R)),v=pr(f((i+1)*3*R)),k=u[2]+v[2]>=0;if(k||i%2)P.line(u,v,k?col:D.grid,w)}}
+ [0,60,120].forEach(function(l){ring(function(t){return[Math.cos(t)*Math.cos(l*R),Math.cos(t)*Math.sin(l*R),Math.sin(t)]},'#dfe5ec',1)});ring(function(t){return[Math.cos(t),Math.sin(t),0]},'#c9d3de',1);ring(function(t){return at(t).n},D.blue,2);
+ for(i=0;i<th-12;i+=30)show(i*R,D.gray,1.6);show(th*R,D.orange,3.2);
+ q=vec(th*R);C.begin();a=[];for(i=0;i<=60;i++)a.push([Math.cos(i*6*R),Math.sin(i*6*R)]);C.path(a,D.line,1.5);[['N',0,1.27],['E',1.27,0],['S',0,-1.27],['W',-1.27,0]].forEach(function(e){C.text(e[0],e[1],e[2],D.ink2,'center',13)});arrow(C,0,0,.85*q.b,-.85*q.a,D.orange,3);C.dot(0,0,D.orange,3);
+ var turn=th*Math.sin(la*R),br=(180+turn)%360,k=Math.round(br/45)%8,exact=Math.abs(br-45*Math.round(br/45))<.05;out={la:la,th:th,turn:turn,bearing:br,a:q.a,b:q.b};
+ D.say('s',(la==0?'On the equator the arrow keeps pointing south, however far it is carried.':th==0?'The arrow is at its starting place and points south.':'On the dial the arrow has turned clockwise by '+D.fmt(turn,1)+'°. It now points '+(exact?'':'roughly ')+N[k]+'.'));
+ var m=Math.min(turn%360,360-turn%360);D.say('w',th==360?(la==0?'It is back at the start, unchanged.':'It is back at the start. The angle between the arrow that left and the arrow that returned is '+D.fmt(m,1)+'°.'):'The equator is a great circle. Other circles of latitude are not, and along them the parallel arrow does not keep its angle to the path.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
