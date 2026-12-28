@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Behaviour tree</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Behaviour tree</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A behaviour tree describes what a robot should do as a tree of conditions and actions that is asked again from the root many times a second, so the plan reacts when the world changes.</strong></p><p>A delivery robot must pass a door. The plan "open the door, then drive through" works until somebody shuts the door again while the robot is on its way. A plan that is read once and followed blindly will not notice. The remedy is to ask the whole plan again, from the top, many times a second. That is <a href="feedback_control.html">feedback</a> applied to choices.</p>
+<p><strong>The tree.</strong> The leaves are of two kinds. A <em>condition</em> looks at the world. An <em>action</em> does a small piece of work. Each request from the root is called a <strong>tick</strong>. A node that is ticked answers one of three things:</p>
+<ul><li><strong>success</strong>, it is done, or it is true;</li><li><strong>failure</strong>, it cannot be done, or it is false;</li><li><strong>running</strong>, it is at work and needs more ticks. A condition never gives this answer.</li></ul>
+<p>Two kinds of inner nodes combine the answers of their children, from left to right.</p>
+<ul><li>A <strong>sequence</strong> stops at the first child that does not answer success, and returns that answer. If all succeed, it returns success. It says "do all of these, in order".</li><li>A <strong>fallback</strong> (also called a <em>selector</em>) stops at the first child that does not answer failure, and returns that answer. If all fail, it returns failure. It says "try these until one works".</li></ul>
+<p><strong>A common pattern.</strong> Write a goal as a fallback of a condition and an action: <em>is the door open? if not, open it</em>. If the condition holds, nothing is done. A sequence of such pairs is a list of things to make true, each checked again on every tick.</p>
+<p><strong>What changes from a state machine.</strong> In a <a href="finite_automaton.html">Finite automaton</a> each state lists its own transitions, and a new behavior may need new arrows from many states. In a behavior tree the arrows are not written. After each tick, control returns to the root, and the order of the children gives the priorities. A branch can be moved or reused as a whole, because every node answers in the same three words. The price is that conditions are checked again and again, and that the priorities are hidden in the order.</p>
+<p>This page describes nodes <strong>without memory</strong>. Many programs also offer a sequence <em>with memory</em>, which skips children that have already succeeded.</p></div><div class="txt"><h4>Example</h4><p>The root is a sequence with two children:</p>
+<ol><li>a fallback of <em>door open?</em> and <em>open the door</em>,</li><li><em>drive through</em>.</li></ol>
+<p>Opening takes 2 ticks of work. Driving takes 3 steps, one per tick. The robot keeps its place when it is interrupted. Somebody shuts the door between tick 3 and tick 4.</p>
+<table><tr><th>tick</th><th>door open?</th><th>open</th><th>drive</th><th>root</th></tr><tr><td>1</td><td>failure</td><td>running</td><td>not asked</td><td>running</td></tr><tr><td>2</td><td>failure</td><td>success</td><td>running, step 1</td><td>running</td></tr><tr><td>3</td><td>success</td><td>not asked</td><td>running, step 2</td><td>running</td></tr><tr><td>4</td><td>failure</td><td>running</td><td>not asked, so it stops</td><td>running</td></tr><tr><td>5</td><td>failure</td><td>success</td><td>success, step 3</td><td>success</td></tr></table>
+<p>At tick 4 no special rule for "door shut on the way" was needed. The check on the left failed, and the drive action was not ticked. A sequence with memory would have skipped the door at tick 4 and driven on.</p><h4>Where it goes wrong</h4><p><strong>Forgetting to stop.</strong> An action that ran on the last tick and is not asked on this one must be told to halt. Otherwise two actions can command the same wheels.</p>
+<p><strong>Trembling between two branches.</strong> Take <em>battery at least 20 percent?</em> or else <em>charge</em>. At 20 percent the robot leaves the charger, drops to 19, and turns back. The tree has no memory of having begun to charge. Use two levels, for example start below 20 and stop at 90, and store which phase it is in.</p>
+<p><strong>An action that blocks.</strong> An action that waits until its work is finished stops the whole tree from being asked. It must return <em>running</em> quickly.</p>
+<p><strong>Trusting the sensors.</strong> A condition reports what the robot believes. A wrong reading leads the tree to the wrong branch at full speed.</p><h4>Try it</h4><p>Consider a fallback whose first child is a sequence of \(x\) and \(y\), and whose second child is \(z\). (a) What does it return for \(x=\) success, \(y=\) running, \(z=\) success? (b) Each of \(x,y,z\) can give three answers, so there are 27 cases. In how many is the result <em>running</em>?</p><details><summary>Show the solution</summary><p>(a) The sequence passes \(x\) and stops at \(y\), so it returns running. The fallback stops at the first answer that is not failure. It returns <strong>running</strong>, and \(z\) is not asked.</p>
+<p>(b) Of the 9 cases for \(x,y\), the sequence returns running in 4 (\(x\) running with any \(y\), or \(x\) success and \(y\) running), failure in 4 and success in 1.</p>
+<ul><li>Sequence running: \(4\cdot3=12\) cases give running.</li><li>Sequence failure: the result is \(z\), which is running in \(4\cdot1=4\) cases.</li></ul>
+<p>Together there are 16. Of the other 11 cases, 7 give success and 4 give failure.</p></details><h4>Check</h4><div class="q"><p>A sequence without memory has the children <em>path clear?</em> and <em>drive</em>. The robot is driving when a box falls onto the path. What happens at the next tick, if the sensor sees the box?</p><button type="button">Driving goes on until it is finished, because it was running</button><p class="why" role="status" hidden>Not this one. A node without memory starts from its first child on every tick.</p><button type="button" data-ok=1>The condition fails, the sequence returns failure, and <em>drive</em> is not asked and must be halted</button><p class="why" role="status" hidden>Right. The first child that does not succeed ends the sequence.</p><button type="button">The sequence tries <em>drive</em> as the alternative</button><p class="why" role="status" hidden>Not this one. That would be a fallback.</p></div><h4>How it connects</h4><ul><li><a href="finite_automaton.html">Finite automaton</a>: A tree without memory over conditions with finitely many readings is a fixed table from readings and action answers to actions, and memory nodes add stored states to it.</li><li><a href="feedback_control.html">Feedback control</a>: Both measure again and again and act on what is seen now, and a controller for motion often runs inside a single action leaf.</li><li><a href="polling.html">Polling</a>: Ticking is polling, so the time between ticks bounds how late a change is noticed, once the tick itself is quick.</li><li><a href="classical_planning.html">Classical planning</a>: A planner searches for an order of actions, and a behavior tree is a way to carry out a plan and to recover when a step is undone.</li><li><a href="short_circuit_inspection_order.html">Ordering required checks to catch failures cheaply</a>: A sequence also stops at the first check that is not passed, so the order of its children changes the work done.</li><li><a href="propositional_logic.html">Propositional logic</a>: If every answer is success or failure, a sequence is <em>and</em>, and a fallback is <em>or</em>.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+S, F, R = &quot;S&quot;, &quot;F&quot;, &quot;R&quot;
+def seq(*c):
+    for f in c:
+        a = f()
+        if a != S: return a
+    return S
+def fb(*c):
+    for f in c:
+        a = f()
+        if a != F: return a
+    return F
+def run(memory=False):
+    w = dict(open=False, work=0, step=0, passed=False); rows = []; hit = False
+    for t in range(1, 7):
+        if t == 4: w[&quot;open&quot;] = False; w[&quot;work&quot;] = 0
+        log = {}
+        def cond(): log[&quot;c&quot;] = S if w[&quot;open&quot;] else F; return log[&quot;c&quot;]
+        def opn():
+            w[&quot;work&quot;] += 1; log[&quot;o&quot;] = R
+            if w[&quot;work&quot;] == 2: w[&quot;open&quot;] = True; w[&quot;work&quot;] = 0; log[&quot;o&quot;] = S
+            return log[&quot;o&quot;]
+        def drive():
+            nonlocal hit
+            hit |= not w[&quot;open&quot;]; w[&quot;step&quot;] += 1; log[&quot;d&quot;] = S if w[&quot;step&quot;] == 3 else R; return log[&quot;d&quot;]
+        if memory:
+            a = S if w[&quot;passed&quot;] else fb(cond, opn)
+            w[&quot;passed&quot;] = a == S
+            r = drive() if a == S else a
+        else: r = seq(lambda: fb(cond, opn), drive)
+        rows.append((log.get(&quot;c&quot;), log.get(&quot;o&quot;), log.get(&quot;d&quot;), r))
+        if r != R: break
+    return rows, hit
+N = None
+assert run() == ([(F, R, N, R), (F, S, R, R), (S, N, R, R), (F, R, N, R), (F, S, S, S)], False)
+assert run(True)[1] is True
+k = lambda v: (lambda: v)
+T = {c: fb(lambda: seq(k(c[0]), k(c[1])), k(c[2])) for c in product((S, F, R), repeat=3)}
+assert T[S, R, S] == R and [list(T.values()).count(a) for a in (R, S, F)] == [16, 7, 4]
+Q = [seq(k(x), k(y)) for x, y in product((S, F, R), repeat=2)]
+assert [Q.count(a) for a in (R, F, S)] == [4, 4, 1]
+for x, y in product((S, F), repeat=2):
+    assert (seq(k(x), k(y)) == S) == (x == S and y == S) and (fb(k(x), k(y)) == S) == (x == S or y == S)
+assert seq(k(F), k(S)) == F
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="finite_automaton.html">Finite automaton</a>, <a href="tree_graph.html">Trees as graphs</a></p><p><b>Inside.</b> <a href="finite_automaton.html">Finite automaton</a></p><p><b>Also connected.</b> <a href="classical_planning.html">Classical planning</a>, <a href="feedback_control.html">Feedback control</a>, <a href="short_circuit_inspection_order.html">Ordering required checks to catch failures cheaply</a>, <a href="polling.html">Polling</a>, <a href="propositional_logic.html">Propositional logic</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
