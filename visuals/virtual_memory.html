@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One address, two places</title><link rel="stylesheet" href="demo.css"><style>#t{width:100%}#t th:first-child{text-align:left}#t td,#t th{padding:4px 5px}#ui label{margin-bottom:6px}</style></head><body><main>
+<h1>One address, two places</h1>
+<p>Processes A and B use the same virtual address at the same moment. Each has its own page table, drawn as lines from its pages to frames of physical memory. Tap a page to go there, or tap a frame to change where the chosen process's page is kept. This is a tiny machine with six pages, eight frames and no permission bits. A page has 4096 bytes.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six pages of process A on the left, eight physical frames in the middle and six pages of process B on the right, with lines for the two page tables and the present address marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><table id="t"><tr><th scope="col">Process</th><th scope="col">Frame</th><th scope="col">Physical address</th></tr><tr><th scope="row">&#9679; A</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">&#9632; B</th><td id="b1"></td><td id="b2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the address slowly within one page and compare the last three hexadecimal digits of the three addresses. Then visit every page. Where would B read a number that A has just stored? Go back to page 2 and make that happen there too.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=4096,ad,T,who=0,out,N=['A','B'],C=[D.blue,D.orange];
+function start(){ad=10876;T=[[3,0,7,null,null,6],[1,0,4,2,null,6]]}start();
+var P=D.plot('cv',{x:[0,10],y:[0,8.8],ratio:.95,pad:[6,6,4,8]});
+var A=D.slider('ui',{id:'ad',label:'Virtual address',min:0,max:6*S-4,step:4,value:ad,on:function(v){ad=v;draw()}});
+var W=D.buttons('ui',["Change A's table","Change B's table"],function(k){who=k;draw()},{pick:0,label:'Whose page table to change'});
+var F=D.slider('ui',{id:'fr',label:'Frame of this page',min:-1,max:7,step:1,value:7,show:function(v){return v<0?'none':String(v)},on:function(v){T[who][pg()]=v<0?null:v;draw()}});
+D.buttons('ui',['Start again'],function(){start();A.set(ad);draw()});
+function pg(){return Math.floor(ad/S)}function hex(v){return'0x'+v.toString(16).toUpperCase().padStart(4,'0')}
+function draw(){var n=pg(),o=ad-n*S,q=o/S,i,k,f=[T[0][n],T[1][n]],ph=f.map(function(v){return v==null?null:v*S+o}),X=[[.1,2.3],[7.7,9.9]],e=[2.3,7.7],g=[4,6];F.set(f[who]==null?-1:f[who]);
+ P.begin();P.text('Process A',1.2,8.4,D.blue,'center',13,0,0,1);P.text('Frames',5,8.4,D.ink,'center',13,0,0,1);P.text('Process B',8.8,8.4,D.orange,'center',13,0,0,1);
+ for(k=0;k<2;k++)for(i=0;i<6;i++)if(T[k][i]!=null&&i!=n)P.line([e[k],6.5-i],[g[k],7.5-T[k][i]],D.line,1.5);
+ for(i=0;i<8;i++){var a=f[0]===i,b=f[1]===i;P.rect(4,7.04-i,6,7.96-i,a&&b?'#e6dcee':a?'#dceafa':b?'#f8e4d8':'#f6f5f1',a||b?D.ink:D.line,a||b?2:1);P.text('Frame '+i,5,7.5-i,D.ink,'center',13)}
+ for(k=0;k<2;k++)for(i=0;i<6;i++){var ab=T[k][i]==null;P.rect(X[k][0],6.04-i,X[k][1],6.96-i,ab?'#fff':i==n?(k?'#f8e4d8':'#dceafa'):'#f6f5f1',i==n?D.ink:D.line,i==n?2:1);P.text((ab?'no page ':'Page ')+i,(X[k][0]+X[k][1])/2,6.5-i,ab?D.gray:D.ink,'center',13)}
+ for(k=0;k<2;k++){var y=6.96-n-.92*q;if(f[k]!=null){var z=7.96-f[k]-.92*q;P.line([e[k],y],[g[k],z],C[k],3);P.dot(g[k],z,C[k],5,k?'s':'o','#fff')}P.dot(e[k],y,C[k],5,f[k]==null?'x':k?'s':'o','#fff')}
+ var same=f[0]!=null&&f[0]===f[1],oth=[];if(!same)for(k=0;k<2;k++)if(f[k]!=null){var l=[];for(var j=0;j<2;j++)for(i=0;i<6;i++)if(T[j][i]===f[k]&&!(j==k&&i==n))l.push('page '+i+' of '+N[j]);if(l.length)oth.push('Frame '+f[k]+' is also reached from '+l.join(' and ')+'.')}
+ out={ad:ad,page:n,off:o,f:f,ph:ph,T:T.map(function(t){return t.slice()}),who:who,same:same};
+ D.say('a',ad+' is '+hex(ad)+', which is page '+n+' and offset '+o+' ('+'0x'+o.toString(16).toUpperCase().padStart(3,'0')+').');
+ ['a','b'].forEach(function(c,k){D.$(c+1).textContent=f[k]==null?'none':f[k];D.$(c+2).textContent=f[k]==null?'page fault':ph[k]+' = '+hex(ph[k])});
+ D.say('s',f[0]==null&&f[1]==null?'Both processes get a page fault. The kernel takes over before any data is reached.':f[0]==null||f[1]==null?'Process '+N[f[0]==null?0:1]+' gets a page fault, because its table has no frame for page '+n+'. Process '+N[f[0]==null?1:0]+' reaches frame '+(f[0]==null?f[1]:f[0])+'.':same?'Both tables lead to the same place in frame '+f[0]+'. A number stored here by A is read by B.':'The same virtual address leads to two different places. B, reading this address, does not see what A stores at it.');
+ D.say('w',oth.join(' '))}
+P.drag({press:function(x,y){var i;if(x>=4&&x<=6){i=Math.floor(8-y);if(i>=0&&i<8){T[who][pg()]=i;draw()}}else if(x<2.4||x>7.6){i=Math.floor(7-y);if(i>=0&&i<6){ad=i*S+ad%S;A.set(ad);draw()}}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
