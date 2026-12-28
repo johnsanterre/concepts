@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fibonacci heap</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Fibonacci heap</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A Fibonacci heap is a priority queue made of several heap-ordered trees that postpones tidying until a removal, so that inserting an item or lowering its key costs a constant amortized amount.</strong></p><p>A route planner lowers its estimates far more often than it removes the smallest one. In a binary <a href="heap.html">Heap</a> each lowering may climb \(\log_2 n\) levels. Could lowering a key be almost free, with the work done only at removals?</p>
+<p><strong>The structure.</strong> Keep a list of trees, each in <a href="heap_order.html">heap order</a>, and a pointer to the smallest root. The <em>degree</em> of a node is its number of children. Nodes may carry a mark.</p>
+<ul><li><strong>Insert.</strong> Add a new tree with one node.</li><li><strong>Lower a key.</strong> The program must know where the item is. If the new key is below its parent's, cut the node off and make it a root. If the parent is not a root, it has now lost a child: mark it. If it was already marked, cut it too, and treat its own parent in the same way. A node that becomes a root loses its mark.</li><li><strong>Remove the smallest.</strong> Delete that root, and make its children roots. Then tidy: while two roots have equal degree, link them by putting the larger key under the smaller. At the end all roots have different degrees.</li></ul>
+<p><strong>Why degrees stay small.</strong> Look at the children of a node in the order in which they were linked. When the \(i\)th was linked, its parent had at least \(i-1\) children and both had equal degree. Since then it can have lost only one child, so its degree is at least \(i-2\). Hence a node of degree \(k\) has at least \(F_{k+2}\) nodes in its tree, counting itself, where \(F_1=F_2=1\) are the Fibonacci numbers. These grow at least like \(\varphi^k\) with \(\varphi\approx1.618\), that is, \(F_{k+2}\ge\varphi^k\). So with \(n\) items every degree is at most \(\log_\varphi n\).</p>
+<p><strong>The cost.</strong> Use the <a href="potential_method.html">Potential method</a> with</p>
+<div class="math">\[\Phi=(\text{number of trees})+2\,(\text{number of marked nodes}).\]</div>
+<p>A lowering with \(c\ge1\) cuts adds \(c\) trees. Every cut after the first removes a mark, and at most one mark is added. So \(\Phi\) rises by at most \(c+2(2-c)=4-c\), and the amortized number of cuts is at most \(4\). A removal handles all roots once, and the fall in the number of trees pays for this, up to \(O(\log n)\). So the amortized costs are \(O(1)\) for inserting and lowering, and \(O(\log n)\) for removing.</p></div><div class="txt"><h4>Example</h4><p>Insert \(1,2,\dots,9\). There are nine trees. Remove 1. The eight roots are linked in order: 2 with 3, 4 with 5, then 2 with 4, and so on. After 7 links one tree is left, with root 2. Its children are 3, 4 and 6. Node 4 has child 5, node 6 has children 7 and 8, and node 8 has child 9.</p>
+<table><tr><th>Operation</th><th>Cuts</th><th>Trees</th><th>Marked</th><th>\(\Phi\)</th><th>Cuts + change in \(\Phi\)</th></tr><tr><td>start</td><td></td><td>1</td><td>none</td><td>1</td><td></td></tr><tr><td>lower 9 to 1</td><td>1</td><td>2</td><td>8</td><td>4</td><td>4</td></tr><tr><td>lower 7 to 0</td><td>1</td><td>3</td><td>8, 6</td><td>7</td><td>4</td></tr><tr><td>lower 8 to \(-1\)</td><td>2</td><td>5</td><td>none</td><td>5</td><td>0</td></tr></table>
+<p>The last step cuts the old node 8. Its parent 6 was marked, so 6 is cut too. The parent of 6 is a root, and there it stops.</p><h4>Where it goes wrong</h4><p><strong>Reading the bounds as worst cases.</strong> After \(n\) insertions, one removal handles about \(n\) roots. The bound is for whole sequences that start from an empty heap.</p>
+<p><strong>Leaving out the marks.</strong> Without the rule for a second lost child, a node could keep \(k\) children and lose all grandchildren. Its tree would have only \(k+1\) nodes, and degrees would no longer be logarithmic.</p>
+<p><strong>Expecting it to be faster in practice.</strong> The nodes need several pointers and are spread through memory. For moderate sizes a binary heap can win, so measure.</p><h4>Try it</h4><p>A Fibonacci heap has a node of degree 5. What is the least number of items the heap can hold according to the bound? Compare this with a heap in which no key was ever lowered, where a tree of degree \(k\) always has \(2^k\) nodes.</p><details><summary>Show the solution</summary><p>The bound is \(F_7\). The Fibonacci numbers are \(1,1,2,3,5,8,13\), so there are at least 13 items. If no child is ever cut, linking joins two equal trees each time, so a tree of degree 5 has \(2^5=32\) nodes. Cutting can thin a tree out, but only down to the Fibonacci number.</p></details><h4>Check</h4><div class="q"><p>A program performs \(V\) insertions, \(V\) removals of the smallest item and \(E\) lowerings, starting from an empty Fibonacci heap, with \(V\ge2\). Which total cost is guaranteed?</p><button type="button" data-ok=1>\(O(E+V\log V)\)</button><p class="why" role="status" hidden>Right. Add the amortized costs, a constant for each insertion and lowering and \(O(\log V)\) for each removal.</p><button type="button">\(O(E+V)\)</button><p class="why" role="status" hidden>Not this one. Then \(V\) items could be sorted with \(O(V)\) comparisons, which the lower bound for sorting forbids.</p><button type="button">\(O(E+V\log V)\), but only on average over random inputs</button><p class="why" role="status" hidden>Not this one. Amortized bounds hold for every sequence, and no chance is involved.</p><button type="button">Each lowering takes at most a constant time</button><p class="why" role="status" hidden>Not this one. One lowering can cause a long chain of cuts. Only the total is controlled.</p></div><h4>How it connects</h4><ul><li><a href="dijkstra_algorithm.html">Dijkstra's algorithm</a>: With this structure it runs in \(O(E+V\log V)\), since each edge causes at most one lowering.</li><li><a href="prim_algorithm.html">Prim's algorithm</a>: Growing a minimum spanning tree has the same pattern of many lowerings and few removals.</li><li><a href="priority_queue.html">Priority queue</a>: It is one implementation of that list of operations, and the only expensive one is removal.</li><li><a href="sorting_lower_bound.html">Lower bound for sorting by comparisons</a>: Inserting \(n\) items and removing them all sorts them, so with comparisons not every operation can have constant amortized cost.</li><li><a href="fibonacci_identities.html">Fibonacci identities</a>: The induction on degrees uses \(F_{k+2}=1+F_1+F_2+\cdots+F_k\), which has a short proof by counting tilings.</li><li><a href="splay_tree.html">Splay tree</a>: It also gives good totals without a rule that keeps each single operation cheap.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import math
+class N:
+    def __init__(s,k): s.k=k; s.ch=[]; s.p=None; s.m=False
+class H:
+    def __init__(s): s.r=[]; s.links=s.cuts=0
+    def add(s,k): x=N(k); s.r.append(x); return x
+    def phi(s):
+        def m(x): return x.m+sum(map(m,x.ch))
+        return len(s.r)+2*sum(map(m,s.r))
+    def low(s,x,k):
+        x.k=k; y=x.p
+        if y is None or y.k&lt;=k: return
+        while True:
+            y.ch.remove(x); x.p=None; x.m=False; s.r.append(x); s.cuts+=1
+            if y.p is None: return
+            if not y.m: y.m=True; return
+            x,y=y,y.p
+    def pop(s):
+        x=min(s.r,key=lambda t:t.k); s.r.remove(x)
+        for c in x.ch: c.p=None; c.m=False
+        T={}
+        for a in s.r+x.ch:
+            while len(a.ch) in T:
+                b=T.pop(len(a.ch)); s.links+=1
+                if b.k&lt;a.k: a,b=b,a
+                a.ch.append(b); b.p=a
+            T[len(a.ch)]=a
+        s.r=list(T.values()); return x.k
+h=H(); v={k:h.add(k) for k in range(1,10)}
+assert h.pop()==1 and h.links==7 and len(h.r)==1 and h.r[0].k==2
+K=lambda x:[c.k for c in x.ch]
+assert K(v[2])==[3,4,6] and K(v[4])==[5] and K(v[6])==[7,8] and K(v[8])==[9]
+rows=[]
+for a,b in ((9,1),(7,0),(8,-1)):
+    c,p=h.cuts,h.phi(); h.low(v[a],b); rows.append((h.cuts-c,len(h.r),h.phi(),h.cuts-c+h.phi()-p))
+assert rows==[(1,2,4,4),(1,3,7,4),(2,5,5,0)]
+F=[0,1,1]
+while len(F)&lt;40: F.append(F[-1]+F[-2])
+assert F[7]==13 and all(F[k+2]&gt;=((1+5**.5)/2)**k-1e-6 and F[k+2]==1+sum(F[1:k+1]) for k in range(30))
+import random; random.seed(1); h=H(); L={}; t=0
+size=lambda x:1+sum(map(size,x.ch))
+def chk(x): assert size(x)&gt;=F[len(x.ch)+2]; [chk(c) for c in x.ch]
+for i in range(4000):
+    u=random.random()
+    if u&lt;.4 or not L: k=random.random(); L[i]=h.add(k)
+    elif u&lt;.9:
+        x=random.choice(list(L.values())); c,p=h.cuts,h.phi(); h.low(x,x.k-random.random()); assert h.cuts-c+h.phi()-p&lt;=4
+    else:
+        m=min(x.k for x in L.values()); assert h.pop()==m; L={a:x for a,x in L.items() if x.k!=m}
+        [chk(x) for x in h.r]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="amortized_analysis.html">Amortized analysis</a>, <a href="heap.html">Heap</a>, <a href="potential_method.html">Potential method</a>, <a href="priority_queue.html">Priority queue</a></p><p><b>Inside.</b> <a href="heap.html">Heap</a></p><p><b>Also connected.</b> <a href="dijkstra_algorithm.html">Dijkstra's algorithm</a>, <a href="fibonacci_identities.html">Fibonacci identities</a>, <a href="heap_order.html">Heap order</a>, <a href="sorting_lower_bound.html">Lower bound for sorting by comparisons</a>, <a href="prim_algorithm.html">Prim's algorithm</a>, <a href="splay_tree.html">Splay tree</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

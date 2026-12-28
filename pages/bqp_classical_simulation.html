@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Simulating quantum circuits classically</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Simulating quantum circuits classically</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An ordinary computer can follow a quantum circuit by storing all amplitudes or by adding up paths one at a time, which exchanges exponential memory for exponential time.</strong></p><p>A <a href="quantum_circuit.html">Quantum circuit</a> with \(n\) qubits and \(m\) gates is given on paper. How can an ordinary computer find the amplitude of one output string \(z\)? There are two basic ways, and they fail for different reasons.</p>
+<p><strong>Store the state.</strong> Keep all \(2^n\) amplitudes and update the list after each gate. The time is about \(m2^n\) and the memory about \(2^n\) numbers.</p>
+<p><strong>Add up paths.</strong> Multiply out the matrices. The amplitude of \(z\) becomes a sum over <strong>paths</strong>, which are lists of basis states, one after every gate. Each path contributes the product of the matrix entries along it. The paths can be visited one at a time, with only the present path and a running total in memory. This memory is polynomial, but the number of paths is exponential.</p>
+<p><strong>Counting plus and minus.</strong> Use only the gates \(H\) (Hadamard) and Toffoli, with extra qubits prepared as 0 or 1. Together they can compute anything that a quantum computer can, with polynomial overhead, although all amplitudes stay real. A Toffoli gate sends a basis state to one basis state, so it does not branch. A Hadamard gate branches in two, with weight \(\pm\tfrac1{\sqrt2}\). With \(h\) Hadamard gates there are \(2^h\) paths from the start, and</p>
+<div class="math">\[\langle z|C|0\cdots0\rangle=\frac{P_z-M_z}{2^{h/2}},\]</div>
+<p>where \(P_z\) and \(M_z\) count the paths to \(z\) with sign \(+\) and \(-\). All the interference is a difference of two counts.</p>
+<p><strong>A consequence.</strong> The chance of acceptance is \(\sum_z(P_z-M_z)^2/2^h\) over the accepted \(z\). Expand the square. It becomes a signed count of <em>pairs</em> of paths that end at the same accepted \(z\). So "is the chance above \(\tfrac12\)?" asks whether one count exceeds another. The class of such majority questions is called \(\mathsf{PP}\). Hence \(\mathsf{BQP}\subseteq\mathsf{PP}\subseteq\mathsf{PSPACE}\), where \(\mathsf{BQP}\) is <a href="quantum_complexity_class.html">quantum polynomial time</a>.</p>
+<p>These are general upper bounds. Special circuits can have far better methods, as <a href="clifford_simulation.html">Clifford circuits</a> do.</p></div><div class="txt"><h4>Example</h4><p>Two qubits start in \(00\). Apply \(H\) to both, then the gate CZ, which multiplies \(11\) by \(-1\), then \(H\) to both. The CZ gate does not branch, so \(h=4\) and there are 16 paths.</p>
+<p>Let \(xy\) be the state in the middle and \(uv\) the end. The sign of the path is \((-1)^{xy+xu+yv}\).</p>
+<ul><li>End \(00\): the signs for \(xy=00,01,10,11\) are \(+,+,+,-\). The amplitude is \(\frac{3-1}{4}=\frac12\).</li><li>End \(11\): the signs are \(+,-,-,-\). The amplitude is \(\frac{1-3}{4}=-\frac12\).</li></ul>
+<p>The ends \(01\) and \(10\) also have amplitude \(\tfrac12\), so every string has chance \(\tfrac14\).</p><h4>Where it goes wrong</h4><p><strong>Believing that quantum computers go beyond computability.</strong> Both methods work for every circuit of standard gates, given enough time. Only speed is in question.</p>
+<p><strong>Adding chances instead of amplitudes.</strong> In the example 4 of the 16 paths reach \(00\). That fraction is \(\tfrac14\), equal to the right answer only by accident. For \(H\) applied twice to one qubit, 2 of 4 paths reach 1, but they cancel and its chance is 0.</p>
+<p><strong>Taking \(2^n\) as a law.</strong> It is the cost of one method. No theorem says that all methods need exponential time, and such a theorem would prove \(\mathsf P\ne\mathsf{PSPACE}\).</p><h4>Try it</h4><p>A circuit has 30 qubits and 500 gates, of which 20 are Hadamard gates and the rest Toffoli gates. Estimate the steps needed for one amplitude by each method. Which is better?</p><details><summary>Show the solution</summary><p>Storing the state costs about \(500\cdot2^{30}\approx5.4\cdot10^{11}\) steps and a table of \(2^{30}\approx10^9\) numbers.</p>
+<p>There are \(2^{20}\approx10^6\) paths. Following each through 500 gates costs about \(5.2\cdot10^8\) steps, roughly a thousand times less, and almost no memory. Few branching gates favor paths. Many gates on few qubits favor the table.</p></details><h4>Check</h4><div class="q"><p>A circuit of \(H\) and Toffoli gates has \(h=6\). Exactly 10 paths end at \(z\), and 7 of them have sign \(+\). What is the chance of measuring \(z\)?</p><button type="button" data-ok=1>\(\tfrac14\)</button><p class="why" role="status" hidden>Right. The amplitude is \((7-3)/2^3=\tfrac12\), and its square is \(\tfrac14\).</p><button type="button">\(\tfrac{10}{64}\)</button><p class="why" role="status" hidden>Not this one. This treats the paths as coin flips and ignores the cancellation.</p><button type="button">\(\tfrac12\)</button><p class="why" role="status" hidden>Not this one. This is the amplitude. It must still be squared.</p><button type="button">\(\tfrac{4}{64}\)</button><p class="why" role="status" hidden>Not this one. The difference 4 must be squared before dividing by \(2^6\).</p></div><h4>How it connects</h4><ul><li><a href="amplitude_interference.html">Amplitude interference</a>: The path sum is this rule applied to a whole circuit, and here interference is literally the difference of two whole numbers.</li><li><a href="counting_class.html">Counting classes</a>: \(P_z\) and \(M_z\) are each functions in \(\#\mathsf P\), so one amplitude costs two calls to a counting subroutine.</li><li><a href="savitch_theorem.html">Savitch's theorem</a>: Splitting a circuit in the middle and summing over the middle state reuses memory in the same way as Savitch's recursion.</li><li><a href="postselection.html">Postselection</a>: Quantum circuits that may keep only chosen runs have exactly the power of \(\mathsf{PP}\), so this upper bound is reached.</li><li><a href="stoquastic_hamiltonian.html">Stoquastic Hamiltonian</a>: When no path carries a minus sign, the sum has no cancellation and random sampling of paths becomes useful.</li><li><a href="matrix_product_state.html">Matrix product state</a>: A state with little entanglement along a line needs far fewer than \(2^n\) numbers, which is a third way to simulate.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import itertools, numpy as np
+H=np.array([[1,1],[1,-1]])/2**.5; HH=np.kron(H,H); CZ=np.diag([1,1,1,-1])
+v=(HH@CZ@HH)[:,0]
+for u,w in itertools.product((0,1),repeat=2):
+    s=[(-1)**(x*y+x*u+y*w) for x in (0,1) for y in (0,1)]
+    P,M=s.count(1),s.count(-1); assert np.isclose((P-M)/4,v[2*u+w]) and np.isclose(v[2*u+w]**2,.25)
+    if (u,w)==(0,0): assert (P,M)==(3,1)
+    if (u,w)==(1,1): assert (P,M)==(1,3)
+# general path counter for H and Toffoli against the matrices
+def paths(circ,n):
+    cur={(0,)*n:[1,0]}
+    for g in circ:
+        new={}
+        for b,(p,m) in cur.items():
+            if g[0]==&#x27;H&#x27;:
+                for t in (0,1):
+                    c=b[:g[1]]+(t,)+b[g[1]+1:]; q=new.setdefault(c,[0,0]); s=b[g[1]] and t
+                    q[0]+=m if s else p; q[1]+=p if s else m
+            else:
+                c=list(b); c[g[3]]^=b[g[1]]&amp;b[g[2]]; q=new.setdefault(tuple(c),[0,0]); q[0]+=p; q[1]+=m
+        cur=new
+    return cur
+def matrix(circ,n):
+    v=np.zeros((2,)*n); v[(0,)*n]=1
+    for g in circ:
+        if g[0]==&#x27;H&#x27;: v=np.moveaxis(np.tensordot(H,v,axes=(1,g[1])),0,g[1])
+        else:
+            w=v.copy()
+            for b in itertools.product((0,1),repeat=n):
+                c=list(b); c[g[3]]^=b[g[1]]&amp;b[g[2]]; w[tuple(c)]=v[b]
+            v=w
+    return v
+rng=np.random.default_rng(1)
+for _ in range(20):
+    C=[]
+    for _ in range(14):
+        a=[int(t) for t in rng.permutation(4)]; C.append((&#x27;H&#x27;,a[0]) if rng.random()&lt;.6 else (&#x27;T&#x27;,a[0],a[1],a[2]))
+    h=sum(g[0]==&#x27;H&#x27; for g in C); p=paths(C,4); v=matrix(C,4)
+    assert sum(a+b for a,b in p.values())==2**h
+    assert all(np.isclose((a-b)/2**(h/2),v[z]) for z,(a,b) in p.items())
+assert paths([(&#x27;H&#x27;,0),(&#x27;H&#x27;,0)],1)=={(0,):[2,0],(1,):[1,1]}
+assert round(500*2**30/1e11,1)==5.4 and round(500*2**20/1e8,1)==5.2 and 2**30/2**20==1024
+assert (7-3)**2/2**6==.25
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="amplitude_interference.html">Amplitude interference</a>, <a href="quantum_circuit.html">Quantum circuit</a>, <a href="space_complexity.html">Space complexity</a>, <a href="universal_gate_set.html">Universal gate set</a></p><p><b>Inside.</b> <a href="quantum_complexity_class.html">Quantum polynomial time</a></p><p><b>Also connected.</b> <a href="counting_class.html">Counting classes</a>, <a href="clifford_simulation.html">Gottesman-Knill theorem</a>, <a href="matrix_product_state.html">Matrix product state</a>, <a href="postselection.html">Postselection</a>, <a href="quantum_complexity_class.html">Quantum polynomial time</a>, <a href="random_circuit_sampling.html">Random circuit sampling</a>, <a href="savitch_theorem.html">Savitch's theorem</a>, <a href="stoquastic_hamiltonian.html">Stoquastic Hamiltonian</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
