@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Watershed segmentation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Watershed segmentation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Watershed segmentation reads an image as a landscape, floods it from its valleys, and draws region borders where the waters from different valleys meet.</strong></p><p>Rain falls on a mountain range. Each drop runs down to one valley, and the ridges decide which. The lines between the catchment areas are called watersheds. Every point off the ridges belongs to one basin, and this is the kind of answer that <a href="segmentation.html">Segmentation</a> needs: closed regions without gaps.</p>
+<p><strong>The landscape.</strong> Let the height of a pixel be the strength of the brightness change there, the length of the image <a href="gradient.html">Gradient</a>. Even areas are valleys and edges are ridges. To separate bright grains on a dark ground, the negative brightness can serve as height instead.</p>
+<p><strong>Flooding.</strong> Pierce a hole in every regional minimum and let water rise at the same speed everywhere. Where waters from two valleys are about to meet, build a wall. When everything is under water, the walls are the borders.</p>
+<p><strong>As a program.</strong></p>
+<ol><li>Give each minimum its own label and put its neighbors into a <a href="priority_queue.html">Priority queue</a>, ordered by height.</li><li>Take out the lowest pixel. If its labeled neighbors all have one label, it takes that label, and its unlabeled neighbors enter the queue. If two labels touch it, it becomes wall.</li><li>Repeat until the queue is empty.</li></ol>
+<p><strong>Markers.</strong> A photograph has thousands of tiny valleys caused by noise, and each would become a region. The remedy is to choose the holes: one marker in each object and one in the background, placed by hand or by another method. Only markers are flooded, and all other valleys fill by overflow. The number of regions then equals the number of markers.</p>
+<p><strong>Why the result follows ridges.</strong> The cost of a path from a marker is its highest point after the marker. Flooding gives each pixel to a marker that it can reach over the lowest possible pass, up to ties.</p></div><div class="txt"><h4>Example</h4><p>Heights along a line are \(3,1,4,2,5,0,6\) at positions 1 to 7.</p>
+<p><strong>All minima.</strong> The minima have heights 1, 2 and 0. Call their lakes A, B and C.</p>
+<ul><li>Water level below 4: the lakes are separate.</li><li>At level 4, A and B meet at position 3. Wall.</li><li>At level 5, B and C meet at position 5. Wall.</li></ul>
+<p>There are three regions, with positions \(\{1,2\}\), \(\{4\}\) and \(\{6,7\}\).</p>
+<p><strong>Markers only at the minima of A and C.</strong> At level 4 the water of A flows over position 3 into the valley of height 2 and fills it. At level 5 it meets C. There is one wall, at position 5. The middle valley went to A because its pass of 4 is lower than the pass of 5 on the other side.</p><h4>Where it goes wrong</h4><p><strong>Too many regions.</strong> Without markers or smoothing the result is mostly noise. Merging valleys that are shallow helps too, as the problem below shows.</p>
+<p><strong>Leaks.</strong> If the ridge around an object has a low gap, water passes there before the rest of the ridge is reached, and the border goes astray. A curve that is stiff could bridge the gap, but plain flooding has no such preference.</p>
+<p><strong>Plateaus and ties.</strong> On a flat area several borders are equally good, and the outcome depends on the order of the queue. Two programs can therefore differ, and so can versions with and without wall pixels.</p><h4>Try it</h4><p>The heights are \(4,2,3,1,6,0,5,3,7\). The <em>depth</em> of a minimum is the rise of water needed before its lake meets the lake of a lower minimum. Find the depths. Which walls remain if only minima of depth at least 3 are used as markers?</p><details><summary>Show the solution</summary><ul><li>The minimum 2 meets the lake of 1 at height 3: depth 1.</li><li>The minimum 3 meets the lake of 0 at height 5: depth 2.</li><li>The minimum 1 meets the lake of 0 at height 6: depth 5.</li><li>The minimum 0 is the lowest and never meets a lower one. Its depth counts as infinite.</li></ul>
+<p>The markers are the minima 1 and 0. One wall remains, at height 6.</p></details><h4>Check</h4><div class="q"><p>Two markers are used in an image with 500 regional minima. How many labeled regions does marker-based flooding give, if the markers do not touch and the image is connected?</p><button type="button" data-ok=1>2</button><p class="why" role="status" hidden>Right. Only markers start a label, and all other valleys are filled by overflow from one of them.</p><button type="button">500</button><p class="why" role="status" hidden>Not this one. That is the result when every minimum is a source.</p><button type="button">498</button><p class="why" role="status" hidden>Not this one. The minima without a marker do not become regions of their own.</p><button type="button">It depends on the depths of the valleys</button><p class="why" role="status" hidden>Not this one. Depths decide where the border runs, and not how many labels exist.</p></div><h4>How it connects</h4><ul><li><a href="merge_tree.html">Merge tree</a>: The levels at which lakes appear and meet are exactly what this tree records for the height function.</li><li><a href="persistent_homology.html">Persistent homology</a>: The depth of a minimum is the persistence of its component in dimension zero, and removing shallow minima is simplification by persistence.</li><li><a href="minimax_path_distance.html">Minimax path distance</a>: The height of the lowest pass is this kind of distance, with the largest pixel height on the path in place of the longest step.</li><li><a href="prim_algorithm.html">Prim's algorithm</a>: Flooding grows regions from the markers by always taking the cheapest pixel next, as that method grows one tree by the cheapest edge.</li><li><a href="density_cluster_tree.html">Density cluster tree</a>: If the height is the negative of a probability density, the lakes are the density clusters, and they join as the threshold on the density falls.</li><li><a href="active_contour.html">Active contour</a>: It prefers short and smooth outlines and can bridge a gap in an edge, but needs a starting curve.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import heapq, random
+def flood(h,seeds,nb,walls=True):
+    lab={p:i for i,p in enumerate(seeds)}; q=[]; seen=set(seeds)
+    def push(p):
+        for r in nb(p):
+            if r not in seen: seen.add(r); heapq.heappush(q,(h[r],r))
+    for p in seeds: push(p)
+    while q:
+        _,p=heapq.heappop(q); L={lab[r] for r in nb(p) if lab.get(r) is not None}
+        if walls and len(L)&gt;1: lab[p]=None; continue
+        lab[p]=min((h[r],lab[r]) for r in nb(p) if lab.get(r) is not None)[1]; push(p)
+    return lab
+def row(v,S):
+    h=dict(enumerate(v,1)); g=flood(h,S,lambda p:[r for r in (p-1,p+1) if r in h]); return [g[i] for i in h]
+W=None
+assert row([3,1,4,2,5,0,6],[2,4,6])==[0,0,W,1,W,2,2]
+assert row([3,1,4,2,5,0,6],[2,6])==[0,0,0,0,W,1,1]
+def depths(v):
+    d={}
+    for i in range(1,len(v)-1):
+        if v[i]&lt;min(v[i-1],v[i+1]):
+            passes=[max(v[min(i,j):max(i,j)+1]) for j in range(len(v)) if v[j]&lt;v[i]]
+            d[v[i]]=min(passes)-v[i] if passes else float(&#x27;inf&#x27;)
+    return d
+v=[4,2,3,1,6,0,5,3,7]; assert depths(v)=={2:1,3:2,1:5,0:float(&#x27;inf&#x27;)}
+assert row(v,[4,6])==[0,0,0,0,W,1,1,1,1]
+# without walls, every pixel goes to a marker that it reaches over a lowest pass
+random.seed(3); n=9
+for _ in range(60):
+    H=random.sample(range(1000),n*n); h={(i,j):H[i*n+j] for i in range(n) for j in range(n)}
+    nb=lambda p:[r for r in ((p[0]+1,p[1]),(p[0]-1,p[1]),(p[0],p[1]+1),(p[0],p[1]-1)) if r in h]
+    S=random.sample(sorted(h),3); g=flood(h,S,nb,False); cost=[]
+    for s in S:
+        c={s:0}; q=[(0,s)]
+        while q:
+            d,p=heapq.heappop(q)
+            for r in nb(p):
+                if r not in c: c[r]=max(d,h[r]); heapq.heappush(q,(c[r],r))
+        cost.append(c)
+    assert all(cost[g[p]][p]==min(c[p] for c in cost) for p in h)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="gradient.html">Gradient</a>, <a href="priority_queue.html">Priority queue</a>, <a href="segmentation.html">Segmentation</a></p><p><b>Inside.</b> <a href="clustering.html">Clustering</a></p><p><b>Also connected.</b> <a href="active_contour.html">Active contour</a>, <a href="density_cluster_tree.html">Density cluster tree</a>, <a href="merge_tree.html">Merge tree</a>, <a href="minimax_path_distance.html">Minimax path distance</a>, <a href="persistent_homology.html">Persistent homology</a>, <a href="prim_algorithm.html">Prim's algorithm</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

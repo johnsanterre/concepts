@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Labelling connected regions</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Labelling connected regions</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Connected-component labeling gives every separate region of a black and white image its own number, in one scan that records which labels are equal and a second pass that replaces them.</strong></p><p>A camera looks down on a tray of screws, and a threshold has turned the picture into black pixels on white. How many screws are there, and how large is each? A person sees separate pieces. The program has only a grid of zeros and ones, and must work out which ones belong together.</p>
+<p>Treat black pixels as the vertices of a graph and join neighbors by edges. The regions are its <a href="connected_component.html">connected components</a>. "Neighbor" has two usual meanings. With <strong>4-connection</strong> a pixel has the neighbors above, below, left and right. With <strong>8-connection</strong> the four diagonal ones count too.</p>
+<p><strong>One scan.</strong> Read the image row by row, from left to right. For 4-connection, look at each black pixel's upper and left neighbor, which have been seen before.</p>
+<ul><li>Neither is black: give the pixel a new label.</li><li>One is black, or both with the same label: copy the label.</li><li>Both are black with different labels: copy one of them, and note that the two labels are <strong>equal</strong>.</li></ul>
+<p>The last case arises in a shape like the letter U. Its arms get different labels, and only at the bottom does the scan learn that they are one piece.</p>
+<p><strong>The list of equal labels.</strong> The notes are handed to a <a href="union_find.html">Union-find</a> structure, whose groups are labels known to be the same.</p>
+<p><strong>Second pass.</strong> Replace each label by the representative of its group. Now two pixels have the same number exactly when they lie in one region.</p>
+<p><strong>Why it is right.</strong> Two neighboring black pixels get equal or united labels when the later one is read, so a chain of neighbors ends in one group. Conversely, labels are copied or united only between neighbors, so different regions never mix.</p>
+<p>The work grows almost in proportion to the number of pixels. The image is read in storage order, and the scan itself needs only the row above in memory.</p></div><div class="txt"><h4>Example</h4><p>The image has 4 rows. The provisional labels for 4-connection are shown on the right.</p>
+<div class="math">\[\begin{matrix}1&amp;1&amp;0&amp;0&amp;1\\0&amp;1&amp;0&amp;1&amp;1\\0&amp;1&amp;1&amp;1&amp;0\\1&amp;0&amp;0&amp;0&amp;1\end{matrix}\qquad\qquad\begin{matrix}1&amp;1&amp;\cdot&amp;\cdot&amp;2\\\cdot&amp;1&amp;\cdot&amp;3&amp;2\\\cdot&amp;1&amp;1&amp;1&amp;\cdot\\4&amp;\cdot&amp;\cdot&amp;\cdot&amp;5\end{matrix}\]</div>
+<ul><li>Row 2, last pixel: the left neighbor has 3 and the upper has 2. Note \(2=3\) and write 2.</li><li>Row 3, fourth pixel: the left has 1 and the upper has 3. Note \(1=3\) and write 1.</li></ul>
+<p>The groups are \(\{1,2,3\}\), \(\{4\}\) and \(\{5\}\). There are 3 regions, with 9, 1 and 1 pixels.</p>
+<p>With 8-connection the two lower corner pixels touch the large region diagonally, and there is only 1 region.</p><h4>Where it goes wrong</h4><p><strong>Counting after the first pass.</strong> The scan used 5 labels, but there are 3 regions. The number of labels is only an upper bound.</p>
+<p><strong>The same connection for black and white.</strong> Take four black pixels around one white pixel, above, below, left and right of it. With 8-connection for both colors, the black pixels form a closed ring, and yet the white center is connected to the outside through the diagonals. With 4-connection for both, the ring falls apart, and still the center is shut in. The usual remedy is 8 for one color and 4 for the other.</p>
+<p><strong>Touching objects.</strong> Two screws that touch become one region. The labeling answers what is connected, not what is an object. One speck of dust counts as a region too.</p><h4>Try it</h4><p>A picture has 3 rows and 5 columns. The pixels in columns 1, 3 and 5 of the first two rows are black, and so is the whole third row. How many labels does the scan with 4-connection create, how many notes of equality does it make, and how many regions are there?</p><details><summary>Show the solution</summary><p>Each of the three arms starts a label in row 1 and keeps it in row 2, so there are 3 labels. In row 3 the first pixel copies 1 from above, and the second copies it from the left. The third has 1 on its left and 2 above: first note. The fourth copies 1. The fifth has 1 on its left and 3 above: second note. Then \(\{1,2,3\}\) is one group and there is 1 region, which fits \(3-2=1\).</p></details><h4>Check</h4><div class="q"><p>Why is a list of equal labels needed at all?</p><button type="button" data-ok=1>The scan can meet two parts of one region before it sees where they join</button><p class="why" role="status" hidden>Right. Only later pixels show that the labels belong together.</p><button type="button">Because the image contains several regions</button><p class="why" role="status" hidden>Not this one. Separate regions simply keep different labels.</p><button type="button">To treat gray values</button><p class="why" role="status" hidden>Not this one. The image has only two values when labeling begins.</p><button type="button">To turn 4-connection into 8-connection</button><p class="why" role="status" hidden>Not this one. The kind of connection decides which neighbors are examined.</p></div><h4>How it connects</h4><ul><li><a href="breadth_first_search.html">Breadth-first search</a>: Starting a search at each unlabeled black pixel gives the same regions. It jumps about in the image, while the scan reads it in order.</li><li><a href="jordan_curve_theorem.html">Jordan curve theorem</a>: A closed curve in the plane has an inside and an outside. The rule of 8 for one color and 4 for the other keeps a statement of this kind true on the grid.</li><li><a href="euler_characteristic.html">Euler characteristic</a>: With 4-connection, black pixels minus neighboring pairs plus full \(2\times2\) blocks equals the number of regions minus the number of holes, so this difference is found by local counting.</li><li><a href="percolation.html">Percolation</a>: The clusters of open sites on a lattice are counted with this method, often one row at a time.</li><li><a href="morphological_operations.html">Erosion and dilation</a>: An opening before the labeling removes specks and thin bridges between touching objects.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+def label(M,eight=False):
+    h,w=len(M),len(M[0]); par=[0]; L=[[0]*w for _ in M]; notes=0
+    def find(x):
+        while par[x]!=x: x=par[x]
+        return x
+    steps=[(0,-1),(-1,0)]+([(-1,-1),(-1,1)] if eight else [])
+    for i in range(h):
+        for j in range(w):
+            if M[i][j]:
+                near=[L[i+a][j+b] for a,b in steps if 0&lt;=i+a and 0&lt;=j+b&lt;w and M[i+a][j+b]]
+                if not near: par.append(len(par)); L[i][j]=len(par)-1; continue
+                L[i][j]=min(near)
+                for n in near:
+                    a,b=find(n),find(L[i][j])
+                    if a!=b: notes+=1; par[max(a,b)]=min(a,b)
+    return L,[[find(x) if x else 0 for x in r] for r in L],len(par)-1,notes
+M=[[1,1,0,0,1],[0,1,0,1,1],[0,1,1,1,0],[1,0,0,0,1]]
+L,F,k,_=label(M); flat=sum(F,[])
+assert L==[[1,1,0,0,2],[0,1,0,3,2],[0,1,1,1,0],[4,0,0,0,5]] and k==5
+assert sorted(flat.count(x) for x in set(flat)-{0})==[1,1,9]
+regions=lambda M,e=False:len(set(sum(label(M,e)[1],[]))-{0})
+assert regions(M)==3 and regions(M,True)==1
+E3=[[1,0,1,0,1]]*2+[[1]*5]; assert label(E3)[2:]==(3,2) and regions(E3)==1
+D=[[0]*5,[0,0,1,0,0],[0,1,0,1,0],[0,0,1,0,0],[0]*5]; N=[[1-x for x in r] for r in D]
+assert (regions(D,True),regions(N,True),regions(D),regions(N))==(1,1,4,2)
+def dfs(M):
+    S={(i,j) for i,r in enumerate(M) for j,x in enumerate(r) if x}; c=0
+    while S:
+        c+=1; todo=[S.pop()]
+        while todo:
+            i,j=todo.pop()
+            for p in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)):
+                if p in S: S.remove(p); todo.append(p)
+    return c
+random.seed(5)
+for _ in range(300):
+    M=[[0]*8]+[[0]+[int(random.random()&lt;.6) for _ in range(6)]+[0] for _ in range(6)]+[[0]*8]
+    _,_,k,n=label(M); assert regions(M)==dfs(M)==k-n
+    V=sum(map(sum,M)); e=sum(M[i][j]*(M[i+1][j]+M[i][j+1]) for i in range(7) for j in range(7))
+    f=sum(M[i][j]*M[i+1][j]*M[i][j+1]*M[i+1][j+1] for i in range(7) for j in range(7))
+    holes=regions([[1-x for x in r] for r in M],True)-1; assert V-e+f==regions(M)-holes
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="connected_component.html">Connected component</a>, <a href="union_find.html">Union-find</a></p><p><b>Inside.</b> <a href="union_find.html">Union-find</a></p><p><b>Also connected.</b> <a href="breadth_first_search.html">Breadth-first search</a>, <a href="morphological_operations.html">Erosion and dilation</a>, <a href="euler_characteristic.html">Euler characteristic</a>, <a href="jordan_curve_theorem.html">Jordan curve theorem</a>, <a href="percolation.html">Percolation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
