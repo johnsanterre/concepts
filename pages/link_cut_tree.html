@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Link-cut tree</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Link-cut tree</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A link-cut tree stores a forest whose edges are added and removed over time, by keeping the most recently used paths in splay trees, so that a change or a question about a path costs logarithmic amortized time.</strong></p><p>A set of islands is joined by cables that never form a loop. Cables are laid and taken up, and all the time people ask for the weakest cable or the total delay on the way between two islands. If the tree never changed shape, a <a href="heavy_light_decomposition.html">Heavy-light decomposition</a> would serve. Here the shape itself changes.</p>
+<p>The forest is a set of rooted <a href="tree_graph.html">trees</a>. A <strong>link-cut tree</strong> divides each of them into downward paths, but not by size. The division follows use.</p>
+<ul><li>Each node has at most one <strong>preferred</strong> child. The edges to preferred children form the <strong>preferred paths</strong>.</li><li>Each preferred path is stored in its own <a href="splay_tree.html">Splay tree</a>, ordered by depth. Each splay node also stores a summary of its subtree there, such as a sum or a maximum.</li><li>The top of a preferred path has a parent in another path. The root of its splay tree keeps a one-way pointer to that parent.</li></ul>
+<p><strong>The one basic step.</strong> <code>access(v)</code> makes the path from the root of the tree to \(v\) a preferred path that ends at \(v\). Splay \(v\), and drop its preferred child. Then follow the one-way pointer to a node \(w\) of the next path, splay \(w\), and let its preferred child be the path that you come from. Repeat up to the root. Afterwards one splay tree holds exactly the path from the root to \(v\).</p>
+<p>Everything else is short:</p>
+<ul><li><strong>Ask about the path from the root to \(v\):</strong> access \(v\), splay it, and read its summary.</li><li><strong>Cut \(v\) from its parent:</strong> access and splay \(v\). All nodes above \(v\) form its left subtree. Detach it.</li><li><strong>Link the root \(v\) of one tree under a node \(w\) of another:</strong> give \(v\) a one-way pointer to \(w\).</li><li><strong>Make \(v\) the root of its tree:</strong> access and splay \(v\), then reverse the order of the path. One mark at the splay root records the reversal, and it is passed down when needed. With this, a path between <em>any</em> two nodes becomes a path from the root.</li></ul>
+<p><strong>The cost.</strong> Each operation takes \(O(\log n)\) <strong>amortized</strong> time for \(n\) nodes. The proof uses heavy and light edges. An access meets only \(O(\log n)\) light edges, and a heavy edge that becomes preferred must have stopped being so earlier, or never have been so. The splay steps along one access share a single potential, in which their costs add up to \(O(\log n)\) and not to \(O(\log^2n)\). A single operation can still take time of order \(n\).</p></div><div class="txt"><h4>Example</h4><p>The root is \(a\). Its child is \(b\). The children of \(b\) are \(c\) and \(d\). The child of \(c\) is \(f\), and the child of \(d\) is \(e\). The delays at the nodes are \(a=5\), \(b=2\), \(c=9\), \(d=4\), \(e=1\), \(f=7\). At first no edge is preferred.</p>
+<ol><li><strong>Access \(f\).</strong> The edges \(ab\), \(bc\), \(cf\) become preferred. The path is \(a,b,c,f\) with sum \(5+2+9+7=23\).</li><li><strong>Access \(e\).</strong> The edges \(bd\), \(de\) become preferred. Node \(b\) has only one preferred child, so \(bc\) stops being one. The path \(c,f\) stays in a splay tree by itself, with a pointer to \(b\). The path \(a,b,d,e\) has sum \(5+2+4+1=12\).</li><li><strong>Cut \(d\).</strong> Access \(d\) and detach what is above. There are two trees, on \(\{a,b,c,f\}\) and \(\{d,e\}\).</li><li><strong>Link \(d\) under \(f\).</strong> The path from \(a\) to \(e\) is now \(a,b,c,f,d,e\) with sum 28.</li></ol><h4>Where it goes wrong</h4><p><strong>Expecting sums over subtrees.</strong> A summary covers the nodes of one preferred path. The nodes hanging off it by one-way pointers are missing. For subtree sums, each node must also store a total for its children that are not preferred. This works for sums, which can be subtracted, but not directly for maxima.</p>
+<p><strong>Rotating before passing the mark down.</strong> If a reversal waits at a node, its left and right are still exchanged. Pass the marks down along the whole path before splaying.</p>
+<p><strong>Using it where nothing changes shape.</strong> Its constant factor is large. For a fixed tree, chains with a <a href="segment_tree.html">segment tree</a> are simpler.</p><h4>Try it</h4><p>Edges arrive one at a time, and a forest of smallest total weight is to be kept after each arrival. Explain how to do this with a link-cut tree. Run it for the edges \(ab\) of weight 4, \(bc\) 6, \(ac\) 5, \(cd\) 3, \(bd\) 2, in this order.</p><details><summary>Show the solution</summary><p>Store each edge as a node of its own between its two ends, so that a path maximum finds the heaviest edge. When an edge \(uv\) of weight \(w\) arrives:</p>
+<ul><li>If \(u\) and \(v\) are in different trees, link them by the edge.</li><li>Otherwise ask for the heaviest edge on the path from \(u\) to \(v\). If it is heavier than \(w\), cut it and link the new edge. If not, discard the new edge.</li></ul>
+<p>The run:</p>
+<ol><li>\(ab\) and \(bc\) are linked.</li><li>\(ac\): the path \(a,b,c\) has maximum 6. Cut \(bc\) and link \(ac\).</li><li>\(cd\) is linked.</li><li>\(bd\): the path \(b,a,c,d\) has weights 4, 5, 3. Cut \(ac\) and link \(bd\).</li></ol>
+<p>The edges \(ab\), \(cd\), \(bd\) remain, with total weight 9. Each arrival costs \(O(\log n)\) amortized.</p></details><h4>Check</h4><div class="q"><p>What does the operation <code>access(v)</code> change?</p><button type="button">The parent of \(v\) in the forest</button><p class="why" role="status" hidden>Not this one. Only link, cut and a change of root alter parents in the forest.</p><button type="button" data-ok=1>Only which edges are preferred, and the shape of the splay trees</button><p class="why" role="status" hidden>Right. The forest itself is the same before and after.</p><button type="button">The depth of \(v\) in the forest, which becomes 0</button><p class="why" role="status" hidden>Not this one. That is the effect of making \(v\) the root.</p><button type="button">The heavy and light edges</button><p class="why" role="status" hidden>Not this one. These depend only on sizes in the forest, and access does not change them.</p></div><h4>How it connects</h4><ul><li><a href="splay_tree.html">Splay tree</a>: Each preferred path is a splay tree with depth as its order, and the amortized bound for splaying carries over to the whole structure.</li><li><a href="heavy_light_decomposition.html">Heavy-light decomposition</a>: Its paths are fixed by subtree sizes and give a worst-case bound for a fixed tree, while preferred paths follow the questions and allow the tree to change.</li><li><a href="minimum_spanning_tree.html">Minimum spanning tree</a>: Replacing the heaviest edge of the cycle closed by a new edge keeps the forest minimal, and the path maximum finds that edge.</li><li><a href="blocking_flow.html">Blocking flow</a>: Storing paths with spare capacity in such trees lets flow be pushed along a long path in logarithmic amortized time, not edge by edge.</li><li><a href="union_find.html">Union-find</a>: It also answers whether two nodes are in the same tree, and faster, but it cannot undo an arbitrary earlier join.</li><li><a href="tree_rotation.html">Rotation</a>: Reversing a path exchanges left and right in a whole splay tree, and the marks let each rotation do its share later.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+class N:
+    def __init__(s,k,w): s.k,s.w,s.sum,s.mx=k,w,w,(w,k); s.p=s.l=s.r=None; s.rev=False
+class LCT:
+    def __init__(s,w): s.v={k:N(k,x) for k,x in w.items()}; s.new=0
+    top=staticmethod(lambda x: x.p is None or (x.p.l is not x and x.p.r is not x))
+    def push(s,x):
+        if x.rev:
+            x.l,x.r=x.r,x.l; x.rev=False
+            for c in (x.l,x.r):
+                if c: c.rev=not c.rev
+    def pull(s,x):
+        x.sum=x.w; x.mx=(x.w,x.k)
+        for c in (x.l,x.r):
+            if c: x.sum+=c.sum; x.mx=max(x.mx,c.mx)
+    def up(s,x):
+        p,g=x.p,x.p.p; t=s.top(p)
+        if p.l is x: p.l,x.r=x.r,p; b=p.l
+        else: p.r,x.l=x.l,p; b=p.r
+        if b: b.p=p
+        p.p,x.p=x,g
+        if not t:
+            if g.l is p: g.l=x
+            else: g.r=x
+        s.pull(p); s.pull(x)
+    def splay(s,x):
+        st=[x]
+        while not s.top(st[-1]): st.append(st[-1].p)
+        for y in reversed(st): s.push(y)
+        while not s.top(x):
+            p=x.p
+            if not s.top(p): s.up(p if (p.p.l is p)==(p.l is x) else x)
+            s.up(x)
+    def access(s,k):
+        x=s.v[k]; s.splay(x); x.r=None; s.pull(x); s.new=0
+        while x.p: w=x.p; s.splay(w); w.r=x; s.pull(w); s.splay(x); s.new+=1
+        return x
+    def root(s,k):
+        x=s.access(k); s.push(x)
+        while x.l: x=x.l; s.push(x)
+        s.splay(x); return x.k
+    def link(s,k,w): x=s.access(k); assert x.l is None; x.p=s.v[w]
+    def cut(s,k): x=s.access(k); x.l.p=None; x.l=None; s.pull(x)
+    def evert(s,k): x=s.access(k); x.rev=not x.rev; s.push(x)
+    def between(s,u,v): s.evert(u); return s.access(v)
+    def inorder(s,x):
+        if not x: return []
+        s.push(x); return s.inorder(x.l)+[x.k]+s.inorder(x.r)
+T=LCT(dict(a=5,b=2,c=9,d=4,e=1,f=7))
+for c,p in (&#x27;ba&#x27;,&#x27;cb&#x27;,&#x27;db&#x27;,&#x27;fc&#x27;,&#x27;ed&#x27;): T.link(c,p)
+x=T.access(&#x27;f&#x27;); assert T.new==3 and x.sum==23 and T.inorder(x)==list(&#x27;abcf&#x27;)
+x=T.access(&#x27;e&#x27;); assert x.sum==12 and T.inorder(x)==list(&#x27;abde&#x27;)      # the walk meets the paths e, d and a,b,c,f
+assert T.new==2
+T.cut(&#x27;d&#x27;); assert [T.root(k) for k in &#x27;abcfde&#x27;]==list(&#x27;aaaadd&#x27;); T.link(&#x27;d&#x27;,&#x27;f&#x27;); x=T.access(&#x27;e&#x27;); assert x.sum==28 and T.inorder(x)==list(&#x27;abcfde&#x27;)
+random.seed(3)                             # random links, cuts, new roots and questions against plain search
+n=12; w={i:random.randint(1,99) for i in range(n)}; T=LCT(w); G={i:set() for i in range(n)}
+def way(u,v):
+    P={u:None}; q=[u]
+    for a in q:
+        for b in G[a]:
+            if b not in P: P[b]=a; q.append(b)
+    if v not in P: return None
+    r=[v]
+    while P[r[-1]] is not None: r.append(P[r[-1]])
+    return r[::-1]
+for _ in range(6000):
+    u,v=random.sample(range(n),2); r=way(u,v); assert (T.root(u)==T.root(v))==(r is not None)
+    if r is None: T.evert(u); T.link(u,v); G[u].add(v); G[v].add(u)
+    elif len(r)==2 and random.random()&lt;.7: T.evert(u); T.cut(v); G[u].discard(v); G[v].discard(u)
+    else: x=T.between(u,v); assert x.sum==sum(w[i] for i in r) and x.mx==max((w[i],i) for i in r) and T.inorder(x)==r
+def stream(E):
+    T=LCT({**{v:-1 for e in E for v in e[:2]},**{i:e[2] for i,e in enumerate(E)}}); keep=set(); log=[]
+    T.v={k:N(str(k),x.w) for k,x in T.v.items()}
+    for i,(u,v,w) in enumerate(E):
+        if T.root(u)==T.root(v):
+            m,j=T.between(u,v).mx
+            if m&lt;=w: continue
+            j=int(j); a,b,_=E[j]; log.append(E[j]); keep.discard(j)
+            for z in (a,b): T.evert(j); T.cut(z)
+        T.evert(u); T.link(u,i); T.evert(v); T.link(v,i); keep.add(i)
+    return keep,log
+E=[(&#x27;a&#x27;,&#x27;b&#x27;,4),(&#x27;b&#x27;,&#x27;c&#x27;,6),(&#x27;a&#x27;,&#x27;c&#x27;,5),(&#x27;c&#x27;,&#x27;d&#x27;,3),(&#x27;b&#x27;,&#x27;d&#x27;,2)]; K,log=stream(E)
+assert log==[E[1],E[2]] and {E[i][0]+E[i][1] for i in K}=={&#x27;ab&#x27;,&#x27;cd&#x27;,&#x27;bd&#x27;} and sum(E[i][2] for i in K)==9
+for _ in range(60):
+    E=[(*random.sample(&#x27;abcdefg&#x27;,2),w) for w in random.sample(range(100),14)]; K,_=stream(E); C={v:v for v in &#x27;abcdefg&#x27;}; t=0
+    for u,v,w in sorted(E,key=lambda e:e[2]):
+        if C[u]!=C[v]: t+=w; o=C[u]; C={k:C[v] if c==o else c for k,c in C.items()}
+    assert t==sum(E[i][2] for i in K)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="amortized_analysis.html">Amortized analysis</a>, <a href="heavy_light_decomposition.html">Heavy-light decomposition</a>, <a href="splay_tree.html">Splay tree</a>, <a href="tree_graph.html">Trees as graphs</a></p><p><b>Inside.</b> <a href="splay_tree.html">Splay tree</a></p><p><b>Also connected.</b> <a href="blocking_flow.html">Blocking flow</a>, <a href="minimum_spanning_tree.html">Minimum spanning tree</a>, <a href="tree_rotation.html">Rotation</a>, <a href="segment_tree.html">Segment tree</a>, <a href="union_find.html">Union-find</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

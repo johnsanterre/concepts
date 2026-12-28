@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Coroutine</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Coroutine</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A coroutine is a function that can pause in the middle, hand over a value and control, and later continue from the same place with its local variables unchanged.</strong></p><p>Two long sorted files are to be merged. The merging loop wants to say "give me the next number of file A". The reader of file A has a loop of its own, with its place in the file. Which of the two loops is the main one? If the merger calls the reader, the reader must return after one number and forget where it was. Both would like to be in charge.</p>
+<p>An ordinary function has one entrance, and when it returns, its frame on the <a href="call_stack.html">Call stack</a> is given up. A <strong>coroutine</strong> has a second way to leave:</p>
+<ul><li><strong>yield</strong> \(v\) hands the value \(v\) to whoever resumed it. The coroutine is <em>suspended</em>. Its local variables and its place in the code are kept.</li><li><strong>resume</strong> continues a suspended coroutine right after the <code>yield</code> where it stopped. Many languages let the caller send a value in, which becomes the result of that <code>yield</code>.</li></ul>
+<p>With this, each reader is written as a plain loop that yields its numbers, and the merger is a plain loop that resumes the readers. In many languages a coroutine that only hands out values is called a <strong>generator</strong>.</p>
+<p><strong>Where the frame lives.</strong> Calls on one stack obey "last in, first out": the called function ends before the caller goes on. Suspended coroutines break this rule. Reader A may continue while reader B, which started later, is still unfinished. So their frames cannot simply be piled up. Two solutions are common.</p>
+<ul><li><em>Stackless.</em> The compiler turns the function into an object that stores the local variables and a number for the place of the last <code>yield</code>. Resuming jumps by that number. Only the coroutine's own body can pause.</li><li><em>Stackful.</em> Each coroutine has a stack of its own. Then it may also pause inside a function that it has called.</li></ul>
+<p><strong>Difference from a thread.</strong> A <a href="thread.html">Thread</a> may be interrupted between almost any two instructions, by a scheduler that the program does not control. A coroutine gives up control only where it says so. Between two such places, no other coroutine on the same thread runs. This is called <strong>cooperative</strong> scheduling. It is concurrency, that is, several activities in progress. It is not parallel work, since at each moment only one of them runs.</p></div><div class="txt"><h4>Example</h4><p>This coroutine reports a running total.</p>
+<pre>totals():  total = 0
+           loop:  x = yield total
+                  total = total + x
+</pre>
+<table><tr><th>Action of the caller</th><th>What runs inside</th><th>Value handed out</th></tr><tr><td>create</td><td>nothing yet</td><td>none</td></tr><tr><td>resume</td><td>sets <code>total = 0</code>, reaches <code>yield</code></td><td>0</td></tr><tr><td>resume with 5</td><td><code>x = 5</code>, <code>total = 5</code></td><td>5</td></tr><tr><td>resume with 3</td><td><code>x = 3</code>, <code>total = 8</code></td><td>8</td></tr><tr><td>resume with \(-2\)</td><td><code>x = -2</code>, <code>total = 6</code></td><td>6</td></tr></table>
+<p>The loop never ends, and yet the caller gets each answer. The first resume cannot carry a number, because no <code>yield</code> is waiting for one.</p>
+<p><strong>The same thing without <code>yield</code>.</strong> An object with the fields <code>place</code> and <code>total</code> and one method <code>resume(x)</code> behaves equally. If <code>place</code> is 0 it sets the total to 0, and otherwise it adds <code>x</code>. This is what a stackless compiler produces.</p><h4>Where it goes wrong</h4><p><strong>Calling and expecting work.</strong> In many languages the call <code>totals()</code> only creates the suspended coroutine. Nothing inside runs before the first resume, so an error in the first line shows up late.</p>
+<p><strong>Never giving up control.</strong> A coroutine that computes for ten seconds without a <code>yield</code> stops all others on its thread for ten seconds. Nobody can interrupt it from outside.</p>
+<p><strong>Trusting shared data across a yield.</strong> Local variables are safe. Data that others can reach may have changed. "Check the balance, yield, subtract" can go wrong just as with threads.</p>
+<p><strong>Using a generator twice.</strong> After its end a coroutine has nothing more to give. A second loop over the same generator object finds it empty, while a list can be read again.</p><h4>Try it</h4><p>Two tasks run under a scheduler that keeps them in a queue, resumes the first, and puts it at the back if it yields. Task P writes <code>p1</code>, yields, writes <code>p2</code>, yields, writes <code>p3</code> and ends. Task Q writes <code>q1</code>, yields, writes <code>q2</code> and ends. P is first in the queue. What is written? What would two ordinary function calls write?</p><details><summary>Show the solution</summary><table><tr><th>Turn</th><th>Resumed</th><th>Written</th><th>Queue afterwards</th></tr><tr><td>1</td><td>P</td><td><code>p1</code></td><td>Q, P</td></tr><tr><td>2</td><td>Q</td><td><code>q1</code></td><td>P, Q</td></tr><tr><td>3</td><td>P</td><td><code>p2</code></td><td>Q, P</td></tr><tr><td>4</td><td>Q</td><td><code>q2</code>, then it ends</td><td>P</td></tr><tr><td>5</td><td>P</td><td><code>p3</code>, then it ends</td><td>empty</td></tr></table>
+<p>The output is <code>p1 q1 p2 q2 p3</code>, and it is the same in every run. Two ordinary calls, P and then Q, write <code>p1 p2 p3 q1 q2</code>.</p></details><h4>Check</h4><div class="q"><p>Two coroutines on one thread both add to a shared counter with the line <code>n = n + 1</code>, which contains no yield. Can an update be lost?</p><button type="button">Yes, because both are in progress at the same time</button><p class="why" role="status" hidden>Not this one. They are, but control changes hands only at a yield.</p><button type="button" data-ok=1>No, because no other coroutine runs between reading and writing <code>n</code></button><p class="why" role="status" hidden>Right. The line contains no place where control is given up.</p><button type="button">Yes, because each coroutine has its own copy of <code>n</code></button><p class="why" role="status" hidden>Not this one. Local variables are separate, but this counter is shared.</p><button type="button">No, because coroutines run on several processors</button><p class="why" role="status" hidden>Not this one. On one thread only one of them runs at a time.</p></div><h4>How it connects</h4><ul><li><a href="asynchronous_code.html">Asynchronous code</a>: There a function pauses at <code>await</code> until a result has arrived. It is a coroutine whose resumption is arranged by the system.</li><li><a href="event_loop.html">Event loop</a>: The scheduler of the exercise becomes an event loop if tasks return to the queue only when something they wait for has happened.</li><li><a href="lazy_evaluation.html">Lazy evaluation</a>: A generator produces a value only when asked, so it can describe an endless sequence.</li><li><a href="closure.html">Closure</a>: Both keep local variables alive after control has left the function. A coroutine also keeps the place in the code.</li><li><a href="graph_traversal.html">Graph traversal</a>: Walking through a tree can be written as a recursive coroutine, and the caller receives one node at a time without a complete list.</li><li><a href="thread_interleaving.html">Interleaving</a>: With threads all orders of small steps must be considered. With coroutines only the orders of the pieces between yields count.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from collections import deque
+from itertools import islice
+import heapq, random
+def totals():
+    total = 0
+    while True: total += yield total
+c = totals(); assert [next(c),c.send(5),c.send(3),c.send(-2)]==[0,5,8,6]
+try: totals().send(5); assert False
+except TypeError: pass                          # the first resume cannot carry a value
+class Totals:                                   # the same as an object with a stored place
+    place = 0
+    def resume(self,x=None):
+        if self.place==0: self.total, self.place = 0, 1
+        else: self.total += x
+        return self.total
+o, c = Totals(), totals(); assert o.resume()==next(c)
+for x in (5,3,-2,11): assert o.resume(x)==c.send(x)
+def merge(a,b):
+    a,b = iter(a),iter(b); x,y = next(a,None),next(b,None)
+    while x is not None or y is not None:
+        if y is None or (x is not None and x&lt;=y): yield x; x = next(a,None)
+        else: yield y; y = next(b,None)
+random.seed(1); A,B = (sorted(random.sample(range(99),9)) for _ in &#x27;ab&#x27;); assert list(merge(A,B))==sorted(A+B)
+def task(name,n,out):
+    for i in range(1,n+1):
+        out.append(f&#x27;{name}{i}&#x27;)
+        if i&lt;n: yield
+def run(ts):
+    q = deque(ts)
+    while q:
+        t = q.popleft()
+        try: next(t); q.append(t)
+        except StopIteration: pass
+o1 = []; run([task(&#x27;p&#x27;,3,o1),task(&#x27;q&#x27;,2,o1)]); assert o1==[&#x27;p1&#x27;,&#x27;q1&#x27;,&#x27;p2&#x27;,&#x27;q2&#x27;,&#x27;p3&#x27;]
+o2 = []; [list(task(*a,o2)) for a in ((&#x27;p&#x27;,3),(&#x27;q&#x27;,2))]; assert o2==[&#x27;p1&#x27;,&#x27;p2&#x27;,&#x27;p3&#x27;,&#x27;q1&#x27;,&#x27;q2&#x27;]
+def count():                                    # endless, read only as far as needed
+    n = 0
+    while True: yield n; n += 1
+assert list(islice(count(),4))==[0,1,2,3]
+g = (x for x in &#x27;ab&#x27;); assert list(g)==[&#x27;a&#x27;,&#x27;b&#x27;] and list(g)==[]
+def adder(box,split):
+    for _ in range(100):
+        if split: old = box[0]; yield; box[0] = old+1
+        else: box[0] = box[0]+1; yield
+for split,want in ((False,200),(True,100)):
+    box = [0]; run([adder(box,split),adder(box,split)]); assert box[0]==want
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="call_stack.html">Call stack</a>, <a href="function_call.html">Function call</a>, <a href="lexical_scope.html">Lexical scope</a></p><p><b>Inside.</b> <a href="call_stack.html">Call stack</a></p><p><b>Also connected.</b> <a href="asynchronous_code.html">Asynchronous code</a>, <a href="closure.html">Closure</a>, <a href="event_loop.html">Event loop</a>, <a href="graph_traversal.html">Graph traversal</a>, <a href="thread_interleaving.html">Interleaving</a>, <a href="lazy_evaluation.html">Lazy evaluation</a>, <a href="thread.html">Thread</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

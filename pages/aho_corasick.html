@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Aho-Corasick automaton</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Aho-Corasick automaton</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The Aho-Corasick automaton finds every occurrence of every word of a list in one pass over a text, by adding to the trie of the words a link from each node to its longest ending that is also in the trie.</strong></p><p>A library has a list of 500 place names and wants every mention of any of them in a long book. One search per name reads the book 500 times. One reading is enough, if the reader always knows which names may be under way.</p>
+<p>Put the words in a <a href="trie.html">Trie</a>. Each node is a beginning of some word. While reading the text, keep one node as the <strong>state</strong>:</p>
+<blockquote>the state is the longest ending of the text read so far that is also a node of the trie.</blockquote>
+<p><strong>The links.</strong> Suppose the state is \(u\) and the next letter is \(c\). If \(u\) has a child along \(c\), go there. If not, the text must be matched by a shorter ending. The <strong>failure link</strong> of a node \(u\ne\) root leads to the longest ending of \(u\), shorter than \(u\), that is a node. Follow failure links until a node has a child along \(c\), and go to that child. If even the root has none, stay at the root.</p>
+<p>For a single word this is the <a href="failure_function_string.html">prefix function</a>. With several words, a link may lead from one word into another.</p>
+<p><strong>Computing the links.</strong> Treat the nodes in order of length, as in <a href="breadth_first_search.html">breadth-first search</a>. Nodes of length 1 link to the root. For the child \(uc\) of a longer \(u\), start at the link of \(u\) and search for a child along \(c\) exactly as above. All links needed belong to shorter nodes, so they are ready.</p>
+<p><strong>Reporting.</strong> At state \(u\), every word that is an ending of \(u\) has just been completed. These words are found on the chain of failure links from \(u\). A second link from each node to the nearest <em>word</em> on that chain skips the other nodes.</p>
+<p><strong>Cost.</strong> Let \(L\) be the total length of the words, \(n\) the length of the text and \(z\) the number of occurrences. For a fixed alphabet, building takes \(O(L)\) time. In the scan, each letter makes the state at most one letter longer, and each failure step makes it shorter. So there are at most \(n\) failure steps, by an <a href="amortized_analysis.html">amortized</a> count. The scan takes \(O(n+z)\), however many words there are.</p></div><div class="txt"><h4>Example</h4><p>The words are AR, CAR, ARC and CART. The trie has the root and 7 other nodes.</p>
+<table><tr><th>Node</th><th>A</th><th>C</th><th>AR</th><th>CA</th><th>ARC</th><th>CAR</th><th>CART</th></tr><tr><td>Failure link</td><td>root</td><td>root</td><td>root</td><td>A</td><td>C</td><td>AR</td><td>root</td></tr></table>
+<p>Read the text SCARCART.</p>
+<table><tr><th>Letter</th><th>S</th><th>C</th><th>A</th><th>R</th><th>C</th><th>A</th><th>R</th><th>T</th></tr><tr><td>State</td><td>root</td><td>C</td><td>CA</td><td>CAR</td><td>ARC</td><td>CA</td><td>CAR</td><td>CART</td></tr><tr><td>Found</td><td></td><td></td><td></td><td>CAR, AR</td><td>ARC</td><td></td><td>CAR, AR</td><td>CART</td></tr></table>
+<p>At the fifth letter, CAR has no child along C. Its link leads to AR, which has one, so the state becomes ARC. At the sixth letter ARC has no child. Its link leads to C, and then to CA. There are 6 occurrences, and no letter of the text was read twice.</p><h4>Where it goes wrong</h4><p><strong>Reporting only the word at the state.</strong> At state CAR the word AR is also complete. A program that looks only at the mark of the state itself finds 4 of the 6 occurrences.</p>
+<p><strong>Forgetting \(z\).</strong> The list of occurrences can be longer than the text. With the words A, AA, AAA, AAAA and a text of \(n\ge4\) letters A, there are \(4n-6\) occurrences. If only a count is needed, store in each node the number of words on its chain.</p>
+<p><strong>Computing links in depth-first order.</strong> The link of a node can lead into another branch, which may not be finished.</p><h4>Try it</h4><p>The words are AB, BA and ABBA. Give the failure links of all nodes, and find all occurrences in ABBAB.</p><details><summary>Show the solution</summary><p>The nodes besides the root are A, B, AB, BA, ABB and ABBA.</p>
+<ul><li>A and B link to the root.</li><li>AB links to B, and BA links to A.</li><li>ABB links to B, since BB is no node.</li><li>ABBA links to BA.</li></ul>
+<p>The states are A, AB, ABB, ABBA. The last letter is B. ABBA has no child, its link BA has none, and the link of BA is A, which leads to AB.</p>
+<p>The occurrences are AB ending at letter 2, ABBA and BA ending at letter 4, and AB ending at letter 5. That is 4.</p></details><h4>Check</h4><div class="q"><p>During a scan the state is the node CAR. What is known about the text read so far?</p><button type="button">It ends in CAR, and no other word of the list ends here</button><p class="why" role="status" hidden>Not this one. Shorter words such as AR can end here too.</p><button type="button" data-ok=1>It ends in CAR, and no longer ending of it is the beginning of a listed word</button><p class="why" role="status" hidden>Right. This is the definition of the state.</p><button type="button">It contains CAR and no other listed word</button><p class="why" role="status" hidden>Not this one. Earlier occurrences have been reported and are forgotten by the state.</p><button type="button">The next letter must be T</button><p class="why" role="status" hidden>Not this one. Any letter may follow, and the failure links say where to go.</p></div><h4>How it connects</h4><ul><li><a href="failure_function_string.html">Prefix function</a>: A list with one word gives a trie that is a single path, and the failure links are then the values of the prefix function.</li><li><a href="trie.html">Trie</a>: The trie alone tests one starting place at a time, while the added links carry the work done at one starting place over to the next.</li><li><a href="subset_construction.html">Subset construction</a>: The <a href="nondeterministic_automaton.html">nondeterministic</a> machine that guesses where a word starts becomes, by this construction, a deterministic one with exactly one reachable state for each trie node.</li><li><a href="matrix_power.html">Powers of a matrix</a>: Remove the states at which some word ends. The entries of the \(n\)-th power of the remaining transition matrix, summed over the row of the root, count the texts of length \(n\) that contain none of the words.</li><li><a href="suffix_structure.html">Suffix structure</a>: It prepares the text for unknown words, while this method prepares the words for unknown texts.</li><li><a href="rolling_hash.html">Rolling hash</a>: For words of one common length, a hash table of their hash values also finds all of them in one pass, but equal hash values must still be confirmed.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from collections import deque
+from itertools import product
+import numpy as np
+def build(W):
+    T={&#x27;&#x27;:{}}
+    for w in W:
+        for i in range(len(w)): T.setdefault(w[:i+1],{}); T[w[:i]][w[i]]=w[:i+1]
+    f={}; q=deque(T[&#x27;&#x27;].values())
+    for v in q: f[v]=&#x27;&#x27;
+    while q:
+        u=q.popleft()
+        for c,v in T[u].items():
+            f[v]=step(T,f,f[u],c)[0]; q.append(v)
+    return T,f
+def step(T,f,u,c):
+    k=0
+    while u and c not in T[u]: u=f[u]; k+=1
+    return T[u].get(c,&#x27;&#x27;),k
+def scan(W,x):
+    T,f=build(W); u=&#x27;&#x27;;S=[];O=[];falls=0
+    for i,c in enumerate(x,1):
+        u,k=step(T,f,u,c); falls+=k; S.append(u); v=u
+        while v:
+            if v in W: O.append((i,v))
+            v=f[v]
+    assert falls&lt;=len(x); return S,O
+W=[&#x27;AR&#x27;,&#x27;CAR&#x27;,&#x27;ARC&#x27;,&#x27;CART&#x27;]; T,f=build(W); assert len(T)==8
+assert f=={&#x27;A&#x27;:&#x27;&#x27;,&#x27;C&#x27;:&#x27;&#x27;,&#x27;AR&#x27;:&#x27;&#x27;,&#x27;CA&#x27;:&#x27;A&#x27;,&#x27;ARC&#x27;:&#x27;C&#x27;,&#x27;CAR&#x27;:&#x27;AR&#x27;,&#x27;CART&#x27;:&#x27;&#x27;}
+S,O=scan(W,&#x27;SCARCART&#x27;); assert S==[&#x27;&#x27;,&#x27;C&#x27;,&#x27;CA&#x27;,&#x27;CAR&#x27;,&#x27;ARC&#x27;,&#x27;CA&#x27;,&#x27;CAR&#x27;,&#x27;CART&#x27;]
+assert O==[(4,&#x27;CAR&#x27;),(4,&#x27;AR&#x27;),(5,&#x27;ARC&#x27;),(7,&#x27;CAR&#x27;),(7,&#x27;AR&#x27;),(8,&#x27;CART&#x27;)] and sum(u in W for u in S)==4
+V=[&#x27;AB&#x27;,&#x27;BA&#x27;,&#x27;ABBA&#x27;]; assert build(V)[1]=={&#x27;A&#x27;:&#x27;&#x27;,&#x27;B&#x27;:&#x27;&#x27;,&#x27;AB&#x27;:&#x27;B&#x27;,&#x27;BA&#x27;:&#x27;A&#x27;,&#x27;ABB&#x27;:&#x27;B&#x27;,&#x27;ABBA&#x27;:&#x27;BA&#x27;}
+S,O=scan(V,&#x27;ABBAB&#x27;); assert S==[&#x27;A&#x27;,&#x27;AB&#x27;,&#x27;ABB&#x27;,&#x27;ABBA&#x27;,&#x27;AB&#x27;] and O==[(2,&#x27;AB&#x27;),(4,&#x27;ABBA&#x27;),(4,&#x27;BA&#x27;),(5,&#x27;AB&#x27;)]
+for n in range(4,12): assert len(scan([&#x27;A&#x27;,&#x27;AA&#x27;,&#x27;AAA&#x27;,&#x27;AAAA&#x27;],&#x27;A&#x27;*n)[1])==4*n-6
+rng=np.random.default_rng(1)
+for _ in range(150):                       # definition of link, state and occurrences by brute force
+    W=list({&#x27;&#x27;.join(rng.choice(list(&#x27;AB&#x27;),rng.integers(1,5))) for _ in range(4)}); x=&#x27;&#x27;.join(rng.choice(list(&#x27;ABC&#x27;),30,p=[.45,.45,.1]))
+    T,f=build(W); ends=lambda s,lo: next(s[i:] for i in range(lo,len(s)+1) if s[i:] in T)
+    assert all(f[u]==ends(u,1) for u in T if u); S,O=scan(W,x)
+    assert S==[ends(x[:i],0) for i in range(1,31)] and sorted(O)==sorted((i,w) for i in range(31) for w in W if x[:i].endswith(w))
+    dead={u for u in T if any(u.endswith(w) for w in W)}; ok=[u for u in T if u not in dead]
+    M=np.array([[sum(step(T,f,u,c)[0]==v for c in &#x27;AB&#x27;) for v in ok] for u in ok])
+    assert np.linalg.matrix_power(M,7)[0].sum()==sum(not any(w in &#x27;&#x27;.join(t) for w in W) for t in product(&#x27;AB&#x27;,repeat=7))
+    R={frozenset({&#x27;&#x27;})}; todo=list(R)      # subset construction from the guessing machine
+    while todo:
+        s=todo.pop()
+        for c in &#x27;AB&#x27;:
+            t=frozenset({&#x27;&#x27;}|{u+c for u in s if u+c in T})
+            if t not in R: R.add(t); todo.append(t)
+    assert len(R)==len(T)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="breadth_first_search.html">Breadth-first search</a>, <a href="finite_automaton.html">Finite automaton</a>, <a href="failure_function_string.html">Prefix function</a>, <a href="trie.html">Trie</a></p><p><b>Inside.</b> <a href="finite_automaton.html">Finite automaton</a></p><p><b>Also connected.</b> <a href="amortized_analysis.html">Amortized analysis</a>, <a href="nondeterministic_automaton.html">Nondeterministic automaton</a>, <a href="matrix_power.html">Powers of a matrix</a>, <a href="rolling_hash.html">Rolling hash</a>, <a href="subset_construction.html">Subset construction</a>, <a href="suffix_structure.html">Suffix structure</a>, <a href="z_function.html">Z-function</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

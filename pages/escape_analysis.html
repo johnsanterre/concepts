@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Escape analysis</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Escape analysis</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Escape analysis finds which objects made during a call can no longer be reached once the call has ended, so that the compiler may keep them in the call's own frame or in registers.</strong></p><p>A function makes a small object to hold two coordinates, uses it, and returns a number. In many languages every new object is placed on the <strong>heap</strong>, the part of memory for data of unknown lifetime, and <a href="garbage_collection.html">Garbage collection</a> later finds that it is no longer needed. For this object that is wasted effort, since nobody can see it after the function returns.</p>
+<p>An object <strong>escapes</strong> a call if it can still be reached after the call has ended. This happens when a reference to it is</p>
+<ul><li>returned,</li><li>stored in a global variable or in an object that comes from outside,</li><li>handed to code that the compiler cannot see and that might keep it,</li><li>stored in another object that escapes.</li></ul>
+<p>The last line makes this a question about reachability. Draw an arrow from each variable to the objects it may refer to, and from each object to the objects its fields may refer to. The escaping objects are those that can be reached from the results, the globals, the objects that came from outside, and the unknown code.</p>
+<p><strong>What the answer is good for.</strong> An object that does not escape can be treated in cheaper ways.</p>
+<ul><li>It can live in the <a href="stack_frame.html">Stack frame</a>, which disappears at the return with no search.</li><li>It may not be needed as an object at all. If the compiler sees every use, its fields can become ordinary variables, perhaps in <a href="register.html">registers</a>.</li><li>If no other <em>thread</em> can reach it, locking it is unnecessary. This is a separate question: an object may be returned and still never leave its thread, and one that dies with the call may have been shared with a helper thread in the meantime.</li></ul>
+<p><strong>The analysis errs on one side.</strong> Whether an object really escapes in some run is undecidable in general. So the analysis reports "may escape" whenever it is unsure. A wrong "may escape" costs time. A wrong "does not escape" would leave a reference to memory that has been reused, so that answer is given only when it is certain.</p></div><div class="txt"><h4>Example</h4><pre>def record(x1, y1, x2, y2):
+    a = new Point(x1, y1)
+    b = new Point(x2, y2)
+    d = new Point(b.x - a.x, b.y - a.y)
+    m = new Message()
+    m.body = d
+    return m
+</pre>
+<p>Four objects are made: \(A\), \(B\), \(D\) and \(M\).</p>
+<p><strong>Arrows.</strong> The variables give \(a\to A\), \(b\to B\), \(d\to D\), \(m\to M\). The line <code>m.body = d</code> gives \(M\to D\).</p>
+<p><strong>Reach.</strong> Start from the result, <code>m</code>. It leads to \(M\), and from there to \(D\). Nothing leads to \(A\) or \(B\), because only <em>numbers</em> were read from them.</p>
+<p><strong>Result.</strong> \(M\) and \(D\) escape, and \(A\) and \(B\) do not. \(D\) is never mentioned in the <code>return</code> line. It escapes through \(M\). The compiler can put the four numbers of \(A\) and \(B\) into variables and make two heap objects in place of four.</p><h4>Where it goes wrong</h4><p><strong>Looking only at the return line.</strong> That would have kept \(D\) in the frame, and the returned message would refer to memory that no longer belongs to it.</p>
+<p><strong>Assuming that one frame slot is enough in a loop.</strong> If a loop makes an object on each pass and links it to the one before, all of them are alive together, although none may escape the function. Their number is not known in advance. A fixed place in the frame can be reused only if the old object is no longer needed when the new one is made.</p>
+<p><strong>Expecting the result to be stable.</strong> Passing the object to one unknown function, for example to print it while testing, can change "does not escape" to "may escape", and the program becomes slower without any change in its results.</p><h4>Try it</h4><p><code>last</code> is a global variable. Which objects may escape?</p>
+<pre>def f(c):
+    p = new P();  q = new Q();  r = new R()
+    p.next = q
+    if c: last = p
+    r.next = p
+    return 0
+</pre><details><summary>Show the solution</summary><p>There is a path on which <code>last</code> receives \(P\), so \(P\) may escape. The arrow \(P\to Q\) takes \(Q\) along. The object \(R\) points <em>to</em> \(P\), but nothing points to \(R\). Arrows are followed forward only, so \(R\) does not escape and can live in the frame.</p>
+<p>If \(c\) is false in a particular run, none of the three escapes. The compiler does not know \(c\), and must treat \(P\) and \(Q\) as escaping. It could also make them on the heap only inside the branch, which some compilers do.</p></details><h4>Check</h4><div class="q"><p>An object is passed to a function <code>g</code> whose code the compiler can see. <code>g</code> reads one field and returns a number. What may the analysis conclude from this call?</p><button type="button" data-ok=1>The call does not make the object escape</button><p class="why" role="status" hidden>Right. <code>g</code> stores the reference nowhere and does not return it, which its code shows.</p><button type="button">The object escapes, because another function has seen it</button><p class="why" role="status" hidden>Not this one. Being seen during the call is harmless. What matters is whether a reference survives.</p><button type="button">The object lives in the frame of <code>g</code></button><p class="why" role="status" hidden>Not this one. It was made by the caller, and it must last until the caller has finished with it.</p><button type="button">Nothing, because calls can never be analyzed</button><p class="why" role="status" hidden>Not this one. That is the right answer only for calls whose code or summary is unknown.</p></div><h4>How it connects</h4><ul><li><a href="closure_conversion.html">Closure conversion</a>: The record that a nested function needs is an object too. If the nested function does not escape, the record can live in the frame.</li><li><a href="ownership_types.html">Ownership types</a>: There the programmer states in the types who is responsible for an object, and the checker verifies it. Escape analysis tries to find out without being told.</li><li><a href="rice_theorem.html">Rice's theorem</a>: Whether a program ever returns a particular object depends on what the program computes, so no program decides it correctly for all programs.</li><li><a href="transitive_closure.html">Transitive closure</a>: The escaping set is everything reachable by arrows from a few starting points, which one graph search finds.</li><li><a href="activation_record.html">Activation record</a>: A record can be stacked only if nothing refers to it after its call. Escape analysis asks the same about each object made in the call.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+# statements: new x | copy x y | store x y (x.f = y) | load x y (x = y.f) | glob x | ret x
+def analyse(P):                              # may-point-to sets, order of statements ignored
+    pt = {}; hp = {}; out = set(); g = lambda d, k: d.setdefault(k, set())
+    while True:
+        size = lambda: (sum(map(len, pt.values())), sum(map(len, hp.values())), len(out)); old = size()
+        for k, s in enumerate(P):
+            op, x = s[0], s[1]
+            if op == &quot;new&quot;: g(pt, x).add(k)
+            if op == &quot;copy&quot;: g(pt, x).update(g(pt, s[2]))
+            if op == &quot;store&quot;: [g(hp, o).update(g(pt, s[2])) for o in list(g(pt, x))]
+            if op == &quot;load&quot;: [g(pt, x).update(g(hp, o)) for o in list(g(pt, s[2]))]
+            if op in (&quot;glob&quot;, &quot;ret&quot;): out |= g(pt, x)
+        for o in list(out): out |= g(hp, o)
+        if size() == old: return out
+def execute(P, take):                        # one real run; take[k] False = statement k skipped by a branch
+    v = {}; h = {}; roots = {}
+    for k, s in enumerate(P):
+        if not take[k]: continue
+        op, x = s[0], s[1]
+        if op == &quot;new&quot;: v[x] = k
+        if op == &quot;copy&quot;: v[x] = v.get(s[2])
+        if op == &quot;store&quot; and v.get(x) is not None: h[v[x]] = v.get(s[2])
+        if op == &quot;load&quot;: v[x] = h.get(v.get(s[2]))
+        if op in (&quot;glob&quot;, &quot;ret&quot;): roots[op] = v.get(x)
+    seen = set(); W = [o for o in roots.values() if o is not None]
+    while W:
+        o = W.pop()
+        if o is not None and o not in seen: seen.add(o); W.append(h.get(o))
+    return seen
+ex = [(&quot;new&quot;,&quot;a&quot;),(&quot;new&quot;,&quot;b&quot;),(&quot;new&quot;,&quot;d&quot;),(&quot;new&quot;,&quot;m&quot;),(&quot;store&quot;,&quot;m&quot;,&quot;d&quot;),(&quot;ret&quot;,&quot;m&quot;)]
+assert analyse(ex) == {2, 3} == execute(ex, [True]*6)
+tr = [(&quot;new&quot;,&quot;p&quot;),(&quot;new&quot;,&quot;q&quot;),(&quot;new&quot;,&quot;r&quot;),(&quot;store&quot;,&quot;p&quot;,&quot;q&quot;),(&quot;glob&quot;,&quot;p&quot;),(&quot;store&quot;,&quot;r&quot;,&quot;p&quot;)]
+assert analyse(tr) == {0, 1} == execute(tr, [True]*6) and execute(tr, [k != 4 for k in range(6)]) == set()
+random.seed(3); extra = 0                    # no real run may escape more than the analysis says
+for _ in range(4000):
+    P = [(&quot;new&quot;, random.choice(&quot;pqr&quot;)) for _ in range(3)]
+    for _ in range(7):
+        op = random.choice([&quot;new&quot;,&quot;copy&quot;,&quot;store&quot;,&quot;load&quot;,&quot;glob&quot;,&quot;ret&quot;]); x, y = random.choices(&quot;pqr&quot;, k=2)
+        P.append((op, x) if op in (&quot;new&quot;,&quot;glob&quot;,&quot;ret&quot;) else (op, x, y))
+    A = analyse(P); real = set()
+    for _ in range(6):
+        real |= execute(P, [random.random() &lt; .8 for _ in P])
+    assert real &lt;= A; extra += real != A
+assert extra &gt; 0                              # and it is sometimes too cautious
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="aliasing.html">Aliasing</a>, <a href="dataflow_analysis.html">Dataflow analysis</a>, <a href="stack_frame.html">Stack frame</a></p><p><b>Inside.</b> <a href="dataflow_analysis.html">Dataflow analysis</a></p><p><b>Holds.</b> <span title="An object is replaced by separate variables for its fields">Scalar replacement</span></p><p><b>Also connected.</b> <a href="activation_record.html">Activation record</a>, <a href="closure_conversion.html">Closure conversion</a>, <a href="garbage_collection.html">Garbage collection</a>, <a href="ownership_types.html">Ownership types</a>, <a href="register.html">Register</a>, <a href="rice_theorem.html">Rice's theorem</a>, <a href="transitive_closure.html">Transitive closure</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

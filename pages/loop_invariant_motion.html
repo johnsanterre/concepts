@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Loop-invariant code motion</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Loop-invariant code motion</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Loop-invariant code motion finds computations in a loop that give the same result on every pass and moves them in front of the loop, after checking that nobody can notice the difference.</strong></p><p>The page on <a href="compiler_optimization.html">Compiler optimization</a> shows what is won when <code>x * x + 1</code> leaves a loop. This page is about the two questions a compiler must answer first: <strong>which</strong> computations are the same on every pass, and <strong>when</strong> it is safe to move them.</p>
+<p><strong>Which.</strong> The assignment <code>t = a op b</code> in a loop is <strong>invariant</strong> if each of its operands is a constant, or is assigned nowhere in the loop, or is assigned there only by an assignment already found invariant and moved. So the search is repeated: one move can make the next possible. The operation itself must depend on its operands alone. Reading a clock does not qualify, and neither does reading memory that the loop may write.</p>
+<p><strong>When.</strong> Moving <code>t = a op b</code> to a place just before the loop changes two things. It runs even if it would not have run, and <code>t</code> gets its value earlier. It is safe under three conditions.</p>
+<ol><li><strong>One assignment.</strong> Nothing else in the loop assigns <code>t</code>.</li><li><strong>The old value is not wanted.</strong> <code>t</code> is not <a href="live_variable.html">live</a> at the entry of the loop. In other words, no path from there reads <code>t</code> before writing it, neither in the loop nor after it.</li><li><strong>Harmless if not needed.</strong> The operation cannot fail and has no <a href="side_effect.html">Side effect</a>, or it is certain to run whenever the loop is entered, with nothing visible happening before it.</li></ol>
+<p><strong>Why these suffice.</strong> By 1 and the choice of operands, <code>t</code> would receive the same value on every pass. By 2, whoever reads <code>t</code> would have read that value. By 3, computing it when it was not asked for shows no trace.</p>
+<p>In <a href="single_assignment.html">Static single assignment</a> form, where every name is assigned at one place in the text, conditions 1 and 2 hold by construction. This is a main reason why compilers use that form here.</p></div><div class="txt"><h4>Example</h4><pre>i = 0
+while i &lt; n:
+    p = w * h
+    q = p + 4
+    r = q * i
+    a[i] = r
+    i = i + 1
+</pre>
+<p>After the loop, only the array <code>a</code> is used.</p>
+<ul><li><strong><code>p</code></strong>: <code>w</code> and <code>h</code> are not assigned in the loop, so <code>p</code> is invariant. It has one assignment, its old value is not read, and a multiplication of whole numbers does not fail here. Move it.</li><li><strong><code>q</code></strong>: its operand <code>p</code> is now assigned outside, so <code>q</code> has become invariant too. Move it.</li><li><strong><code>r</code></strong>: <code>i</code> changes on each pass. It stays.</li></ul>
+<p>For \(n=50\), the loop made \(2\cdot50=100\) multiplications. Now one is made before the loop and 50 inside it, so 51.</p><h4>Where it goes wrong</h4><p><strong>A loop that runs zero times.</strong> If the line is <code>d = k / m</code>, condition 3 matters. With \(m=0\) and no passes, the original program finishes and the changed one fails. The usual cure is to test first whether there is a pass at all, and to put the moved line behind that test: "if \(i&lt;n\): compute <code>d</code>, then run the loop".</p>
+<p><strong>A branch that is rarely taken.</strong> Work inside <code>if rare:</code> may be invariant and safe to move. Moved out, it is done once in every run, also in the runs that never needed it. This is a question of cost, not of correctness.</p>
+<p><strong>Memory that changes through another name.</strong> <code>t = b[0]</code> looks invariant if <code>b</code> is never mentioned again. A write to <code>a[i]</code> may reach the same place, when <code>a</code> and <code>b</code> are the same array. The compiler needs a proof that they differ.</p>
+<p><strong>Confusing it with a loop invariant.</strong> A <a href="loop_invariant.html">Loop invariant</a> is a <em>statement</em> that stays true, used in proofs. Here the word describes an <em>expression</em> whose value stays the same.</p><h4>Try it</h4><p>Which lines may be moved in front of the loop? Only <code>s</code> is used afterwards, and all numbers are whole.</p>
+<pre>for i in 0 .. n-1:
+    c = a * b
+    if i == 3: c = 0
+    d = k / m
+    s = s + c + d
+</pre><details><summary>Show the solution</summary><p><strong><code>c = a * b</code></strong> has invariant operands, but <code>c</code> has a second assignment. Moved as it stands, it would run once, and <code>c</code> would stay 0 on every pass after \(i=3\). It violates condition 1. The multiplication can still be saved: compute <code>c1 = a * b</code> before the loop, and write <code>c = c1</code> inside.</p>
+<p><strong><code>d = k / m</code></strong> has one assignment, and its old value is not read. It can fail if \(m=0\). It runs on every pass, and nothing visible happens before it. So it may be moved in front of the loop behind a test that \(n\ge1\).</p>
+<p><strong><code>s</code></strong> changes on each pass and stays.</p></details><h4>Check</h4><div class="q"><p>In a loop the only assignment to <code>t</code> is <code>t = a * b</code>, with <code>a</code> and <code>b</code> unchanged in the loop. It stands inside <code>if x[i] &gt; 0:</code>. After the loop, <code>t</code> is printed. May it be moved in front of the loop?</p><button type="button">Yes, because the value is the same whenever it is computed</button><p class="why" role="status" hidden>Not this one. True, but it may not be computed at all.</p><button type="button" data-ok=1>No, because <code>t</code> may keep the value it had before the loop</button><p class="why" role="status" hidden>Right. If no entry is positive, that old value is printed. So <code>t</code> is live at the entry, and condition 2 fails.</p><button type="button">No, because nothing inside a branch may be moved</button><p class="why" role="status" hidden>Not this one. It may be, if the conditions hold, for instance when <code>t</code> is used only inside the same branch.</p><button type="button">Yes, if the loop runs at least once</button><p class="why" role="status" hidden>Not this one. The branch can still be skipped on every pass.</p></div><h4>How it connects</h4><ul><li><a href="abstract_interpretation.html">Abstract interpretation</a>: Finding what stays the same without running the program is a computation on facts in place of values, and it must hold for every run.</li><li><a href="memoization.html">Memoization</a>: Both avoid repeating a computation. Memoization discovers the repetition at run time, and this method proves it from the text.</li><li><a href="register_allocation.html">Register allocation</a>: A moved value has to be kept through the whole loop, so it occupies a register there, and moving too much can force other values into memory.</li><li><a href="matrix_multiplication.html">Matrix multiplication</a>: In the usual triple loop the row's place in memory is the same for the whole inner loop, so its calculation is a natural thing to move.</li><li><a href="aliasing.html">Aliasing</a>: Whether a value read from memory is invariant depends on whether some write in the loop can reach the same place.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+# a loop body is a list of (guard, target, op, x, y); guard is None or a variable tested for being nonzero
+def val(v, e): return e[v] if isinstance(v, str) else v
+def do(s, e):
+    g, t, op, x, y = s
+    if g is None or e[g]:
+        a, b = val(x, e), val(y, e); e[t] = a*b if op == &quot;*&quot; else a+b if op == &quot;+&quot; else a//b
+def run(pre, body, n, e):
+    e = dict(e)
+    try:
+        if n &gt; 0 or not any(p[0] == &quot;guarded&quot; for p in pre):
+            for p in pre: do(p[1:], e) if p[0] == &quot;guarded&quot; else do(p, e)
+        for i in range(n):
+            e[&quot;i&quot;] = i
+            for s in body: do(s, e)
+    except ZeroDivisionError: return &quot;fails&quot;
+    return e
+def live_entry(body, after):                       # variables whose value at the loop entry may be read
+    L = set(after)
+    while True:
+        M = set(L)
+        for g, t, op, x, y in reversed(body):
+            if g is None: M.discard(t)
+            M |= {v for v in (g, x, y) if isinstance(v, str)}
+        M |= set(after)                            # zero passes, or leaving at the test
+        M.discard(&quot;i&quot;)                             # i is set by the loop itself
+        if M == L: return L
+        L = M | L
+def hoist(body, after):
+    body = list(body); pre = []
+    while True:
+        for s in body:
+            g, t, op, x, y = s; written = {b[1] for b in body} | {&quot;i&quot;}
+            if op != &quot;/&quot; and x not in written and y not in written and sum(b[1] == t for b in body) == 1 and t not in live_entry(body, after):
+                pre.append((None, t, op, x, y)); body.remove(s); break
+        else: return pre, body
+E0 = dict(w=3, h=5, p=0, q=0, r=0, s=0, i=0)
+B = [(None,&quot;p&quot;,&quot;*&quot;,&quot;w&quot;,&quot;h&quot;), (None,&quot;q&quot;,&quot;+&quot;,&quot;p&quot;,4), (None,&quot;r&quot;,&quot;*&quot;,&quot;q&quot;,&quot;i&quot;), (None,&quot;s&quot;,&quot;+&quot;,&quot;s&quot;,&quot;r&quot;)]
+pre, rest = hoist(B, {&quot;s&quot;})
+assert [x[1] for x in pre] == [&quot;p&quot;,&quot;q&quot;] and [x[1] for x in rest] == [&quot;r&quot;,&quot;s&quot;]
+muls = lambda b: sum(x[2] == &quot;*&quot; for x in b)
+assert 50*muls(B) == 100 and muls(pre) + 50*muls(rest) == 51
+random.seed(2); moved = 0                            # moving never changes what is visible afterwards
+for _ in range(20000):
+    V = &quot;abcd&quot;; body = [(random.choice([None, None, &quot;a&quot;, &quot;i&quot;]), random.choice(V), random.choice(&quot;*+/&quot;), random.choice([&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;d&quot;,&quot;i&quot;,2]), random.choice([&quot;a&quot;,&quot;b&quot;,&quot;c&quot;,&quot;d&quot;,&quot;i&quot;,3])) for _ in range(4)]
+    after = set(random.sample(V, 2)); pre, rest = hoist(body, after); moved += len(pre)
+    e = {v: random.randint(-2, 3) for v in V} | {&quot;i&quot;: 0}
+    for n in range(4):
+        u, v = run([], body, n, e), run(pre, rest, n, e)
+        assert u == v == &quot;fails&quot; or all(u[k] == v[k] for k in after)
+assert moved &gt; 500
+# division: unsafe in front of the loop, safe behind a test for at least one pass
+div = [(None,&quot;d&quot;,&quot;/&quot;,&quot;k&quot;,&quot;m&quot;)]; e = dict(k=6, m=0, d=0, i=0)
+assert run([], div, 0, e) != &quot;fails&quot; and run(div, [], 0, e) == &quot;fails&quot; != run([(&quot;guarded&quot;,)+div[0]], [], 0, e)
+assert run([], div, 2, e) == &quot;fails&quot; == run([(&quot;guarded&quot;,)+div[0]], [], 2, e)
+# the exercise: moving c = a*b as it stands gives a wrong sum
+def orig(n, a, b, k, m):
+    s = 0
+    for i in range(n):
+        c = a*b
+        if i == 3: c = 0
+        s += c + k//m
+    return s
+def wrong(n, a, b, k, m):
+    s = 0; c = a*b
+    for i in range(n):
+        if i == 3: c = 0
+        s += c + k//m
+    return s
+def right(n, a, b, k, m):
+    s = 0
+    if n &gt;= 1: d = k//m; c1 = a*b
+    for i in range(n):
+        c = c1
+        if i == 3: c = 0
+        s += c + d
+    return s
+assert orig(6,2,3,8,4) == right(6,2,3,8,4) != wrong(6,2,3,8,4) and orig(0,2,3,8,0) == right(0,2,3,8,0) == 0
+# the check question: no entry is positive, so the old value is printed
+assert run([], [(&quot;a&quot;,&quot;d&quot;,&quot;*&quot;,&quot;b&quot;,&quot;c&quot;)], 3, dict(a=0,b=2,c=5,d=7,i=0))[&quot;d&quot;] == 7
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="compiler_optimization.html">Compiler optimization</a>, <a href="dataflow_analysis.html">Dataflow analysis</a>, <a href="live_variable.html">Live variable</a></p><p><b>Inside.</b> <a href="dataflow_analysis.html">Dataflow analysis</a></p><p><b>Also connected.</b> <a href="abstract_interpretation.html">Abstract interpretation</a>, <a href="aliasing.html">Aliasing</a>, <a href="loop_invariant.html">Loop invariant</a>, <a href="matrix_multiplication.html">Matrix multiplication</a>, <a href="memoization.html">Memoization</a>, <a href="register_allocation.html">Register allocation</a>, <a href="side_effect.html">Side effect</a>, <a href="single_assignment.html">Static single assignment</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

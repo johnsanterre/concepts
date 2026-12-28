@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Priority inversion</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Priority inversion</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Priority inversion happens when a task waits for a lock held by a less important task, and it becomes unbounded when tasks of middle importance keep that holder from running.</strong></p><p>The most important task in a machine is late, although the processor was never short of time and no task did anything forbidden. How can that be?</p>
+<p>Let H be important, L unimportant and M in between. L holds a <a href="lock.html">Lock</a> that H needs. Two different delays follow, and they must be kept apart.</p>
+<ul><li><strong>H waits for L to finish its <a href="critical_section.html">Critical section</a>.</strong> This cannot be avoided if the shared data must stay whole. It is short if the section is short.</li><li><strong>M runs in the meantime.</strong> M needs no lock and outranks L, so it takes the processor from L. H now waits for M as well, and for every other middle task that turns up. No property of the shared data explains this delay, and it has <em>no bound</em> that one could read from the length of L's section.</li></ul>
+<p>The page on <a href="priority_scheduling.html">Priority scheduling</a> shows the smallest run of this kind. Here the question is which repair gives which guarantee. Assume one core, preemptive scheduling with fixed priorities, and tasks that do not sleep inside a critical section.</p>
+<p><strong>Priority inheritance.</strong> While L holds a lock that H is waiting for, L runs at H's priority. M can no longer step in, and the endless delay is gone. Two weaknesses remain. H may be stopped again and again, once for each lock it needs. And tasks that take two locks in opposite orders can still reach a <a href="deadlock.html">Deadlock</a>.</p>
+<p><strong>Priority ceiling.</strong> Before the system starts, give each lock a <em>ceiling</em>: the highest priority among the tasks that ever use it. In the simplest version, a task that takes a lock runs at once at the ceiling of that lock, until it releases it. A waiting task of equal priority does not interrupt it.</p>
+<p><strong>Theorem.</strong> With this rule, a job of task \(J\) is held up by less important tasks for at most <em>one</em> critical section, and only before it starts to run.</p>
+<p><strong>Why.</strong> Suppose two less important tasks were both inside sections whose locks have a ceiling at or above \(J\)'s priority. The one that entered second had to be running while the first was inside. But the first was then running at \(J\)'s priority or higher, and a less important task cannot interrupt that. So there is at most one such section. When \(J\) has started, no such section is open, for its holder would have kept the core. So every lock that \(J\) needs is free, and \(J\) never has to wait for one. The same argument excludes deadlock.</p>
+<p><strong>In the calculation.</strong> Let \(B_i\) be the longest critical section of any task below \(i\) whose lock has a ceiling at or above the priority of \(i\). The test of <a href="realtime_scheduling.html">Real-time scheduling</a> becomes</p>
+<div class="math">\[R_i=C_i+B_i+\sum_{j\text{ higher}}\left\lceil\frac{R_i}{T_j}\right\rceil C_j .\]</div>
+<p>If the result is at most \(T_i\) for every task, all deadlines are met.</p></div><div class="txt"><h4>Example</h4><p>Four tasks share one core. From the highest priority to the lowest they are H, X, M, L.</p>
+<ul><li>L starts at 0 and holds lock \(b\) for 4 ms of work.</li><li>M becomes ready at 1 and holds lock \(a\) for 3 ms of work.</li><li>H becomes ready at 2. It needs \(a\) for 1 ms and then \(b\) for 1 ms.</li><li>X becomes ready at 3 and computes for 10 ms without any lock.</li></ul>
+<table><tr><th>Rule</th><th>What happens after H is ready</th><th>H finishes at</th></tr><tr><td>none</td><td>M 2 to 3, X 3 to 13, M 13 to 14, H 14 to 15, L 15 to 18, H 18 to 19</td><td>19</td></tr><tr><td>inheritance</td><td>M 2 to 4, H 4 to 5, L 5 to 8, H 8 to 9</td><td>9</td></tr><tr><td>ceiling</td><td>L 2 to 4, H 4 to 6</td><td>6</td></tr></table>
+<p>With inheritance, H is stopped twice, by M and by L. With ceilings, both locks have the ceiling H. So L keeps the core from 0 to 4, M cannot start, and H is stopped once.</p><h4>Where it goes wrong</h4><p><strong>Calling every wait an inversion that must go.</strong> Waiting for the end of one short section is the price of sharing. The fault is the delay by tasks that have nothing to do with the lock.</p>
+<p><strong>Expecting inheritance to cure deadlock.</strong> L holds \(b\) and wants \(a\), and H holds \(a\) and wants \(b\). Raising L's priority does not help, because L is not waiting for the processor. An agreed <a href="lock_ordering.html">Lock ordering</a> helps, or ceilings.</p>
+<p><strong>Using a signal in place of a lock.</strong> Inheritance must know <em>who</em> holds the lock. A plain counter that any task may raise has no owner, so nobody can inherit.</p><h4>Try it</h4><p>Three tasks, highest priority first, have \((C,T)\) in ms: \((1,5)\), \((2,8)\), \((6,20)\). The third task uses two locks, one after the other. Its section with lock \(s\), shared with the first task, takes 2 ms. Its section with lock \(r\), shared with the second task, takes 3 ms. Both are part of its 6 ms. Ceilings are used. Find \(B_1\), \(B_2\), \(B_3\) and the three response times.</p><details><summary>Show the solution</summary><p><strong>Ceilings.</strong> Lock \(s\) has the priority of the first task, and lock \(r\) that of the second.</p>
+<p><strong>Blocking.</strong></p>
+<ul><li>\(B_1=2\). Only \(s\) has a ceiling as high as the first task.</li><li>\(B_2=\max(2,3)=3\). Both ceilings are at or above the second task. That includes \(s\), which the second task never uses.</li><li>\(B_3=0\). Nobody is below.</li></ul>
+<p><strong>Response times.</strong></p>
+<ul><li>\(R_1=1+2=3\le5\).</li><li>\(R_2\): start with \(2+3=5\). Then \(5+\lceil5/5\rceil\cdot1=6\), then \(5+\lceil6/5\rceil\cdot1=7\), and 7 again. \(7\le8\).</li><li>\(R_3\): from 6 to \(6+2\cdot1+1\cdot2=10\), to \(6+2\cdot1+2\cdot2=12\), to \(6+3\cdot1+2\cdot2=13\), and 13 again. \(13\le20\).</li></ul>
+<p>All deadlines are met. The second task can be delayed by a lock it does not use, and this is the price that the ceiling rule asks.</p></details><h4>Check</h4><div class="q"><p>H waits for a lock held by L. Task M, of middle priority, is ready and uses no lock. Priority inheritance is on. What runs next, on one core?</p><button type="button">M, since it has the highest priority of the ready tasks</button><p class="why" role="status" hidden>Not this one. L has inherited H's priority, which is above M's.</p><button type="button" data-ok=1>L, at H's priority, until it releases the lock</button><p class="why" role="status" hidden>Right. This is the rule, and afterwards H runs.</p><button type="button">H, since it is the most important</button><p class="why" role="status" hidden>Not this one. It cannot go on without the lock.</p><button type="button">Nothing, since this is a deadlock</button><p class="why" role="status" hidden>Not this one. L waits for nobody and can finish.</p></div><h4>How it connects</h4><ul><li><a href="priority_scheduling.html">Priority scheduling</a>: Its promise that lower tasks do not matter holds only when tasks never wait for one another, and the term \(B_i\) measures by how much sharing breaks it.</li><li><a href="realtime_scheduling.html">Real-time scheduling</a>: Adding the blocking term to the response time turns the exact worst case into a safe upper bound, because the longest blocking need not occur together with the worst releases.</li><li><a href="critical_section.html">Critical section</a>: The bound \(B_i\) is the length of a section, so shortening the longest one improves the guarantee of more important tasks directly.</li><li><a href="lock_ordering.html">Lock ordering</a>: A common order of locks prevents a circle of waiting and does nothing about M, while the ceiling rule handles both on one core.</li><li><a href="lock_free_structure.html">Lock-free data structure</a>: Without a holder there is nobody to wait for, so this kind of delay disappears, although an attempt may have to be repeated.</li><li><a href="starvation.html">Starvation</a>: There a low task is passed over by higher ones, and here a low task that is passed over holds up a high one.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def run(tasks, rule, ceil=()):
+    &quot;&quot;&quot;tasks: name -&gt; (priority, release, [(ms, lock or None), ...]); returns finishing times.&quot;&quot;&quot;
+    held, part, left, end = {}, {n: 0 for n in tasks}, {n: v[2][0][0] for n, v in tasks.items()}, {}
+    t = 0
+    while len(end) &lt; len(tasks):
+        ready = [n for n in tasks if n not in end and tasks[n][1] &lt;= t]
+        pr = {n: tasks[n][0] for n in ready}
+        want = {n: tasks[n][2][part[n]][1] for n in ready}
+        wait = {n: held[want[n]] for n in ready if want[n] in held and held[want[n]] != n}
+        for _ in ready:
+            for n in ready:
+                if rule == &quot;inherit&quot; and n in wait: pr[wait[n]] = max(pr[wait[n]], pr[n])
+                if rule == &quot;ceiling&quot;:
+                    for l, o in held.items():
+                        if o == n: pr[n] = max(pr[n], ceil[l])
+        go = [n for n in ready if n not in wait]
+        if go:
+            n = max(go, key=lambda n: (pr[n], n in held.values()))
+            if want[n]: held[want[n]] = n
+            left[n] -= 1
+            if left[n] == 0:
+                if want[n]: del held[want[n]]
+                part[n] += 1
+                if part[n] == len(tasks[n][2]): end[n] = t+1
+                else: left[n] = tasks[n][2][part[n]][0]
+        t += 1
+    return end
+S = {&quot;H&quot;: (4, 2, [(1,&quot;a&quot;),(1,&quot;b&quot;)]), &quot;X&quot;: (3, 3, [(10,None)]), &quot;M&quot;: (2, 1, [(3,&quot;a&quot;)]), &quot;L&quot;: (1, 0, [(4,&quot;b&quot;)])}
+e = run(S, &quot;none&quot;); assert (e[&quot;X&quot;], e[&quot;M&quot;], e[&quot;L&quot;], e[&quot;H&quot;]) == (13, 14, 18, 19)
+e = run(S, &quot;inherit&quot;); assert (e[&quot;M&quot;], e[&quot;L&quot;], e[&quot;H&quot;]) == (4, 8, 9)
+e = run(S, &quot;ceiling&quot;, {&quot;a&quot;: 4, &quot;b&quot;: 4}); assert (e[&quot;L&quot;], e[&quot;H&quot;]) == (4, 6)
+c = lambda a, b: -(-a//b)
+C, T, B = [1,2,6], [5,8,20], [2, max(2,3), 0]
+def R(i):
+    r = [C[i]+B[i]]
+    while True:
+        n = C[i]+B[i]+sum(c(r[-1], T[j])*C[j] for j in range(i))
+        if n == r[-1]: return r
+        r.append(n)
+assert R(0) == [3] and R(1) == [5,6,7] and R(2) == [6,10,12,13] and all(R(i)[-1] &lt;= T[i] for i in range(3))
+# the bound holds for every first release of the third task and both orders of its sections
+for off in range(-20, 21):
+    for secs in ([(2,&quot;s&quot;),(3,&quot;r&quot;),(1,None)], [(1,None),(3,&quot;r&quot;),(2,&quot;s&quot;)]):
+        base = max(0, -off)
+        S = {&quot;1&quot;: (3, base, [(1,&quot;s&quot;)]), &quot;2&quot;: (2, base, [(1,&quot;r&quot;),(1,None)]), &quot;3&quot;: (1, base+off, secs)}
+        e = run(S, &quot;ceiling&quot;, {&quot;s&quot;: 3, &quot;r&quot;: 2})
+        assert e[&quot;1&quot;]-base &lt;= 3 and e[&quot;2&quot;]-base &lt;= 7
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="critical_section.html">Critical section</a>, <a href="deadlock.html">Deadlock</a>, <a href="priority_scheduling.html">Priority scheduling</a></p><p><b>Inside.</b> <a href="realtime_scheduling.html">Real-time scheduling</a></p><p><b>Holds.</b> <span title="The highest priority among the tasks that ever use a lock">Priority ceiling</span>, <span title="The holder of a lock runs at the priority of the most important task waiting for it">Priority inheritance</span></p><p><b>Also connected.</b> <a href="lock.html">Lock</a>, <a href="lock_ordering.html">Lock ordering</a>, <a href="lock_free_structure.html">Lock-free data structure</a>, <a href="preemption.html">Preemption</a>, <a href="realtime_scheduling.html">Real-time scheduling</a>, <a href="starvation.html">Starvation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

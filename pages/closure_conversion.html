@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Closure conversion</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Closure conversion</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Closure conversion turns every nested function into an ordinary top-level function with one extra parameter, a record that holds the values of the outside variables the function needs.</strong></p><p>A processor can jump to an address. It knows nothing of functions that are made while the program runs and remember their surroundings. Yet a language with <a href="closure.html">closures</a> has them. The page on closures says what they mean: code together with an environment. <strong>Closure conversion</strong> is the step of a compiler that builds this pair out of things that a machine has, namely fixed code and records in memory.</p>
+<p>For each function in the program:</p>
+<ol><li>Find its <a href="free_variable.html">free variables</a>, the names it uses and does not declare. Names of top-level functions and constants do not count, since their addresses are known.</li><li>Give the function an extra parameter <code>env</code>, and replace each use of the \(i\)th free variable by "field \(i\) of <code>env</code>".</li><li>Now the function mentions nothing from outside. Move its code to the top level under a new name.</li><li>Where the function used to stand, put instructions that build a pair: the address of the code, and a record with the <em>present</em> values of the free variables.</li></ol>
+<p><strong>Calls change too.</strong> The caller holds a pair and does not know which function it is. So a call \(f(a)\) becomes: take the code from the pair, and call it with the record of the pair and with \(a\). The rule is the same for every function value, and this is why a sorting routine can accept any comparison function.</p>
+<p><strong>Why the meaning is kept.</strong> A free variable of an inner function refers to a variable that is in scope where the function is written, and that is the place where the pair is built. So the values are at hand at that moment. If the variables never change afterwards, a copy is as good as the variable itself.</p></div><div class="txt"><h4>Example</h4><p>Convert \(\lambda x.\,\lambda y.\,\lambda z.\;x+y\cdot z\).</p>
+<p>The innermost function has the free variables \(x,y\). The middle one has the free variable \(x\): it does not add with it, but it contains a function that does. The outer one has none.</p>
+<pre>code2(env, z) = env[0] + env[1] * z
+code1(env, y) = pair(code2, [env[0], y])
+code0(env, x) = pair(code1, [x])
+start         = pair(code0, [])
+</pre>
+<p>Apply it to 2, 3 and 4.</p>
+<ul><li><code>code0([], 2)</code> gives <code>(code1, [2])</code>.</li><li><code>code1([2], 3)</code> gives <code>(code2, [2, 3])</code>.</li><li><code>code2([2, 3], 4)</code> gives \(2+3\cdot4=14\).</li></ul>
+<p>The number 2 was copied from one record to the next. The three functions are ordinary code, fixed before the program runs. Only the records are made at run time.</p><h4>Where it goes wrong</h4><p><strong>Leaving out the middle function.</strong> If <code>code1</code> did not carry \(x\), it could not fill the record of <code>code2</code>. A function needs the free variables of the functions inside it, except those that it declares itself.</p>
+<p><strong>Copying a variable that changes.</strong> A counter made as "<code>n = 0</code>, return a function that adds 1 to <code>n</code> and returns it" would, with a copy, change only its own record. Two functions that share <code>n</code> would no longer see each other's changes. The cure is to put a changeable variable in a small cell of its own and to copy the <em>address of the cell</em>.</p>
+<p><strong>Saving the copies and keeping too much.</strong> A record could hold a link to the record of the surrounding function in place of copies. It is quicker to make, but it keeps everything in the outer record alive, perhaps a large table that nobody will use again. A flat record keeps only what the function mentions.</p><h4>Try it</h4><p>Convert \(\mathrm{compose}=\lambda f.\,\lambda g.\,\lambda x.\;f(g(x))\). Pay attention to the calls. Then trace the innermost code for \(f\) = "double" and \(g\) = "add \(k\)" with \(k=3\) and \(x=5\).</p><details><summary>Show the solution</summary><pre>code2(env, x) = let g = env[1]
+                let a = g.code(g.env, x)
+                let f = env[0]
+                f.code(f.env, a)
+code1(env, g) = pair(code2, [env[0], g])
+code0(env, f) = pair(code1, [f])
+</pre>
+<p>Double is <code>(dbl, [])</code> with <code>dbl(env, n) = 2 * n</code>. "Add 3" is <code>(addk, [3])</code> with <code>addk(env, n) = env[0] + n</code>.</p>
+<p>The first call is <code>addk([3], 5)</code>, which gives 8. The second is <code>dbl([], 8)</code>, which gives 16. The same two lines of calling code handled a function with a record and one without.</p></details><h4>Check</h4><div class="q"><p>After closure conversion, what is true of every function in the program?</p><button type="button">It has no parameters</button><p class="why" role="status" hidden>Not this one. It has one more than before.</p><button type="button" data-ok=1>Its code mentions only its parameters, its own local names, and top-level names</button><p class="why" role="status" hidden>Right. That is what allows it to stand at the top level.</p><button type="button">It is copied each time the original would have been created</button><p class="why" role="status" hidden>Not this one. Only a record is made each time. The code exists once.</p><button type="button">It no longer needs memory outside the stack</button><p class="why" role="status" hidden>Not this one. The records may have to outlive the call that made them, as the closures did.</p></div><h4>How it connects</h4><ul><li><a href="escape_analysis.html">Escape analysis</a>: If a function value does not outlive the call that made it, its record can be placed in that call's frame.</li><li><a href="activation_record.html">Activation record</a>: An access link is the other way to reach outer variables. It leads to the outer call's record, which must then still exist.</li><li><span title="Every function receives what should happen next">Continuation-passing style</span>: After that transformation the "rest of the program" is a nested function at every call, so closure conversion decides where the data of waiting calls is kept.</li><li><a href="currying.html">Currying</a>: A function of three inputs taken one at a time builds two records on the way, as the example shows, which is why compilers try to pass all inputs at once.</li><li><a href="dynamic_dispatch.html">Dynamic dispatch</a>: A pair of code and record is an object with a single method, and a call through the pair is a call whose target is found at run time.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import itertools
+# terms: (&quot;var&quot;,x) (&quot;num&quot;,n) (&quot;lam&quot;,x,t) (&quot;app&quot;,t,s) (&quot;op&quot;,o,t,s)
+def fv(t):
+    k = t[0]
+    if k == &quot;var&quot;: return [t[1]]
+    if k == &quot;num&quot;: return []
+    if k == &quot;lam&quot;: return [v for v in fv(t[2]) if v != t[1]]
+    return list(dict.fromkeys(fv(t[-2]) + fv(t[-1])))
+def convert(t):
+    codes = {}
+    def go(t, env, par):                       # env: list of names in the record, par: the parameter
+        k = t[0]
+        if k == &quot;num&quot;: return t
+        if k == &quot;var&quot;: return (&quot;par&quot;,) if t[1] == par else (&quot;env&quot;, env.index(t[1]))
+        if k == &quot;lam&quot;:
+            free = fv(t); name = len(codes); codes[name] = None
+            codes[name] = go(t[2], free, t[1])
+            return (&quot;pair&quot;, name, [go((&quot;var&quot;, v), env, par) for v in free])
+        if k == &quot;app&quot;: return (&quot;call&quot;, go(t[1], env, par), go(t[2], env, par))
+        return (&quot;op&quot;, t[1], go(t[2], env, par), go(t[3], env, par))
+    return go(t, [], None), codes
+OP = {&quot;+&quot;: lambda a, b: a+b, &quot;*&quot;: lambda a, b: a*b}
+def direct(t, e):
+    k = t[0]
+    if k == &quot;num&quot;: return t[1]
+    if k == &quot;var&quot;: return e[t[1]]
+    if k == &quot;lam&quot;: return lambda a: direct(t[2], {**e, t[1]: a})
+    if k == &quot;app&quot;: return direct(t[1], e)(direct(t[2], e))
+    return OP[t[1]](direct(t[2], e), direct(t[3], e))
+records = []
+def machine(t, env, par, C):                   # knows no names at all
+    k = t[0]
+    if k == &quot;num&quot;: return t[1]
+    if k == &quot;par&quot;: return par
+    if k == &quot;env&quot;: return env[t[1]]
+    if k == &quot;pair&quot;: r = (t[1], [machine(x, env, par, C) for x in t[2]]); records.append(r); return r
+    if k == &quot;call&quot;:
+        code, rec = machine(t[1], env, par, C); a = machine(t[2], env, par, C); return machine(C[code], rec, a, C)
+    return OP[t[1]](machine(t[2], env, par, C), machine(t[3], env, par, C))
+v = lambda x: (&quot;var&quot;, x)
+def lam(xs, b):
+    for x in reversed(xs): b = (&quot;lam&quot;, x, b)
+    return b
+def app(f, *a):
+    for x in a: f = (&quot;app&quot;, f, x)
+    return f
+n = lambda k: (&quot;num&quot;, k)
+T = lam(&quot;xyz&quot;, (&quot;op&quot;,&quot;+&quot;,v(&quot;x&quot;),(&quot;op&quot;,&quot;*&quot;,v(&quot;y&quot;),v(&quot;z&quot;)))); P = app(T, n(2), n(3), n(4))
+main, C = convert(P)
+assert direct(P, {}) == 14 == machine(main, [], None, C)
+assert [r[1] for r in records] == [[], [2], [2, 3]]
+assert C[2] == (&quot;op&quot;,&quot;+&quot;,(&quot;env&quot;,0),(&quot;op&quot;,&quot;*&quot;,(&quot;env&quot;,1),(&quot;par&quot;,))) and C[1] == (&quot;pair&quot;,2,[(&quot;env&quot;,0),(&quot;par&quot;,)]) and C[0] == (&quot;pair&quot;,1,[(&quot;par&quot;,)])
+comp = lam(&quot;fgx&quot;, (&quot;app&quot;, v(&quot;f&quot;), (&quot;app&quot;, v(&quot;g&quot;), v(&quot;x&quot;)))); dbl = (&quot;lam&quot;,&quot;n&quot;,(&quot;op&quot;,&quot;*&quot;,n(2),v(&quot;n&quot;)))
+Q = (&quot;app&quot;, (&quot;lam&quot;,&quot;k&quot;, app(comp, dbl, (&quot;lam&quot;,&quot;n&quot;,(&quot;op&quot;,&quot;+&quot;,v(&quot;k&quot;),v(&quot;n&quot;))), n(5))), n(3))
+main, C = convert(Q); assert direct(Q, {}) == 16 == machine(main, [], None, C)
+# a copied changeable variable loses the sharing, a copied cell keeps it
+def bump_copy(env): env[0] += 1; return env[0]
+def bump_cell(env): env[0][0] += 1; return env[0][0]
+a, b = [0], [0]; assert (bump_copy(a), bump_copy(b)) == (1, 1)
+cell = [0]; a, b = [cell], [cell]; assert (bump_cell(a), bump_cell(b)) == (1, 2)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="closure.html">Closure</a>, <a href="code_generation.html">Code generation</a>, <a href="free_variable.html">Free variable</a></p><p><b>Inside.</b> <a href="closure.html">Closure</a></p><p><b>Holds.</b> <span title="The record holds a copy of each value needed">Flat closure</span>, <span title="Outside variables become extra parameters at every call">Lambda lifting</span></p><p><b>Also connected.</b> <a href="activation_record.html">Activation record</a>, <a href="currying.html">Currying</a>, <a href="dynamic_dispatch.html">Dynamic dispatch</a>, <a href="escape_analysis.html">Escape analysis</a>, <span title="Every function receives what should happen next">Continuation-passing style</span></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
