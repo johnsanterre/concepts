@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linear type</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Linear type</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A value of linear type must be used exactly once, and the type checker enforces this from the program's text, so such a value can be neither copied nor forgotten.</strong></p><p>A program opens a file, writes to it, and must close it once. An ordinary <a href="type_system.html">type</a> says that the variable <code>h</code> is an open file. It does not object if <code>h</code> is closed twice, written to after closing, or never closed. All three mistakes have the same form: the <em>number</em> of uses is wrong. A <strong>linear type</strong> counts uses. A variable of linear type must be used exactly once on every path through the program.</p>
+<p>This sounds too strict for a file that is written to many times. The trick is that each operation uses up the old handle and returns a new one:</p>
+<ul><li><code>open</code>: name \(\to H\)</li><li><code>write</code>: \(H\multimap\text{Text}\to H\)</li><li><code>close</code>: \(H\multimap\text{Unit}\)</li></ul>
+<p>The arrow \(A\multimap B\) marks a function that uses its argument once. The old name is spent after <code>h2 = write(h1, &quot;a&quot;)</code>, so there is always one valid handle, and the only way to be rid of it is <code>close</code>.</p>
+<p><strong>The rules.</strong> In ordinary type checking, both parts of \(f(a)\) may use all the variables in sight. With linear ones, the variables must be <em>divided</em>:</p>
+<ul><li><strong>Application, pair:</strong> the linear variables are split into two groups with no overlap, one for each part.</li><li><strong>Choice:</strong> both branches of an <code>if</code> must use the same linear variables, since only one branch will run.</li><li><strong>Function:</strong> the body of \(\lambda x.\,t\) uses \(x\) once. If it also uses a linear variable from outside, then the function itself must be used once.</li></ul>
+<p>These are the rules of <a href="linear_logic.html">Linear logic</a>, read as rules for programs: copying a premise and dropping a premise are not allowed. Values that may be used freely, such as numbers, get an ordinary type, and one language can have both.</p>
+<p><strong>Four disciplines.</strong> Exactly once is <em>linear</em>. At most once is <strong>affine</strong>: forgetting is allowed. At least once is called <em>relevant</em>. Without restriction is the ordinary case.</p>
+<p><strong>What is gained.</strong> Suppose that the operations above are the only ones on \(H\), and that a checked program runs to its end without being broken off and does not hand out a handle as its result. Then each opened file is closed exactly once, and nothing is written to it afterwards. A second gain is that old data may be overwritten: if an array is known to have one reference, and that reference is used up by <code>set(a, i, v)</code>, nobody can tell an update in place from a fresh copy.</p></div><div class="txt"><h4>Example</h4><p>Check three programs. A variable is crossed off when it is used.</p>
+<p><strong>Program 1.</strong> <code>h1 = open(&quot;log&quot;); h2 = write(h1, &quot;a&quot;); h3 = write(h2, &quot;b&quot;); close(h3)</code> Each of <code>h1</code>, <code>h2</code>, <code>h3</code> is used once. <strong>Accepted.</strong></p>
+<p><strong>Program 2.</strong> <code>h1 = open(&quot;log&quot;); h2 = write(h1, &quot;a&quot;); close(h1)</code> <code>h1</code> is used twice and <code>h2</code> never. <strong>Rejected</strong> for both reasons. An ordinary checker accepts it.</p>
+<p><strong>Program 3.</strong> <code>h1 = open(&quot;log&quot;); if c: close(h1) else: print(&quot;kept open&quot;)</code> The first branch uses <code>h1</code>, the second does not. <strong>Rejected</strong>, whatever <code>c</code> will be.</p>
+<p><strong>Updating in place.</strong> Writing each of the 1000 entries of an array once, with a fresh copy for every update, copies \(1000\cdot1000=10^6\) entries. With a linear array 1000 entries are written and none is copied.</p><h4>Where it goes wrong</h4><p><strong>Reading \(A\multimap B\) as "nobody else holds the argument".</strong> The arrow is a promise about what the function does: if its result is used once, its argument is used once. It says nothing about how many references existed before the call. For an update in place, the array must also have been linear since it was made.</p>
+<p><strong>Calling a function that holds a linear value twice.</strong> <code>f = (lambda x: write(h, x))</code> mentions <code>h</code> once in the text. If <code>f</code> could be called twice, <code>h</code> would be used twice. This is why <code>f</code> must be linear too.</p>
+<p><strong>Leaving through a side door.</strong> If an error breaks off the program between <code>open</code> and <code>close</code>, the handle is never closed, although the text was checked. The language must close such values while it cleans up, or treat errors as part of the types.</p><h4>Try it</h4><p>Let <code>x</code> and <code>y</code> be linear, and <code>n</code> an ordinary number. Which expressions use the linear variables correctly?</p>
+<ol><li><code>(x, y)</code></li><li><code>if n &gt; 0 then (x, y) else (y, x)</code></li><li><code>if n &gt; 0 then x else y</code></li><li><code>(lambda z. (z, y))(x)</code></li></ol><details><summary>Show the solution</summary><ol><li><strong>Correct.</strong> The first part takes <code>x</code>, the second takes <code>y</code>.</li><li><strong>Correct.</strong> Both branches use both variables once. The order does not matter.</li><li><strong>Wrong.</strong> The first branch forgets <code>y</code>, the second forgets <code>x</code>. In an affine system it would be accepted.</li><li><strong>Correct.</strong> The function uses <code>y</code> from outside and its own <code>z</code> once, and it is called once. The argument uses <code>x</code>. The parts <code>{y}</code> and <code>{x}</code> do not overlap.</li></ol>
+<p><code>n</code> is used twice in none of them, and it could be, since it is ordinary.</p></details><h4>Check</h4><div class="q"><p>A system allows every value of type \(H\) to be used at most once, and does not demand more. Which mistake with files can still pass the checker?</p><button type="button">Closing the same handle twice</button><p class="why" role="status" hidden>Not this one. The second use of the name is refused.</p><button type="button">Writing to a handle after it was closed</button><p class="why" role="status" hidden>Not this one. Closing used the name up, so a later use is refused.</p><button type="button" data-ok=1>Never closing the file</button><p class="why" role="status" hidden>Right. Not using a value is allowed in an affine system.</p><button type="button">None of the three</button><p class="why" role="status" hidden>Not this one. "At most once" and "exactly once" differ in just this point.</p></div><h4>How it connects</h4><ul><li><a href="ownership_types.html">Ownership types</a>: Moving a value uses up its old name, which is the affine rule. Borrowing is added so that a value can be looked at without being used up.</li><li><a href="session_type.html">Session type</a>: The end of a channel is a linear value, and its type also says which operation has to come next.</li><li><a href="proofs_as_programs.html">Proofs as programs</a>: Under this reading, proofs in linear logic are the programs in which every variable is used once.</li><li><a href="no_cloning.html">No-cloning theorem</a>: An unknown quantum state cannot be copied, so a language for quantum programs can give such states a type that forbids copying.</li><li><a href="garbage_collection.html">Garbage collection</a>: A value that is used exactly once can be released at that use, so in principle no search for unreachable values is needed for it.</li><li><a href="immutability.html">Immutability</a>: To the reader of the program a linear array never changes, since each update gives a new name, while the machine changes it in place.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+class Bad(Exception): pass
+def uses(t, lin, affine=False):        # set of linear variables used by t; raises Bad if a rule is broken
+    U = lambda s: uses(s, lin, affine)
+    def split(*ts):
+        S = set()
+        for s in ts:
+            u = U(s)
+            if S &amp; u: raise Bad(&quot;used twice&quot;)
+            S |= u
+        return S
+    def bind(x, body, L):
+        u = uses(body, (lin | {x}) if L else (lin - {x}), affine)
+        if L and x not in u and not affine: raise Bad(&quot;forgotten&quot;)
+        return u - {x}
+    k = t[0]
+    if k == &quot;var&quot;: return {t[1]} &amp; lin
+    if k == &quot;op&quot;: return split(*t[2:])
+    if k == &quot;lam&quot;: return bind(t[1], t[2], True)
+    if k == &quot;app&quot;: return split(t[1], t[2])
+    if k == &quot;let&quot;:                              # (&quot;let&quot;, x, e, body), x linear
+        a = U(t[2]); b = bind(t[1], t[3], True)
+        if a &amp; b: raise Bad(&quot;used twice&quot;)
+        return a | b
+    if k == &quot;if&quot;:
+        c, a, b = U(t[1]), U(t[2]), U(t[3])
+        if a != b and not affine: raise Bad(&quot;branches differ&quot;)
+        if c &amp; (a | b): raise Bad(&quot;used twice&quot;)
+        return c | a | b
+def ok(t, lin=(), affine=False):
+    try: u = uses(t, set(lin), affine); return affine or u == set(lin)
+    except Bad: return False
+v = lambda x: (&quot;var&quot;, x); op = lambda n, *a: (&quot;op&quot;, n) + a
+P1 = (&quot;let&quot;,&quot;h1&quot;,op(&quot;open&quot;),(&quot;let&quot;,&quot;h2&quot;,op(&quot;write&quot;,v(&quot;h1&quot;)),(&quot;let&quot;,&quot;h3&quot;,op(&quot;write&quot;,v(&quot;h2&quot;)),op(&quot;close&quot;,v(&quot;h3&quot;)))))
+P2 = (&quot;let&quot;,&quot;h1&quot;,op(&quot;open&quot;),(&quot;let&quot;,&quot;h2&quot;,op(&quot;write&quot;,v(&quot;h1&quot;)),op(&quot;close&quot;,v(&quot;h1&quot;))))
+P3 = (&quot;let&quot;,&quot;h1&quot;,op(&quot;open&quot;),(&quot;if&quot;,op(&quot;c&quot;),op(&quot;close&quot;,v(&quot;h1&quot;)),op(&quot;print&quot;)))
+never = (&quot;let&quot;,&quot;h1&quot;,op(&quot;open&quot;),op(&quot;print&quot;))
+twice = (&quot;let&quot;,&quot;h1&quot;,op(&quot;open&quot;),op(&quot;seq&quot;,op(&quot;close&quot;,v(&quot;h1&quot;)),op(&quot;close&quot;,v(&quot;h1&quot;))))
+assert [ok(p) for p in (P1, P2, P3, never, twice)] == [True, False, False, False, False]
+assert [ok(p, (), True) for p in (P1, P2, P3, never, twice)] == [True, False, True, True, False]
+pr = lambda a, b: op(&quot;pair&quot;, a, b); n = op(&quot;n&quot;)
+T = [pr(v(&quot;x&quot;),v(&quot;y&quot;)), (&quot;if&quot;,n,pr(v(&quot;x&quot;),v(&quot;y&quot;)),pr(v(&quot;y&quot;),v(&quot;x&quot;))), (&quot;if&quot;,n,v(&quot;x&quot;),v(&quot;y&quot;)), (&quot;app&quot;,(&quot;lam&quot;,&quot;z&quot;,pr(v(&quot;z&quot;),v(&quot;y&quot;))),v(&quot;x&quot;))]
+assert [ok(t, &quot;xy&quot;) for t in T] == [True, True, False, True] and ok(T[2], &quot;xy&quot;, True)
+assert 1000*1000 == 10**6
+# every accepted program uses each variable exactly once on every run
+random.seed(8)
+def term(d, V):
+    r = random.random()
+    if d == 0 or r &lt; .3: return v(random.choice(V)) if V and random.random() &lt; .85 else op(&quot;open&quot;)
+    if r &lt; .55: x = f&quot;x{random.randrange(10**6)}&quot;; return (&quot;let&quot;, x, term(d-1, V), term(d-1, V + [x]))
+    if r &lt; .75: return pr(term(d-1, V), term(d-1, V))
+    if r &lt; .9: return (&quot;if&quot;, op(&quot;c&quot;), term(d-1, V), term(d-1, V))
+    x = f&quot;x{random.randrange(10**6)}&quot;; return (&quot;app&quot;, (&quot;lam&quot;, x, term(d-1, V + [x])), term(d-1, V))
+def runs(t):                                    # all runs: list of (bound names, used names)
+    k = t[0]
+    if k == &quot;var&quot;: return [([], [t[1]])]
+    both = lambda A, B: [(a+c, b+d) for a, b in A for c, d in B]
+    if k == &quot;op&quot;:
+        R = [([], [])]
+        for s in t[2:]: R = both(R, runs(s))
+        return R
+    if k == &quot;if&quot;: return both(runs(t[1]), runs(t[2]) + runs(t[3]))
+    x, e, b = (t[1], t[2], t[3]) if k == &quot;let&quot; else (t[1][1], t[2], t[1][2])
+    return [(a + [x], u) for a, u in both(runs(e), runs(b))]
+good = 0
+for _ in range(20000):
+    t = term(4, []); exact = all(sorted(a) == sorted(u) for a, u in runs(t))
+    if ok(t): good += &quot;let&quot; in str(t); assert exact
+assert good &gt; 500
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="higher_order_function.html">Higher-order function</a>, <a href="linear_logic.html">Linear logic</a>, <a href="type_system.html">Type system</a></p><p><b>Inside.</b> <a href="type_inference.html">Type inference</a></p><p><b>Holds.</b> <span title="A value that may be used at most once">Affine type</span></p><p><b>Also connected.</b> <a href="garbage_collection.html">Garbage collection</a>, <a href="immutability.html">Immutability</a>, <a href="no_cloning.html">No-cloning theorem</a>, <a href="ownership_types.html">Ownership types</a>, <a href="proofs_as_programs.html">Proofs as programs</a>, <a href="session_type.html">Session type</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tail call</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Tail call</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A tail call is a call whose result is returned unchanged as the caller's own result, so the caller's frame is no longer needed and can be reused for the call.</strong></p><p>Two ways to add the numbers from 1 to \(n\):</p>
+<pre>def up(n):
+    return 0 if n == 0 else n + up(n - 1)
+
+def go(n, acc):
+    return acc if n == 0 else go(n - 1, acc + n)
+</pre>
+<p>Look at what each does after the inner call comes back. <code>up</code> still has to add \(n\), so its <a href="stack_frame.html">frame</a> must keep \(n\) and the place to continue. <code>go</code> has nothing left to do. It passes the result on untouched.</p>
+<p>A call is a <strong>tail call</strong> if the caller returns its result with no further work. The caller's frame then holds nothing that will be needed. The machine can put the new arguments in its place, keep the <em>old</em> return address, and jump. When the last function finishes, it returns directly to the first caller. This is <strong>tail call elimination</strong>. The number of frames stays the same, however long the chain of calls.</p>
+<p>So a function that calls itself only in this way is a loop: the arguments are the loop's variables. The idea is wider than loops, though. The call may go to <em>another</em> function, and functions that call each other in turn can run forever in constant space.</p>
+<p><strong>Is a call a tail call?</strong> Ask what stands around it.</p>
+<ul><li><code>return f(x)</code>: yes.</li><li><code>return 1 + f(x)</code>: no, an addition waits.</li><li><code>return f(g(x))</code>: the call of <code>f</code> is, and the call of <code>g</code> is not.</li><li><code>return f(x) if c else g(x)</code>: both are.</li></ul>
+<p><strong>Moving the waiting work.</strong> <code>go</code> carries the sum so far in the argument <code>acc</code>, called an <strong>accumulator</strong>. The additions are done on the way in, and none waits. Every program can be given this form by <a href="continuation_passing.html">continuation-passing style</a>, but then the waiting work sits in a growing function value and still takes memory. A small accumulator saves space only if the work so far can be summed up in a small value.</p>
+<p><strong>It is a promise of the language or it is not.</strong> Some languages, such as Scheme, require that tail calls use no additional stack. Others leave it to the compiler, and some, such as Python, always add a frame.</p></div><div class="txt"><h4>Example</h4><p>Compute with \(n=4\).</p>
+<p><code>up(4)</code> waits as \(4+(3+(2+(1+0)))\). At the deepest point five frames of <code>up</code> exist, for \(n=4,3,2,1,0\). The additions are made on the way back.</p>
+<p><code>go(4, 0)</code> calls <code>go(3, 4)</code>, <code>go(2, 7)</code>, <code>go(1, 9)</code>, <code>go(0, 10)</code>, and the last returns 10. With elimination there is one frame all the time, whose two values change:</p>
+<div class="math">\[(4,0)\to(3,4)\to(2,7)\to(1,9)\to(0,10).\]</div>
+<p>For \(n=1{,}000{,}000\), <code>up</code> needs a million and one frames and <code>go</code> still needs one.</p><h4>Where it goes wrong</h4><p><strong>Work that hides behind the call.</strong> In <code>try: return f(x)</code> with a clean-up step afterwards, the clean-up waits, so this is not a tail call. The same holds when a local object must be released at the end of the function, or when the callee is given the address of a local variable.</p>
+<p><strong>Overwriting an argument too early.</strong> When a tail call becomes a jump, all new arguments must be computed from the <em>old</em> values. The greatest common divisor calls <code>gcd(b, a % b)</code>. Written as <code>a = b</code> and then <code>a % b</code>, it computes \(b\bmod b=0\) and stops with \(b\), which is wrong unless \(b\) divides \(a\).</p>
+<p><strong>Changing the order of the operations.</strong> The accumulator groups the additions differently: \(((0+4)+3)+\cdots\) in place of \(4+(3+\cdots)\). For whole-number addition this is the same. For subtraction, or for joining lists, the result can change, and for floating-point sums the rounding can.</p>
+<p><strong>Missing lines in an error report.</strong> Frames that were reused do not appear in the list of active calls.</p><h4>Try it</h4><p>Turn <code>gcd(a, b) = a if b == 0 else gcd(b, a % b)</code> into a loop and run it on \((84,30)\). What does the version with the early overwriting return?</p><details><summary>Show the solution</summary><pre>while b != 0:
+    a, b = b, a % b      # both right sides use the old values
+</pre>
+<p>The pairs are \((84,30)\to(30,24)\to(24,6)\to(6,0)\), so the answer is 6.</p>
+<p>With <code>a = b</code> first and <code>b = a % b</code> second: \(a\) becomes 30, and then \(b=30\bmod30=0\). The loop stops with 30, which does not divide 84.</p></details><h4>Check</h4><div class="q"><p>Which function makes a tail call to itself?</p><button type="button"><code>length(L) = 0 if L is empty else 1 + length(rest of L)</code></button><p class="why" role="status" hidden>Not this one. The addition of 1 waits for the inner call.</p><button type="button" data-ok=1><code>last(L) = first of L if L has one entry else last(rest of L)</code></button><p class="why" role="status" hidden>Right. The inner result is returned as it is.</p><button type="button"><code>fib(n) = n if n &lt; 2 else fib(n-1) + fib(n-2)</code></button><p class="why" role="status" hidden>Not this one. The sum waits for both calls.</p><button type="button"><code>twice(n) = 0 if n == 0 else 2 * twice(n - 1)</code></button><p class="why" role="status" hidden>Not this one. The doubling waits.</p></div><h4>How it connects</h4><ul><li><a href="return_address.html">Return address</a>: In a tail call the caller hands on its own return address, so one return leads straight back to the first caller.</li><li><a href="stack_overflow.html">When a program runs out of room for pending calls</a>: With elimination a long chain of tail calls cannot exhaust the stack. A recursion that waits, such as <code>up</code>, still can.</li><li><a href="loop_invariant.html">Loop invariant</a>: For <code>go</code> the quantity \(\text{acc}+(1+2+\cdots+n)\) is the same at every call. This proves that the result is the sum.</li><li><a href="euclidean_algorithm.html">Euclidean algorithm</a>: Its recursive form is a tail call, which is why it is usually written as a loop with two variables.</li><li><a href="escape_analysis.html">Escape analysis</a>: Before a frame is reused, the compiler must know that the callee has received no reference to an object in it.</li><li><a href="fold_function.html">Fold</a>: A fold from the left is a loop with an accumulator, and a fold from the right leaves one operation waiting for each entry.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def machine(kind, n):                       # explicit stack of frames; returns (result, deepest)
+    if kind == &quot;up&quot;:
+        st = []; deep = 0
+        while True:
+            st.append(n); deep = max(deep, len(st))
+            if n == 0: break
+            n -= 1
+        r = 0; st.pop()
+        while st: r = st.pop() + r
+        return r, deep
+    frame = [n, 0]; trace = [tuple(frame)]
+    while frame[0]: frame[:] = [frame[0]-1, frame[1]+frame[0]]; trace.append(tuple(frame))
+    return frame[1], 1, trace
+assert machine(&quot;up&quot;, 4) == (10, 5)
+assert machine(&quot;go&quot;, 4) == (10, 1, [(4,0),(3,4),(2,7),(1,9),(0,10)])
+assert machine(&quot;up&quot;, 10**6) == (500000500000, 1000001) and machine(&quot;go&quot;, 10**6)[:2] == (500000500000, 1)
+assert all(acc + n*(n+1)//2 == 10 for n, acc in machine(&quot;go&quot;, 4)[2])          # the invariant
+def up(n): return 0 if n == 0 else n + up(n-1)
+def go(n, acc): return acc if n == 0 else go(n-1, acc+n)
+assert up(4) == go(4, 0) == 10
+try: go(10**6, 0); assert False
+except RecursionError: pass                 # Python adds a frame for every call
+def bounce(f, *a):                          # a trampoline: a tail call is returned as a description
+    r = f(*a)
+    while isinstance(r, tuple): r = r[0](*r[1:])
+    return r
+even = lambda n: True if n == 0 else (odd, n-1)
+odd = lambda n: False if n == 0 else (even, n-1)
+assert bounce(even, 100001) is False and bounce(odd, 100001) is True
+def gcd(a, b, early=False):
+    seen = [(a, b)]
+    while b:
+        if early: a = b; b = a % b
+        else: a, b = b, a % b
+        seen.append((a, b))
+    return a, seen
+assert gcd(84, 30) == (6, [(84,30),(30,24),(24,6),(6,0)]) and gcd(84, 30, True)[0] == 30 and 84 % 30 != 0
+right = lambda L: 0 if not L else L[0] - right(L[1:])
+def left(L, acc=0): return acc if not L else left(L[1:], acc - L[0])
+assert right([4,3,2,1]) == 2 and left([4,3,2,1]) == -10       # order matters for subtraction
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="call_stack.html">Call stack</a>, <a href="recursion.html">Recursion</a>, <a href="stack_frame.html">Stack frame</a></p><p><b>Inside.</b> <a href="call_stack.html">Call stack</a></p><p><b>Holds.</b> <span title="An extra argument that carries the result so far">Accumulator</span>, <span title="A loop that runs the next call">Trampoline</span></p><p><b>Also connected.</b> <a href="continuation_passing.html">Continuation-passing style</a>, <a href="escape_analysis.html">Escape analysis</a>, <a href="euclidean_algorithm.html">Euclidean algorithm</a>, <a href="fold_function.html">Fold</a>, <a href="loop_invariant.html">Loop invariant</a>, <a href="return_address.html">Return address</a>, <a href="stack_overflow.html">When a program runs out of room for pending calls</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
