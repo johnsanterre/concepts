@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Leave when you are ahead</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Leave when you are ahead</h1>
+<p>A fair game moves you up 1 or down 1 in each round. You leave when you reach the goal, or when you fall to the lower limit. The upper picture shows 24 simulated games. The lower picture is exact. It splits the mean result of all games into three parts: games that ended at the goal, games that ended at the limit, and games still open. Drag the triangle to choose the round.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Simulated games against the round, ending at the goal line above or the limit line below"></canvas><canvas id="ex" aria-label="Three parts of the exact mean result against the round, above and below zero"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">After <span id="n0"></span></th><th scope="col">Chance</th><th scope="col">Mean</th><th scope="col">Product</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the goal to 1 and take the lower limit away. Almost every game is won, so where is the loss that keeps the sum at 0? Follow the row of open games in the table as the rounds go by. Then put the limit back and see who carries the loss.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=200,b=3,a=7,free=false,n=20,seed=6,ex,out;
+var P=D.plot('cv',{x:[0,N],y:[-10,5],ratio:.52,pad:[34,16,10,20]}),Q=D.plot('ex',{x:[0,N],y:[-3,3],ratio:.5,pad:[34,16,10,38]});
+D.slider('ui',{id:'n',label:'Round',min:0,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'b',label:'Goal',min:1,max:8,step:1,value:b,show:function(v){return'+'+v},on:function(v){b=v;calc();draw()}});
+var A=D.slider('ui',{id:'a',label:'Lower limit',min:1,max:12,step:1,value:a,show:function(v){return'\u2212'+v},on:function(v){a=v;calc();draw()}});
+D.buttons('ui',['With a lower limit','No lower limit'],function(k){free=k==1;A.el.disabled=free;A.label.style.opacity=free?.4:1;calc();draw()},{pick:0,label:'Lower limit'});
+D.buttons('ui',['New games'],function(){seed++;draw()});
+// exact chances, round by round; index i is position i-lo
+function calc(){var lo=free?N+1:a,L=lo+b+1,p=new Array(L).fill(0),t,i,q;p[lo]=1;ex=[];for(t=0;t<=N;t++){var o=0,m=0;for(i=1;i<L-1;i++){o+=p[i];m+=p[i]*(i-lo)}ex.push({g:p[L-1],f:p[0],o:o,m:m});q=new Array(L).fill(0);q[0]=p[0];q[L-1]=p[L-1];for(i=1;i<L-1;i++)if(p[i]){q[i-1]+=p[i]/2;q[i+1]+=p[i]/2}p=q}}
+function sg(v,d){var s=D.fmt(Math.abs(v),d);return s=='0'?'0':(v<0?'\u2212':'+')+s}
+function mk(R){R.line([n,R.o.y[0]],[n,R.o.y[1]],D.ink,1.3)}
+function draw(){var r=D.rng(seed),k,t,x,e=ex[n],low=free?-30:-a-1.5;P.o.y=[low,b+(free?3:1.5)];
+ P.begin().axes([0,50,100,150,200],free?[-30,-20,-10]:[-a,b]);if(b*P.sy>14&&(free||a*P.sy>14)){P.line([0,0],[N,0],D.grid,1);P.text('0',0,0,D.ink2,'right',12,-5,0)}P.clip();P.line([0,b],[N,b],D.green,2.5);if(!free)P.line([0,-a],[N,-a],D.orange,2.5,[7,4]);
+ var ends=[];for(k=0;k<24;k++){x=0;var pts=[[0,0]],done=false;for(t=1;t<=N;t++){var u=r()<.5?1:-1;if(done||t>n)continue;x+=u;pts.push([t,x]);if(x==b||(!free&&x==-a))done=true}P.path(pts,'rgba(42,120,214,.4)',1.2);ends.push([pts.length-1,x,done])}
+ ends.forEach(function(q){P.dot(q[0],q[1],q[2]?(q[1]==b?D.green:D.orange):D.blue,4,q[2]?(q[1]==b?'s':'t'):'o')});mk(P);P.g.restore();if(free)P.text('+'+b,0,b,D.green,'right',12,-5,0,1);
+ var top=.5;ex.forEach(function(q){top=Math.max(top,b*q.g,Math.abs(q.m)+(free?0:a*q.f))});top*=1.12;Q.o.y=[-top,top];var h=top>4?4:top>2?2:top>1?1:.5;
+ Q.begin().axes([0,50,100,150,200],[-h,0,h],'round');
+ function band(f0,f1,c){var u=ex.map(function(q,i){return[i,f0(q)]}),v=ex.map(function(q,i){return[i,f1(q)]}).reverse();Q.path(u.concat(v),null,0,c)}
+ var F=free?0:1;function up(q){return b*q.g}function dn(q){return-a*q.f*F}
+ band(function(){return 0},up,D.green);band(function(){return 0},dn,D.orange);band(function(q){return q.m>=0?up(q):dn(q)},function(q){return(q.m>=0?up(q):dn(q))+q.m},'rgba(42,120,214,.45)');
+ Q.line([0,0],[N,0],D.ink,1.5);mk(Q);Q.dot(n,-top+8/Q.sy,D.ink,9,'t');
+ var pm=e.o>1e-15?e.m/e.o:0,sum=b*e.g+dn(e)+e.m;out={n:n,a:free?null:a,b:b,e:e,pm:pm,sum:sum};
+ D.say('n0',n+(n==1?' round':' rounds'));function row(c,s,l,p,m,q){return'<tr><th scope="row"><span style="color:'+c+'">'+s+'</span> '+l+'</th><td>'+p+'</td><td>'+m+'</td><td>'+q+'</td></tr>'}
+ D.$('tb').innerHTML=row(D.green,'\u25A0','Goal',D.fmt(e.g,3),'+'+b,sg(b*e.g,3))+(free?'':row(D.orange,'\u25B2','Limit',D.fmt(e.f,3),'\u2212'+a,sg(dn(e),3)))+row(D.blue,'\u25CF','Open',D.fmt(e.o,3),e.o>5e-4?sg(pm,2):'',sg(e.m,3))+'<tr><th scope="row">Sum</th><td>1</td><td></td><td><b>'+sg(sum,3)+'</b></td></tr>';
+ var won=D.pct(e.g,1);
+ D.say('s',e.g==0&&(free||e.f==0)?'No game has ended yet, and the mean result is 0.':free?won+' of all games have ended at +'+b+'. The other games are still open and stand at '+sg(pm,1)+' on average, which brings the mean of all games back to 0.':won+' of all games have ended at +'+b+' and '+D.pct(e.f,1)+' at \u2212'+a+'. With the open games counted, the mean result is 0, as it is after every round.');
+ D.say('w',free?'With unlimited time every game ends at +'+b+', so the mean at the end is '+b+' and not 0. The theorem does not apply, because the losses on the way have no bound and the mean length of a game is infinite.':'Played to the end, a game stops at +'+b+' with chance '+a+'/'+(a+b)+' and at \u2212'+a+' with chance '+b+'/'+(a+b)+'. The mean is again 0, and a game lasts '+a*b+(a*b==1?' round':' rounds')+' on average.')}
+function mv(x){n=Math.max(0,Math.min(N,Math.round(x)));var e=D.$('n');e.value=n;e.parentNode.querySelector('output').textContent=n;draw()}
+Q.drag({points:function(){return[[n,Q.o.y[0]]]},move:function(i,x){mv(x)},press:mv});P.drag({press:mv});
+window.T={state:function(){return out}};calc();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

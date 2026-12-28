@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to beat the first copy</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to beat the first copy</h1>
+<p>X is a fair bit, and Y is a copy of X that is sometimes flipped. You design a machine that sees only Y and writes a new bit Z. Every point of the square is one machine: across is the chance that it writes 1 when Y is 0, and up is the chance that it writes 1 when Y is 1. A darker place means more information about X in the result. Drag the round point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square of all possible machines, darker where the result carries more information about X, with a point to drag"></canvas><canvas id="ba" aria-label="Two bars with the uncertainty of Y and of the result, each with the part that is about X filled in"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a machine whose result passes the dashed line. Then look for all the machines that carry nothing, and find one of them whose result is still as uncertain as a fair coin. Last, add a second copy. Which assumption did that break?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.1,s=.1,t=.9,two=false,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.86,equal:true,pad:[40,14,14,42]}),Q=D.plot('ba',{x:[0,2],y:[0,2.3],ratio:.36,pad:[58,14,8,38]});
+var U=D.slider('ui',{id:'p0',label:'If Y is 0',min:0,max:1,step:.05,value:s,on:function(v){s=v;draw()}});
+var V=D.slider('ui',{id:'p1',label:'If Y is 1',min:0,max:1,step:.05,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'a',label:'X to Y flips',min:0,max:.5,step:.05,value:a,on:function(v){a=v;draw()}});
+D.buttons('ui',['Repeat Y','Reverse Y','Ignore Y'],function(k){s=[0,1,.5][k];t=[1,0,.5][k];U.set(s);V.set(t);draw()});
+D.buttons('ui',['Result is Z','Result is Z and a second copy of X'],function(k){two=k==1;draw()},{pick:0,label:'Result'});
+function lg(v){return v>0?v*Math.log2(v):0}
+// joint table of X with the result, then information = H(X) + H(result) - H(both)
+function info(s,t,two){var x,y,z,w,J={},R={},h=0,hr=0,k;for(x=0;x<2;x++)for(y=0;y<2;y++)for(z=0;z<2;z++)for(w=0;w<(two?2:1);w++){var c=y?t:s,p=.5*(x==y?1-a:a)*(z?c:1-c)*(two?(w==x?1-a:a):1),r=z+'_'+w;J[x+r]=(J[x+r]||0)+p;R[r]=(R[r]||0)+p}for(k in J)h-=lg(J[k]);for(k in R)hr-=lg(R[k]);return{h:hr,i:Math.max(0,1+hr-h)}}
+function bits(v){var u=D.fmt(v,3);return u+(u=='1'?' bit':' bits')}
+function draw(){var Y=info(0,1,false),Z=info(s,t,two),i,j,n=25,g=P.g;out={a:a,s:s,t:t,two:two,Y:Y,Z:Z};
+ P.begin();for(i=0;i<n;i++)for(j=0;j<n;j++){var q=info((i+.5)/n,(j+.5)/n,two).i,x0=Math.round(P.X(i/n)),x1=Math.round(P.X((i+1)/n)),y1=Math.round(P.Y(j/n)),y0=Math.round(P.Y((j+1)/n));g.fillStyle='rgba(42,120,214,'+(.9*Math.sqrt(q)).toFixed(3)+')';g.fillRect(x0,y0,x1-x0,y1-y0)}
+ P.rect(0,0,1,1,null,D.line,1);[0,.5,1].forEach(function(v){P.text(D.fmt(v),v,0,D.ink2,'center',12,0,11);P.text(D.fmt(v),0,v,D.ink2,'right',12,-6,0)});
+ P.text('chance of 1 when Y is 0',.5,0,D.ink2,'center',12,0,29);g.save();g.translate(P.X(0)-37,P.Y(.5));g.rotate(-Math.PI/2);g.font='12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink2;g.textAlign='center';g.textBaseline='middle';g.fillText('chance of 1 when Y is 1',0,0);g.restore();
+ P.dot(s,t,D.orange,9,'o','#fff');
+ Q.begin().axes([0,.5,1,1.5,2],[],'bits');[[1.65,'Y',Y,D.gray],[.65,two?'Result':'Z',Z,D.orange]].forEach(function(b){Q.rect(0,b[0]-.33,b[2].i,b[0]+.33,b[3]);Q.rect(0,b[0]-.33,b[2].h,b[0]+.33,null,b[3],2);Q.text(b[1],0,b[0],D.ink,'right',13,-8,0,1)});Q.line([Y.i,0],[Y.i,2.3],D.ink,2,[6,4]);
+ var d=Z.i-Y.i,eq=Math.abs(d)<1e-9,nm=two?'The result':'Z';
+ D.say('s',nm+' carries '+bits(Z.i)+' about X, and Y carries '+bits(Y.i)+'. '+(two?(eq?'The two are equal here.':'The result is ahead by '+bits(d)+'.'):Y.i<1e-9?'There was nothing in Y to keep.':eq?'Nothing is lost, because Y can be read back from Z.':Z.i<1e-9?'Everything is lost, because the machine does the same whatever Y is.':'The machine lost '+bits(-d)+'.'));
+ D.say('w',two?'The second copy is flipped as often as Y, but it comes straight from X and not through Y, so the inequality for a chain does not limit this result.':'The dashed line marks the information in Y. The outline of a bar is the whole uncertainty of that bit, and the filled part is about X. For Z that is '+D.fmt(Z.i,3)+' of '+bits(Z.h)+'.')}
+function mv(x,y){s=Math.max(0,Math.min(1,Math.round(x*20)/20));t=Math.max(0,Math.min(1,Math.round(y*20)/20));U.set(s);V.set(t);draw()}
+P.drag({points:function(){return[[s,t]]},move:function(i,x,y){mv(x,y)},press:mv});
+window.T={state:function(){return out},info:info};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

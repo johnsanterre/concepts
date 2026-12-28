@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Right on average, wrong today</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Right on average, wrong today</h1>
+<p>Four plots, A to D, differ in what they yield without fertilizer. Two get the fertilizer, which adds the same amount to any plot. The estimate is the treated mean minus the untreated mean. Each circle is one draw that the rule allows, placed at its estimate. All circles shown are equally likely.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for four plots, with the fertilizer's addition marked on the two treated plots"></canvas><canvas id="c2" aria-label="Every allowed draw as a circle on a line of estimates, with the average of the draws and the true effect marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Under each rule, compare the triangle with the dashed line. Which rule moves the triangle off the line, and which only pulls the circles closer to it? Then remove the gap between the plots and explain what happens to all three rules.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCD',g=2,t=3,rule=0,cur=[0,1],seed=7,r=D.rng(seed),runs=[],out,ALL=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+var R=[ALL,[[0,2],[0,3],[1,2],[1,3]],[[0,3],[1,3],[2,3]]];
+var P=D.plot('cv',{x:[0,4],y:[0,12],ratio:.46,pad:[34,10,24,28]}),Q=D.plot('c2',{x:[-5,9],y:[0,7],ratio:.42,pad:[12,12,8,40]});
+D.buttons('ui',['Make a draw','Make 100 draws'],function(k){for(var i=0;i<(k?100:1);i++)next();draw()});
+D.buttons('ui',['Draw any two','Coin for A or B, coin for C or D','Always D, draw the other'],function(k){rule=k;runs=[];next();draw()},{pick:0,label:'Rule'});
+D.slider('ui',{id:'t',label:'True effect',min:0,max:4,step:.5,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'g',label:'Gap in yield',min:0,max:2,step:1,value:g,on:function(v){g=v;draw()}});
+function y0(i){return 5+g*(i-1.5)}
+function est(a){var T=0,U=0,i;for(i=0;i<4;i++)a.indexOf(i)>=0?T+=(y0(i)+t)/2:U+=y0(i)/2;return T-U}
+function next(){cur=R[rule][r.i(R[rule].length)];runs.push(cur)}
+function mean(a){return a.reduce(function(s,x){return s+x},0)/a.length}
+function nm(a){return N[a[0]]+' and '+N[a[1]]}
+function draw(){var L=R[rule],E=L.map(est),m=mean(E),e=est(cur),i,st={};
+ P.begin().axes([],[0,4,8,12]);P.text('Yield of each plot',0,12,D.ink2,'left',12,0,-12);
+ for(i=0;i<4;i++){var on=cur.indexOf(i)>=0,y=y0(i);P.rect(i+.2,0,i+.8,y,on?'#f0d2bf':'#cfe0f5',on?D.orange:D.blue,1.5);if(on&&t>0)P.rect(i+.2,y,i+.8,y+t,D.orange,D.orange,1.5);P.text(D.fmt(y+(on?t:0),1),i+.5,y+(on?t:0),D.ink,'center',13,0,-10,true);P.text(N[i]+(on?', treated':''),i+.5,0,on?D.orange:D.ink2,'center',12,0,14,on)}
+ Q.o.ratio=Math.max(.42,204/Q.c.clientWidth||0);Q.begin().axes([-4,-2,0,2,4,6,8],[],'Estimate');Q.line([t,0],[t,7],D.ink,2,[6,5]);
+ L.forEach(function(a,k){var x=E[k],h=st[x]=(st[x]||0)+1,sel=a.join()===cur.join(),c=Q.g;c.beginPath();c.arc(Q.X(x),Q.Y(1)-(h-1)*23-6,10.5,0,7);c.fillStyle=sel?D.orange:'#fff';c.fill();c.strokeStyle=sel?D.orange:D.blue;c.lineWidth=2;c.stroke();Q.text(N[a[0]]+N[a[1]],x,1,sel?'#fff':D.ink,'center',11,0,-(h-1)*23-6,true)});
+ Q.dot(m,0,D.green,9,'t');Q.text('True effect '+D.fmt(t,1),t,7,D.ink,t>2?'right':'left',12,t>2?-16:16,9);
+ var c=R[rule].length;out={rule:rule,g:g,t:t,cur:cur,E:E,mean:m,est:e,runs:runs.length,avg:runs.length?mean(runs.map(est)):null};
+ var off=Math.abs(m-t)>1e-9,lo=Math.min.apply(0,E),hi=Math.max.apply(0,E);
+ D.say('s','This draw treats '+nm(cur)+' and estimates '+D.fmt(e,1)+'. '+(Math.abs(e-t)<1e-9?'That equals the true effect.':'That is '+D.fmt(Math.abs(e-t),1)+' too '+(e>t?'high.':'low.')));
+ D.say('w','The '+c+' possible estimates average '+D.fmt(m,2)+' (the triangle), '+(off?D.fmt(m-t,2)+' above the true effect. Always treating the best plot builds in an error that more draws do not remove.':'exactly the true effect. '+(hi>lo?'They run from '+D.fmt(lo,1)+' to '+D.fmt(hi,1)+', so one draw can still be off.':'The plots are alike, so every draw gives the same estimate.')));
+ D.say('r',runs.length?'Your '+(runs.length==1?'1 draw':runs.length+' draws')+' so far under this rule average '+D.fmt(out.avg,2)+'.':'Make some draws to see their running average.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

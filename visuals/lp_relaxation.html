@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A ceiling from cutting recordings</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A ceiling from cutting recordings</h1>
+<p>Four recordings have sizes 6, 5, 4 and 3 gigabytes and values 18, 14, 10 and 6. A recording goes on the stick completely or not at all. The blue line shows the best value for each amount of space if recordings could be cut. Drag the triangle to change the space, and choose recordings for your own plan.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Best value with cutting allowed, for every amount of space, with a movable space marker and the current plan"></canvas>
+<p style="margin-top:6px">Blue line and diamond: relaxation, z<sub>LP</sub>. The four boxes show how much of each recording it takes. Dark square: your plan. Orange steps, when shown: best whole plan, z<sub>IP</sub>.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="r"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With 10 gigabytes, find a whole plan as close to the ceiling as you can. Does the ceiling prove that it is the best? Then find amounts of space where the ceiling is reached exactly, and say what the cut plan looks like there.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=[6,5,4,3],v=[18,14,10,6],m=1,B=10,show=false,out;
+function lp(b){var x=[],z=0;w.forEach(function(q,i){var t=Math.max(0,Math.min(1,b/q));x.push(t);z+=t*v[i];b-=t*q});return{x:x,z:z}}
+function sum(k,a){return a.reduce(function(s,q,i){return s+(k>>i&1?q:0)},0)}
+function ip(b){var z=0,k;for(k=0;k<16;k++)if(sum(k,w)<=b)z=Math.max(z,sum(k,v));return z}
+var P=D.plot('cv',{x:[0,19],y:[-3,52],ratio:.85,pad:[34,10,10,38]});
+var pb=D.buttons('ui',['1','2','3','4'],function(i){m^=1<<i;draw()},{label:'Recordings in your plan'});
+var S=D.slider('ui',{id:'B',label:'Space',min:0,max:18,step:1,value:B,on:function(x){B=x;draw()}});
+var sb=D.buttons('ui',['Show the best whole plans'],function(){show=!show;draw()});
+function draw(){var R=lp(B),z=ip(B),s=sum(m,w),u=sum(m,v),fl=Math.floor(R.z+1e-9),i,a=[],h=[];
+ pb.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!(m>>i&1)))});sb.el[0].setAttribute('aria-pressed',String(show));
+ P.begin().axes([0,3,6,9,12,15,18],[0,10,20,30,40,50],'space in gigabytes','value');
+ if(show){for(i=0;i<=18;i++){h.push([i,ip(i)]);h.push([Math.min(i+1,18),ip(i)])}P.path(h,D.orange,2.5)}
+ for(i=0;i<=18;i++)a.push([i,lp(i).z]);P.path(a,D.blue,3);
+ P.line([B,-3],[B,R.z],D.ink2,1.5,[5,4]);
+ P.g.save();P.g.translate(P.X(B),P.Y(R.z));P.g.rotate(Math.PI/4);P.g.fillStyle=D.blue;P.g.fillRect(-6,-6,12,12);P.g.restore();
+ if(s>B)P.dot(s,u,D.ink,7,'x');else P.dot(s,u,D.ink,6.5,'s');P.dot(B,-1.6,D.ink,9,'t');
+ // four boxes, filled as the relaxation fills them
+ var x0=P.X(.7),wd=(P.X(9.1)-x0)/4,y0=P.Y(35);R.x.forEach(function(t,j){var X=x0+j*wd,H=P.Y(0)-P.Y(11);P.g.fillStyle='#fff';P.g.fillRect(X,y0-H,wd-6,H);P.g.fillStyle='#a9cbf2';P.g.fillRect(X,y0-H*t,wd-6,H*t);P.g.strokeStyle=D.blue;P.g.lineWidth=1.2;P.g.strokeRect(X,y0-H,wd-6,H);P.g.font='12px system-ui,sans-serif';P.g.fillStyle=D.ink;P.g.textAlign='center';P.g.textBaseline='middle';P.g.fillText(j+1,X+wd/2-3,y0-H/2)});
+ var cut=-1;R.x.forEach(function(t,j){if(t>0&&t<1)cut=j});
+ D.say('s','With '+B+' gigabytes, the relaxation is worth '+D.fmt(R.z,2)+(cut<0?'. It cuts no recording, so its plan is also the best whole plan.':'. It takes only part of recording '+(cut+1)+'. '+(fl<R.z-1e-9?'Values are whole, so no whole plan is worth more than '+fl+'.':'No whole plan is worth more.')));
+ D.say('r',s>B?'Your plan needs '+s+' gigabytes and does not fit, so its value of '+u+' does not count.':u==fl?'Your plan fits and is worth '+u+'. It reaches the ceiling, so it is proved best.':'Your plan fits and is worth '+u+'. It is at most '+(fl-u)+' below the best. The ceiling alone cannot say more.');
+ D.say('w',show?'Checking all 16 choices gives a best whole plan worth '+z+(z==fl?', equal to the rounded ceiling.':', so the rounded ceiling is '+(fl-z)+' too high here.'):'');
+ out={B:B,z:R.z,x:R.x,ip:z,fl:fl,size:s,val:u,fits:s<=B,cut:cut}}
+function mv(x){B=Math.max(0,Math.min(18,Math.round(x)));S.set(B);draw()}
+P.drag({points:function(){return[[B,-1.6]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

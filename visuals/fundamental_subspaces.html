@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two rooms, four subspaces</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two rooms, four subspaces</h1>
+<p>The matrix A takes a point x of the input room to a point Ax of the output room. In the input room, x is a step in the row space followed by a step in the null space. In the output room, the target b is Ax plus a step in the left null space. The sliders set how many times each basis vector is used. Drag a room to turn it. The gray lines 1, 2 and 3 are the coordinate axes.</p>
+<div class="wrap"><div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px;align-items:start"><canvas id="cv" aria-label="The input room with the row space, the null space and the input x"></canvas><canvas id="cw" style="margin-top:0" aria-label="The output room with the column space, the left null space, the output A x and the target b"></canvas></div></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Matrix A, by rows</th><td id="ma"></td></tr><tr><th scope="row">Input x</th><td id="x"></td></tr><tr><th scope="row">Output Ax</th><td id="ax"></td></tr><tr><th scope="row">Target b</th><td id="b"></td></tr></table><p id="d" class="k" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Which slider moves x and leaves Ax where it is? Bring b into the reach of the matrix. Then compare the four matrices. When the rank drops by one, which subspaces grow, and which shrink?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// A, basis of the row space, of the null space, of the left null space, and one unit of the last slider
+var DEF=[{b:'Rank 2',A:[[1,0,1],[2,1,4],[3,1,5]],r:[[1,0,1],[0,1,2]],z:[[-1,-2,1]],y:[[1,1,-1]],k:2},
+ {b:'Climbs around a loop',A:[[-1,1,0],[0,-1,1],[1,0,-1]],r:[[-1,1,0],[0,-1,1]],z:[[1,1,1]],y:[[1,1,1]],k:.5},
+ {b:'Rank 1',A:[[1,0,1],[2,0,2],[3,0,3]],r:[[1,0,1]],z:[[0,1,0],[-1,0,1]],y:[[1,1,-1],[2,-1,0]],k:1},
+ {b:'Rank 3',A:[[1,0,1],[2,1,4],[3,1,6]],r:[[1,0,0],[0,1,0],[0,0,1]],z:[],y:[],k:0}];
+var M=DEF[0],v=[1,.5,1],t=2,yaw=.6,out,S=[],ST,SY,Q={x:[-1.16,1.16],y:[-1.25,1.4],ratio:1.14,equal:true},P1=D.plot('cv',Q),P2=D.plot('cw',Object.assign({},Q));
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function add(a,b,c){return a.map(function(q,i){return q+c*b[i]})}function app(A,x){return A.map(function(r){return dot(r,x)})}function len(a){return Math.sqrt(dot(a,a))}function unit(a){return a.map(function(q){return q/len(a)})}function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function vec(a){return'('+a.map(function(q){return D.fmt(q,2).replace('-','\u2212')}).join(', ')+')'}
+D.buttons('ui',DEF.map(function(d){return d.b}),function(k){M=DEF[k];v=[1,.5,1];if(k==2)v=[1,.5,.5];t=k==3?0:2;names();draw()},{pick:0,label:'Matrix'});
+[0,1,2].forEach(function(i){S.push(D.slider('ui',{id:'v'+i,label:'x',min:-1,max:1,step:.25,value:v[i],on:function(q){v[i]=q;draw()}}))});
+SY=D.slider('ui',{id:'t',label:'Left null space',min:-4,max:4,step:1,value:t,show:function(q){return D.fmt(q*M.k)},on:function(q){t=q;draw()}});
+ST=D.slider('ui',{id:'yaw',label:'Turn the rooms',min:0,max:360,step:5,value:35,show:function(q){return q+'°'},on:function(q){yaw=q*Math.PI/180;draw()}});yaw=35*Math.PI/180;
+S.concat(SY,ST).forEach(function(s){s.label.style.gridTemplateColumns='8.2em 1fr 3em'});
+function names(){var r=M.r.length,z=M.z.length;S.forEach(function(s,i){var n=i<r?'Row space':'Null space',m=i<r?r:z,j=i<r?i+1:i-r+1;s.label.firstChild.textContent=n+(m>1?', '+j:'');s.label.firstChild.style.color=i<r?D.blue:D.orange;s.set(v[i])});SY.set(t);SY.el.disabled=!M.k;SY.label.firstChild.style.color=D.purple}
+// a room is drawn with the direction perpendicular to its plane pointing up
+function frame(p,l){var u=unit(p.length==2?cross(p[0],p[1]):l.length==2?cross(l[0],l[1]):[0,0,1]);var one=p.length==1?p[0]:l.length==1?l[0]:u;if(dot(u,one)<0)u=u.map(function(q){return-q});var a=Math.abs(u[0])<.8?[1,0,0]:[0,1,0],e=unit(add(a,u,-dot(a,u)));return[e,cross(u,e),u]}
+function room(P,F,R,A,B,ca,cb,na,nb,fa,fb,axis){var c=Math.cos(yaw),s=Math.sin(yaw),g=P.begin().g;function pr(q){var a=dot(q,F[0])/R,b=dot(q,F[1])/R,h=dot(q,F[2])/R;return[a*c-b*s,h*.954+(a*s+b*c)*.3]}
+ function ring(col,fill,flat){var o=[],i,w;for(i=0;i<=72;i++){w=i*Math.PI/36;o.push(flat?[Math.cos(w),Math.sin(w)*.3]:[Math.cos(w),Math.sin(w)])}P.path(o,col,1.5,fill)}
+ function space(V,col,fill,name){if(V.length==3){ring(col,fill,false);P.text(name,0,-1.1,col,'center',12)}else if(V.length==2){ring(col,fill,true);P.text(name,-1.13,-.36,col,'left',12,0,6)}}
+ function lin(V,col,name){if(V.length!=1)return;P.line([0,-.954],[0,.954],col,2);P.text(name,0,-.954,col,'center',12,0,12)}
+ space(A,ca,fa,na);space(B,cb,fb,nb);[0,1,2].forEach(function(i){var e=[0,0,0];e[i]=R*.8;var q=pr(e);P.line([0,0],q,D.line,1);P.text(String(i+1),q[0]*1.09,q[1]*1.09,D.ink2,'center',11)});lin(A,ca,na);lin(B,cb,nb);
+ if(!A.length||!B.length)P.dot(0,0,D.gray,3);return pr}
+function arrow(P,a,b,col){var X=P.X(a[0]),Y=P.Y(a[1]),x=P.X(b[0]),y=P.Y(b[1]),L=Math.hypot(x-X,y-Y),g=P.g;if(L<2)return;var w=Math.min(9,L*.6),q=Math.atan2(y-Y,x-X);P.line(a,[a[0]+(b[0]-a[0])*(1-w/L*.8),a[1]+(b[1]-a[1])*(1-w/L*.8)],col,3.5);g.fillStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(x-w*Math.cos(q-.45),y-w*Math.sin(q-.45));g.lineTo(x-w*Math.cos(q+.45),y-w*Math.sin(q+.45));g.fill()}
+function tag(P,s,q,up){P.text(s,q[0],q[1],D.ink,q[0]<-.02?'right':'left',14,q[0]<-.02?-9:9,up,true)}
+function parts(w,tt){var r=M.r.length,a=[0,0,0],n=[0,0,0];w.forEach(function(q,i){if(i<r)a=add(a,M.r[i],q);else n=add(n,M.z[i-r],q)});var x=add(a,n,1),Ax=app(M.A,x),b=M.k?add(Ax,M.y[0],tt*M.k):Ax;return{a:a,n:n,x:x,Ax:Ax,b:b}}
+function radius(){var R=[0,0];for(var m=0;m<16;m++){var q=parts([m&1?1:-1,m&2?1:-1,m&4?1:-1],m&8?4:-4);R[0]=Math.max(R[0],len(q.a),len(q.n));R[1]=Math.max(R[1],len(q.Ax),len(add(q.b,q.Ax,-1)))}return R}
+function draw(){var q=parts(v,t),R=radius(),r=M.r.length,z=M.z.length,cols=r==3?[[1,0,0],[0,1,0],[0,0,1]]:M.r.map(function(e){return app(M.A,e)}),blue='rgba(42,120,214,.13)',or='rgba(194,87,26,.12)',gr='rgba(47,125,79,.14)',pu='rgba(120,60,160,.11)';
+ var pr=room(P1,frame(M.r,M.z),R[0]*1.05,M.r,M.z,D.blue,D.orange,r==3?'row space: everything':'row space','null space',blue,or),o=[0,0],a=pr(q.a),x=pr(q.x);arrow(P1,o,a,D.blue);arrow(P1,a,x,D.orange);P1.dot(x[0],x[1],D.ink,5);P1.text('Input room',-1.13,1.3,D.ink,'left',13,0,0,true);tag(P1,'x',x,0);
+ pr=room(P2,frame(cols,M.y),R[1]*1.05,cols,M.y,D.green,D.purple,r==3?'column space: everything':'column space','left null space',gr,pu);a=pr(q.Ax);x=pr(q.b);arrow(P2,o,a,D.green);arrow(P2,a,x,D.purple);P2.dot(a[0],a[1],D.ink,5);if(Math.hypot(P2.X(a[0])-P2.X(x[0]),P2.Y(a[1])-P2.Y(x[1]))>3){P2.dot(x[0],x[1],D.ink,5,'s');tag(P2,'b',x,x[1]>a[1]?-6:6);tag(P2,'Ax',a,x[1]>a[1]?8:-8)}else tag(P2,'Ax = b',a,0);P2.text('Output room',-1.13,1.3,D.ink,'left',13,0,0,true);
+ D.$('ma').innerHTML='';M.A.forEach(function(w,i){if(i)D.$('ma').appendChild(document.createElement('br'));D.$('ma').appendChild(document.createTextNode(vec(w)))});D.$('x').textContent=vec(q.x);D.$('ax').textContent=vec(q.Ax);D.$('b').textContent=vec(q.b);
+ D.say('d','Rank '+r+'. Input room: '+r+' + '+z+' = 3 dimensions. Output room: '+r+' + '+M.y.length+' = 3.');
+ var zn=len(q.n)>1e-9;D.say('s',!z?'The null space holds only zero, so every change of x changes Ax.':zn?'The null space part of x is '+vec(q.n)+'. A sends it to zero, so Ax depends only on the row space part '+vec(q.a)+'.':'This x lies in the row space. A step in the null space would move x and leave Ax where it is.');
+ var yb=M.k?dot(M.y[0],q.b):0;D.say('w',!M.k?'The left null space holds only zero, so every target b can be reached.':Math.abs(yb)<1e-9?'Here b passes the test: every y in the left null space has y · b = 0. So b can be reached, and x is an input that does it.':'For y = '+vec(M.y[0])+' in the left null space, y · b = '+D.fmt(yb).replace('-','\u2212')+'. This is not zero, so no input reaches b.');
+ out={A:M.A,x:q.x,a:q.a,n:q.n,Ax:q.Ax,b:q.b,yb:yb,rank:r,R:M.r,Z:M.z,Y:M.y,v:v.slice(),t:t,yaw:yaw}}
+[P1,P2].forEach(function(P){var x0=null,y0=0;P.c.addEventListener('pointerdown',function(e){x0=e.clientX;y0=yaw;P.c.setPointerCapture(e.pointerId)});P.c.addEventListener('pointermove',function(e){if(x0==null)return;var d=(y0+(e.clientX-x0)*.012)*180/Math.PI;d=((d%360)+360)%360;yaw=d*Math.PI/180;ST.set(Math.round(d/5)*5);draw()});['pointerup','pointercancel'].forEach(function(n){P.c.addEventListener(n,function(){x0=null})})});
+window.T={state:function(){return out}};names();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

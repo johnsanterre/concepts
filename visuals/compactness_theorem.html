@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An endless list of demands</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An endless list of demands</h1>
+<p>Each row is a demand that first-order logic can state, and each numbered column is an ordinary model. A blue square means that the model meets the demand, and a cross means that it does not. The row "later" stands for all the demands after 8 together. Press rows to choose demands, or press a column number to try that model. The last column is the new model that the theorem promises.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="A table of demands against models, with a bottom row that marks the models meeting every chosen demand"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="d"></p><p id="s" class="k"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose any few demands and find a numbered model that meets them. Can you choose a finite number of demands that no numbered model meets? Then ask for every demand at once.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=8,C=10,k=0,on=[0,1,0,0,1,0,0,0],all=false,m=4,out;
+// meets(n,m): does the model numbered m meet demand n? miss(m): the first demand that model m fails
+var Z=[
+{name:'n things',d:'Demand n: there are at least n different things. Model m: a domain with exactly m things.',meets:function(n,m){return m>=n},miss:function(m){return m+1},
+ model:function(m){return m===1?'A domain with 1 thing':'A domain with '+m+' things'},nw:'The new model is an infinite domain.',so:'So no set of first-order sentences is true in exactly the finite domains. It would also have an infinite model.'},
+{name:'c above n',d:'Demand n: c > n. Model m: the whole numbers with c = m. Every model must also keep all first-order sentences that are true of the whole numbers.',meets:function(n,m){return m>n},miss:function(m){return m},
+ model:function(m){return'The choice c = '+m},nw:'The new model is not the whole numbers. The same first-order sentences are true in it, but its c is above 1, 2, 3 and every other ordinary number.',so:'So the first-order sentences that are true of the whole numbers cannot rule out such an extra element.'},
+{name:'No walk of n steps',d:'Demand n: no walk of exactly n steps leads from a to b. Model m: a path with m edges and with a and b at its ends. A walk may turn back.',meets:function(n,m){return n<m||(n-m)%2===1},miss:function(m){return m},
+ model:function(m){return'The path with '+m+(m===1?' edge':' edges')},nw:'The new model is a graph in which a and b lie in separate pieces.',so:'So no set of first-order sentences about edges is true in exactly the connected graphs.'}];
+var P=D.plot('cv',{x:[-2.1,12.2],y:[-1.5,10],ratio:.88,pad:[4,4,4,4]});
+D.buttons('ui',Z.map(function(z){return z.name}),function(j){k=j;draw()},{pick:0,label:'Example'});
+var S=D.slider('ui',{id:'m',label:'Your model',min:1,max:C+1,step:1,value:m,show:function(v){return v>C?'new':String(v)},on:function(v){m=v;draw()}});
+var B=D.buttons('ui',on.map(function(v,i){return String(i+1)}),row,{label:'Demands chosen'});
+var A=D.buttons('ui',['Every demand at once','Clear'],function(j){all=!j;on=on.map(function(){return 0});draw()});
+function row(i){if(all){all=false;on=on.map(function(){return 1})}on[i]=on[i]?0:1;draw()}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var z=Z[k],g=P.g,L=[],n,j,i,y,x,yes,ok=[];on.forEach(function(v,i){if(v)L.push(i+1)});
+ function works(j){return j>C||!all&&L.every(function(n){return z.meets(n,j)})}
+ B.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!(all||on[i])));e.setAttribute('aria-label','Demand '+(i+1))});A.el[0].setAttribute('aria-pressed',String(all));
+ P.begin();var f=P.W<380?11:13,q=P.sx*.3;function X(j){return j>C?11.6:j-.0}
+ P.text('model',-2,9.5,D.ink2,'left',f);P.text('demand',-2,8.75,D.ink2,'left',f);
+ for(n=1;n<=R+1;n++){y=8.5-n;yes=n>R?all:all||on[n-1];if(yes)P.rect(-2.1,y-.44,12.2,y+.44,'#e3ecf8');P.text(n>R?'later':String(n),-1.9,y,yes?D.ink:D.gray,'left',f+1,0,1,yes);
+  for(j=1;j<=C+1;j++){i=n>R?j>C:j>C||z.meets(n,j);g.globalAlpha=yes?1:.3;if(i)P.dot(X(j),y,D.blue,q,'s');else P.dot(X(j),y,D.orange,q*.75,'x');g.globalAlpha=1}}
+ P.rect(X(m)-.47,-1.45,X(m)+.47,9.95,null,D.ink,2);
+ P.line([-2.1,-.98],[12.2,-.98],D.line,1);
+ for(j=1;j<=C+1;j++){if(works(j)){if(j<=C)ok.push(j)}P.text(j>C?'new':String(j),X(j),9.5,D.ink,'center',f+(j>C?0:1),0,1,j===m);if(works(j))P.dot(X(j),-1.22,D.green,P.sx*.2)}
+ P.text('all met',-2,-1.22,D.ink2,'left',f);P.text('...',10.8,9.5,D.ink2,'center',f);
+ var bad=0;if(m<=C){if(all)bad=z.miss(m);else L.forEach(function(n){if(!bad&&!z.meets(n,m))bad=n})}
+ out={k:k,m:m,L:L,all:all,ok:ok,bad:bad};D.say('d',z.d);
+ D.say('s',all?'Every demand is chosen, and the list never ends. No numbered model meets them all, not even one far past column 10.':!L.length?'No demand is chosen, so every model will do.':(L.length>1?'Demands '+list(L)+' are':'Demand '+L[0]+' is')+' chosen. Model '+ok[0]+' is the first that meets '+(L.length>1?'them all.':'it.'));
+ D.say('w',m>C?'You are trying the new model. '+z.nw+' It meets every demand on the list.':z.model(m)+(bad?' fails demand '+bad+'.':L.length?' meets '+(L.length>1?'all the chosen demands.':'the chosen demand.'):' is as good as any other.'));
+ D.say('v',all?'Any finite part of the list can be met, so the theorem says that some model meets the whole list. '+(m>C?'':z.nw+' ')+z.so:'A finite choice of demands has a largest one, and a numbered model far enough along meets them all.')}
+P.drag({press:function(x,y){if(y>8.1){m=x>10.9?C+1:Math.max(1,Math.min(C,Math.round(x)));S.set(m);draw();return}var n=Math.round(8.5-y);if(n>=1&&n<=R)row(n-1);else if(n===R+1){all=!all;on=on.map(function(){return 0});draw()}}});P.c.addEventListener('pointerup',function(){P.c.style.cursor='pointer'});
+window.T={state:function(){return out},at:function(n,j){return[P.X(j),P.Y(n?8.5-n:9.5)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

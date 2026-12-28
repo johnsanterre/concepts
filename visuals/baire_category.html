@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to remove every number</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to remove every number</h1>
+<p>You remove numbers from the interval from 0 to 1, one turn at a time. After each turn, the page keeps a smaller closed interval that misses everything you removed. The upper bar is the whole interval. The lower bar enlarges what the page still holds, which is pale green above. Drag the orange triangle to choose your move, and the dark green part is what the page would keep.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The interval from 0 to 1 with removed numbers, and an enlarged view of the interval still held, with your move and the part to be kept"></canvas></div>
+<div><p class="k" style="margin-top:0">Your move removes</p><div id="mode"></div><div id="ui"></div><div id="act"></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><thead><tr><th scope="col">Turn</th><th scope="col">Removed</th><th scope="col">Length kept</th></tr></thead><tbody id="h"></tbody></table></div></div></div>
+<p class="try"><b>Try this</b>Play a few turns and try to leave the page without an answer. Try the ends of the interval too. Then look at the move "all fractions". Why can the page not answer it, although it can answer every fraction taken one at a time?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// places inside the interval held are whole numbers from 0 to 360, so "misses" is decided without rounding
+var a,L,n,t=180,m=0,hist,out,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.72,pad:[16,16,4,4]});
+var B=D.buttons('mode',['One number','A row of 12 or 13','All fractions'],function(k){m=k;draw()},{pick:0});
+var S=D.slider('ui',{id:'t',label:'Place',min:0,max:360,step:3,value:180,show:function(v){return D.pct(v/360)},on:function(v){t=v;draw()}});
+var A=D.buttons('act',['Remove','Start again'],function(k){if(k){reset();draw();return}var q=keep();if(!q||L<1e-9)return;var R=gone();n++;hist.push({n:n,x:R.map(function(p){return a+L*p/360}),one:m==0,a0:a,L0:L,rel:R,q:q});a=a+L*q[0]/360;L=L*(q[1]-q[0])/360;hist[hist.length-1].a=a;hist[hist.length-1].L=L;draw()});
+function reset(){a=0;L=1;n=0;hist=[]}
+function gone(){if(m==0)return[t];var r=[],p;for(p=t%30;p<=360;p+=30)r.push(p);return r}
+function keep(){if(m==2)return null;if(m==1){var p=t%30;return[p+10,p+20]}return t>120?[0,120]:[240,360]}
+function num(v,l){var d=Math.max(3,Math.min(12,Math.ceil(-Math.log(l)/Math.LN10)+2));return D.fmt(v,d)}
+function len(l){return l>=.001?D.fmt(l,5):l.toExponential(1).replace(/e-(\d+)/,' x 10<sup>-$1</sup>')}
+function draw(){var q=keep(),R=m==2?[]:gone(),end=L<1e-9,G=P.g,i;P.begin();var X=function(p){return p/360},W=P.X(1)-P.X(0),x0=P.X(0),ya=.86,yb=.36;
+ var u=Math.max(3,L*W),ux=Math.min(P.X(a+L/2)-u/2,x0+W-u);
+ G.fillStyle='#e7f0ea';G.beginPath();G.moveTo(ux,P.Y(ya-.04));G.lineTo(ux+u,P.Y(ya-.04));G.lineTo(x0+W,P.Y(yb+.09));G.lineTo(x0,P.Y(yb+.09));G.fill();
+ P.rect(0,ya-.04,1,ya+.04,'#f6f5f1',D.line,1);G.fillStyle='#8fbf9f';G.fillRect(ux,P.Y(ya+.04),u,P.H*.075);
+ hist.forEach(function(h){h.x.forEach(function(x){P.line([x,ya+.05],[x,ya+.085],D.orange,1.5)})});
+ [0,.5,1].forEach(function(v){P.text(D.fmt(v),v,.985,D.ink2,'center',12,0,3)});
+ P.rect(0,yb-.09,1,yb+.09,m==2?'#f7dccb':'#fff',D.line,1);
+ if(m==2){for(i=1;i<120;i++)P.line([i/120,yb-.09],[i/120,yb+.09],'rgba(194,87,26,.55)',1)}
+ if(q)P.rect(X(q[0]),yb-.09,X(q[1]),yb+.09,D.green);
+ R.forEach(function(p){P.line([X(p),yb-.12],[X(p),yb+.12],D.orange,3)});
+ if(m!=2){P.dot(X(t),yb-.17,D.orange,9,'t')}
+ P.text(num(a,L),0,.1,D.ink2,'left',12,-6);P.text(num(a+L,L),1,.1,D.ink2,'right',12,6);P.text('Held now, enlarged',.5,.035,D.ink2,'center',12);
+ A.el[0].disabled=!q||end;A.el[0].style.opacity=!q||end?.45:1;
+ out={a:a,L:L,n:n,t:t,m:m,q:q,R:R,hist:hist};
+ D.say('s',(n==0?'No turn has been played. ':'After '+n+(n==1?' turn':' turns')+', no number in the interval held has been removed. ')+(end?'The page stops here, because its arithmetic cannot show shorter intervals. The game itself never has to stop.':m==2?'The page has no answer to this move. Every interval, however short, has a fraction in it, so none can be kept.':m==1?'The numbers in your row have gaps between them, so the page keeps the middle third of a gap.':'Your number '+num(a+L*t/360,L)+' lies in at most two of the three closed thirds, so the page can keep a third that misses it.'));
+ D.say('w',m==2?'The rule of the game is that each move must be a nowhere dense set. The set of all fractions is dense, so it is not one move. It is an endless list of single moves.':'The intervals are closed, and each lies inside the one before. In a complete space, endless turns still leave a number that was never removed.');
+ D.$('h').innerHTML=hist.length?hist.slice(-4).map(function(h){return'<tr><td>'+h.n+'</td><td>'+(h.one?num(h.x[0],h.L0):h.x.length+' numbers')+'</td><td>'+len(h.L)+'</td></tr>'}).join(''):'<tr><td>0</td><td>nothing</td><td>1</td></tr>'}
+function mv(x){if(m==2)return;t=Math.max(0,Math.min(360,Math.round(x*120)*3));S.set(t);draw()}
+P.drag({points:function(){return m==2?[]:[[t/360,.19]]},move:function(i,x){mv(x)},press:function(x,y){if(y<.5)mv(x)}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

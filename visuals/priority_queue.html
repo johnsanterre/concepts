@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Who is served next?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Who is served next?</h1>
+<p>Machine P (blue circles) and machine Q (green squares) each need a refill at regular times. The queue below the chart holds the next refill of each. Every step removes one entry and inserts the next refill of the same machine. The chart shows the time of each removed entry. Move through the steps, or drag the triangle, and compare the two rules.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The times of the removed entries, step by step, and the two entries left in the queue below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Go to step 10 under both rules. What goes wrong with the clock when the oldest entry leaves first? Can you choose the two refill times so that both rules give the same chart? Then find a tie, and see what decides it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=10,rule=0,p=4,q=6,step=3,F,out,o={x:[0,N+.6],y:[0,30],ratio:.92,pad:[36,8,12,150]},P=D.plot('cv',o),g=P.g;
+D.buttons('ui',['Smallest time first','Oldest entry first'],function(k){rule=k;run();draw()},{pick:0,label:'Rule for the next entry'});
+var T=D.slider('ui',{id:'t',label:'Step',min:0,max:N,step:1,value:step,on:function(v){step=v;draw()}});
+D.slider('ui',{id:'p',label:'P every',min:1,max:10,step:1,value:p,on:function(v){p=v;run();draw()}});
+D.slider('ui',{id:'q',label:'Q every',min:1,max:10,step:1,value:q,on:function(v){q=v;run();draw()}});
+D.buttons('ui',['Next step'],function(){step=Math.min(N,step+1);T.set(step);draw()});
+function less(a,b){return rule?a.n<b.n:a.t<b.t||a.t===b.t&&a.n<b.n}
+function run(){var Q=[{t:p,m:'P',n:1},{t:q,m:'Q',n:2}],n=2,i;F=[{Q:Q.slice()}];for(i=1;i<=N;i++){var k=less(Q[0],Q[1])?0:1,r=Q[k],a={t:r.t+(r.m==='P'?p:q),m:r.m,n:++n};Q=[Q[1-k],a];F.push({r:r,a:a,Q:Q.slice()})}}
+function nm(e){return'('+e.t+', '+e.m+')'}
+function low(){return P.inv(0,P.Y(0)+28)[1]}
+function mark(x,y,m,r){P.dot(x,y,m==='P'?D.blue:D.green,r,m==='P'?'o':'s')}
+function draw(){var i,f=F[step],top=Math.max.apply(0,F.slice(1).map(function(f){return f.r.t})),u=[1,2,5,10,20].filter(function(v){return top/v<=6})[0],ys=[],backs=[];o.y[1]=top*1.1;for(i=0;i<=top;i+=u)ys.push(i);
+ P.begin().axes([0,1,2,3,4,5,6,7,8,9,10],ys,null,null);P.text('time',0,o.y[1],D.ink2,'left',12,-35,-5);P.text('step',0,0,D.ink2,'left',12,-35,28);
+ P.line([step,0],[step,o.y[1]],D.line,2);
+ for(i=2;i<=step;i++){var a=F[i-1].r.t,b=F[i].r.t,k=b<a;if(k)backs.push([a,b]);P.line([i-1,a],[i,b],k?D.orange:D.gray,k?5:2)}
+ for(i=1;i<=step;i++)mark(i,F[i].r.t,F[i].r.m,7);P.dot(step,low(),D.ink,8,'t');
+ var nx=less(f.Q[0],f.Q[1])?0:1,A=f.Q[nx],B=f.Q[1-nx],y0=P.H-86,w=(P.W-30)/2;g.textBaseline='middle';
+ function txt(s,x,y,c,size,bold){g.font=(bold?'650 ':'')+size+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=c;g.textAlign='left';g.fillText(s,x,y)}
+ txt('In the queue, in order of arrival. The next to leave is framed.',10,y0-10,D.ink2,P.W<400?11:13);
+ f.Q.slice().sort(function(a,b){return a.n-b.n}).forEach(function(e,j){var x=10+j*(w+10),on=e===A;g.strokeStyle=on?D.ink:D.line;g.lineWidth=on?3:1;g.strokeRect(x,y0+8,w,60);var X=x+22,Y=y0+38;g.fillStyle=e.m==='P'?D.blue:D.green;g.beginPath();if(e.m==='P')g.arc(X,Y,9,0,7);else g.rect(X-8,Y-8,16,16);g.fill();txt(nm(e),x+42,y0+28,D.ink,16,true);txt('entry '+e.n,x+42,y0+50,D.ink2,13)});
+ out={rule:rule,p:p,q:q,step:step,removed:F.slice(1,step+1).map(function(f){return f.r}),Q:f.Q,next:A,backs:backs.length};
+ D.say('s',step?'Step '+step+' removed '+nm(f.r)+', entry '+f.r.n+', and inserted '+nm(f.a)+', entry '+f.a.n+'.':'Nothing has been removed yet. The queue holds the first refill of each machine.');
+ D.say('w','Next is '+nm(A)+(A.t===B.t?'. Both machines are due at time '+A.t+', and entry '+A.n+' is older than entry '+B.n+'.':rule?A.t>B.t?', the older entry, although '+nm(B)+' is due earlier.':', the older entry. It also has the smaller time.':A.n>B.n?', which has the smallest time, although '+nm(B)+' entered the queue earlier.':', which has the smallest time. It is also the older entry.'));
+ D.say('l',step<2?step?'The first removal set the clock to '+f.r.t+'.':'The clock starts with the first removal.':backs.length?'So far the clock has run backward '+(backs.length===1?'once':backs.length+' times')+', the last time from '+backs[backs.length-1][0]+' to '+backs[backs.length-1][1]+'. A simulation cannot use this order.':'So far the clock has never run backward.')}
+function go(x){step=Math.max(0,Math.min(N,Math.round(x)));T.set(step);draw()}
+P.drag({points:function(){return[[step,low()]]},move:function(i,x){go(x)}});
+window.T={state:function(){return out},at:function(x){return[P.X(x),P.Y(low())]}};run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

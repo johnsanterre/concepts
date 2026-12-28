@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The bracket is the gap between two orders</title><link rel="stylesheet" href="demo.css"><style>i.l{display:inline-block;width:22px;height:0;border-top:4px solid;vertical-align:middle;margin-right:7px}table{width:100%}td,th{padding:4px 4px}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>The bracket is the gap between two orders</h1>
+<p>A globe can turn at rate 1 about the arrow u or about the arrow v. The blue path turns p about v for a time t, and then about u for a time t. The orange path does the same two turns in the other order. The purple arrow is computed from the rates alone. It is t² (u × v) × p. Drag p, the round point.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A globe with two turning axes, a movable point, the two paths of the point and the arrow predicted by the cross product"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Arrow</th><th scope="col">x</th><th scope="col">y</th><th scope="col">z</th></tr>
+<tr><td>u × v</td><td id="a0"></td><td id="a1"></td><td id="a2"></td></tr><tr><td>(u × v) × p</td><td id="b0"></td><td id="b1"></td><td id="b2"></td></tr><tr><td>Gap ÷ t²</td><td id="c0"></td><td id="c1"></td><td id="c2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Make t small and compare the last two rows. When t is halved, what happens to the length of the gap itself? Then find two different angles between the axes for which the orders never matter.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var t=.6,ph=90,la=35,lo=40,out,G=Math.PI/180,P=D.plot('cv',{x:[-1.62,1.62],y:[-1.1,1.1],equal:true,ratio:.7,pad:[4,4,4,4]});
+D.slider('ui',{id:'t',label:'Time t',min:.05,max:1,step:.05,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'ph',label:'Angle u to v',min:0,max:180,step:5,value:ph,show:function(v){return v+'°'},on:function(v){ph=v;draw()}});
+var A1=D.slider('ui',{id:'la',label:'Latitude p',min:-90,max:90,step:5,value:la,show:function(v){return v+'°'},on:function(v){la=v;draw()}}),A2=D.slider('ui',{id:'lo',label:'Longitude p',min:-180,max:180,step:5,value:lo,show:function(v){return v+'°'},on:function(v){lo=v;draw()}});
+function cr(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function add(a,b,k){return a.map(function(x,i){return x+k*b[i]})}function len(a){return Math.sqrt(dot(a,a))}
+// Rodrigues: turn x by h about the unit vector n
+function rod(n,h,x){var c=cr(n,x);return add(add(x,c,Math.sin(h)),cr(n,c),1-Math.cos(h))}
+// view from longitude 42 and latitude 24
+var az=42*G,el=24*G,E1=[-Math.sin(az),Math.cos(az),0],E2=[-Math.sin(el)*Math.cos(az),-Math.sin(el)*Math.sin(az),Math.cos(el)],E3=[Math.cos(el)*Math.cos(az),Math.cos(el)*Math.sin(az),Math.sin(el)];
+function fl(v){return[dot(v,E1),dot(v,E2)]}function sph(a,b){return[Math.cos(a*G)*Math.cos(b*G),Math.cos(a*G)*Math.sin(b*G),Math.sin(a*G)]}
+function curve(pts,col,w){var run=[],side=null;function put(){if(run.length>1)P.path(run.map(fl),side?col:col,side?w:Math.min(w,2),null,side?null:[3,4])}pts.forEach(function(p){var f=dot(p,E3)>=-1e-9;if(side!==null&&f!==side){run.push(p);put();run=[]}side=f;run.push(p)});put()}
+function arrow(a,b,col,w,h){var p=fl(a),q=fl(b),L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<1e-6)return;var r=Math.atan2(q[1]-p[1],q[0]-p[0]);h=Math.min(h,.6*L);var m=[q[0]-.8*h*Math.cos(r),q[1]-.8*h*Math.sin(r)];P.line(p,m,col,w);P.path([q,[q[0]+h*Math.cos(r+2.65),q[1]+h*Math.sin(r+2.65)],[q[0]+h*Math.cos(r-2.65),q[1]+h*Math.sin(r-2.65)],q],null,0,col)}
+function axis(n,name,front){if((dot(n,E3)>=0)!==front)return;var e=add([0,0,0],n,1.42);arrow(front?n:[0,0,0],e,D.ink,3,.13);var q=fl(e),k=Math.hypot(q[0],q[1])||1;P.text(name,q[0]+.12*q[0]/k,q[1]+.12*q[1]/k,D.ink,'center',15,0,0,true)}
+function draw(){var u=[1,0,0],v=[ph==180?-1:Math.cos(ph*G),ph==180?0:Math.sin(ph*G),0],p=sph(la,lo),w=cr(u,v),b=cr(w,p),q1=rod(v,t,p),A=rod(u,t,q1),q2=rod(u,t,p),B=rod(v,t,q2),g=add(A,B,-1),i,x=[],y=[];
+ for(i=0;i<=30;i++)x.push(rod(v,t*i/30,p));for(i=1;i<=30;i++)x.push(rod(u,t*i/30,q1));for(i=0;i<=30;i++)y.push(rod(u,t*i/30,p));for(i=1;i<=30;i++)y.push(rod(v,t*i/30,q2));
+ P.begin();P.g.lineJoin='round';axis(u,'u',false);axis(v,'v',false);var c=[];for(i=0;i<=90;i++)c.push([Math.cos(i*4*G),Math.sin(i*4*G)]);P.path(c,D.gray,1.5,'#f7f7f4');
+ function grat(f){var r=[];for(var i=0;i<=120;i++){var q=f(i/120);if(dot(q,E3)>=0)r.push(fl(q));else{if(r.length>1)P.path(r,'#dcdbd3',1);r=[]}}if(r.length>1)P.path(r,'#dcdbd3',1)}
+ [-60,-30,0,30,60].forEach(function(a){grat(function(s){return sph(a,az/G+180+360*s)})});for(i=0;i<12;i++)(function(b){grat(function(s){return sph(-90+180*s,b)})})(30*i);
+ axis(u,'u',true);axis(v,'v',true);
+ curve(x,D.blue,3.5);curve(y,D.orange,3.5);var e=add(B,b,t*t);arrow(B,e,D.purple,3,.11);
+ var qa=fl(A),qb=fl(B),qp=fl(p);P.dot(qa[0],qa[1],D.blue,6,'s');P.dot(qb[0],qb[1],D.orange,6,'t');P.dot(qp[0],qp[1],dot(p,E3)>=-1e-9?D.ink:'#fff',8,'o',true);
+ out={t:t,ph:ph,p:p,u:u,v:v,A:A,B:B,w:w,b:b,g:g};
+ for(i=0;i<3;i++){D.$('a'+i).textContent=D.fmt(w[i],2);D.$('b'+i).textContent=D.fmt(b[i],2);D.$('c'+i).textContent=D.fmt(g[i]/t/t,2)}
+ var par=len(w)<1e-9;D.say('s',par?'The axes are parallel, so the bracket is zero and the two orders end at the same place for every t.':'The blue path ends '+D.fmt(len(g),3)+' from the end of the orange path. The purple arrow is '+D.fmt(t*t*len(b),3)+' long.'+(len(b)<1e-9?' It is zero because p lies on the line of u × v. The gap that is left is of a smaller kind, like t³.':''));
+ var m=add(cr(u,p),cr(v,p),1);D.say('d','Rates have no order. Turning about both at once gives p the velocity u × p + v × p = ('+m.map(function(z){return D.fmt(z,2)}).join(', ')+') at the start'+(par?'.':', although the finished turns do not commute.'))}
+function put(x,y){var r=Math.hypot(x,y);if(r>.999){x*=.999/r;y*=.999/r}var z=Math.sqrt(1-x*x-y*y),v=[0,1,2].map(function(i){return x*E1[i]+y*E2[i]+z*E3[i]});la=Math.round(Math.asin(v[2])/G/5)*5;lo=Math.round(Math.atan2(v[1],v[0])/G/5)*5;A1.set(la);A2.set(lo);draw()}
+P.drag({points:function(){return[fl(out.p)]},move:function(i,x,y){put(x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

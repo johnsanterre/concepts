@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One change at a time gets stuck</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One change at a time gets stuck</h1>
+<p>A library chooses among a reading room A, a roof window B, a garden door C and a terrace D. Each is done whole or not at all, so there are only 16 plans, one in each box. Lines lead from your plan to the four plans that differ from it in one project. Tap a box, or use the project buttons, and change the budget.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="Sixteen boxes, one for each plan, in rows by the number of projects, with lines from the current plan to the four plans one change away"></canvas>
+<p style="margin-top:6px">Blue box: allowed. Dashed orange box: breaks a rule. Thick dark edge: your plan. The four plans one change away have a stronger edge. Costs are in thousands of euros.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="n"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from A and C with budget 10. Reach the best plan by changing one project at a time. What do you have to give up on the way? Then lower the budget to 9 and see how much of the best plan survives.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCD',c=[6,4,3,3],v=[10,5,6,7],nm=['reading room','roof window','garden door','terrace'],m=5,B=10,rule=true,out;
+function bits(k){return[0,1,2,3].filter(function(i){return k>>i&1})}
+function cost(k){return bits(k).reduce(function(a,i){return a+c[i]},0)}function val(k){return bits(k).reduce(function(a,i){return a+v[i]},0)}
+function lab(k){return bits(k).map(function(i){return N[i]}).join('')||'none'}
+function words(k){var a=bits(k).map(function(i){return N[i]});return !a.length?'Doing nothing':a.length==1?'Project '+a[0]:'The plan '+a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function why(k){var r=[];if(cost(k)>B)r.push('costs more than the budget');if(rule&&(k&8)&&!(k&4))r.push('has the terrace without the garden door');return r}
+var P=D.plot('cv',{x:[0,6],y:[0,5],ratio:.86,pad:[3,3,4,4]}),pos=[];
+[[0],[1,2,4,8],[3,5,9,6,10,12],[7,11,13,14],[15]].forEach(function(r,j){r.forEach(function(k,i){pos[k]=[3+(i-(r.length-1)/2),j+.5]})});
+var pb=D.buttons('ui',['A','B','C','D'],function(i){m^=1<<i;draw()},{label:'Projects in your plan'});
+D.slider('ui',{id:'B',label:'Budget',min:0,max:16,step:1,value:B,on:function(x){B=x;draw()}});
+var rb=D.buttons('ui',['D needs C','Go to the best plan'],function(k){if(k)m=out.best;else rule=!rule;draw()});
+function draw(){var k,best=0,cnt=0,ok=[];for(k=0;k<16;k++){ok[k]=!why(k).length;if(ok[k]){cnt++;if(val(k)>val(best))best=k}}
+ pb.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!(m>>i&1)))});rb.el[0].setAttribute('aria-pressed',String(rule));
+ P.o.ratio=P.c.clientWidth<420?1.15:.86;P.begin();for(k=0;k<4;k++){var q=m^(1<<k);P.line(pos[m],pos[q],ok[q]?D.blue:D.orange,2.5,ok[q]?[]:[5,4])}
+ for(k=0;k<16;k++){var x=pos[k][0],y=pos[k][1],g=P.g;P.rect(x-.46,y-.34,x+.46,y+.34,ok[k]?'#e4eefb':'#fff');g.setLineDash(ok[k]||k==m?[]:[4,3]);P.rect(x-.46,y-.34,x+.46,y+.34,null,k==m?D.ink:ok[k]?D.blue:D.orange,k==m?3.5:[1,2,4,8].indexOf(k^m)>=0?2.6:1);g.setLineDash([]);
+  P.text(lab(k),x,y,D.ink,'center',13,0,-15,true);P.text('worth '+val(k),x,y,D.ink2,'center',11,0,1);P.text('costs '+cost(k),x,y,D.ink2,'center',11,0,15)}
+ var nb=[0,1,2,3].map(function(i){return m^(1<<i)}),up=nb.filter(function(q){return ok[q]&&val(q)>val(m)}),W=why(m),t=words(m)+(m?' costs '+cost(m)+' and is':' is')+' worth '+val(m)+'.',s2;
+ t+=W.length?' It is not allowed, because it '+W.join(' and ')+'.':' It is allowed.';
+ if(W.length)s2='A plan that breaks a rule does not count, whatever its value.';
+ else if(m==best)s2='No allowed plan is worth more. This is the best plan.';
+ else if(!up.length)s2='Every single change makes the plan worth less or breaks a rule. Still, some allowed plan is worth '+(val(best)-val(m))+' more.';
+ else s2=(up.length==1?'One single change leads':up.length+' single changes lead')+' to an allowed plan that is worth more.';
+ D.say('s',t);D.say('n',s2);D.say('b',cnt+' of the 16 plans '+(cnt==1?'is':'are')+' allowed.');
+ out={m:m,B:B,rule:rule,best:best,bv:val(best),bc:cost(best),cnt:cnt,stuck:!W.length&&m!=best&&!up.length,cost:cost(m),val:val(m),ok:ok[m]}}
+P.drag({press:function(x,y){for(var k=0;k<16;k++)if(Math.abs(x-pos[k][0])<.48&&Math.abs(y-pos[k][1])<.4){m=k;draw();return}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

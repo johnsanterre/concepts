@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which curve keeps its points?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which curve keeps its points?</h1>
+<p>Every state moves by x' = x and y' = &minus;2y + x&sup2;. The open circles start on the blue curve, and the arrows show how they set off. The filled circles show where they are at time t. Drag the orange square to change the curve until no point leaves it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve in the plane with points that start on it, arrows for their motion, and their places at the chosen time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" id="h1"></th><td id="a"></td></tr><tr><th scope="row" id="h2"></th><td id="b"></td></tr></table><p id="s" class="k" style="margin-top:8px"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>The x axis is the straight direction that grows in the linear system. Why do the points leave it here? Find the curve of each kind that keeps its points. Then let time run and compare what happens to the triangles, which start a little to the side.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kind=0,c=0,d=.4,t=0,OFF=.3,out,P=D.plot('cv',{x:[-2.3,2.3],y:[-1.35,2.35],ratio:.86,equal:true,pad:[30,8,8,34]});
+function flow(p,t){var x=p[0]*Math.exp(t);return[x,x*x/4+(p[1]-p[0]*p[0]/4)*Math.exp(-2*t)]}
+D.buttons('ui',['Curve y = cx²','Line x = d'],function(i){kind=i;run.stop();show();draw()},{pick:0,label:'Kind of curve'});
+var C=D.slider('ui',{id:'c',label:'Bend c',min:-.5,max:1,step:.05,value:c,on:function(v){c=v;draw()}}),
+ E=D.slider('ui',{id:'d',label:'Place d',min:-1,max:1,step:.05,value:d,on:function(v){d=v;draw()}}),
+ T=D.slider('ui',{id:'t',label:'Time t',min:0,max:.8,step:.02,value:t,on:function(v){run.stop();t=v;draw()}});
+var run=D.play(function(){t=Math.min(.8,Math.round(50*t+1)/50);T.set(t);draw();if(t>=.8)return false},50);
+D.buttons('ui',['Let time run','Back to t = 0'],function(i){run.stop();t=0;T.set(0);draw();if(!i)run.start()});
+function show(){C.label.style.display=kind?'none':'';E.label.style.display=kind?'':'none'}
+function arrow(p,v,col){var h=kind?.17:.3,q=[p[0]+h*v[0],p[1]+h*v[1]],a=Math.atan2(-v[1],v[0]),g=P.g,X=P.X(q[0]),Y=P.Y(q[1]);if(Math.hypot(v[0],v[1])<.02)return;P.line(p,q,col,2.5);g.beginPath();g.moveTo(X+5*Math.cos(a),Y+5*Math.sin(a));g.lineTo(X+7*Math.cos(a+2.4),Y+7*Math.sin(a+2.4));g.lineTo(X+7*Math.cos(a-2.4),Y+7*Math.sin(a-2.4));g.closePath();g.fillStyle=col;g.fill()}
+function draw(){var inv=kind?Math.abs(d)<1e-9:Math.abs(c-.25)<1e-9,S,N=[],i;
+ S=kind?[-.8,.5,1.2,2].map(function(y){return[d,y]}):[-1,-.5,.5,1].map(function(x){return[x,c*x*x]});
+ if(inv)N=kind?[[-OFF,1],[OFF,1]]:[[.6,.09+OFF],[.6,.09-OFF]];
+ P.begin().axes([-2,-1,0,1,2],[-1,0,1,2],'x','y');P.line([-2.3,0],[2.3,0],D.line,1);P.clip();
+ if(kind)P.line([d,-1.35],[d,2.35],D.blue,3);else{var q=[];for(i=-46;i<=46;i++)q.push([i/20,c*i*i/400]);P.path(q,D.blue,3)}
+ S.concat(N).forEach(function(p,j){var w=[],k,n=j>=S.length;for(k=0;k<=20;k++)w.push(flow(p,t*k/20));P.path(w,n?D.purple:D.ink2,1.5,null,[3,3])});
+ S.forEach(function(p){arrow(p,[p[0],-2*p[1]+p[0]*p[0]],inv?D.green:D.orange);P.dot(p[0],p[1],'#fff',4.5,'o',D.ink2)});
+ S.forEach(function(p){var z=flow(p,t);if(t>0)P.dot(z[0],z[1],D.ink,5)});N.forEach(function(p){var z=flow(p,t);P.dot(z[0],z[1],D.purple,7,'t')});
+ P.dot(0,0,D.gray,5,'s');P.g.restore();var h=hd();P.dot(h[0],h[1],D.orange,8,'s',true);
+ var ref=kind?[d,1]:[1,c],z=flow(ref,t),gap=kind?z[0]-d:z[1]-c*z[0]*z[0],side=N.length?flow(N[0],t):null,off=side?(kind?Math.abs(side[0]):side[1]-side[0]*side[0]/4):null;
+ out={kind:kind,c:c,d:d,t:t,inv:inv,gap:gap,off:off,have:kind?d:1-2*c,need:kind?0:2*c,pts:S.map(function(p){return flow(p,t)})};
+ D.say('h1',kind?"x' of the motion on the line":"y' of the motion at x = 1");D.say('h2',kind?'x\' needed to stay on the line':"y' needed to stay on the curve");D.say('a',D.fmt(out.have,2));D.say('b',D.fmt(out.need,2));
+ var nm=kind?'line':'curve';D.say('s',inv?'This '+nm+' is invariant.':'This '+nm+' is not invariant.');
+ D.say('m',inv?'At every point the motion runs along the '+nm+', so no point ever leaves it.':t==0?'The arrows point off the '+nm+(kind?'.':' everywhere except at the origin.')+' Let time run to see the points leave.':kind?'By time '+D.fmt(t)+' all its points are at x = '+D.fmt(z[0],3)+', which is '+D.fmt(Math.abs(gap),3)+' away from the line.':'By time '+D.fmt(t)+' the point that started at x = 1 is '+D.fmt(Math.abs(gap),3)+(gap>0?' above':' below')+' the curve.');
+ D.say('w',!inv?'':(kind?'The triangles started 0.3 to the side of the line and are now ':'The triangles started 0.3 above and below the curve and are now ')+D.fmt(off,3)+' from it'+(kind?'':', measured vertically')+'.'+(t==0?'':kind?' This line does not attract its neighbors, and it is invariant all the same.':' This curve also attracts its neighbors.'))}
+function hd(){return kind?[d,-1.15]:[1.4,1.96*c]}
+P.drag({points:function(){return[hd()]},move:function(i,x,y){if(kind){d=Math.round(20*Math.max(-1,Math.min(1,x)))/20;E.set(d)}else{c=Math.round(20*Math.max(-.5,Math.min(1,y/1.96)))/20;C.set(c)}draw()}});
+window.T={state:function(){return out},px:function(x,y){return[P.X(x),P.Y(y)]}};show();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

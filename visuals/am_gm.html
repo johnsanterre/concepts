@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same sum, larger product</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Same sum, larger product</h1>
+<p>Each bar is a number. The dashed line is the arithmetic mean A, and the orange line is the geometric mean G. Drag the top of a bar. While the sum is kept, the other bars change by equal amounts to make up for it, except that no bar leaves the range from 0 to 12.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the numbers, with a dashed line at the arithmetic mean and an orange line at the geometric mean"></canvas><canvas id="c2" style="cursor:default" aria-label="The product of the numbers as a share of the largest product with the same sum"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Try to push the orange line above the dashed one. Then take four numbers and press the leveling button until nothing changes. Why can the product never fall at such a step?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var START={2:[1,9],3:[2,3,10],4:[1,9,4,10]},M=12,x=START[2].slice(),keep=true,last='',out;
+var P=D.plot('cv',{x:[0,1],y:[0,M],ratio:.62,pad:[28,62,12,28]}),B=D.plot('c2',{x:[0,1],y:[0,1],ratio:.2,pad:[12,12,28,10]});
+D.buttons('ui',['Two','Three','Four'],function(j){x=START[j+2].slice();last='';draw()},{pick:0,label:'How many numbers'});
+var S=[0,1,2,3].map(function(i){return D.slider('ui',{id:'x'+(i+1),label:'Number '+(i+1),min:0,max:M,step:.5,value:x[i]||0,on:function(v){move(i,v)}})});
+D.buttons('ui',['Keep the sum','Move one number only'],function(j){keep=!j;draw()},{pick:0,label:'What dragging does'});
+D.buttons('ui',['Level one number to A'],level);
+function sum(a){return a.reduce(function(p,q){return p+q},0)}function prod(a){return a.reduce(function(p,q){return p*q},1)}
+function cl(v){return Math.max(0,Math.min(M,v))}
+function move(i,v){if(i>=x.length)return;last='';var n=x.length,s=sum(x);if(!keep){x[i]=v;draw();return}
+ v=Math.max(s-M*(n-1),0,Math.min(v,M,s));var y=x.slice(),lo=-M,hi=M,t,k,q;
+ // find the equal change t of the other bars that keeps the sum
+ for(k=0;k<60;k++){t=(lo+hi)/2;q=0;y.forEach(function(u,j){if(j!==i)q+=cl(u+t)});if(q<s-v)lo=t;else hi=t}
+ x=y.map(function(u,j){return j===i?v:Math.round(cl(u+t)*1e9)/1e9});draw()}
+function same(a){return Math.max.apply(0,a)-Math.min.apply(0,a)<1e-6}
+function level(){var A=sum(x)/x.length,lo=x.indexOf(Math.min.apply(0,x)),hi=x.indexOf(Math.max.apply(0,x)),a=x[lo],b=x[hi],c;if(same(x)){last='Every number already equals A, so there is nothing to level.';draw();return}
+ c=a+b-A;var p=prod(x);if(A-a<=b-A){x[lo]=A;x[hi]=c}else{x[hi]=A;x[lo]=c}
+ var q=[x[lo],x[hi]];last='The step changed '+F(a)+' and '+F(b)+' into '+F(q[0])+' and '+F(q[1])+'. The sum stayed the same, and the product '+(prod(x)-p>1e-9?'rose from '+F(p)+' to '+F(prod(x)):'stayed at '+F(p))+'.';draw()}
+function F(v){return D.fmt(v,3)}
+function draw(){var n=x.length,s=sum(x),A=s/n,p=prod(x),G=Math.pow(p,1/n),best=Math.pow(A,n),eq=same(x);if(eq){G=A;p=best}
+ S.forEach(function(q,i){q.label.style.display=i<n?'':'none';if(i<n)q.set(x[i]);if(i<n)q.label.querySelector('output').textContent=D.fmt(x[i])});
+ P.begin().axes([],[0,2,4,6,8,10,12]);x.forEach(function(v,i){var a=(i+.16)/n,b=(i+.84)/n;P.rect(a,0,b,v,'#a9c8ee');P.line([a,v],[b,v],'#1f5fae',5);P.text(D.fmt(v),(i+.5)/n,0,D.ink,'center',13,0,14,true)});
+ P.line([0,G],[1,G],D.orange,4);P.line([0,A],[1,A],D.ink,2,[7,5]);var g=Math.min(0,(A-G)*P.sy-17)/2;P.text('A '+D.fmt(A),1,A,D.ink,'left',13,6,g,true);P.text('G '+D.fmt(G),1,G,D.orange,'left',13,6,-g,true);
+ var f=best>0?p/best:0;B.begin();B.rect(0,0,1,1,'#f3f2ec',D.line);B.rect(0,0,f,1,D.orange);B.text('product '+F(p),0,1,D.orange,'left',13,0,-13,true);B.text('largest with this sum '+F(best),1,1,D.ink,'right',13,0,-13);
+ out={x:x.slice(),A:A,G:G,p:p,best:best,eq:eq};
+ D.say('s','The sum is '+F(s)+' and the product is '+F(p)+'. The arithmetic mean is '+F(A)+', and the geometric mean is '+F(G)+'.');
+ D.say('w',s===0?'All the numbers are 0, so both means are 0.':eq?'All the numbers are equal, so the two means agree. No other numbers from 0 up with this sum have so large a product.':'The numbers are not all equal, so G is below A. With the same sum, equal numbers would give the product '+F(best)+', the largest possible.');
+ D.say('v',s===0?'':Math.min.apply(0,x)<1e-9?'One number is 0, and that alone makes the product and G equal to 0, however large the others are.':eq?'':'Replacing every number by A keeps the sum. Replacing every number by G keeps the product.');
+ D.say('l',last)}
+P.drag({points:function(){return x.map(function(v,i){return[(i+.5)/x.length,v]})},move:function(i,a,v){move(i,Math.round(v*2)/2)},press:function(a,v){var i=Math.floor(a*x.length);if(a>=0&&a<=1&&v>=0)move(Math.min(i,x.length-1),cl(Math.round(v*2)/2))}});
+window.T={state:function(){return out},at:function(i,v){return[P.X((i+.5)/x.length),P.Y(v)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

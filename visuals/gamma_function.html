@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An area that fills in the factorials</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An area that fills in the factorials</h1>
+<p>For x greater than 0, Γ(x) is the area under the curve t<sup>x−1</sup>e<sup>−t</sup> in the second picture. The first picture shows that number for every x. The squares are the factorials. White circles mark whole steps from x to the range from 0 to 1. Drag the black point along the curve, or use the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Graph of the gamma function with a movable point and squares at the factorials"></canvas><canvas id="cw" aria-label="The integrand of the gamma function with the area under it shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="v"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Does Γ always grow when x grows from 0 to 4? Look for the place where it is smallest. Then go below 0. Why does the sign change each time you pass a whole number?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=2.5,out;
+// the integral by Simpson's rule at an argument of 6 or more, then the rule G(x) = G(x+1)/x back down to x
+function G(x){if(x<=0&&x==Math.round(x))return NaN;var q=1,i,n=1200,h=.05,s=0,t;while(x<6){q*=x;x++}for(i=1;i<n;i++){t=i*h;s+=(i%2?4:2)*Math.pow(t,x-1)*Math.exp(-t)}return s*h/3/q}
+var P=D.plot('cv',{x:[-3.2,4.3],y:[-8,8],ratio:.68,pad:[30,10,10,36]}),Q=D.plot('cw',{x:[0,12],y:[0,1.6],ratio:.46,pad:[34,10,10,36]});
+var S=D.slider('ui',{id:'x',label:'x',min:-3,max:4,step:.05,value:x,on:function(v){x=rd(v);draw()}});
+D.buttons('ui',['One step down','One step up'],function(k){x=rd(Math.max(-3,Math.min(4,x+(k?1:-1))));S.set(x);draw()});
+function rd(v){return Math.round(v*20)/20+0}
+var C=[];[[-3.2,-3],[-3,-2],[-2,-1],[-1,0],[0,4.3]].forEach(function(b){var l=[],i,u,n=b[1]>1?200:60;for(i=1;i<n;i++){u=b[0]+(b[1]-b[0])*(1-Math.cos(Math.PI*i/n))/2;var g=G(u);l.push([u,Math.max(-60,Math.min(60,g))])}if(b[1]>4)l.push([4.3,G(4.3)]);C.push(l)});
+function f(v){return D.fmt(v,4).replace('-','−')}function br(v){return v<0?'('+f(v)+')':f(v)}
+function curve(a){var l=[],i,t;for(i=0;i<=400;i++){t=12*Math.pow(i/400,2);if(t==0){if(a<1)continue;l.push([0,a==1?1:0]);continue}l.push([t,Math.min(40,Math.pow(t,a-1)*Math.exp(-t))])}return l}
+function draw(){var pole=x<=0&&x==Math.round(x),g=G(x),m=0,b=x,ch=[],i;if(x>1)while(b>1+1e-9){b=rd(b-1);ch.push(b)}else if(x<=0&&!pole)while(b<=0){ch.push(b);b=rd(b+1)}var gb=pole?NaN:G(b);
+ P.begin().axes([-3,-2,-1,0,1,2,3,4],[-6,-4,-2,0,2,4,6],'x','');P.text('Γ(x)',2.5,5,D.blue,'center',14);P.line([-3.2,0],[4.3,0],D.line,1.5);for(i=-3;i<=0;i++)P.line([i,-8],[i,8],D.gray,1,[4,4]);P.clip();C.forEach(function(l){P.path(l,D.blue,3)});P.g.restore();
+ [[1,1,'0!',3,-15],[2,1,'1!',0,-15],[3,2,'2!',13,9],[4,6,'3!',-15,-4]].forEach(function(q){P.dot(q[0],q[1],D.orange,6,'s');P.text(q[2],q[0],q[1],D.orange,'center',13,q[3],q[4],true)});
+ if(!pole){var L=[x];for(i=x;Math.abs(i-b)>1e-9;){i=rd(i+(b>x?1:-1));L.push(i)}L.slice(1).forEach(function(u){var y=G(u);if(Math.abs(y)<8)P.dot(u,y,'#fff',5,'o',D.ink)});if(Math.abs(g)<=8){P.line([x,0],[x,g],D.ink,1.5,[3,3]);P.dot(x,g,D.ink,8)}else P.dot(x,g>0?7.4:-7.4,D.ink,9,'t')}
+ var a=x>0?x:b;Q.begin().axes([0,2,4,6,8,10,12],[0,.5,1,1.5],'t','');Q.clip();if(!pole){var l=curve(a);Q.path([[l[0][0],0]].concat(l,[[12,0]]),null,0,'rgba(42,120,214,.2)');Q.path(l,D.blue,3)}if(x<=0)Q.path(curve(x),D.gray,2.5,null,[6,5]);Q.g.restore();
+ if(!pole)Q.text('shaded area = Γ('+f(a)+') = '+f(G(a)),12,1.6,D.blue,'right',13,-6,12);if(x<=0)Q.text('dashed: x = '+f(x)+', infinite area',12,1.6,D.ink2,'right',13,-6,32);
+ out={x:x,g:pole?null:g,base:pole?null:b,gb:pole?null:gb,steps:ch.length,pole:pole};
+ D.say('v',pole?'Γ('+f(x)+') has no value':'Γ('+f(x)+') = '+f(g));
+ D.say('s',x>0?(x<1?'The curve rises without limit as t goes to 0, but the area under it is still finite.':'The curve has finite height and its tail falls quickly, so the area is finite.'):'For this x the integral is infinite, because the dashed curve rises too fast near t = 0. '+(pole?'':'The value of Γ comes from the rule Γ(x) = Γ(x + 1)/x.'));
+ var whole=x==Math.round(x),up='Γ('+f(x)+') = '+ch.map(f).join(' × ')+' × Γ('+f(b)+')';
+ D.say('w',pole?(x==0?'The rule fails too: it would divide Γ(1) = 1 by 0.':'The rule fails too: on the way down it would divide by 0.'):whole?(x==1?'Γ(1) = 0! = 1. The argument is 1, but the factorial is 0!.':up+' = '+f(x-1)+'! = '+f(g)+'. The argument is '+f(x)+', but the factorial is '+f(x-1)+'!.'):x>1?up+', and Γ('+f(b)+') = '+f(gb)+'. Each step down takes out one factor.':x>0?'One step up: Γ('+f(rd(x+1))+') = '+f(x)+' × Γ('+f(x)+') = '+f(x*g)+'.':'Γ('+f(x)+') = Γ('+f(b)+') / '+(ch.length>1?'['+ch.map(br).join(' × ')+']':br(ch[0]))+', and Γ('+f(b)+') = '+f(gb)+'. Dividing by '+(ch.length==1?'one negative number makes the value negative.':ch.length+' negative numbers makes the value '+(ch.length%2?'negative.':'positive.')))}
+function mv(v){x=rd(Math.max(-3,Math.min(4,v)));S.set(x);draw()}
+P.drag({points:function(){var y=out.g;return[[x,y==null?0:Math.max(-7.4,Math.min(7.4,y))]]},move:function(i,v){mv(v)},press:mv});
+window.T={state:function(){return out},pos:function(v){return[P.X(v),P.Y(-7)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

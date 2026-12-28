@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>True, or true because nothing was checked?</title><link rel="stylesheet" href="demo.css"><style>.pairs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 4px}.pairs button{padding:6px 4px}.pairs button:disabled{opacity:.35;cursor:default}#tb td,#tb th{text-align:left;padding:4px 6px;vertical-align:top}</style></head><body><main>
+<h1>True, or true because nothing was checked?</h1>
+<p>A relation R on a small set is drawn as arrows: a solid arrow from x to y means x R y. The start is the relation that relates nothing to anything. Click an arrow, or press its button, to put it in or take it out. An orange dashed arrow is absent, and at least one of the three claims fails because of that.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The members of the set as numbered circles, with solid arrows for the pairs in the relation and dashed orange arrows for missing pairs that make a claim fail"></canvas></div>
+<div><div id="ui"></div><div class="pairs" id="pairs" role="group" aria-label="Pairs in the relation"></div>
+<div class="say" aria-live="polite"><table id="tb"><tr><th scope="col">Claim</th><th scope="col">Cases</th><th scope="col">Failing</th><th scope="col">Verdict</th></tr><tr><th scope="row">Symmetric</th><td id="c0"></td><td id="f0"></td><td id="v0"></td></tr><tr><th scope="row">Transitive</th><td id="c1"></td><td id="f1"></td><td id="v1"></td></tr><tr><th scope="row">Reflexive</th><td id="c2"></td><td id="f2"></td><td id="v2"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p>The cases to check are as follows. Symmetric: each x R y needs y R x. Transitive: each x R y together with y R z needs x R z. Reflexive: each member x of the set needs x R x.</p>
+<p class="try"><b>Try this</b>Which single arrow keeps symmetric true, but no longer vacuously? Then find arrows that make symmetric false while transitive is still vacuously true. Last, take out all the arrows and shrink the set to nothing. Which verdict changes, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=3,R=[0,0,0,0,0,0,0,0,0],out,C=[[0,1.05],[1.1,-.8],[-1.1,-.8]],nm=['Symmetric','Transitive','Reflexive'];
+var P=D.plot('cv',{x:[-2.1,2.1],y:[-1.9,2.1],ratio:.9,equal:true});
+D.slider('ui',{id:'m',label:'Set size',min:0,max:3,step:1,value:m,on:function(v){m=v;draw()}});
+var B=[0,1,2,3,4,5,6,7,8].map(function(k){var e=document.createElement('button');e.type='button';e.textContent=(k/3|0)+1+' R '+(k%3+1);e.onclick=function(){R[k]=1-R[k];draw()};D.$('pairs').appendChild(e);return e});
+function live(k){return(k/3|0)<m&&k%3<m}
+function has(x,y){return R[3*x+y]&&x<m&&y<m}
+function shape(k){var x=k/3|0,y=k%3,a=C[x],b=C[y],p=[],i,t;
+ if(x==y){var u=Math.hypot(a[0],a[1]),ux=a[0]/u,uy=a[1]/u,cx=a[0]+.42*ux,cy=a[1]+.42*uy,th=Math.atan2(-uy,-ux);for(i=0;i<=30;i++){t=th+.75+(2*Math.PI-1.5)*i/30;p.push([cx+.33*Math.cos(t),cy+.33*Math.sin(t)])}return{p:p,h:[a[0]+.75*ux,a[1]+.75*uy]}}
+ var dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;for(i=0;i<=30;i++){t=.15+.7*i/30;var q=.2*4*t*(1-t);p.push([a[0]+dx*t-nx*q,a[1]+dy*t-ny*q])}return{p:p,h:p[15]}}
+function arrow(k,col,w,dash){var p=shape(k).p,n=p.length,e=p[n-1],q=p[n-4],a=Math.atan2(P.Y(e[1])-P.Y(q[1]),P.X(e[0])-P.X(q[0])),g=P.g,X=P.X(e[0]),Y=P.Y(e[1]);P.path(p.slice(0,n-1),col,w,null,dash);g.beginPath();g.moveTo(X+3*Math.cos(a),Y+3*Math.sin(a));g.lineTo(X-11*Math.cos(a-.45),Y-11*Math.sin(a-.45));g.lineTo(X-11*Math.cos(a+.45),Y-11*Math.sin(a+.45));g.closePath();g.fillStyle=col;g.fill()}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var n=[0,0,0],bad=[0,0,0],need={},x,y,z;function test(i,a,b){n[i]++;if(!has(a,b)){bad[i]++;need[3*a+b]=1}}
+ for(x=0;x<m;x++){test(2,x,x);for(y=0;y<m;y++)if(has(x,y)){test(0,y,x);for(z=0;z<m;z++)if(has(y,z))test(1,x,z)}}
+ P.begin();for(var k=0;k<9;k++){B[k].disabled=!live(k);B[k].setAttribute('aria-pressed',String(!!(live(k)&&R[k])));if(live(k)){if(R[k])arrow(k,D.blue,3);else if(need[k])arrow(k,D.orange,2,[6,5]);else arrow(k,'#dddcd4',1.5)}}
+ for(x=0;x<m;x++){P.dot(C[x][0],C[x][1],'#fff',15,'o',true);P.text(String(x+1),C[x][0],C[x][1],D.ink,'center',16,0,1,true)}
+ if(!m)P.text('The set has no members.',0,0,D.ink2,'center',15);
+ var kind=n.map(function(c,i){D.say('c'+i,String(c));D.say('f'+i,String(bad[i]));var v=bad[i]?'false':c?'true':'vacuous';D.say('v'+i,v=='false'?'False':v=='true'?'True':'True, vacuously');return v});
+ function pick(v){return nm.filter(function(q,i){return kind[i]==v})}
+ var V=pick('vacuous'),T=pick('true'),F=pick('false'),s=[];
+ function low(a){var t=list(a.map(function(q){return q.toLowerCase()}));return t[0].toUpperCase()+t.slice(1)}
+ if(V.length)s.push(low(V)+(V.length>1?' are':' is')+' true only because there is no case to check.');
+ if(T.length)s.push(low(T)+(T.length>1?' are':' is')+' true because every case was checked and passed.');
+ if(F.length)s.push(low(F)+(F.length>1?' are':' is')+' false because at least one case fails'+(F.length>1?' for each.':'.'));
+ D.say('s',s.join(' '));out={m:m,R:R.slice(),n:n,bad:bad,kind:kind,need:Object.keys(need).map(Number),hit:[0,1,2,3,4,5,6,7,8].map(function(k){var h=shape(k).h;return[P.X(h[0]),P.Y(h[1])]})}}
+P.drag({press:function(x,y){var b=-1,d=26;for(var k=0;k<9;k++)if(live(k))shape(k).p.concat([shape(k).h]).forEach(function(q){var e=Math.hypot(q[0]-x,q[1]-y)*P.sx;if(e<d){d=e;b=k}});if(b>=0){R[b]=1-R[b];draw()}}});D.$('cv').style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

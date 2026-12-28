@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One symptom, four possible errors</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One symptom, four possible errors</h1>
+<p>The table holds all 32 words of length 5. The top row is the code, and all words in a row have the same syndrome. The receiver sees only the arrived word r (black) and so knows only its row. The error that really happened (orange frame) is somewhere in that row. The decoder always guesses the green word of that row, its coset leader. Press any word to make it arrive.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of all 32 words in eight rows, one row for each syndrome, with the arrived word, the true error and the coset leader marked"></canvas></div>
+<div><p style="margin:0 0 4px">Word sent c</p><div id="uc"></div><p style="margin:0 0 4px">Flip a bit on the way</p><div id="ue"></div><div id="up"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the error and change the word sent. What stays the same in the table? Then find an error of two bits that is repaired, and one that is not. Which errors does no check notice?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var H=[[1,1,1,0,0],[1,0,0,1,0],[0,1,0,0,1]],C=['00000','10110','01101','11011'],LD=['00000','10000','01000','00100','00010','00001','11000','10001'],c=2,e='10000',p=.1,out,at;
+function add(a,b){return a.split('').map(function(v,i){return v^b[i]}).join('')}
+function syn(w){return H.map(function(h){return h.reduce(function(s,v,i){return s^(v&w[i])},0)}).join('')}
+function wt(w){return w.split('1').length-1}
+function pr(w){return Math.pow(p,wt(w))*Math.pow(1-p,5-wt(w))}
+var P=D.plot('cv',{x:[-.85,4],y:[-.05,9.1],ratio:.86,pad:[2,4,2,2]});
+D.buttons('uc',C,function(k){c=k;draw()},{pick:c,label:'Word sent'});
+D.buttons('ue',['1','2','3','4','5','No error'],function(k){e=k==5?'00000':add(e,'00000'.slice(0,k)+'1'+'00000'.slice(k+1));draw()},{label:'Bit to flip'});
+D.slider('up',{id:'p',label:'Flip risk p',min:.01,max:.5,step:.01,value:p,on:function(v){p=v;draw()}});
+function draw(){var r=add(C[c],e),s=syn(r),row=LD.map(syn).indexOf(s),L=LD[row],o=add(r,L),good=o==C[c],i,j,Y,small=P.c.clientWidth<420;
+ P.begin();P.text('syndrome',-.82,8.6,D.ink2,'left',12);P.text('leader',.5,8.6,D.green,'center',12,0,0,1);P.text(small?'leader + other codewords':'leader + each of the other codewords',2.5,8.6,D.ink2,'center',12);
+ for(i=0;i<8;i++){Y=7-i;if(i==row)P.rect(-.85,Y,4,Y+1,'#f3e2d8');P.text(syn(LD[i]),-.42,Y+.5,D.ink,'center',14,0,0,i==row);
+  for(j=0;j<4;j++){var w=add(LD[i],C[j]),R=w==r;P.rect(j+.07,Y+.12,j+.93,Y+.88,R?D.ink:j==0?'#dcefe2':'#fff',j==0?D.green:D.line,1);if(w==e)P.rect(j+.07,Y+.12,j+.93,Y+.88,null,D.orange,4);P.text(w,j+.5,Y+.5,R?'#fff':D.ink,'center',small?13:15,0,0,R||j==0)}}
+ var four=C.map(function(x){return add(L,x)}),sum=four.reduce(function(a,w){return a+pr(w)},0),post=pr(L)/sum,all=LD.reduce(function(a,w){return a+pr(w)},0),tie=four.filter(function(w){return w!=L&&wt(w)==wt(L)});
+ D.say('s','The word '+r+' arrives, and its syndrome is '+s+'. The errors '+four.slice(0,3).join(', ')+' and '+four[3]+' would all give this syndrome, whatever was sent.');
+ D.say('d','The decoder subtracts '+L+' and outputs '+o+'. '+(good?'This is right, because the error really was the leader of its row.':'This is wrong. The error really was '+e+(e in{'10110':1,'01101':1,'11011':1}?', which is itself a codeword, so every check passed.':wt(e)==wt(L)?', which is just as light as the leader, but the table had to pick one.':', which is heavier than the leader.')));
+ D.say('q',(p===.5?'With p = 0.5 all four errors are equally likely, and the guess is right with probability 0.25.':'With p = '+D.fmt(p)+' and this syndrome, the guess is right with probability '+D.fmt(post,3)+'.'+(tie.length?' The error '+tie[0]+' is exactly as likely as the leader.':' No other error in the row is as likely.'))+' Over all errors, the decoder is right with probability '+D.fmt(all,3)+'.');
+ at=function(i,j){return[P.X(j+.5),P.Y(7.5-i)]};out={c:C[c],e:e,r:r,s:s,L:L,o:o,good:good,post:post,all:all,four:four,p:p,at:[at(0,3),at(7,0),at(6,1),at(row,0)]}}
+P.drag({press:function(x,y){var j=Math.floor(x),i=7-Math.floor(y);if(j>=0&&j<4&&i>=0&&i<8){e=add(add(LD[i],C[j]),C[c]);draw()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

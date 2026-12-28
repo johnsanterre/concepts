@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Proved is not the same as true</title><link rel="stylesheet" href="demo.css">
+<style>#ru .row{flex-direction:column;gap:6px}#ru button{text-align:left}#pr .row{gap:6px}h2{font-size:14px;margin:0 0 6px}.pic{grid-area:1/1}.ctl{grid-area:1/2/3/3}.say{grid-area:2/1;margin-top:0}.wrap{grid-template-rows:auto 1fr}@media(max-width:640px){.pic,.ctl,.say{grid-area:auto}.wrap{grid-template-rows:none}}</style></head><body><main>
+<h1>Proved is not the same as true</h1>
+<p>The letter k says that the kettle is on, and w says that the kitchen is warm. Black tiles are premises. Tiles on the left are true in every situation where the premises are true. Tiles on the right are not. A colored tile has a proof from the premises, using only the rules that are switched on. A white tile has none.</p>
+<div class="wrap"><div class="pic"><canvas id="cv" aria-label="Eight statements as tiles, on the left if they follow from the premises and on the right if they do not, colored if the chosen rules prove them"></canvas></div>
+<div class="ctl"><h2>Rules of proof</h2><div id="ru"></div><h2>Premises</h2><div id="pr"></div></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div>
+<p class="try"><b>Try this</b>Switch rules on and off until no choice of premises can put a colored tile on the right. Then switch all of them off. Is that system sound? Is it any use? For a bad rule, find premises where it happens to do no harm.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S=[['k',function(k,w){return k}],['¬k',function(k,w){return!k}],['w',function(k,w){return w}],['¬w',function(k,w){return!w}],['k → w',function(k,w){return!k||w}],['w → k',function(k,w){return!w||k}],['k ∧ w',function(k,w){return k&&w}],['k ∨ w',function(k,w){return k||w}]];
+// each rule lists its uses among the eight statements: [what it needs, what it gives]
+var R=[['From A and A → B, conclude B',[[[0,4],2],[[2,5],0]]],['From B and A → B, conclude A',[[[2,4],0],[[0,5],2]]],['From ¬B and A → B, conclude ¬A',[[[3,4],1],[[1,5],3]]],['From ¬A and A → B, conclude ¬B',[[[1,4],3],[[3,5],1]]],['From A, conclude A ∨ B',[[[0],7],[[2],7]]],['Join A, B to A ∧ B, or split it',[[[0,2],6],[[6],0],[[6],2]]]];
+var W=[[true,true],[true,false],[false,true],[false,false]],on=[1,1,0,0,0,0],G=[0,0,1,0,1,0,0,0],out,cache={};
+function worlds(g){return W.filter(function(v){return S.every(function(s,i){return!g[i]||s[1](v[0],v[1])})})}
+function prove(g){var have=g.map(function(x,i){return x?1:0}),steps=[],go=true;while(go){go=false;R.forEach(function(r,n){if(on[n])r[1].forEach(function(u){if(!have[u[1]]&&u[0].every(function(i){return have[i]})){have[u[1]]=1;steps.push({r:n,from:u[0],to:u[1]});go=true}})})}return{have:have,steps:steps}}
+function follows(g){var v=worlds(g);return S.map(function(s){return v.every(function(x){return s[1](x[0],x[1])})})}
+function count(){var key=on.join('');if(key in cache)return cache[key];var bad=0,m,g;for(m=0;m<256;m++){g=S.map(function(s,i){return m>>i&1});var p=prove(g).have,f=follows(g);if(p.some(function(x,i){return x&&!f[i]}))bad++}return cache[key]=bad}
+var P=D.plot('cv',{x:[0,16],y:[0,12],ratio:.78});
+function slot(i,left){return[(left?0:8.2)+2.05+(i%2)*3.7,9-Math.floor(i/2)*2.45]}
+function names(a){return a.map(function(i){return S[i][0]}).join(' and ')}
+var BR=D.buttons('ru',R.map(function(r){return r[0]}),function(k){on[k]=1-on[k];draw()}),BP=D.buttons('pr',S.map(function(s){return s[0]}),function(k){G[k]=1-G[k];draw()});
+function draw(){var pr=prove(G),f=follows(G),v=worlds(G),h=pr.have,bad=count(),g=P.g,small;P.begin();small=P.W<420;
+ P.rect(.2,.3,7.8,11.7,'#eef4ec');P.rect(8.2,.3,15.8,11.7,'#f7efe9');P.text('Follows from',4,11.25,D.green,'center',small?13:14,0,0,1).text('the premises',4,11.25,D.green,'center',small?13:14,0,17,1).text('Does not',12,11.25,D.orange,'center',small?13:14,0,0,1).text('follow',12,11.25,D.orange,'center',small?13:14,0,17,1);
+ S.forEach(function(s,i){var c=slot(i,f[i]),col=G[i]?D.ink:h[i]?(f[i]?D.blue:D.orange):'#fff';P.rect(c[0]-1.65,c[1]-1,c[0]+1.65,c[1]+1,col,G[i]||h[i]?col:D.gray,1.5);P.text(s[0],c[0],c[1],G[i]||h[i]?'#fff':D.ink2,'center',small?14:16,0,1,1)});
+ BR.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(!!on[i]))});BP.el.forEach(function(b,i){b.setAttribute('aria-pressed',String(!!G[i]))});
+ var wrong=S.map(function(s,i){return i}).filter(function(i){return h[i]&&!f[i]}),miss=S.map(function(s,i){return i}).filter(function(i){return f[i]&&!h[i]}),w='',st,x;
+ if(wrong.length){st=pr.steps.filter(function(t){return!f[t.to]&&t.from.every(function(i){return f[i]})})[0];x=v.filter(function(y){return!S[st.to][1](y[0],y[1])})[0];
+  D.say('s','These rules prove '+names(wrong)+' here, though '+(wrong.length>1?'they do':'it does')+' not follow from the premises.');
+  w='The step from '+names(st.from)+' to '+S[st.to][0]+' lost the truth. Suppose the kettle is '+(x[0]?'on':'off')+' and the kitchen is '+(x[1]?'warm':'cold')+'. Then every premise is true and '+S[st.to][0]+' is false.'}
+ else{D.say('s',v.length?'With these premises, everything that the rules prove does follow.':'The premises cannot all be true together, so every statement counts as following from them.');w=miss.length?(miss.length==1?'One statement follows':miss.length+' statements follow')+' but '+(miss.length==1?'has':'have')+' no proof with these rules.':'Everything on the left has a proof.'}
+ D.say('w',w);D.say('c',bad?'This system is not sound. For '+bad+' of the 256 ways to choose premises from these eight statements, it proves something that does not follow.'+(wrong.length?'':' This choice hides the fault.'):'This system is sound. For none of the 256 ways to choose premises from these eight statements does it prove something that does not follow.'+(on.some(function(x){return x})?'':' It has no rules, so it proves only its premises.'));
+ out={on:on.slice(),G:G.slice(),have:h,f:f,bad:bad,xy:S.map(function(s,i){var c=slot(i,f[i]);return[P.X(c[0]),P.Y(c[1])]})}}
+P.drag({press:function(x,y){for(var i=0;i<8;i++){var c=slot(i,out.f[i]);if(Math.abs(x-c[0])<1.75&&Math.abs(y-c[1])<1.15){G[i]=1-G[i];draw();return}}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

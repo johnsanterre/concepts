@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The gap vanishes, and the answer does not</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The gap vanishes, and the answer does not</h1>
+<p>The discrete Laplacian on a line looks only at three heights. The square is the average of the two neighbors, and the round marker is the center. The orange bar between them is the gap. Drag the center along the curve, or drag a neighbor to change the spacing h. The lower picture keeps the center and tries every h: the gap in orange, the discrete Laplacian in blue, and the true value dashed.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve with a movable center point, its two neighbors and the average of the neighbors"></canvas><canvas id="c2" aria-label="The discrete Laplacian and the undivided gap plotted against the spacing"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Average of neighbors</th><td id="av"></td></tr><tr><th scope="row">Center</th><td id="ce"></td></tr><tr><th scope="row">Gap, average minus center</th><td id="ga"></td></tr><tr><th scope="row">Discrete Laplacian, 2 &times; gap / h&sup2;</th><td id="dl"></td></tr><tr><th scope="row">True second derivative</th><td id="tr"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Halve h, and halve it again. What happens to the gap, and what happens to the discrete Laplacian? Then put the center exactly on the corner of |x| and do the same. Why is there nothing to settle on?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[{n:'x⁴',f:function(x){return x*x*x*x},d:function(x){return 12*x*x},y:[-1,8],t:[0,2,4,6,8],x:1},
+{n:'|x|',f:Math.abs,d:function(x){return x?0:NaN},y:[-.4,2.2],t:[0,1,2],x:0},
+{n:'sin 3x',f:function(x){return Math.sin(3*x)},d:function(x){return -9*Math.sin(3*x)},y:[-1.7,1.7],t:[-1,0,1],x:.5}];
+var k=0,x=1,h=.5,out,HM=.6,P=D.plot('cv',{x:[-1.7,1.7],y:[-1,8],ratio:.66,pad:[34,10,10,34]}),Q=D.plot('c2',{x:[0,.62],y:[-2,16],ratio:.42,pad:[34,10,12,38]});
+D.buttons('ui',R.map(function(r){return r.n}),function(i){k=i;x=R[k].x;X.set(x);draw()},{pick:0,label:'Curve'});
+var X=D.slider('ui',{id:'x',label:'Center x',min:-1,max:1,step:.05,value:x,on:function(v){x=Math.abs(v)<1e-9?0:v;draw()}});
+var S=D.slider('ui',{id:'h',label:'Spacing h',min:.05,max:HM,step:.05,value:h,on:function(v){h=v;draw()}});
+function gap(h){var f=R[k].f;return(f(x-h)+f(x+h))/2-f(x)}function L(h){return 2*gap(h)/(h*h)}
+function draw(){var r=R[k],f=r.f,g=gap(h),l=L(h),t=r.d(x),av=f(x)+g,i,a,b,lo,hi,m,z,corner=k==1&&!x;if(Math.abs(g)<1e-12)g=l=0;
+ P.o.y=r.y;P.begin().axes([-1.5,-1,-.5,0,.5,1,1.5],r.t,'x');P.fn(f,D.ink2,2);
+ P.line([x-h,f(x-h)],[x+h,f(x+h)],D.blue,1.5,[5,4]);P.line([x,f(x)],[x,av],D.orange,5);[x-h,x+h].forEach(function(q){P.dot(q,f(q),D.blue,6.5,'t','#fff')});P.dot(x,av,D.orange,6,'s','#fff');P.dot(x,f(x),D.ink,6,'o','#fff');
+ // lower picture: every h from .02 to .6
+ a=[];b=[];for(i=4;i<=120;i++){z=i*HM/120;a.push([z,L(z)]);b.push([z,gap(z)])}
+ if(k==1){lo=-4;hi=44}else{lo=Math.min(0,t,a[116][1]);hi=Math.max(0,t,a[116][1]);m=Math.max(1,(hi-lo)*.18);lo-=m;hi+=m}
+ Q.o.y=[lo,hi];var st=[1,2,5,10,20].filter(function(s){return(hi-lo)/s<=5})[0]||20,ty=[];for(i=Math.ceil(lo/st);i*st<=hi;i++)ty.push(i*st);
+ Q.begin().axes([0,.1,.2,.3,.4,.5,.6],ty,'spacing h');Q.clip();if(isFinite(t))Q.line([0,t],[.62,t],D.green,1.5,[6,5]);Q.path(b,D.orange,2);Q.path(a,D.blue,3);Q.g.restore();if(l<=hi&&l>=lo)Q.dot(h,l,D.blue,6.5,'o','#fff');Q.dot(h,g,D.orange,5.5,'s','#fff');
+ out={k:k,x:x,h:h,av:av,c:f(x),g:g,l:l,t:isFinite(t)?t:null};
+ var n=D.fmt;D.$('av').textContent=n(av,4);D.$('ce').textContent=n(f(x),4);D.$('ga').textContent=n(g,4);D.$('dl').textContent=n(l,3);D.$('tr').textContent=corner?'does not exist':n(t,3);
+ D.say('s',g>0?'The center lies below the average of its neighbors, so the discrete Laplacian is positive.':g<0?'The center lies above the average of its neighbors, so the discrete Laplacian is negative.':'The center equals the average of its neighbors, so the discrete Laplacian is 0.');
+ D.say('u',corner?'At the corner the gap is h itself, so the result is 2 / h. It grows without limit as h shrinks.':k==1?(h>Math.abs(x)+1e-9?'One neighbor is on the other side of the corner, so this number does not describe the curve near the center.':'All three points are on one straight piece, so the result is exact.'):Math.abs(l-t)<5e-7?'It agrees with the true value here.':'It misses the true value by '+n(Math.abs(l-t),3)+'. The spacing '+n(h/2,3)+' would miss by '+n(Math.abs(L(h/2)-t),3)+'.')}
+P.drag({points:function(){var f=R[k].f;return[[x,f(x)],[x-h,f(x-h)],[x+h,f(x+h)]]},move:function(i,v){if(i){h=Math.max(.05,Math.min(HM,Math.round(20*Math.abs(v-x))/20));S.set(h)}else{x=Math.max(-1,Math.min(1,Math.round(20*v)/20))||0;X.set(x)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

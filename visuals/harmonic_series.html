@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A pile that can reach any distance</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A pile that can reach any distance</h1>
+<p>Blocks of length 1 are stacked at the edge of a table, one per level, each pushed out as far as balance allows. The top block reaches out by half of 1 + 1/2 + 1/3 + ... + 1/n. The lower picture shows the reach for every number of blocks. Move the slider, or drag the marker.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:default" aria-label="A pile of blocks leaning out over the edge of a table"></canvas><canvas id="c2" aria-label="Reach of the pile against the number of blocks"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Blocks, n</th><td id="n1"></td></tr><tr><th scope="row">Harmonic number H<sub>n</sub></th><td id="h1"></td></tr><tr><th scope="row">Reach, half of H<sub>n</sub></th><td id="r1"></td></tr><tr><th scope="row">Last term, 1 / n</th><td id="t1"></td></tr><tr><th scope="row">H<sub>n</sub> gained from n to 2n</th><td id="d1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the first pile whose top block lies completely beyond the edge. How many blocks does a reach of 2 take? In the even scale the curve seems to level off. Switch the scale and judge again.</p>
+<p>Balance here is exact at every level, with no margin, so a real pile must stop a little short.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MAX=1024,H=[0],n=4,log=0,out,i;for(i=1;i<=2*MAX;i++)H.push(H[i-1]+1/i);
+// slider: every count up to 40, then steps that grow by about 5 percent, up to 1024
+var N=[],v=1;while(v<MAX){N.push(v);v=v<40?v+1:Math.min(MAX,Math.round(v*1.05))}N.push(MAX);[64,128,256,512,100,1000].forEach(function(a){if(N.indexOf(a)<0)N.push(a)});N.sort(function(a,b){return a-b});
+var P=D.plot('cv',{x:[-1.6,4.1],y:[-.12,1.06],ratio:.56,pad:[8,8,8,30]}),Q=D.plot('c2',{x:[0,MAX],y:[0,4],ratio:.46,pad:[30,16,12,38]});
+var S=D.slider('ui',{id:'n',label:'Blocks',min:0,max:N.length-1,step:1,value:N.indexOf(n),show:function(k){return D.fmt(N[k],0)},on:function(k){n=N[k];draw()}});
+D.buttons('ui',['Even scale','Doubling scale'],function(k){log=k;draw()},{pick:0,label:'Scale of the lower picture'});
+function qx(m){return log?Math.log2(m):m}
+function draw(){var g=P.g,j,r=H[n]/2,h=1/Math.max(n,6),top=n*h,x,f=D.fmt,past=0,pts=[],k;
+ P.begin();[1,2,3,4].forEach(function(a){P.line([a,-.12],[a,1.06],D.grid,1)});[0,1,2,3,4].forEach(function(a){P.text(String(a),a,-.12,D.ink2,'center',12,0,10)});P.text('distance beyond the edge',4.1,-.12,D.ink2,'right',12,0,23);
+ P.rect(-1.6,-.12,0,0,'#d9d4c8',D.line,1);P.line([0,-.12],[0,1.06],D.ink2,1.2,[4,4]);
+ // block j counted from the top (j = 1): its outer end is (1/j + ... + 1/n)/2 beyond the edge
+ for(j=n;j>=1;j--){x=(H[n]-H[j-1])/2;var out1=x-1>1e-12;if(out1)past++;P.rect(x-1,(n-j)*h,x,(n-j+1)*h,out1?'#e9a47c':'#a9c8ee',n<=60?'#fff':null,n<=30?1.5:.6)}
+ P.line([r,top],[r,1.06],D.orange,1.5);P.dot(r,1.03,D.orange,5,'t');
+ Q.o.x=log?[0,10]:[0,MAX];Q.begin().axes(log?[0,2,4,6,8,10]:[0,256,512,768,1024],[0,1,2,3,4],log?'blocks, doubled at each step':'blocks','',log?function(a){return f(Math.pow(2,a),0)}:function(a){return f(a,0)});Q.text('reach',Q.o.x[0],4,D.ink2,'left',12,6,8);
+ for(j=1;j<=MAX;j=j<64?j+1:j+4)pts.push([qx(j),H[j]/2]);pts.push([qx(MAX),H[MAX]/2]);Q.path(pts,D.blue,2.5);if(log)for(k=0;k<=10;k++)Q.dot(k,H[1<<k]/2,D.blue,3.5);Q.line([qx(n),0],[qx(n),r],D.orange,1.2,[4,4]);Q.dot(qx(n),r,D.orange,7,'o','#fff');
+ out={n:n,H:H[n],r:r,past:past,gain:H[2*n]-H[n],log:log};D.$('n1').textContent=f(n,0);D.$('h1').textContent=f(H[n],3);D.$('r1').textContent=f(r,3);D.$('t1').textContent=f(1/n,4);D.$('d1').textContent=f(out.gain,3);
+ D.say('s',past==0?'No block lies completely beyond the edge yet.':(past==1?'The top block lies':'The top '+f(past,0)+' blocks lie')+' completely beyond the edge, and the pile still balances.');
+ D.say('u','Doubling the pile to '+f(2*n,0)+' blocks would add '+f(out.gain/2,3)+' to the reach. Every doubling adds at least 0.25, so no distance is too far.')}
+function mv(x){var m=log?Math.pow(2,x):x,b=0;N.forEach(function(a,i){if(Math.abs(qx(a)-qx(Math.max(1,m)))<Math.abs(qx(N[b])-qx(Math.max(1,m))))b=i});n=N[b];S.set(b);draw()}
+Q.drag({points:function(){return[[qx(n),H[n]/2]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out},N:N};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

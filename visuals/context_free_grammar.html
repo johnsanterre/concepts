@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Open an S anywhere, and it stays balanced</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:pointer}#g{font-size:20px;letter-spacing:1px;overflow-wrap:anywhere}</style></head><body><main>
+<h1>Open an S anywhere, and it stays balanced</h1>
+<p>The grammar has one variable and two rules, S → (S)S and S → ε, where ε is the empty string. Choose a rule, then press any blue S to replace it. The neighbors of that S do not matter, which is what context-free means. The picture is the parse tree. Read the ends of its branches from left to right to get the string.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The parse tree of the current string, with each unreplaced S in a blue circle"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="g" class="k"></p><p id="c"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Build (())() and count your steps. Then build ()(()) and compare. Can you reach a string that has a closing bracket before its partner? What in the first rule decides that?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T,hist=[],rule=0,MAX=5,pos;function S(){return{k:null}}function open1(n){n.k=[S(),S()]}
+function start(){T=S();open1(T);open1(T.k[0]);hist=[];/* ((S)S)S, the third string of the derivation on the page */}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.8,pad:[14,14,16,16]});
+D.buttons('ui',['Use S → (S)S','Use S → ε'],function(k){rule=k;draw()},{pick:0,label:'Rule'});
+D.buttons('ui',['Replace leftmost S','Undo','Start from S'],function(k){if(k==0){var o=opens();if(o.length)use(o[0])}else if(k==1){if(hist.length){T=JSON.parse(hist.pop());draw()}}else{hist.push(JSON.stringify(T));T=S();draw()}});
+function walk(n,f,d){d=d||0;f(n,d);if(n.k&&n.k!='e')n.k.forEach(function(c){walk(c,f,d+1)})}
+function opens(){var a=[];(function r(n){if(!n.k)a.push(n);else if(n.k!='e')n.k.forEach(r)})(T);return a}
+function count(){var p=0,e=0;walk(T,function(n){if(n.k=='e')e++;else if(n.k)p++});return{p:p,e:e}}
+function str(n){return !n.k?'S':n.k=='e'?'':'('+str(n.k[0])+')'+str(n.k[1])}
+function use(n){if(rule==0&&count().p>=MAX)return;hist.push(JSON.stringify(T));if(rule)n.k='e';else open1(n);draw()}
+function draw(){var L=0,dm=0;pos=[];
+ // leaves are given equal room from left to right; a parent stands over the middle of its children
+ (function lay(n,d){dm=Math.max(dm,d);n.d=d;if(!n.k||n.k=='e'){n.x=L++;if(n.k=='e')dm=Math.max(dm,d+1);return}dm=Math.max(dm,d+1);n.a=L++;lay(n.k[0],d+1);n.b=L++;lay(n.k[1],d+1);n.x=(n.a+n.k[1].x)/2})(T,0);
+ var X=function(v){return L==1?.5:(v+.5)/L},Y=function(d){return dm?1-d/Math.max(dm,2):.6},r=Math.min(13,Math.max(9,(P.c.clientWidth-28)/L*.55));P.begin();
+ walk(T,function(n,d){if(n.k=='e')P.line([X(n.x),Y(d)],[X(n.x),Y(d+1)],D.line,1.5);else if(n.k)[n.a,n.k[0].x,n.b,n.k[1].x].forEach(function(q){P.line([X(n.x),Y(d)],[X(q),Y(d+1)],D.line,1.5)})});
+ function lab(t,x,d,col,ring){P.dot(x,Y(d),ring?'#dbe8f8':'#fff',r,'o',ring?D.blue:0);P.text(t,x,Y(d),col,'center',r+3,0,1,true)}
+ walk(T,function(n,d){lab('S',X(n.x),d,n.k?D.gray:D.ink,!n.k);if(!n.k)pos.push([X(n.x),Y(d),n]);if(n.k=='e')lab('ε',X(n.x),d+1,D.gray);else if(n.k){lab('(',X(n.a),d+1,D.orange);lab(')',X(n.b),d+1,D.orange)}});
+ var c=count(),o=opens().length,t=str(T);D.say('g',t||'ε (the empty string)');
+ D.say('c','Steps so far: '+(c.p+c.e)+'. The first rule was used '+c.p+(c.p==1?' time':' times')+' and the second '+c.e+(c.e==1?' time.':' times.'));
+ D.say('s',o?(o==1?'One S is':o+' copies of S are')+' still waiting, so this is not yet a string of the language.':(c.p?'No S is left. This string of '+c.p+(c.p==1?' pair':' pairs')+' belongs to the language, and it took 2 × '+c.p+' + 1 = '+(2*c.p+1)+' steps.':'No S is left. The empty string belongs to the language, and it took 1 step.'));
+ D.say('w',rule==0&&o&&c.p>=MAX?'This picture stops at '+MAX+' pairs. Choose S → ε to finish. The grammar itself has no limit.':c.p?'Each use of the first rule wrote one ( and its ) in the same step, so the '+(c.p==1?'pair matches.':'pairs always match.'):'No bracket has been written yet.')}
+P.drag({press:function(x,y){var b=24,k=null;pos.forEach(function(q){var d=Math.hypot(P.X(q[0])-P.X(x),P.Y(q[1])-P.Y(y));if(d<b){b=d;k=q[2]}});if(k)use(k)}});
+window.T={state:function(){var c=count();return{str:str(T),p:c.p,e:c.e,open:opens().length,rule:rule,pos:pos.map(function(q){return[P.X(q[0]),P.Y(q[1])]})}}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

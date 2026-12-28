@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two ways to split a number</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:5.6em 1fr 4.2em}</style></head><body><main>
+<h1>Two ways to split a number</h1>
+<p>Two people split the same number n. Each chooses a first split, and then every piece is split again until nothing more can be split. The blue boxes are the pieces that cannot be split.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two factor trees for the same number, side by side, with the unsplittable pieces in blue boxes"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Among all whole numbers, try to make the two people finish with different blue boxes. Then allow only even numbers, choose n = 36, and try again. Which step of the proof has stopped working?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=[12,24,36,60,72,84,100,180,360,756],ni=8,even=0,pick=[0,0],out;
+function splits(n){var r=[],a;for(a=2;a*a<=n;a++)if(n%a==0&&(!even||(a%2==0&&(n/a)%2==0)))r.push([a,n/a]);return r}
+function tree(n,first){var s=splits(n);if(!s.length)return{n:n,kids:[]};var q=first==null?s[s.length-1]:s[first];return{n:n,kids:[tree(q[0]),tree(q[1])]}}
+function leaves(t){return t.kids.length?leaves(t.kids[0]).concat(leaves(t.kids[1])):[t.n]}
+function depth(t){return t.kids.length?1+Math.max(depth(t.kids[0]),depth(t.kids[1])):0}
+function asc(a){return a.slice().sort(function(x,y){return x-y})}
+// every complete factorization, factors in increasing order
+function all(n,lo){var r=[],a;if(n>=lo&&!splits(n).length)r.push([n]);for(a=lo;a*a<=n;a++)if(n%a==0&&(!even||(a%2==0&&(n/a)%2==0))&&!splits(a).length)all(n/a,a).forEach(function(t){r.push([a].concat(t))});return r}
+var P=D.plot('cv',{x:[0,2],y:[0,1],ratio:.86});
+D.buttons('ui',['All whole numbers','Only even numbers'],function(k){even=k;reset();draw()},{pick:0,label:'Numbers allowed'});
+D.slider('ui',{id:'n',label:'Number n',min:0,max:N.length-1,step:1,value:ni,show:function(v){return String(N[v])},on:function(v){ni=v;reset();draw()}});
+function show(v){var q=splits(N[ni])[v];return q?q[0]+'\u00b7'+q[1]:''}
+var A=D.slider('ui',{id:'a',label:'Left split',min:0,max:10,step:1,value:0,show:show,on:function(v){pick[0]=v;draw()}});
+var B=D.slider('ui',{id:'b',label:'Right split',min:0,max:10,step:1,value:0,show:show,on:function(v){pick[1]=v;draw()}});
+function reset(){var m=splits(N[ni]).length-1;pick=[0,m];[A,B].forEach(function(c,i){c.el.max=m;c.el.disabled=m==0;c.set(pick[i])})}
+function put(t,x0,w,rows){var i=0,g=P.g,h=P.H/(rows+1),sz=P.W<420?12:14,pos=[];
+ function go(t,d){var x,y=1-(d+.5)*h/P.H;if(!t.kids.length)x=x0+w*(i+++.5)/leaves(root).length;else{var c=t.kids.map(function(k){return go(k,d+1)});x=(c[0][0]+c[1][0])/2;c.forEach(function(q){g.strokeStyle=D.line;g.lineWidth=1.5;g.beginPath();g.moveTo(P.X(x),P.Y(y)+12);g.lineTo(P.X(q[0]),P.Y(q[1])-13);g.stroke()})}
+  pos.push([t,x,y]);return[x,y]}
+ var root=t;go(t,0);pos.forEach(function(q){var f=!q[0].kids.length,s=String(q[0].n);if(f){var bw=Math.max(20,s.length*sz*.6+8);g.fillStyle=D.blue;g.fillRect(P.X(q[1])-bw/2,P.Y(q[2])-11,bw,22)}P.text(s,q[1],q[2],f?'#fff':D.ink,'center',sz,0,0,true)})}
+function draw(){var n=N[ni],T=[tree(n,pick[0]),tree(n,pick[1])],L=T.map(leaves).map(asc),F=all(n,2),same=String(L[0])==String(L[1]),j=function(a){return a.join('\u00b7')};
+ P.begin();var r=Math.max(depth(T[0]),depth(T[1]));P.line([1,.03],[1,.97],D.grid,1);T.forEach(function(t,i){put(t,i+.02,.96,r)});
+ out={n:n,even:even,L:L,F:F,same:same};
+ D.say('l','Left: '+n+' = '+j(L[0])+'. Right: '+n+' = '+j(L[1])+'.');
+ D.say('s',same?(pick[0]==pick[1]?'The two people made the same first split, so they finish with the same boxes.':'The first splits differ, but the two people finish with the same boxes.'):'The two people finish with different boxes.');
+ D.say('w',!even?'Every way of splitting '+n+' ends with these primes, because a prime that divides a product divides one of the factors.':F.length==1?'With only even numbers allowed, '+n+' still has just one complete splitting. Other numbers have several.':'With only even numbers allowed, '+n+' has '+F.length+' different complete splittings: '+F.map(j).join(', ')+'.')}
+window.T={state:function(){return out}};reset();pick=[7,5];A.set(7);B.set(5);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Through the interface, or around it</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Through the interface, or around it</h1>
+<p>A weather station stores two temperatures as plain numbers. Program A asks the interface, degrees(reading), and subtracts the results. Program B reaches around it and subtracts the stored numbers. Both claim to report how many degrees warmer the second place is. Drag the square and the triangle to change the temperatures.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two real temperatures, the numbers stored for them, the interface above, and two programs that read them by different routes"></canvas></div>
+<div><div>How a temperature is stored</div><div id="u1" style="margin-top:4px"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Change only the storage and watch which program notices. Then keep one byte and look for temperatures where Program A is wrong too. What should the interface have told its users?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// temperatures are kept as whole tenths of a degree, so that no rounding error of the page enters
+var T=[225,250],k=0,out,LO=-400,HI=1000,MY=[19.5,10.5];
+var K=[{store:function(t){return Math.min(255,Math.round((t+400)/5))},deg:function(b){return 5*b-400},per:2,name:'one byte'},{store:function(t){return t+400},deg:function(w){return w-400},per:10,name:'two bytes'}];
+function run(k){var s=T.map(K[k].store),d=s.map(K[k].deg);return{s:s,d:d,A:(d[1]-d[0])/10,B:s[1]-s[0]}}
+var F=function(v){return D.fmt(v,1).replace('-','\u2212')};
+var P=D.plot('cv',{x:[LO,HI],y:[0,100],ratio:.92,pad:[16,16,6,34]});
+D.buttons('u1',['One byte','Two bytes'],function(v){k=v;draw()},{pick:0,label:'Storage'});
+var SL=[0,1].map(function(i){return D.slider('ui',{id:'t'+i,label:i?'Second place':'First place',min:-40,max:100,step:.1,value:T[i]/10,show:F,on:function(v){T[i]=Math.round(v*10);draw()}})});
+function draw(){var g,R=run(k),Q=run(1-k),truth=(T[1]-T[0])/10,sm;sm=P.c.clientWidth<400;P.o.ratio=sm?1.2:.95;P.begin();g=P.g;var f=sm?12:14,X=function(p){return LO+(HI-LO)*p/100};
+ function box(x0,y0,x1,y1,fill,col){P.rect(X(x0),y0,X(x1),y1,fill,col,1.5)}
+ function up(x,y0,y1,col){P.line([X(x),y0],[X(x),y1-1.5],col,2.5);var a=P.X(X(x)),b=P.Y(y1);g.fillStyle=col;g.beginPath();g.moveTo(a,b);g.lineTo(a-6,b+10);g.lineTo(a+6,b+10);g.fill()}
+ // two programs
+ var aOK=Math.abs(R.A-truth)<1e-9,bOK=Math.abs(R.B-truth)<1e-9;
+ [[0,'Program A',R.A,aOK,D.blue],[54,'Program B',R.B,bOK,D.orange]].forEach(function(q){box(q[0],80,q[0]+46,99,'#fff',q[4]);P.text(q[1],X(q[0]+23),95,D.ink2,'center',f);P.text(F(q[2])+' degrees',X(q[0]+23),88.8,q[4],'center',f+3,0,0,true);P.text(q[3]?'right':'wrong',X(q[0]+23),83,D.ink,'center',f)});
+ // the interface covers the left side only: Program B goes around it
+ up(23,72,80,D.blue);box(0,56,62,72,'#dfeaf8',D.blue);P.text('interface: degrees(reading)',X(31),68,D.ink,'center',sm?12:13);P.text(F(R.d[0]/10)+'  and  '+F(R.d[1]/10),X(31),61,D.ink,'center',f,0,0,true);
+ up(31,48,56,D.blue);up(77,48,80,D.orange);
+ box(0,32,100,48,'#efeee9',D.gray);P.text('stored in '+K[k].name,X(50),44,D.ink2,'center',f);P.text(R.s[0]+'  and  '+R.s[1],X(50),37,D.ink,'center',f,0,0,true);
+ // the real temperatures
+ P.text('real temperatures',X(0),27.5,D.ink2,'left',f);P.line([LO,4],[HI,4],D.line,2);[-400,0,400,800].forEach(function(v){P.line([v,2.8],[v,5.2],D.line,1.5);P.text(F(v/10),v,0,D.ink2,'center',12,0,8)});P.text('degrees Celsius',HI,0,D.ink2,'right',12,0,24);
+ T.forEach(function(t,i){var L=t>600;P.dot(t,MY[i],i?D.purple:D.green,9,i?'t':'s','#fff');P.text((i?'second: ':'first: ')+F(t/10),t,MY[i],i?D.purple:D.green,L?'right':'left',13,L?-15:15,0,true)});
+ out={T:T.slice(),k:k,s:R.s,d:R.d,A:R.A,B:R.B,truth:truth,oA:Q.A,oB:Q.B,aOK:aOK,bOK:bOK};
+ D.say('s',R.B===0?'The two stored numbers are the same, so both programs report 0. Nobody can see here that Program B counts steps and not degrees.':'Program B reports '+F(R.B)+', which is '+K[k].per+' times what Program A reports, because one step of the stored number is '+(k?'a tenth':'half')+' of a degree.');
+ D.say('w','If the storage changed to '+K[1-k].name+', Program A would report '+(Q.A===R.A?'the same '+F(R.A):F(Q.A)+' and not '+F(R.A))+'. Program B would report '+(Q.B===R.B?'the same '+F(R.B):F(Q.B)+' and not '+F(R.B))+'.');
+ var cap=k==0&&(T[0]>875||T[1]>875),lost=T.some(function(t,i){return t!==R.d[i]});
+ D.say('l',!lost?'The interface returns both real temperatures exactly.':cap?'A leak: one byte cannot hold more than 87.5 degrees, and the interface shows it.':'A leak: one byte moves in steps of 0.5, so the interface is slightly off'+(aOK?', although the difference comes out right.':'.'))}
+P.drag({points:function(){return T.map(function(t,i){return[t,MY[i]]})},move:function(i,x){T[i]=Math.round(x/5)*5;SL[i].set(T[i]/10);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Stop the machine at any moment</title><link rel="stylesheet" href="demo.css"><style>#t{width:100%}#t td,#t th{text-align:left}</style></head><body><main>
+<h1>Stop the machine at any moment</h1>
+<p>Selling seat 14 takes two writes: mark the seat as sold, and add a payment of 40. The rule is that a seat is sold exactly when there is a payment for it. Time runs downward. Drag the orange line to choose the moment when the power fails, and read what is left after the restart.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five moments in time, with what is written to the log and to the data at each, and a movable line where the power fails"></canvas></div>
+<div><div id="ui"></div><div id="or"></div><div id="sl"></div><div class="say" aria-live="polite"><table id="t"><tr><th scope="col">In the data</th><th scope="col">Seat 14</th><th scope="col">Payments</th></tr><tr><th scope="row">At the crash</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">After restart</th><td id="b1"></td><td id="b2"></td></tr></table><p id="r" style="margin-top:8px"></p><p id="s" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Without a transaction, does it help to write the payment first? With a transaction, move the crash through every moment. Which single write decides whether the sale has happened?</p>
+<p>This is one possible timing. A database may write the data earlier or later, as long as the description of each change reaches the log first. Every write shown is assumed to be stored whole or not at all.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var tx=0,ord=0,k=2,out,I=[{key:'seat',old:'free',nu:'sold',log:'seat: free to sold',dat:'seat becomes sold',un:'the seat is set back to free',re:'the seat is set to sold'},{key:'pay',old:'none',nu:'40',log:'payment: none to 40',dat:'payment of 40 added',un:'the payment is removed',re:'the payment of 40 is added'}];
+D.buttons('ui',['No transaction','Transaction'],function(v){tx=v;draw()},{pick:0,label:'Way of writing'});
+D.buttons('or',['Seat first','Payment first'],function(v){ord=v;draw()},{pick:0,label:'Order of the two writes'});
+var A=D.slider('sl',{id:'k',label:'Crash after moment',min:0,max:5,step:1,value:k,on:function(v){k=v;draw()}});
+function events(){var a=I[ord],b=I[1-ord];return[tx&&{to:'log',i:a},{to:'data',i:a},tx&&{to:'log',i:b},tx&&{to:'log',commit:1},{to:'data',i:b}]}
+var P=D.plot('cv',{x:[0,1],y:[0,6],ratio:.86,pad:[30,6,4,6]});
+function draw(){var E=events(),d={seat:'free',pay:'none'},log=[],i;E.slice(0,k).forEach(function(e){if(!e)return;if(e.to=='log')log.push(e);else d[e.i.key]=e.i.nu});
+ // restart: read the log; a commit record means redo, no commit record means undo
+ var a={seat:d.seat,pay:d.pay},com=log.some(function(e){return e.commit}),did=[];if(tx)log.forEach(function(e){if(e.commit)return;var v=com?e.i.nu:e.i.old;if(a[e.i.key]!=v){a[e.i.key]=v;did.push(com?e.i.re:e.i.un)}});
+ var good=(a.seat=='sold')==(a.pay=='40');out={k:k,tx:tx,ord:ord,at:d,after:a,com:com,good:good,did:did};
+ P.begin();P.text('Log on storage',.245,5.65,D.ink,'center',13,0,0,true).text('Data on storage',.755,5.65,D.ink,'center',13,0,0,true);
+ E.forEach(function(e,j){var y=4.75-j,on=j<k;P.text(String(j+1),0,y,D.ink2,'center',13,-14,0);P.line([0,y-.5],[1,y-.5],D.grid,1);if(!e)return;var x=e.to=='log'?0:.51,c=e.commit;P.rect(x+.005,y-.32,x+.485,y+.32,on?(c?'#d9ecdf':e.to=='log'?'#efeee9':'#d6e6f8'):'#fff',on?(c?D.green:e.to=='log'?D.gray:D.blue):D.grid,c&&on?2.5:1.2);
+  P.text(c?'commit':e.to=='log'?e.i.log:e.i.dat,x+.245,y,on?D.ink:D.gray,'center',P.W<400?11.5:14,0,0,!!c)});
+ var Y=5.25-k;P.line([0,Y],[1,Y],D.orange,3);P.dot(0,Y,D.orange,8,'t');
+ if(!tx)P.text('no log is kept',.245,2.75,D.ink2,'center',13);
+ D.$('a1').textContent=d.seat;D.$('a2').textContent=d.pay;D.$('b1').textContent=a.seat;D.$('b2').textContent=a.pay;
+ D.say('r',!tx?'There is no log, so the restart finds the data as the crash left it.':(com?'The log holds the commit record. ':'The log holds no commit record. ')+(did.length?(com?'The missing change is redone: ':'The unfinished change is undone: ')+did.join(', and ')+'.':com?'Every change is already in the data.':'No change had reached the data, so there is nothing to undo.'));
+ D.say('s',!good?'The rule is broken: '+(a.seat=='sold'?'the seat is sold, and there is no payment.':'there is a payment, and the seat is free.'):a.seat=='sold'?'The rule holds. The whole sale has happened.':'The rule holds. It is as if the sale had never begun.')}
+function mv(i,x,y){k=Math.max(0,Math.min(5,Math.round(5.25-y)));A.set(k);draw()}
+P.drag({points:function(){return[[0,5.25-k],[.25,5.25-k],[.5,5.25-k],[.75,5.25-k],[1,5.25-k]]},move:mv,press:function(x,y){mv(0,x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

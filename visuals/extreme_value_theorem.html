@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is there a best rectangle?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Is there a best rectangle?</h1>
+<p>A rectangle made from 12 meters of string has one side of length x and area x(6 - x). The bar at the bottom shows which lengths are allowed. A filled end is allowed and a hollow end is not. Drag the ends of the bar. The purple square is the length that you name as the best. Drag it along the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The area of the rectangle against the side x, with the allowed interval, your named length and a better one if there is one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Largest value</th><td id="M"></td></tr><tr><th scope="row">Smallest value</th><td id="m"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Name a length whose area no other allowed length beats. If you cannot, allow the left end and try again. Then find an interval with both ends left out that still has a largest value. Does that contradict the theorem?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var l=4,h=6,li=false,hi=true,br=false,c=4.4,out;
+var P=D.plot('cv',{x:[-.3,6.3],y:[-1.7,10],ratio:.85,pad:[30,10,12,36]});
+D.buttons('ui',['Left end in','Left end out'],function(k){li=!k;draw()},{pick:1,label:'Left end'});D.buttons('ui',['Right end in','Right end out'],function(k){hi=!k;draw()},{pick:0,label:'Right end'});
+D.buttons('ui',['Unbroken curve','Move the value at 3'],function(k){br=!!k;draw()},{pick:0,label:'Curve'});
+var L=D.slider('ui',{id:'l',label:'Left end',min:0,max:5.5,step:.5,value:l,on:function(v){l=v;if(h<l+.5)h=l+.5;draw()}}),H=D.slider('ui',{id:'h',label:'Right end',min:.5,max:6,step:.5,value:h,on:function(v){h=v;if(l>h-.5)l=h-.5;draw()}}),
+C=D.slider('ui',{id:'c',label:'Named x',min:0,max:6,step:.05,value:c,on:function(v){c=v;draw()}});
+function A(x){return x*(6-x)}function f(x){return br&&Math.abs(x-3)<1e-9?2:A(x)}
+function has(x){return(x>l||li&&x===l)&&(x<h||hi&&x===h)}
+function draw(){c=Math.round(20*Math.max(l,Math.min(h,c)))/20;if(c===l&&!li)c=Math.round(20*l+1)/20;if(c===h&&!hi)c=Math.round(20*h-1)/20;L.set(l);H.set(h);C.set(c);
+ // least upper bound and greatest lower bound of the values, and the place where each is reached, or null
+ var top=Math.max(l,Math.min(h,3)),sup=A(top),Mx=has(top)&&f(top)===sup?top:null,inf=Math.min(A(l),A(h)),mx=[l,h].filter(function(x){return has(x)&&f(x)===inf})[0];
+ if(mx===undefined)mx=null;if(br&&has(3)&&2<inf){inf=2;mx=3}
+ var broken=br&&has(3),good=li&&hi&&!broken,bet=null;if(f(c)<sup){bet=Mx!==null?Mx:c===top?(h>3?(3+h)/2:(3+l)/2):(c+top)/2}
+ function cv(a,b){var r=[],i;for(i=0;i<=120;i++){var x=a+(b-a)*i/120;r.push([x,A(x)])}return r}
+ P.begin().axes([0,1,2,3,4,5,6],[0,2,4,6,8,10],'x','');P.text('area',-.3,10,D.ink2,'left',12,6,6);P.line([-.3,0],[6.3,0],D.line,1);P.path(cv(0,6),D.line,2);
+ P.line([-.3,sup],[6.3,sup],Mx!==null?D.green:D.orange,1.5,[6,5]);P.path(cv(l,h),D.blue,4);
+ function end(x,y,inn,r){P.dot(x,y,inn?D.blue:'#fff',r,'o',D.blue)}end(l,A(l),li,5);end(h,A(h),hi,5);if(broken){end(3,9,false,5);P.dot(3,2,D.blue,6,'o',D.blue)}
+ P.line([l,-.85],[h,-.85],D.blue,5);end(l,-.85,li,9);end(h,-.85,hi,9);
+ if(bet!==null){P.line([bet,0],[bet,f(bet)],D.green,1.5,[3,3]);P.dot(bet,f(bet),D.green,7,'t',true)}P.line([c,0],[c,f(c)],D.purple,1.5);P.dot(c,f(c),D.purple,7,'s',true);
+ out={l:l,h:h,li:li,hi:hi,br:br,c:c,fc:f(c),sup:sup,Mx:Mx,inf:inf,mx:mx,good:good,bet:bet,fb:bet===null?null:f(bet)};
+ var F=function(v){return D.fmt(v,4)};D.$('M').textContent=Mx!==null?F(sup)+' at x = '+F(Mx):'none, values approach '+F(sup);
+ D.$('m').textContent=mx!==null?F(inf)+' at x = '+F(mx)+(mx===l&&l+h===6&&hi&&(!broken||inf<2)?' and x = '+F(h):''):'none, values approach '+F(inf);
+ var why=[];if(!li)why.push('the left end is left out');if(!hi)why.push('the right end is left out');if(broken)why.push('the curve is broken at 3');if(why.length>1)why=[why.slice(0,-1).join(', ')+' and '+why[why.length-1]];
+ D.say('s',good?'The interval is closed and bounded and the curve is unbroken on it, so the theorem promises a largest and a smallest value.':'The theorem promises nothing here, because '+why[0]+'. '+(Mx!==null&&mx!==null?'Both values exist all the same.':Mx===null&&mx===null?'Both values are in fact missing.':Mx===null?'The largest value is in fact missing.':'The smallest value is in fact missing.'));
+ D.say('w','You named x = '+F(c)+', with value '+F(f(c))+'. '+(bet===null?'No allowed x gives more.':Mx!==null?'The green triangle at x = '+F(bet)+' gives the most, '+F(sup)+'.':'The green triangle at x = '+F(bet)+' gives more, '+F(f(bet))+'. Whatever you name, some allowed x gives more.'))}
+P.drag({points:function(){return[[c,f(c)],[l,-.85],[h,-.85]]},move:function(i,x){if(i===0)c=x;else{x=Math.round(2*x)/2;if(i===1)l=Math.max(0,Math.min(h-.5,x));else h=Math.min(6,Math.max(l+.5,x))}draw()},press:function(x,y){if(y>-.3){c=x;draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

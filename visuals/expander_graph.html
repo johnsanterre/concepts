@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How cheaply can a big group be cut off?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How cheaply can a big group be cut off?</h1>
+<p>Every computer here has exactly three cables. Click computers to put them in the group S or take them out, or let the slider find the group of a given size with the fewest cables leaving. Orange cables leave S. The lower chart shows h, the smallest ratio of leaving cables to group size, for both ways of wiring.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two rings of computers joined by rungs, with a chosen group marked by squares and the cables leaving it in orange"></canvas><canvas id="ch" aria-label="Chart of the edge expansion h against the number of computers for the ladder and the crossed wiring"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the ladder and look for a group of half the computers with only four cables leaving. Then add computers. What happens to the ratio of that group? Does the same trick work in the crossed wiring?</p>
+<p>The inner ring of the crossed wiring visits its computers in a mixed order. With 10 computers it is the Petersen graph, and the larger orders were chosen by a computer search. Every h on the chart is found by checking all groups. A chart of eight sizes cannot prove what happens for all sizes.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var O={5:[0,2,4,1,3],6:[1,3,5,2,0,4],7:[5,2,6,3,0,4,1],8:[4,7,2,5,0,3,6,1],9:[2,5,0,7,3,1,6,4,8],10:[9,2,5,8,3,0,7,4,1,6],11:[5,9,0,7,4,2,8,1,6,10,3],12:[3,8,11,5,2,10,6,1,9,4,0,7]};
+var m=5,kind=1,S,memo={},out;
+function edges(c,m){var E=[],i,o=O[m];for(i=0;i<m;i++){E.push([i,(i+1)%m],[i,m+i],c?[m+o[i],m+o[(i+1)%m]]:[m+i,m+(i+1)%m])}return E}
+function pc(x){x-=x>>1&0x55555555;x=(x&0x33333333)+(x>>2&0x33333333);return((x+(x>>4)&0xf0f0f0f)*0x1010101)>>>24}
+// all groups, each differing from the last in one computer; a group and the rest have the same leaving cables
+function scan(c,m){var key=c+'-'+m;if(memo[key])return memo[key];var n=2*m,N=[],b=[],a=[],i,t,v,S=0,cut=0,k=0,full=Math.pow(2,n)-1,h=9,kk;for(i=0;i<n;i++)N.push(0);for(i=0;i<=n;i++){b.push(99);a.push(0)}edges(c,m).forEach(function(e){N[e[0]]|=1<<e[1];N[e[1]]|=1<<e[0]});b[0]=b[n]=0;a[n]=full;
+ for(t=1;t<1<<(n-1);t++){v=31-Math.clz32(t&-t);i=pc(N[v]&S);if(S>>v&1){k--;cut+=2*i-3}else{k++;cut+=3-2*i}S^=1<<v;if(cut<b[k]){b[k]=cut;a[k]=S}if(cut<b[n-k]){b[n-k]=cut;a[n-k]=full^S}}
+ for(i=1;i<=m;i++)if(b[i]/i<h-1e-12){h=b[i]/i;kk=i}return memo[key]={b:b,a:a,h:h,k:kk}}
+function mask(){return S.reduce(function(a,x,i){return x?a|1<<i:a},0)}
+function put(M){S=[];for(var i=0;i<2*m;i++)S.push(M>>i&1)}
+function pos(i){var a=Math.PI/2-2*Math.PI*(i%m)/m,r=i<m?1:.6;return[r*Math.cos(a),r*Math.sin(a)]}
+var P=D.plot('cv',{x:[-1.1,1.1],y:[-1.1,1.1],ratio:.72,equal:true,pad:[6,6,6,6]}),C=D.plot('ch',{x:[9,25],y:[0,1.1],ratio:.46,pad:[34,12,12,38]});
+D.buttons('ui',['Ladder','Crossed wiring'],function(k){kind=k;worst(K.get())},{pick:1,label:'Wiring'});
+D.slider('ui',{id:'m',label:'Computers',min:5,max:12,step:1,value:m,show:function(v){return String(2*v)},on:function(v){var half=K.get()/(2*m);m=v;K.el.max=2*m;K.set(Math.round(half*2*m));worst(K.get())}});
+var K=D.slider('ui',{id:'k',label:'Group size',min:0,max:10,step:1,value:4,on:function(v){worst(v)}});
+D.buttons('ui',['Smallest ratio'],function(){var k=scan(kind,m).k;K.set(k);worst(k)});
+function worst(k){put(scan(kind,m).a[k]);draw()}
+function flip(i){S[i]=S[i]?0:1;K.set(S.reduce(function(a,b){return a+b},0));draw()}
+function draw(){var E=edges(kind,m),n=2*m,R=scan(kind,m),k=S.reduce(function(a,b){return a+b},0),cut=0,small=Math.min(k,n-k),r=P.c.clientWidth<380?8:10;
+ P.begin();[0,1].forEach(function(z){E.forEach(function(e){var c=S[e[0]]!==S[e[1]];if(+c!==z)return;if(c)cut++;P.line(pos(e[0]),pos(e[1]),c?D.orange:(S[e[0]]?D.blue:D.line),c?3.5:2)})});
+ S.forEach(function(x,i){var p=pos(i);P.dot(p[0],p[1],x?D.blue:'#fff',r,x?'s':'o',x?true:D.gray)});
+ C.begin().axes([10,12,14,16,18,20,22,24],[0,.5,1],'computers');[0,1].forEach(function(c){var a=[],j;for(j=5;j<=12;j++)a.push([2*j,scan(c,j).h]);C.path(a,c?D.blue:D.gray,2.5,null,c?null:[6,4]);a.forEach(function(p){C.dot(p[0],p[1],c?D.blue:D.gray,p[0]===n&&c===kind?8:5,c?'o':'s',p[0]===n&&c===kind)})});
+ C.text('h, crossed',19,.86,D.blue,'left',13);C.text('h, ladder',13,.33,D.ink2,'left',13);
+ var ratio=small?cut/small:null;out={m:m,kind:kind,S:S.slice(),k:k,cut:cut,ratio:ratio,h:R.h,b:R.b.slice(),hs:[0,1].map(function(c){return[5,6,7,8,9,10,11,12].map(function(j){return scan(c,j).h})})};
+ function cab(c){return c+(c===1?' cable leaves':' cables leave')}
+ D.say('s',k===0?'S is empty. Choose at least one computer.':k===n?'S is every computer, so nothing leaves it. This says nothing about the network, which is why h uses groups of at most half.':cab(cut)+' S'+(k<=m?', which has '+k+(k===1?' computer':' computers')+'. The ratio is '+cut+'/'+k+(k===1?'':' = '+D.fmt(ratio))+'.':'. S has more than half of the computers, so the ratio counts the other '+small+': '+cut+'/'+small+(small===1?'':' = '+D.fmt(ratio))+'.'));
+ D.say('w',small===0?'':Math.abs(ratio-R.h)<1e-12?'No group has a smaller ratio, so h = '+D.fmt(R.h)+'.':cut===R.b[k]?'No other group of this size has fewer leaving, but a group of another size has a smaller ratio: h = '+D.fmt(R.h)+'.':'Another group of this size has only '+R.b[k]+' leaving.');
+ D.say('q','With '+n+' computers, h is '+D.fmt(scan(0,m).h)+' for the ladder and '+D.fmt(scan(1,m).h)+' for the crossed wiring. Both use '+(3*m)+' cables.')}
+P.drag({press:function(x,y){var b=.2,j=-1;S.forEach(function(_,i){var p=pos(i),d=Math.hypot(p[0]-x,p[1]-y);if(d<b){b=d;j=i}});if(j>=0)flip(j)}});P.c.style.cursor='pointer';C.c.style.cursor='default';
+window.T={state:function(){return out},at:function(i){var p=pos(i);return[P.X(p[0]),P.Y(p[1])]}};put(scan(1,5).a[4]);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

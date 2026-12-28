@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Many were dropped. Were few kept?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Many were dropped. Were few kept?</h1>
+<p>Errors arrive at random, so their total in one hour is a Poisson count, and a biased coin decides for each one whether it is kept. In the upper picture, the area of a dot is the chance of that pair of counts in one hour. Someone tells you how many were dropped: drag the band to that row. The bars below show the chances for the number kept, now that you know. The black marks show the same chances before you were told.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Grid of dots for the number kept and the number dropped, with one row marked"></canvas><canvas id="ba" aria-label="Bars for the chances of each kept count given the dropped count, with marks for the chances without that knowledge"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">Number kept</th><th scope="col">Mean</th><th scope="col">Chance of 0</th></tr></thead><tbody><tr><th scope="row">Before</th><td id="m0"></td><td id="z0"></td></tr><tr><th scope="row">After</th><td id="m1"></td><td id="z1"></td></tr></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With a Poisson total, move the band through all the rows and look for one that changes the bars. Then fix the total and do the same. In both cases each error gets the same coin. Why does the first case hide the link between the counts?</p>
+<p>Counts above 16 are possible with a Poisson total. They are not drawn, but they are included in the table.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=16,m=10,p=.2,j=14,fix=false,out;
+var P=D.plot('cv',{x:[-.7,M+.6],y:[-.8,M+.8],ratio:.8,pad:[34,10,10,38]}),Q=D.plot('ba',{x:[-.7,M+.6],y:[0,1],ratio:.42,pad:[34,10,12,38]});
+D.buttons('ui',['Poisson total','Fixed total'],function(k){fix=k==1;lab();draw()},{pick:0,label:'Total number of errors'});
+var S=D.slider('ui',{id:'j',label:'Dropped',min:0,max:M,step:1,value:j,on:function(v){j=v;draw()}});
+D.slider('ui',{id:'p',label:'Keep p',min:.1,max:.9,step:.05,value:p,on:function(v){p=v;draw()}});
+var T=D.slider('ui',{id:'m',label:'Mean total',min:1,max:10,step:1,value:m,on:function(v){m=v;draw()}});
+function lab(){T.label.firstChild.textContent=fix?'Total':'Mean total'}
+var L=[0];for(var i=1;i<200;i++)L.push(L[i-1]+Math.log(i));
+// chance of a total of n, then of k heads among n coins
+function tot(n){return fix?(n==m?1:0):Math.exp(-m+n*Math.log(m)-L[n])}
+function jt(k,d){var n=k+d,t=tot(n);return t?t*Math.exp(L[n]-L[k]-L[d]+k*Math.log(p)+d*Math.log(1-p)):0}
+function draw(){var k,d,H=70,row=0,A=[],B=[],m0=0,m1=0,mx=0;for(k=0;k<=H;k++)row+=jt(k,j);
+ for(k=0;k<=H;k++){var b=0;for(d=0;d<=H;d++)b+=jt(k,d);B.push(b);m0+=k*b;A.push(row>0?jt(k,j)/row:0);m1+=k*A[k];mx=Math.max(mx,A[k],b)}
+ out={A:A,B:B,row:row,m0:m0,m1:m1,j:j,m:m,p:p,fix:fix};var t=[0,2,4,6,8,10,12,14,16];
+ P.begin().axes(t,t,'number kept','');P.rect(-.7,j-.5,M+.6,j+.5,'rgba(194,87,26,.13)',D.orange,1.5);
+ var big=0;for(k=0;k<=M;k++)for(d=0;d<=M;d++)big=Math.max(big,jt(k,d));var R=Math.min(P.sx,P.sy)*.56;
+ for(k=0;k<=M;k++)for(d=0;d<=M;d++){var q=jt(k,d);if(q>big*2e-4)P.dot(k,d,d==j?D.orange:D.blue,R*Math.sqrt(q/big))}
+ P.text('number dropped',M+.6,M+.8,D.ink2,'right',12,-4,9);
+ var top=mx>.5?1:mx>.25?.5:.25;Q.o.y=[0,top*1.06];Q.begin().axes(t,[0,top/2,top],'number kept','');
+ for(k=0;k<=M;k++)if(A[k]>0)Q.rect(k-.36,0,k+.36,A[k],'rgba(194,87,26,.75)');
+ for(k=0;k<=M;k++)Q.line([k-.46,B[k]],[k+.46,B[k]],D.ink,2.5);
+ D.say('m0',D.fmt(m0,2));D.say('z0',D.fmt(B[0],3));D.say('m1',row>0?D.fmt(m1,2):'none');D.say('z1',row>0?D.fmt(A[0],3):'none');
+
+ D.say('s',row==0?'With a total of exactly '+m+', it cannot happen that '+j+' were dropped.':(j==0?'None was dropped':j+(j==1?' was':' were')+' dropped')+', and the mean number dropped is '+D.fmt(m*(1-p),2)+'. The expected number kept is '+(fix?'now '+D.fmt(m1,2)+(Math.abs(m1-m0)<1e-9?', the same as before.':', and before it was '+D.fmt(m0,2)+'.'):'still '+D.fmt(m0,2)+'.'));
+ D.say('w',row==0?'Move the band down to a row that has a dot.':fix?'The total is known, so the number dropped fixes the number kept: '+m+' \u2212 '+j+' = '+(m-j)+'. The two counts depend on each other completely.':'Knowing the number dropped changes no bar. With a Poisson total the two counts are independent, so every row has the same pattern and only its overall size differs.')}
+function mv(y){j=Math.max(0,Math.min(M,Math.round(y)));S.set(j);draw()}
+P.drag({points:function(){var a=[];for(var k=0;k<=M;k++)a.push([k,j]);return a},move:function(i,x,y){mv(y)},press:function(x,y){mv(y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

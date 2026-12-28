@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When do brackets change anything?</title><link rel="stylesheet" href="demo.css"><style>.lab{margin:0 0 4px;color:var(--ink)}#ui .row{margin-bottom:8px}.say{min-height:150px}</style></head><body><main>
+<h1>When do brackets change anything?</h1>
+<p>The top picture is the text without brackets and the tree that it stands for. The lower picture is the text with your brackets and its tree. Dotted lines join each number and sign in the text to its box. No box stands for a bracket. The usual rules apply: &times; before + and &minus;, and otherwise from left to right.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two texts, one without and one with brackets, each with its syntax tree above it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="b"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find brackets that change nothing, and brackets that change the tree. Then look for signs where the brackets change the tree and the value stays the same. Why do the brackets matter for the value in 8 &minus; (3 &minus; 4) and not in 8 + (3 + 4)?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var SG=['+','\u00d7','\u2212'],num=[2,3,4],s1=0,s2=1,br=2,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1});
+function lab(t){var p=document.createElement('p');p.className='lab';p.textContent=t;D.$('ui').appendChild(p)}
+lab('First sign');D.buttons('ui',['First +','First \u00d7','First \u2212'],function(k){s1=k;draw()},{pick:0,label:'First sign'});
+lab('Second sign');D.buttons('ui',['Second +','Second \u00d7','Second \u2212'],function(k){s2=k;draw()},{pick:1,label:'Second sign'});
+lab('Brackets around');D.buttons('ui',['nothing','first two','last two','everything'],function(k){br=k;draw()},{pick:2,label:'Brackets'});
+D.slider('ui',{id:'n0',label:'First number',min:0,max:9,step:1,value:2,on:function(v){num[0]=v;draw()}});
+function toks(b){var a=num.map(String),o=[SG[s1],SG[s2]];return b==1?['(',a[0],o[0],a[1],')',o[1],a[2]]:b==2?[a[0],o[0],'(',a[1],o[1],a[2],')']:b==3?['(',a[0],o[0],a[1],o[1],a[2],')']:[a[0],o[0],a[1],o[1],a[2]]}
+// a real parser: sums of products of numbers and bracketed parts, grouped from the left. at is the place in the text.
+function parse(T){var i=0;function atom(){if(T[i]=='('){i++;var e=sum();i++;return e}return{v:+T[i],at:i++}}function prod(){var e=atom();while(T[i]==SG[1]){var p=i++;e={op:SG[1],at:p,l:e,r:atom()}}return e}function sum(){var e=prod();while(T[i]==SG[0]||T[i]==SG[2]){var p=i,o=T[i++];e={op:o,at:p,l:e,r:prod()}}return e}return sum()}
+function show(e){return e.op?'('+e.op+' '+show(e.l)+' '+show(e.r)+')':String(e.v)}
+function val(e){if(!e.op)return e.v;var a=val(e.l),b=val(e.r);return e.op==SG[0]?a+b:e.op==SG[1]?a*b:a-b}
+function text(T){return T.join(' ').replace(/\( /g,'(').replace(/ \)/g,')')}
+function draw(){var small=document.body.clientWidth<=640;P.o.ratio=(small?430:470)/Math.max(120,P.c.clientWidth);P.begin();var g=P.g,W=P.W,H=P.H,hh=H/2,A=toks(0),B=toks(br),ta=parse(A),tb=parse(B),same=show(ta)==show(tb);
+ function tx(s,x,y,c,z,b,al){g.font=(b?'650 ':'')+z+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=c;g.textAlign=al||'center';g.textBaseline='middle';g.fillText(s,x,y)}
+ function one(T,t,y0,col,name){var st=small?38:50,x0=W/2-(T.length-1)*st/2,yt=y0+hh-24,X=function(i){return x0+i*st},Y=function(d){return y0+44+d*(hh-120)/2};
+  tx(name,12,y0+17,D.ink2,small?12:13,0,'left');tx('value '+D.fmt(val(t),0).replace('-','\u2212'),W-12,y0+17,D.ink,small?13:15,1,'right');
+  function edges(e,d){if(e.op)[e.l,e.r].forEach(function(q){g.strokeStyle=col;g.lineWidth=2.5;g.beginPath();g.moveTo(X(e.at),Y(d));g.lineTo(X(q.at),Y(d+1));g.stroke();edges(q,d+1)})}
+  function drops(e,d){g.strokeStyle=D.line;g.lineWidth=1.3;g.setLineDash([2,4]);g.beginPath();g.moveTo(X(e.at),Y(d)+15);g.lineTo(X(e.at),yt-14);g.stroke();g.setLineDash([]);if(e.op){drops(e.l,d+1);drops(e.r,d+1)}}
+  function boxes(e,d){g.beginPath();if(e.op)g.arc(X(e.at),Y(d),15,0,7);else g.rect(X(e.at)-14,Y(d)-14,28,28);g.fillStyle=e.op?col:'#fff';g.fill();g.strokeStyle=col;g.lineWidth=2;g.stroke();tx(e.op||e.v,X(e.at),Y(d),e.op?'#fff':D.ink,17,1);if(e.op){boxes(e.l,d+1);boxes(e.r,d+1)}}
+  drops(t,0);edges(t,0);boxes(t,0);T.forEach(function(s,i){var b=s=='('||s==')';tx(s,X(i),yt,b?D.orange:D.ink,b?22:20,b)})}
+ one(A,ta,0,D.blue,'Without brackets');g.fillStyle=D.line;g.fillRect(0,hh,W,1);one(B,tb,hh,same?D.blue:D.orange,'With your brackets');
+ var va=val(ta),vb=val(tb),nm={'+':'a sum','\u00d7':'a product','\u2212':'a difference'},f=function(v){return D.fmt(v,0).replace('-','\u2212')};out={a:text(A),b:text(B),ta:show(ta),tb:show(tb),va:va,vb:vb,same:same};
+ D.say('a',br==0?'You have added no brackets, so the two texts are equal.':same?'The texts differ and the trees are the same. These brackets only say what the rules said already.':'The trees differ. Your brackets made another grouping, and the rules alone would not give it.');
+ D.say('b','With your brackets, the whole is '+nm[tb.op]+' with '+(tb.l.op?nm[tb.l.op]:'the number '+tb.l.v)+' on the left and '+(tb.r.op?nm[tb.r.op]:'the number '+tb.r.v)+' on the right.');
+ D.say('c',same?'Its value is '+f(vb)+' both times, as it must be for the same tree.':va==vb?'Both values are '+f(va)+' all the same. Equal values do not make equal trees.':'The value changes from '+f(va)+' to '+f(vb)+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Votes that are added, even when they repeat</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Votes that are added, even when they repeat</h1>
+<p>A message goes to billing or to technical support. The prior and each word cast a vote, the logarithm of a ratio, billing over technical. Naive Bayes adds the votes, and the sum decides. Press a word's row to put the word in the message or take it out. The last slider adds features that only repeat "error": they are present exactly when it is.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Horizontal bars placed end to end for the prior and each feature, with the naive sum and the exact answer below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Billing</th><th scope="col">Technical</th></tr><tr><th scope="row">Naive product</th><td id="pb"></td><td id="pt"></td></tr><tr><th scope="row">Naive posterior</th><td id="nb"></td><td id="nt"></td></tr><tr><th scope="row">Exact posterior</th><td id="xb"></td><td id="xt"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with both words and add one repeat of "error". What happens to the decision, although nothing new was learned? Then take "invoice" out. Do the repeats still change the decision, or only the confidence?</p>
+<p>The word rates are invented. "Invoice" is in 0.6 of billing and 0.1 of technical messages, and "error" is in 0.2 and 0.7. The exact answer takes the two words as independent within each class and counts "error" once.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var on=[1,1],pr=.6,c=0,R=[[.6,.1],[.2,.7]],out;
+var P=D.plot('cv',{x:[-9,9],y:[0,8],ratio:.86,pad:[84,12,28,40]});
+var I=D.buttons('ui',['"invoice" is in','"error" is in'],function(k){flip(k)});
+D.slider('ui',{id:'pr',label:'Billing prior',min:.1,max:.9,step:.05,value:pr,on:function(v){pr=v;draw()}});
+D.slider('ui',{id:'c',label:'Repeats',min:0,max:3,step:1,value:c,on:function(v){c=v;draw()}});
+function flip(k){on[k]=1-on[k];draw()}
+function rate(k,j){return on[k]?R[k][j]:1-R[k][j]}
+function draw(){var B=pr*rate(0,0),T=(1-pr)*rate(0,1),eb=rate(1,0),et=rate(1,1),i,x=0,rows,nb,xb;xb=B*eb/(B*eb+T*et);for(i=0;i<=c;i++){B*=eb;T*=et}nb=B/(B+T);
+ rows=[['prior',Math.log(pr/(1-pr))],[(on[0]?'':'no ')+'invoice',Math.log(rate(0,0)/rate(0,1))],[(on[1]?'':'no ')+'error',Math.log(eb/et)]];for(i=0;i<c;i++)rows.push(['repeat '+(i+1),Math.log(eb/et)]);
+ P.begin();P.rect(-9,0,0,8,'#faf3ee').rect(0,0,9,8,'#f1f6fc');P.axes([-8,-4,0,4,8],[],'sum of the votes (log odds)');P.line([0,0],[0,8],D.ink2,1.5);
+ P.text('toward technical',-9,8,D.orange,'left',12,0,-13,1);P.text('toward billing',9,8,D.blue,'right',12,0,-13,1);
+ rows.forEach(function(r,j){var y=7.5-j,z=x+r[1];P.text(r[0],-9,y,D.ink,'right',13,-7,0);if(Math.abs(r[1])>1e-9)P.rect(x,y-.26,z,y+.26,r[1]>0?D.blue:D.orange,j>2?D.ink:null,1.5);else P.line([x,y-.26],[x,y+.26],D.ink,2);P.line([z,y-.26],[z,y-.74],D.gray,1.5);x=z});
+ var lx=Math.log(xb/(1-xb)),y0=7.5-rows.length;P.line([x,y0+.26],[x,1.5],D.gray,1.5,[3,3]);P.line([-9,2],[9,2],D.line,1);
+ P.text('naive sum',-9,1.5,D.ink,'right',13,-7,0,1);P.dot(x,1.5,D.ink,8);P.text('exact',-9,.5,D.ink,'right',13,-7,0,1);P.dot(lx,.5,'#fff',7,'s',true);
+ ['"invoice" is ','"error" is '].forEach(function(t,k){I.el[k].textContent=t+(on[k]?'in':'out')});
+ out={on:on.slice(),pr:pr,c:c,B:B,T:T,nb:nb,xb:xb,sum:x,lx:lx};function t(i,v){D.$(i).textContent=v}function q(v){return v<.0005?'under 0.0005':v>.9995&&v<1?'over 0.9995':D.fmt(v,3)}function g(v){return v<1e-4?'under 0.0001':String(+v.toPrecision(3))}
+ t('pb',g(B));t('pt',g(T));t('nb',q(nb));t('nt',q(1-nb));t('xb',q(xb));t('xt',q(1-xb));
+ function side(v){return Math.abs(v)<1e-9?0:v>0?1:-1}var a=side(x),b=side(lx),nm=['technical support','either one, a tie','billing'];
+ D.say('s','The naive sum is '+D.fmt(x)+(a?', so naive Bayes chooses ':', so naive Bayes finds ')+nm[a+1]+'.');
+ D.say('w',!c?'No feature repeats another here, so the naive posterior is exact.':a!==b?'The exact answer favors '+nm[b+1]+'. Counting the same evidence '+(c+1)+' times changed the decision.':Math.abs(x)>Math.abs(lx)?'The decision agrees with the exact answer, but counting the same evidence '+(c+1)+' times makes it too confident.':'The decision agrees with the exact answer, but counting the same evidence '+(c+1)+' times makes it less confident than it should be.')}
+P.drag({press:function(x,y){if(y>5&&y<7)flip(y>6?0:1)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

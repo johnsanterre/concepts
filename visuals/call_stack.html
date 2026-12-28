@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Frames come off, bytes stay</title><link rel="stylesheet" href="demo.css"><style>pre{font:14px/1.5 ui-monospace,Menlo,monospace;margin:0 0 10px;color:var(--ink);white-space:pre-wrap}.wrap{margin-top:4px}</style></head><body><main>
+<h1>Frames come off, bytes stay</h1>
+<p>The main program calls <b>total(n)</b>. Each call moves the stack pointer down by 16 bytes and writes one frame: where to return, and its own value of n. Move Step to run the calls and the returns. The picture is the memory itself, with address 1000 at the top because this stack grows downward.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A column of memory with one box for each frame, the stack pointer marked by an arrow, and freed frames drawn with dashed gray lines"></canvas></div>
+<div><pre>total(n):  if n == 0 return 0
+           return n + total(n - 1)</pre><div id="ui"></div><div class="say" aria-live="polite"><p id="e"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the step with the most calls in progress. Then take one step more and look for what changed in the memory and what did not. What happens to an old frame when the main program calls again?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,k=2,F=16,TOP=1000,out;
+// the machine: every event is one step. mem keeps whatever was written last.
+function trace(n){var mem={},sp=TOP,ev=[{t:'start',sp:sp,mem:{},res:null}],first=null;function snap(t,o){o.t=t;o.sp=sp;o.mem=JSON.parse(JSON.stringify(mem));ev.push(o)}
+ function run(n0,who){var c=n0,r='M';while(true){sp-=F;mem[sp]={ret:r,n:c};snap('call',{n:c,res:null,who:who});if(c==0)break;c--;r='R'}var res=0;while(true){var f=mem[sp],from=f;sp+=F;var add=f.n;res=f.n==0?0:f.n+res;snap('return',{n:from.n,ret:from.ret,res:res,who:who});if(f.ret=='M')break}return res}
+ run(n,1);sp-=F;mem[sp]={ret:'M',n:0};snap('call',{n:0,res:null,who:2});sp+=F;snap('return',{n:0,ret:'M',res:0,who:2});return ev}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1});
+D.slider('ui',{id:'n',label:'n',min:0,max:6,step:1,value:n,on:function(v){n=v;S.el.max=trace(n).length-1;k=Math.min(k,trace(n).length-1);S.set(k);draw()}});
+var S=D.slider('ui',{id:'k',label:'Step',min:0,max:trace(n).length-1,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['One step back','One step on'],function(b){k=Math.max(0,Math.min(trace(n).length-1,k+(b?1:-1)));S.set(k);draw()});
+function draw(){var ev=trace(n),e=ev[k],small=document.body.clientWidth<=640,rows=n+1,rh=small?40:44;P.o.ratio=((small?330:350)/Math.max(120,P.c.clientWidth));P.begin();var g=P.g,W=P.W,fs=small?12.5:14,ax=small?42:56,x0=small?84:118,x1=W-12,y0=62,i;rh=(P.H-y0-22)/Math.max(4,rows);
+ function tx(s,x,y,c,z,b,al,mo){g.font=(b?'650 ':'')+z+'px '+(mo?'ui-monospace,Menlo,monospace':'system-ui,-apple-system,"Segoe UI",sans-serif');g.fillStyle=c;g.textAlign=al||'left';g.textBaseline='middle';g.fillText(s,x,y)}
+ tx('address',small?4:10,20,D.ink2,12);tx('return to',x0+(x1-x0)*.06,20,D.ink2,12);tx('n',x0+(x1-x0)*.4,20,D.ink2,12);
+ g.fillStyle='#f0efe9';g.fillRect(x0,34,x1-x0,28);tx('used by the main program',x0+(x1-x0)*.06,48,D.ink2,small?12:13);
+ var live=0,stale=0;for(i=0;i<rows;i++){var a=TOP-F*(i+1),m=e.mem[a],y=y0+i*rh,on=a>=e.sp;g.fillStyle=m&&on?'#e4eefb':'#fff';g.fillRect(x0,y+3,x1-x0,rh-6);g.setLineDash(on&&m?[]:[5,4]);g.strokeStyle=on&&m?D.blue:D.line;g.lineWidth=on&&m?2:1.3;g.strokeRect(x0,y+3,x1-x0,rh-6);g.setLineDash([]);
+  if(m){var c=on?D.ink:D.gray,yy=y+rh/2;tx(m.ret,x0+(x1-x0)*.1,yy,c,fs+2,on);tx(String(m.n),x0+(x1-x0)*.4,yy,c,fs+2,on);tx(on?(a==e.sp?'running':'waiting'):'free, still written',x1-8,yy,on?(a==e.sp?D.blue:D.ink2):D.gray,small?11.5:13,a==e.sp,'right');on?live++:stale++}else tx('never used',x1-8,y+rh/2,D.gray,small?11.5:13,0,'right')}
+ for(i=0;i<=rows;i++){a=TOP-F*i;var yl=y0+i*rh;tx(String(a),ax,yl,a==e.sp?D.orange:D.ink2,small?12:13,a==e.sp,'right');if(a==e.sp){g.fillStyle=D.orange;g.beginPath();g.moveTo(x0-3,yl);g.lineTo(x0-15,yl-7);g.lineTo(x0-15,yl+7);g.closePath();g.fill();g.fillRect(ax+5,yl-1.5,x0-ax-19,3);g.fillRect(x0,yl-1.5,x1-x0,3)}}
+ var most=0;ev.forEach(function(q){most=Math.max(most,(TOP-q.sp)/F)});out={n:n,k:k,sp:e.sp,live:live,stale:stale,res:e.res,most:most,steps:ev.length,t:e.t,top:e.mem[e.sp]||null,mem:e.mem};
+ D.say('e',e.t=='start'?'Nothing has been called. The stack pointer is at 1000.':e.t=='call'?(e.who==2?'The main program calls again, with total(0). ':'')+'total('+e.n+') starts. Its frame is written at '+e.sp+', and it will return to '+(e.mem[e.sp].ret=='M'?'M, in the main program.':'R, the addition inside total.'):'total('+e.n+') returns '+e.res+(e.n?', which is '+e.n+' + '+(e.res-e.n):'')+'. It goes back to '+(e.ret=='M'?'M, in the main program.':'R, in total('+(e.n+1)+').'));
+ D.say('m',(live==0?'No calls are':live==1?'One call is':live+' calls are')+' in progress, so the stack holds '+live*F+' bytes. '+(live==most?'This is the most it needs.':'The most it needs is '+most*F+' bytes.'));
+ D.say('w',e.who==2&&e.t=='call'?(n?'The new frame has written over the old one with n = '+n+'.':'The new frame has written over the old one, which held the same values.'):stale?'Returning moved the pointer only. '+(stale==1?'One freed frame is':stale+' freed frames are')+' still written below it, until a later call writes there.':live>1?'One piece of code is running, and it has '+live+' separate values of n.':'Nothing has been freed yet.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

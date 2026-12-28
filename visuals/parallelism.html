@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three ways to share the work</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three ways to share the work</h1>
+<p>Every item goes through four stages of 10 ms, and there are four workers. Choose what is split among them. Each row is one worker, and the number in a block is the item it works on.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A time chart with one row for each of four workers, showing which item each one works on"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="u"></p><p id="h"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With a single item, find the split that finishes sooner than one worker would. Then raise the number of items and the cost of combining. Which split suffers most, and which ones still work if no worker can hold the whole program?</p>
+<p>The times are assumed. A split operation divides evenly, and its pieces are combined after every stage. The cost of moving items between workers is ignored for the other two splits.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=4,c=.5,k=1,out,names=['Split the data','Split the stages','Split each operation'];
+var P=D.plot('cv',{x:[0,220],y:[0,4.6],ratio:.74,pad:[30,14,6,58]});
+D.buttons('ui',names,function(v){k=v;draw()},{pick:k,label:'What is split'});
+D.slider('ui',{id:'M',label:'Items',min:1,max:12,step:1,value:M,on:function(v){M=v;draw()}});
+D.slider('ui',{id:'c',label:'Combine ms',min:0,max:2,step:.25,value:c,on:function(v){c=v;draw()}});
+// blocks: worker, item, start, end, kind (1 is combining)
+function plan(k,M,c){var B=[],i,s,w,t=0;if(k==0)for(i=0;i<M;i++)for(s=0;s<4;s++){t=Math.floor(i/4)*40+s*10;B.push([i%4,i,t,t+10,0])}
+ else if(k==1)for(i=0;i<M;i++)for(s=0;s<4;s++)B.push([s,i,(i+s)*10,(i+s)*10+10,0]);
+ else for(i=0;i<M;i++)for(s=0;s<4;s++){for(w=0;w<4;w++){B.push([w,i,t,t+2.5,0]);if(c)B.push([w,i,t+2.5,t+2.5+c,1])}t+=2.5+c}
+ return{B:B,end:B.reduce(function(a,b){return Math.max(a,b[3])},0)}}
+function draw(){var R=plan(k,M,c),g=P.g,all=[0,1,2].map(function(q){return plan(q,M,c).end}),one=40*M,use=one/(4*R.end),col=[D.blue,D.purple],i,w;
+ P.begin().axes([0,40,80,120,160,200],[],'time in ms');for(w=0;w<4;w++)P.text('ABCD'[w],0,3.5-w,D.ink2,'right',13,-9,0,true);
+ R.B.forEach(function(b){P.rect(b[2],3.14-b[0],b[3],(k==2?3.5:3.86)-b[0],b[4]?'#d9a27f':col[b[1]%2])});
+ if(k<2)R.B.forEach(function(b){P.line([b[2],3.14-b[0]],[b[2],3.86-b[0]],'#fff',1)});
+ for(i=0;i<M;i++)for(w=0;w<4;w++){var q=R.B.filter(function(b){return b[1]==i&&b[0]==w});if(!q.length)continue;var x0=q[0][2],x1=q[q.length-1][3];if((x1-x0)*P.sx>10)P.text(String(i+1),(x0+x1)/2,(k==2?3.74:3.5)-w,k==2?D.ink:'#fff','center',(x1-x0)*P.sx<16?10:13,0,0,true)}
+ P.line([R.end,0],[R.end,4.1],D.ink,2,[6,4]);P.text('done at '+D.fmt(R.end)+' ms',R.end,4.35,D.ink,R.end>110?'right':'left',13,R.end>110?4:-4,0,true);
+ var y=P.H-11,x=P.ox;[[D.blue,''],[D.purple,'items'],['#d9a27f','combining']].forEach(function(a){g.fillStyle=a[0];g.fillRect(x,y-5,12,10);g.font='12px system-ui,sans-serif';g.fillStyle=D.ink2;g.textAlign='left';g.textBaseline='middle';g.fillText(a[1],x+17,y);x+=a[1]?g.measureText(a[1]).width+36:14});
+ var best=Math.min.apply(null,all),win=names.filter(function(n,i){return Math.abs(all[i]-best)<1e-9}).map(function(n){return n.replace('Split','splitting')});
+ out={k:k,M:M,c:c,end:R.end,all:all,use:use,B:R.B,win:win.length};
+ D.say('s','Done at '+D.fmt(R.end)+' ms. One worker alone would need '+one+' ms.'+(Math.abs(R.end-one)<1e-9?' Nothing is gained.':''));
+ D.say('u','The workers spend '+D.pct(use)+' of their time on the items. '+(k==0?(M%4?'In the last round, '+(4-M%4)+' of the 4 workers '+(M%4==3?'has':'have')+' no item.':'Every round is full.'):k==1?(M==1?'With one item, only one stage is busy at a time.':'The rest is spent waiting while the line fills and empties.'):(c?'The rest goes to combining the pieces.':'Combining is free here, which no real machine offers.')));
+ D.say('h',['Each worker must hold the whole program, all four stages.','Each worker holds only one stage.','Each worker holds only a quarter of every stage.'][k]);
+ D.say('w',win.length==3?'All three splits finish at the same time here.':'Soonest here: '+win.join(' and ')+', at '+D.fmt(best)+' ms.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

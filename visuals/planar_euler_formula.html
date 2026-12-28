@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What can one line change?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What can one line change?</h1>
+<p>A sheet of stamps, 3 wide and 2 high. The corners are vertices, the sides are edges, and the regions are faces. Squares with the same number belong to the same face. The outside is face 1. Tap a line to erase it, or tap a gap to draw it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve corner points with lines between neighbors, and the faces numbered"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="t"></p><table><tr><th scope="row">Vertices n</th><td id="n"></td></tr><tr><th scope="row">Edges m</th><td id="m"></td></tr><tr><th scope="row">Faces f</th><td id="f"></td></tr><tr><th scope="row">n - m + f</th><td id="e"></td></tr><tr><th scope="row">Separate pieces c</th><td id="c"></td></tr></table><p id="s" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with no lines and draw the sheet one line at a time. Each line changes either the pieces or the faces. What decides which one? Could a single line ever change both, or neither?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var W=3,H=2,E=[],on,last,out,i,j,seed=5,r=D.rng(seed);
+// an edge knows its two ends and the two cells beside it; cell -1 is the outside
+function cell(x,y){return x<0||y<0||x>=W||y>=H?-1:y*W+x}
+for(j=0;j<=H;j++)for(i=0;i<W;i++)E.push({a:[i,j],b:[i+1,j],s:[cell(i,j-1),cell(i,j)]});
+for(j=0;j<H;j++)for(i=0;i<=W;i++)E.push({a:[i,j],b:[i,j+1],s:[cell(i-1,j),cell(i,j)]});
+var P=D.plot('cv',{x:[-.62,3.42],y:[-.42,2.42],ratio:.71,equal:true}),F=['#ffffff','#cfe0f5','#f3d9c8','#d2e6d8','#e2d3ea','#e4e2d8','#f4ecc2'];
+D.buttons('ui',['Whole sheet','No lines','A tree','Two separate stamps'],function(k){load(k);draw()});
+D.buttons('ui',['Draw a random line','Erase a random line'],function(k){var a=[];on.forEach(function(v,i){if(!!v==!!k)a.push(i)});if(a.length)flip(a[r.i(a.length)]);else{last=k?'There is no line left to erase.':'Every line is already drawn.';draw()}});
+function load(k){on=E.map(function(e,i){var v=i>=9,x=e.a[0],y=e.a[1];return k==0?1:k==1?0:k==2?(v||y==0?1:0):v?(x!=1&&x!=2&&y==0||(x==1||x==2)&&y==0?1:0):(y<2&&x!=1?1:0)});last=['The whole sheet has 6 stamps and the outside.','Twelve points and no lines.','This is a spanning tree. It joins all the points and encloses nothing.','Two stamps are drawn. The four points above them stand alone.'][k]}
+// merge labels: points along drawn lines give the pieces, cells across missing lines give the faces
+function merge(N,pairs){var L=[],i;for(i=0;i<N;i++)L.push(i);pairs.forEach(function(p){var a=L[p[0]],b=L[p[1]];if(a!=b){var lo=Math.min(a,b),hi=Math.max(a,b);L=L.map(function(v){return v==hi?lo:v})}});return L}
+function kinds(L){return L.filter(function(v,i){return L.indexOf(v)==i})}
+function count(){var A=merge((W+1)*(H+1),E.filter(function(e,i){return on[i]}).map(function(e){return[e.a[1]*(W+1)+e.a[0],e.b[1]*(W+1)+e.b[0]]})),B=merge(W*H+1,E.filter(function(e,i){return!on[i]}).map(function(e){return[e.s[0]+1,e.s[1]+1]}));return{A:A,B:B,c:kinds(A).length,f:kinds(B).length,m:on.reduce(function(s,v){return s+v},0)}}
+function flip(i){var p=count();on[i]=on[i]?0:1;var q=count();last=on[i]?(q.c<p.c?'The new line joined two pieces. The faces stayed the same.':'The new line closed a loop and cut one face in two. The pieces stayed the same.'):(q.c>p.c?'Erasing that line broke one piece in two. The faces stayed the same.':'Erasing that line opened a loop, so two faces became one. The pieces stayed the same.');draw()}
+function draw(){var q=count(),K=kinds(q.B),n=(W+1)*(H+1),e=n-q.m+q.f,x,y;P.begin();
+ for(y=0;y<H;y++)for(x=0;x<W;x++)P.rect(x,y,x+1,y+1,F[K.indexOf(q.B[cell(x,y)+1])]);
+ E.forEach(function(e,i){if(!on[i])P.line(e.a,e.b,D.line,1.5,[2,6])});E.forEach(function(e,i){if(on[i])P.line(e.a,e.b,D.ink,3.5)});
+ for(y=0;y<=H;y++)for(x=0;x<=W;x++)P.dot(x,y,D.blue,7);
+ for(y=0;y<H;y++)for(x=0;x<W;x++)P.text(''+(K.indexOf(q.B[cell(x,y)+1])+1),x+.5,y+.5,D.ink,'center',17,0,0,true);P.text('1',-.36,1,D.ink,'center',17,0,0,true);
+ out={n:n,m:q.m,f:q.f,c:q.c,e:e,on:on.slice(),last:last};D.say('t',last);['n','m','f','e','c'].forEach(function(k){D.$(k).textContent=out[k]});
+ D.say('s',q.c==1?'The drawing is connected, and n - m + f is 2.':'The drawing is in '+q.c+' pieces, so n - m + f is '+e+' and not 2. It is always 1 more than the number of pieces.')}
+P.drag({press:function(x,y){var b=-1,d=.36;E.forEach(function(e,i){var t=Math.max(.15,Math.min(.85,e.a[0]==e.b[0]?y-e.a[1]:x-e.a[0])),q=e.a[0]==e.b[0]?Math.hypot(x-e.a[0],y-e.a[1]-t):Math.hypot(x-e.a[0]-t,y-e.a[1]);if(q<d){d=q;b=i}});if(b>=0)flip(b)}});
+P.c.style.cursor='pointer';window.T={state:function(){return out},P:P,E:E};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

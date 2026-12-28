@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every order of the books</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every order of the books</h1>
+<p>Each box is one order of the books on a shelf, read from left to right. A line joins two boxes when one exchange of two neighboring books turns one into the other: solid for places 1 and 2, dashed for places 2 and 3, dotted for places 3 and 4. Press a button to make an exchange, or tap a box to go there. The black box is the present order, and the thick lines are a shortest route to it from the order at the top.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="All orders of the books in rows by the number of neighbor swaps they need, joined by lines for the swaps"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="n"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>From the top, use s₁ and then s₂. Go back to the top and use s₂ and then s₁. Do you land in the same box? Then do the same with s₁ and s₃. Which pairs of swaps can trade places, and what shape do the lines make around such a pair?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=4,cur='4231',all,out,SUB=['','₁','₂','₃'],COL=['',D.blue,D.orange,D.green],DASH=[null,[],[8,4],[2,3]];
+var P=D.plot('cv',{x:[0,6],y:[-.5,6.5],ratio:1.08,pad:[8,8,8,8]}),g=P.g;
+D.buttons('ui',['Four books','Three books'],function(k){N=4-k;cur=N==4?'4231':'321';build();draw()},{pick:0,label:'Number of books'});
+var B=D.buttons('ui',['Swap places 1, 2 (s₁)','Swap places 2, 3 (s₂)','Swap places 3, 4 (s₃)'],function(k){cur=sw(cur,k+1);draw()});
+D.buttons('ui',['Go to the top'],function(){cur=id();draw()});
+function id(){return'1234'.slice(0,N)}
+function sw(w,i){var a=w.split(''),t=a[i-1];a[i-1]=a[i];a[i]=t;return a.join('')}
+// walk outward from the sorted order, one swap at a time
+function build(){all={};all[id()]={d:0,w:[]};var F=[id()],i,k,v;for(k=0;k<F.length;k++)for(i=1;i<N;i++){v=sw(F[k],i);if(!all[v]){all[v]={d:all[F[k]].d+1,w:all[F[k]].w.concat(i)};F.push(v)}}
+ var rows=[];Object.keys(all).sort().forEach(function(v){var d=all[v].d;(rows[d]=rows[d]||[]).push(v)});var top=rows.length-1;
+ // order each row by the average place of its neighbors in the row above, which keeps the lines short
+ rows.forEach(function(r,d){if(d){r.forEach(function(v){var s=0,n=0;for(i=1;i<N;i++){var u=all[sw(v,i)];if(u.d<d){s+=u.x;n++}}all[v].m=s/n});r.sort(function(a,b){return all[a].m-all[b].m||(a<b?-1:1)})}r.forEach(function(v,j){all[v].x=3+(j-(r.length-1)/2)*(N==4?1:2);all[v].y=6-d*6/top})})}
+function cyc(w){var s=[],i,c,o=[];for(i=1;i<=N;i++)if(!s[i]){c=[];var j=i;while(!s[j]){s[j]=1;c.push(j);j=+w[j-1]}o.push(c)}return o}
+function type(w){return cyc(w).map(function(c){return c.length}).sort().reverse()}
+function gcd(a,b){return b?gcd(b,a%b):a}
+function draw(){B.el[2].style.display=N==4?'':'none';var t=type(cur).join(' + '),same=Object.keys(all).filter(function(v){return type(v).join(' + ')==t}),e=all[cur],v,i,on={},p=id();e.w.forEach(function(i){var q=sw(p,i);on[p+q]=on[q+p]=1;p=q});
+ P.begin();[0,1].forEach(function(pass){Object.keys(all).forEach(function(v){for(i=1;i<N;i++){var u=sw(v,i);if(all[u].d>all[v].d&&!!on[u+v]==!!pass)P.line([all[v].x,all[v].y],[all[u].x,all[u].y],COL[i],pass?6:1.6,pass?[]:DASH[i])}})});
+ var hw=Math.min(24,P.sx*.43),hh=13;Object.keys(all).forEach(function(v){var x=P.X(all[v].x),y=P.Y(all[v].y),c=v==cur,m=same.indexOf(v)>=0;g.fillStyle=c?D.ink:m?'#f6dfd2':'#fff';g.strokeStyle=c?D.ink:m?D.orange:D.gray;g.lineWidth=m?3:1.2;g.beginPath();g.rect(x-hw,y-hh,2*hw,2*hh);g.fill();g.stroke();P.text(v,all[v].x,all[v].y,c?'#fff':D.ink,'center',14,0,0,m)});
+ var cy=cyc(cur).filter(function(c){return c.length>1}).map(function(c){return'('+c.join(' ')+')'}).join('')||'e',L=type(cur),o=L.reduce(function(a,b){return a*b/gcd(a,b)},1),ds=same.map(function(v){return all[v].d}).filter(function(d,i,a){return a.indexOf(d)==i}).sort(),n=same.length;
+ out={N:N,cur:cur,d:e.d,word:e.w,size:Object.keys(all).length,type:L,order:o,cls:same,cy:cy,pos:all};
+ D.say('n','The books stand in the order '+cur.split('').join(', ')+'. As a permutation σ that sends each place to the book in it, this is '+cy+'.');
+ D.say('s',e.d?'A shortest route takes '+e.d+' neighbor swap'+(e.d>1?'s':'')+' out of at most '+N*(N-1)/2+'. Here σ = '+e.w.map(function(i){return's'+SUB[i]}).join('')+', with each new swap written on the right.':'The books are sorted, and σ = e needs no swap. All '+out.size+' orders can be reached from here.');
+ D.say('w','The cycle lengths of σ are '+t+', and its order is '+o+'. '+(n>1?'The '+n+' boxes with thick borders, counting the black one, are the permutations with these cycle lengths. They need '+(ds.length>1?ds.slice(0,-1).join(', ')+' or ':'')+ds[ds.length-1]+' swap'+(ds[ds.length-1]>1?'s':'')+'.':'No other permutation has these cycle lengths.'))}
+P.c.addEventListener('click',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;Object.keys(all).forEach(function(v){if(Math.abs(P.X(all[v].x)-x)<=P.sx*.47&&Math.abs(P.Y(all[v].y)-y)<=20)cur=v});draw()});
+window.T={state:function(){return out}};build();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

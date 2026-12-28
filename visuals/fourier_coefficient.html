@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Delay the record, keep the wave</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Delay the record, keep the wave</h1>
+<p>The black line is one period of a repeating record f. The blue line is a pure wave used to test it. The shaded area is their product, green above zero and orange below. Twice the average of the product is the coefficient: a for the cosine and b for the sine. The lower picture plots the pair (a, b). Drag the triangle to delay the record.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One period of a record, a test wave and the shaded area of their product, with a movable triangle that delays the record"></canvas><canvas id="pl" aria-label="The point whose coordinates are the cosine and sine coefficients, on a circle around zero"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>With the ramp at frequency 2, find a delay that makes b zero. Has the record lost its frequency 2? What does the lower picture say? Then switch to the pulse and find a frequency that is missing at every delay.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pi=Math.PI,n=1,k=0,kind=0,probe=0,out;
+function wrap(x){return x-2*pi*Math.floor((x+pi)/(2*pi))}
+function f(x){return kind?(Math.abs(x)<pi/4?1:0):x}
+// exact integrals for the record with no delay: b of the ramp, a of the pulse
+function amount(){return kind?2*Math.sin(n*pi/4)/(n*pi):2*(n%2?1:-1)/n}
+var o1={x:[-pi,pi],y:[-3.7,3.7],ratio:.52,pad:[34,10,10,38]},P=D.plot('cv',o1),o2={x:[-2.3,2.3],y:[-2.3,2.3],ratio:.62,equal:true,pad:[34,10,12,40]},Q=D.plot('pl',o2);
+D.slider('ui',{id:'n',label:'Wave n',min:1,max:8,step:1,value:n,on:function(v){n=v;draw()}});
+var H=D.slider('ui',{id:'h',label:'Delay h',min:-24,max:24,step:1,value:0,show:function(v){return D.fmt(v*pi/24)},on:function(v){k=v;draw()}});
+D.buttons('ui',['Test with sine','Test with cosine'],function(i){probe=i;draw()},{pick:0,label:'Test wave'});
+D.buttons('ui',['Ramp','Pulse'],function(i){kind=i;draw()},{pick:0,label:'Record'});
+function clean(v){return Math.abs(v)<1e-12?0:v}
+function draw(){var h=k*pi/24,A=clean(amount()),a=clean(kind?A*Math.cos(n*h):-A*Math.sin(n*h)),b=clean(kind?A*Math.sin(n*h):A*Math.cos(n*h)),R=Math.abs(A),N=720,i,x,t=probe?Math.cos:Math.sin,m=kind?1.45:3.7,g=P.g,v=probe?a:b;
+ o1.y=[-m,m];P.begin().axes([-3,-2,-1,0,1,2,3],kind?[-1,0,1]:[-3,-2,-1,0,1,2,3],'x');
+ // the jumps of the record, as places where the pen lifts
+ var J=(kind?[h-pi/4,h+pi/4]:[h+pi]).map(wrap).sort(function(p,q){return p-q}),E=[-pi].concat(J,[pi]);
+ P.clip();for(i=0;i+1<E.length;i++){var l=E[i],r=E[i+1],pts=[],pr=[[l,0]],j;if(r-l<1e-9)continue;for(j=0;j<=160;j++){x=l+(r-l)*(j==0?1e-7:j==160?1-1e-7:j/160);var y=f(wrap(x-h));pts.push([x,y]);pr.push([x,y*t(n*x)])}pr.push([r,0]);
+  [[0,m,'rgba(47,125,79,.38)'],[-m,0,'rgba(194,87,26,.42)']].forEach(function(z){g.save();g.beginPath();g.rect(P.X(-pi),P.Y(z[1]),P.X(pi)-P.X(-pi),P.Y(z[0])-P.Y(z[1]));g.clip();P.path(pr,null,0,z[2]);g.restore()});P.path(pts,D.ink,2.5)}
+ g.restore();P.fn(function(x){return t(n*x)},D.blue,2);P.line([-pi,0],[pi,0],D.line,1);P.dot(h,-m*.93,D.ink,9,'t');
+ var M=kind?.55:2.3,T=kind?[-.4,-.2,0,.2,.4]:[-2,-1,0,1,2];o2.x=[-M*1.5,M*1.5];o2.y=[-M,M];Q.begin().axes(T,T);Q.text('a, the amount of cosine',0,-M,D.ink2,'center',12,0,27).text('b, sine',-M*1.5,M,D.ink2,'left',12,6,9);
+ Q.line([-M*1.5,0],[M*1.5,0],D.line,1.5).line([0,-M],[0,M],D.line,1.5);var c=Q.g;c.strokeStyle=D.gray;c.lineWidth=1.5;c.setLineDash([5,5]);c.beginPath();c.arc(Q.X(0),Q.Y(0),R*Q.sx,0,7);c.stroke();c.setLineDash([]);
+ Q.line([0,0],[a,b],D.purple,2.5);if(probe)Q.line([0,0],[a,0],D.blue,5);else Q.line([0,0],[0,b],D.blue,5);Q.dot(a,b,D.purple,7);
+ var nm=probe?'a':'b',w=(probe?'cos ':'sin ')+(n>1?n:'')+'x';out={n:n,h:h,kind:kind,probe:probe,a:a,b:b,R:R,tri:[P.X(h),P.Y(-m*.93)],sx:P.sx};
+ D.say('s','The record times '+w+' averages '+D.fmt(v/2,3)+' over the period, so '+nm+' = '+D.fmt(v,3)+'. The other coefficient is '+(probe?'b':'a')+' = '+D.fmt(probe?b:a,3)+'.');
+ D.say('w',R==0?'Both are zero, whatever the delay. Frequency '+n+' is missing from this record.':v==0?'The '+(probe?'cosine':'sine')+' finds nothing at this delay, but frequency '+n+' is still in the record. All of it is in the '+(probe?'sine':'cosine')+'.':(probe?b:a)==0?'At this delay all of frequency '+n+' is in the '+(probe?'cosine':'sine')+'.':'At this delay frequency '+n+' is shared between the sine and the cosine.');
+ D.say('c',R==0?'The circle has shrunk to a point.':'The amplitude √(a² + b²) is '+D.fmt(R,3)+' at every delay. Delaying the record only turns the point around the circle.')}
+P.drag({points:function(){return[out.tri].map(function(){return[out.h,o1.y[0]*.93]})},move:function(i,x){k=Math.max(-24,Math.min(24,Math.round(x*24/pi)));H.set(k);draw()}});
+Q.c.style.cursor='default';Q.c.style.touchAction='auto';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

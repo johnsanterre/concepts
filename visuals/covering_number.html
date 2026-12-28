@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Enough balls, and not one fewer</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Enough balls, and not one fewer</h1>
+<p>On the line, a closed ball of radius r is an interval of length 2r. Cover the interval from 0 to 1 with as few as you can. Drag the center of a ball, and change how many you have. The orange squares are witnesses: every two of them are more than 2r apart, so no ball can hold two.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The interval from 0 to 1, the balls drawn above it, uncovered parts in orange, and witness points below"></canvas></div>
+<div><div id="ui"></div><div id="act"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="col">Dimension d</th><th scope="col">Balls for the cube</th></tr><tr><td>1</td><td id="d1"></td></tr><tr><td>2</td><td id="d2"></td></tr><tr><td>3</td><td id="d3"></td></tr><tr><td>10</td><td id="d10"></td></tr></table><p style="margin-top:8px">The cube has side 1, and its balls are cubes of side 2r.</p></div></div></div>
+<p class="try"><b>Try this</b>At r = 0.1, try to cover the interval with four balls. Count the witnesses to see why it cannot work. Then move r slowly through 0.125. What happens to the number needed, and what happens in ten dimensions?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// all places are whole thousandths, so that touching balls are never spoiled by rounding
+var r=100,C=[100,300,450,700],out,P=D.plot('cv',{x:[-.12,1.12],y:[0,1],ratio:.72,pad:[4,4,4,4]});
+function need(){return Math.ceil(500/r)}
+D.slider('ui',{id:'r',label:'Radius r',min:.04,max:.6,step:.005,value:.1,show:function(v){return D.fmt(v,3)},on:function(v){r=Math.round(v*1000);draw()}});
+var K=D.slider('ui',{id:'k',label:'Balls',min:1,max:15,step:1,value:4,on:function(v){while(C.length>v)C.pop();while(C.length<v){var g=gaps();C.push(g.length?Math.min(1000,g[0][0]+r):500)}draw()}});
+D.buttons('act',['Spread them evenly'],function(){var n=C.length;C=C.map(function(c,i){return Math.round(1000*(2*i+1)/(2*n))});draw()});
+function gaps(){var s=C.slice().sort(function(a,b){return a-b}),e=0,g=[];s.forEach(function(c){if(c-r>e)g.push([e,Math.min(1000,c-r)]);e=Math.max(e,c+r)});if(e<1000)g.push([e,1000]);return g.filter(function(a){return a[0]<1000})}
+function draw(){var N=need(),g=gaps(),W=[],i,un=0;g.forEach(function(a){un+=a[1]-a[0]});for(i=0;i<N;i++)W.push(N==1?.5:i/(N-1));
+ P.begin();var by=.42,rows=C.length>7?3:C.length>1?2:1;
+ var o=C.map(function(c,i){return i}).sort(function(a,b){return C[a]-C[b]}),lane=[];o.forEach(function(j,q){lane[j]=q%rows});
+ P.clip();C.forEach(function(c,j){var y=.86-lane[j]*.13;P.rect((c-r)/1000,by,(c+r)/1000,y,'rgba(42,120,214,.10)');P.line([(c-r)/1000,y],[(c+r)/1000,y],D.blue,3);[c-r,c+r].forEach(function(e){P.line([e/1000,y-.025],[e/1000,y+.025],D.blue,3)});P.line([(c-r)/1000,y],[(c-r)/1000,by],D.blue,.6).line([(c+r)/1000,y],[(c+r)/1000,by],D.blue,.6)});P.g.restore();
+ C.forEach(function(c,j){P.dot(c/1000,.86-lane[j]*.13,D.blue,8,'o','#fff')});
+ P.line([0,by],[1,by],D.ink,7);g.forEach(function(a){P.line([a[0]/1000,by],[a[1]/1000,by],D.orange,13)});
+ [0,.25,.5,.75,1].forEach(function(v){P.text(D.fmt(v),v,by-.075,D.ink2,'center',12)});
+ P.text('Balls',-.1,.96,D.blue,'left',13,0,0,true);P.text('Witnesses',-.1,.25,D.orange,'left',13,0,0,true);
+ P.line([0,.15],[1,.15],D.line,1.5);W.forEach(function(v){P.dot(v,.15,D.orange,N>9?5:7,'s')});
+ if(N>1)P.text('spacing '+D.fmt(1/(N-1),3)+', more than 2r = '+D.fmt(r/500,3),.5,.05,D.ink2,'center',12);else P.text('one witness is enough',.5,.05,D.ink2,'center',12);
+ out={r:r/1000,k:C.length,N:N,C:C.map(function(c){return c/1000}),gaps:g,un:un/1000,W:W};
+ function pl(n){return n==1?'1 ball':n+' balls'}
+ D.say('s',(g.length?pl(C.length)+(C.length==1?' leaves':' leave')+' part of the interval uncovered (orange, total length '+D.fmt(un/1000,3)+').':pl(C.length)+(C.length==1?' covers':' cover')+' the whole interval.')+' '+(C.length<N?'No placement can work, because there are '+N+' witnesses and each needs its own ball.':C.length==N?(g.length?'This number is enough if you place them well.':'Fewer cannot do it, because there '+(N==1?'is 1 witness':'are '+N+' witnesses')+'.'):(g.length?'A better placement needs only '+N+'.':'Only '+N+(N==1?' is':' are')+' needed.')));
+ D.say('w','The covering number of the interval at r = '+D.fmt(r/1000,3)+' is '+N+'.');[1,2,3,10].forEach(function(d){D.$('d'+d).textContent=D.fmt(Math.pow(N,d),0)})}
+P.drag({points:function(){var o=C.map(function(c,i){return i}).sort(function(a,b){return C[a]-C[b]}),l=[],R=C.length>7?3:C.length>1?2:1;o.forEach(function(j,q){l[j]=q%R});return C.map(function(c,j){return[c/1000,.86-l[j]*.13]})},move:function(i,x){C[i]=Math.max(0,Math.min(1000,Math.round(x*200)*5));draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

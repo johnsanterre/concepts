@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Keep the equation true</title><link rel="stylesheet" href="demo.css"><style>button:disabled{color:#8a887f;background:#f4f3ef;cursor:default}</style></head><body><main>
+<h1>Keep the equation true</h1>
+<p>On the curve the left side of the equation never changes. So when x moves to the right, y must move in a way that cancels the change. Drag the square to turn the line, whose slope m stands for y′, until the two parts of the change add to zero. Drag the round point along the curve.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A curve given by an equation, a movable point on it, and a line of chosen slope through the point"></canvas><canvas id="bars" aria-label="Three bars: the change of the left side through x, the change through y, and their sum" style="cursor:default"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="e" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the slope at (3, 4), and then at the other point of the circle with x = 3. Why is x alone not enough? Next, move the point to the far right of the circle and try to find a slope there. Last, choose the loop and visit the place where it crosses itself.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=0,i=0,m=0,out,O={x:[-7,7],y:[-5.7,5.7],ratio:.8,equal:true,pad:[24,6,6,24]},P=D.plot('cv',O),Z={x:[-1,1],y:[0,3],ratio:.24,pad:[6,6,4,4]},Q=D.plot('bars',Z);
+var C=[{eq:'x² + y² = 25',d:'2x + 2y·m',r:[7,5.7],L:1.9,tk:[-6,-4,-2,0,2,4,6],start:[3,4],fx:function(x,y){return 2*x},fy:function(x,y){return 2*y},R:function(u,v){return 5}},
+ {eq:'x² + xy + y² = 7',d:'(2x + y) + (x + 2y)·m',r:[4.6,3.75],L:1.2,tk:[-4,-2,0,2,4],start:[1,2],fx:function(x,y){return 2*x+y},fy:function(x,y){return x+2*y},R:function(u,v){return Math.sqrt(7/(1+u*v))}},
+ {eq:'y² - x³ - x² = 0',d:'-(3x² + 2x) + 2y·m',r:[3.2,2.6],L:.8,tk:[-3,-2,-1,0,1,2,3],start:[.7,.9],fx:function(x,y){return-(3*x*x+2*x)},fy:function(x,y){return 2*y}}];
+function z(v){return Math.abs(v)<1e-9?0:v}
+// points: every six degrees, the points with whole coordinates, and the points where the tangent is vertical or flat
+C.forEach(function(q,k){var p=[],j,s,t;if(k<2){for(j=0;j<60;j++){t=j*Math.PI/30;s=q.R(Math.cos(t),Math.sin(t));p.push([s*Math.cos(t),s*Math.sin(t)])}
+  if(k)s=Math.sqrt(7/3),p.push([-2*s,s],[2*s,-s],[s,-2*s],[-s,2*s]);
+  for(j=-5;j<=5;j++)for(t=-5;t<=5;t++)if(k?j*j+j*t+t*t===7:j*j+t*t===25&&j*t)p.push([j,t]);
+  p.sort(function(a,b){return Math.atan2(a[1],a[0])-Math.atan2(b[1],b[0])})}
+ else for(j=-32;j<=32;j++){t=j/20;p.push([t*t-1,t*(t*t-1)])}
+ q.p=p.map(function(a){return[z(a[0]),z(a[1])]}).filter(function(a){var f=z(q.fy(a[0],a[1])),g=z(q.fx(a[0],a[1]));return!f||Math.abs(g/f)<=10})});
+function near(x,y){var b=1e9,k=0;C[c].p.forEach(function(a,j){var d=Math.hypot(a[0]-x,a[1]-y);if(d<b-1e-12){b=d;k=j}});return k}
+D.buttons('ui',['Circle','Ellipse','Loop'],function(k){c=k;i=near(C[c].start[0],C[c].start[1]);m=0;S.el.max=C[c].p.length-1;draw()},{pick:0,label:'Curve'});
+var S=D.slider('ui',{id:'pt',label:'Point',min:0,max:C[0].p.length-1,step:1,value:0,show:function(){return''},on:function(v){i=v;draw()}});
+var M=D.slider('ui',{id:'m',label:'Slope m',min:-10,max:10,step:.05,value:0,on:function(v){m=snap(v,.025);draw()}});
+var B=D.buttons('ui',['Use the right slope'],function(){var r=right();if(r!=null)m=r;draw()}).el[0];
+function here(){var a=C[c].p[i];return{x:a[0],y:a[1],fx:z(C[c].fx(a[0],a[1])),fy:z(C[c].fy(a[0],a[1]))}}
+function right(){var h=here();return h.fy?z(-h.fx/h.fy):null}
+function snap(v,e){var r=right();v=Math.max(-10,Math.min(10,v));return r!=null&&Math.abs(v-r)<=e+1e-9?r:Math.round(v*100)/100}
+function handle(h){var n=Math.hypot(1,m),L=C[c].L,x=h.x+L/n,y=h.y+L*m/n;return Math.abs(x)<O.x[1]*.97&&Math.abs(y)<O.y[1]*.95?[x,y]:[h.x-L/n,h.y-L*m/n]}
+function curve(){var a=[],j,t,s;if(c<2)for(j=0;j<=240;j++){t=j*Math.PI/120;s=C[c].R(Math.cos(t),Math.sin(t));a.push([s*Math.cos(t),s*Math.sin(t)])}else for(j=-200;j<=200;j++){t=j/100;a.push([t*t-1,t*(t*t-1)])}return a}
+function par(v,d){return v<0?'('+D.fmt(v,d)+')':D.fmt(v,d)}
+function draw(){var q=C[c],h=here(),a=h.fx,b=z(h.fy*m),t=z(a+b),r=right(),e=m*C[c].r[0]*3,col=t?D.orange:r==null?D.gray:D.green;if(Math.abs(t)<1e-9)t=0;
+ S.set(i);M.set(m);M.label.querySelector('output').textContent=D.fmt(m);B.disabled=r==null;
+ O.x=[-q.r[0],q.r[0]];O.y=[-q.r[1],q.r[1]];P.begin().axes(q.tk,q.tk.filter(function(v){return Math.abs(v)<q.r[1]}),'','');P.text('x',O.x[1],O.y[0],D.ink2,'right',12,-4,-9).text('y',O.x[0],O.y[1],D.ink2,'left',12,6,9);
+ P.clip();P.path(curve(),D.blue,3);if(!h.fy&&h.fx)P.line([h.x,-9],[h.x,9],D.purple,1.8,[6,5]);P.line([h.x-q.r[0]*3,h.y-e],[h.x+q.r[0]*3,h.y+e],col,2.5);P.g.restore();
+ var w=handle(h);P.dot(w[0],w[1],col,8,'s','#fff').dot(h.x,h.y,D.blue,9,'o','#fff');
+ var big=Math.max(12,Math.abs(a),Math.abs(b),Math.abs(t))*1.05;Z.ratio=108/Math.max(120,Q.c.clientWidth);Q.begin();var mid=.36,sc=.6/big;
+ [['through x',a,D.blue],['through y',b,D.purple],['sum',t,t?D.orange:D.green]].forEach(function(o,k){var y=2.5-k;Q.text(o[0],-1,y,D.ink,'left',13,0,0,k===2);Q.text(D.fmt(o[1]),-.28,y,D.ink,'right',13,0,0,k===2);Q.rect(mid,y-.27,mid+o[1]*sc,y+.27,o[2])});Q.line([mid,.1],[mid,2.9],D.ink,1.2);
+ D.$('e').textContent=q.eq+', at ('+D.fmt(h.x)+', '+D.fmt(h.y)+')';
+ D.say('s','Differentiating the left side gives '+q.d+'. Here that is '+D.fmt(a)+' + '+par(h.fy)+'·'+par(m)+' = '+D.fmt(t)+'.');
+ D.say('w',!h.fy&&!h.fx?'Both parts are zero for every m. The equation says only 0 = 0 and does not choose a slope. Two branches cross here, with slopes 1 and -1.':!h.fy?'The number that multiplies m is 0, so no slope can cancel '+D.fmt(a)+'. The tangent is the vertical dashed line.':!t?'The sum is 0, so the line follows the curve. Its slope '+D.fmt(m)+' is y′ at this point.':'The sum is not 0. Along this line the left side starts to '+(t>0?'rise':'fall')+' as x grows, so the line is not the tangent.');
+ out={c:c,x:h.x,y:h.y,m:m,fx:a,fy:h.fy,t:t,r:r,n:q.p.length,px:[[P.X(h.x),P.Y(h.y)],[P.X(w[0]),P.Y(w[1])]],u:P.sx}}
+P.drag({points:function(){var h=here();return[[h.x,h.y],handle(h)]},move:function(k,x,y){var h=here();if(!k)i=near(x,y);else{if(Math.abs(x-h.x)<1e-6)return;m=snap((y-h.y)/(x-h.x),.04)}draw()}});
+window.T={state:function(){return out}};i=near(3,4);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much variance lies in a band</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How much variance lies in a band</h1>
+<p>The curve is 2&pi;f(&omega;) for the series X<sub>t</sub> = &epsilon;<sub>t</sub> + &theta;&epsilon;<sub>t&minus;1</sub>, with shocks of variance 1. Drag the two triangles to choose a band of frequencies. Each band is counted together with its mirror image below 0. In the lower picture, the gray line is one run of the series, and the orange line is the part of that run made of waves in the band.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The spectral density from frequency 0 to pi with a shaded band between two movable triangles"></canvas><canvas id="cr" aria-label="One run of 96 values and the part of it that lies in the chosen band"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="a"></p><p id="s" class="k"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a band at the slow end that holds half of the variance. Then make &theta; negative and look at the same band. Is there a &theta; for which every band holds exactly its share of the frequencies?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var U=24,lo=0,hi=12,th=.5,seed=3,N=96,e,out,pi=Math.PI;// band edges in steps of pi/24
+var P=D.plot('cv',{x:[0,pi],y:[-.35,4.2],ratio:.6,pad:[30,16,10,38]}),R=D.plot('cr',{x:[0,97],y:[-4.6,4.6],ratio:.42,pad:[30,16,8,36]});
+function pv(v){v=Math.round(v);return v==0?'0':v==U?'\u03c0':D.fmt(v/U,2)+'\u03c0'}
+D.slider('ui',{id:'th',label:'\u03b8',min:-1,max:1,step:.1,value:th,on:function(v){th=Math.round(v*10)/10;draw()}});
+var A=D.slider('ui',{id:'lo',label:'Band from',min:0,max:U-1,step:1,value:lo,show:pv,on:function(v){edge(0,v)}}),B=D.slider('ui',{id:'hi',label:'Band to',min:1,max:U,step:1,value:hi,show:pv,on:function(v){edge(1,v)}});
+D.buttons('ui',['Slow half','Fast half','All','New run'],function(k){if(k==3){seed++;gen()}else{lo=k==1?12:0;hi=k==0?12:24;A.set(lo);B.set(hi)}draw()});
+function edge(i,v){v=Math.round(v);if(i)hi=Math.max(1,Math.min(U,v)),lo=Math.min(lo,hi-1);else lo=Math.max(0,Math.min(U-1,v)),hi=Math.max(hi,lo+1);A.set(lo);B.set(hi);draw()}
+function gen(){var r=D.rng(seed);e=[];for(var i=0;i<=N;i++)e.push(r.n())}
+function F(w){return 1+th*th+2*th*Math.cos(w)}
+function per(v){return v?D.fmt(2*U/v,1):null}
+function draw(){var a=lo*pi/U,b=hi*pi/U,area=((1+th*th)*(b-a)+2*th*(Math.sin(b)-Math.sin(a)))/pi,va=1+th*th,share=area/va,w=(hi-lo)/U,x=[],y=[],t,k,i;
+ for(t=1;t<=N;t++)x.push(e[t]+th*e[t-1]);for(t=0;t<N;t++)y.push(0);
+ for(k=0;k<=N/2;k++){var pos=k*2*U/N;if(pos<lo||(hi<U?pos>=hi:pos>hi))continue;var c=0,s=0;for(t=0;t<N;t++){c+=x[t]*Math.cos(2*pi*k*t/N);s+=x[t]*Math.sin(2*pi*k*t/N)}var m=(k==0||k==N/2?1:2)/N;for(t=0;t<N;t++)y[t]+=m*(c*Math.cos(2*pi*k*t/N)+s*Math.sin(2*pi*k*t/N))}
+ var sx=0,sy=0;for(t=0;t<N;t++){sx+=x[t]*x[t];sy+=y[t]*y[t]}
+ P.begin().axes([],[0,1,2,3,4]);[0,.25,.5,.75,1].forEach(function(v){P.line([v*pi,-.35],[v*pi,4.2],D.grid,1);P.text(v==0?'0':v==1?'\u03c0':D.fmt(v)+'\u03c0',v*pi,-.35,D.ink2,'center',12,0,11)});P.text('slow',0,-.35,D.ink2,'left',12,0,26);P.text('frequency \u03c9',pi/2,-.35,D.ink2,'center',12,0,26);P.text('fast',pi,-.35,D.ink2,'right',12,0,26);
+ var pg=[[a,0]];for(i=0;i<=80;i++)pg.push([a+(b-a)*i/80,F(a+(b-a)*i/80)]);pg.push([b,0]);P.path(pg,null,0,'rgba(194,87,26,.25)');P.line([0,0],[pi,0],D.line,1.5);P.line([a,0],[a,F(a)],D.orange,1.5).line([b,0],[b,F(b)],D.orange,1.5);
+ var cu=[];for(i=0;i<=120;i++)cu.push([pi*i/120,F(pi*i/120)]);P.path(cu,D.blue,3);P.dot(a,-.1,D.ink,8,'t');P.dot(b,-.1,D.ink,8,'t');
+ R.begin().axes([1,24,48,72,96],[-4,-2,0,2,4],'time t');R.clip();R.path(x.map(function(v,i){return[i+1,v]}),D.gray,1.3);R.path(y.map(function(v,i){return[i+1,v]}),D.orange,2.6);R.g.restore();
+ out={th:th,lo:lo,hi:hi,share:share,area:area,va:va,run:sy/sx,x:x,y:y};
+ D.say('a','The band holds waves '+(lo?'with periods from '+per(hi)+' to '+per(lo)+' steps.':'with periods of '+per(hi)+' steps or longer.')+' It covers '+D.pct(w,1)+' of the frequencies.');
+ var dif=share-w,h=hi-lo==U;
+ D.say('s',h?'All frequencies together hold the whole variance, which is '+D.fmt(va,2)+'.':'The shaded area divided by \u03c0 is '+D.fmt(area,3)+', out of a variance of '+D.fmt(va,2)+'. The band holds '+D.pct(share,1)+' of it, which is '+(Math.abs(dif)<1e-9?'exactly its share of the frequencies.':dif>0?'more than its share of the frequencies.':'less than its share of the frequencies.'));
+ D.say('r','In this one run, the orange part holds '+D.pct(sy/sx,1)+' of the sum of squares. '+(h?'It is the run itself.':'Another run gives another figure.'))}
+P.drag({points:function(){return[[lo*pi/U,-.1],[hi*pi/U,-.1]]},move:function(i,x){edge(i,x*U/pi)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

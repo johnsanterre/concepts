@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pythagoras with many waves</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Pythagoras with many waves</h1>
+<p>The upper picture shows a function f in black and the sum S of its waves so far in blue. The error between them is shaded. In the lower picture each wave b<sub>n</sub> sin nx is a step of length |b<sub>n</sub>|, taken at a right angle to the line back to the start. The dashed arc is the limit. The square of the arc's radius is the total found from f itself by integration.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A function, the partial sum of its waves and the shaded error between them"></canvas><canvas id="sp" aria-label="A chain of right triangles, one step for each wave, growing toward a dashed arc"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Sum of b<sub>n</sub>² used</th><td id="t1"></td></tr><tr><th scope="row">(1/π) ∫ (f − S)² dx</th><td id="t2"></td></tr><tr><th scope="row">Together</th><td id="t3"></td></tr><tr><th scope="row">(1/π) ∫ f² dx</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>With the two waves of size 3 and 4, how far from the start does the chain end, and why is it not 7? For the ramp, can any number of waves step over the arc? Then leave out one wave and add all the others. What happens to the gap?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pi=Math.PI,N=3,kind=0,skip=0,out;
+var F=[{f:function(x){return x},b:function(n){return 2*(n%2?1:-1)/n},t:2*pi*pi/3,m:3.9,y:[-3,0,3],nm:'the ramp'},{f:function(x){return x>0?1:-1},b:function(n){return n%2?4/(pi*n):0},t:2,m:1.6,y:[-1,0,1],nm:'the square wave'},{f:function(x){return 3*Math.sin(x)+4*Math.sin(2*x)},b:function(n){return n==1?3:n==2?4:0},t:25,m:7.5,y:[-6,-3,0,3,6],nm:'the two waves'}];
+var o1={x:[-pi,pi],y:[-4,4],ratio:.44,pad:[34,10,10,38]},P=D.plot('cv',o1),o2={x:[-1,1],y:[-.1,1],ratio:.62,equal:true,pad:[8,8,8,8]},Q=D.plot('sp',o2);
+D.buttons('ui',['Ramp x','Square wave','3 sin x + 4 sin 2x'],function(i){kind=i;draw()},{pick:0,label:'Function'});
+D.slider('ui',{id:'n',label:'Waves up to',min:0,max:40,step:1,value:N,on:function(v){N=v;draw()}});
+D.buttons('ui',['Use every wave','Leave out sin x','Leave out sin 3x'],function(i){skip=[0,1,3][i];draw()},{pick:0,label:'Waves allowed'});
+function draw(){var G=F[kind],b=[],n,i,x;for(n=1;n<=N;n++)b.push(n==skip?0:G.b(n));
+ function S(x){var s=0;for(var j=0;j<b.length;j++)if(b[j])s+=b[j]*Math.sin((j+1)*x);return s}
+ var K=2000,err=0,E=0,sum=0,line=0;for(i=0;i<K;i++){x=pi*(i+.5)/K;err+=Math.pow(G.f(x)-S(x),2);E+=Math.pow(G.f(x),2)}err*=2/K;E*=2/K;b.forEach(function(v){sum+=v*v;line+=Math.abs(v)});
+ o1.y=[-G.m,G.m];P.begin().axes([-3,-2,-1,0,1,2,3],G.y,'x');P.clip();[[-pi,0],[0,pi]].forEach(function(h){var a=[],c=[];for(i=0;i<=300;i++){x=h[0]+(h[1]-h[0])*(i==0?1e-7:i==300?1-1e-7:i/300);a.push([x,G.f(x)]);c.push([x,S(x)])}P.path(a.concat(c.slice().reverse()),null,0,'rgba(194,87,26,.34)');P.path(a,D.ink,2.5)});var c=[];for(i=0;i<=600;i++){x=-pi+2*pi*i/600;c.push([x,S(x)])}P.path(c,D.blue,2);P.g.restore();
+ var R=Math.sqrt(G.t),g=Q.g,p=[0,0],r=0,th=0,q;o2.x=[-1.12*R,1.12*R];o2.y=[-.22*R,1.12*R];Q.begin();g.strokeStyle=D.ink;g.lineWidth=2;g.setLineDash([7,5]);g.beginPath();g.arc(Q.X(0),Q.Y(0),R*Q.sx,0,-pi,true);g.stroke();g.setLineDash([]);Q.line([-R,0],[R,0],D.grid,1);
+ var pts=[];b.forEach(function(v){v=Math.abs(v);if(!v)return;if(r)th+=Math.atan2(v,r);r=Math.hypot(r,v);q=[r*Math.cos(th),r*Math.sin(th)];pts.push([p,q]);p=q});
+ pts.forEach(function(e,j){Q.path([[0,0],e[0],e[1],[0,0]],'#b9cdea',1,j%2?'rgba(42,120,214,.08)':'rgba(42,120,214,.2)')});pts.forEach(function(e){Q.line(e[0],e[1],D.blue,3.5)});if(r)Q.line([0,0],p,D.purple,3);Q.dot(p[0],p[1],D.purple,6);Q.dot(0,0,D.ink,5);
+ Q.text('start',0,0,D.ink2,'center',12,0,17).text('distance '+D.fmt(r,3),-R*1.05,-.13*R,D.purple,'left',13,0,0,1).text('radius '+D.fmt(R,3),R*1.05,-.13*R,D.ink,'right',13,0,0,1);
+ var full=G.t-sum<1e-9*G.t,lost=skip?Math.pow(G.b(skip),2):0,left=G.t-sum;out={N:N,kind:kind,skip:skip,b:b,sum:sum,err:err,E:E,t:G.t,r:Math.hypot(p[0],p[1]),line:line};
+ [['t1',sum],['t2',err],['t3',sum+err],['t4',G.t]].forEach(function(z){D.$(z[0]).textContent=D.fmt(z[1],3)});
+ var pc=100*sum/G.t,sh=full?'100%':(pc>99.9?'more than 99.9%':D.fmt(pc,1)+'%');
+ D.say('s',N?'These waves hold '+sh+' of the total. The error holds the rest, and the two always add up to the total.':'No wave is used yet, so the error is all of f.');
+ D.say('w',pts.length>1?'The step lengths add up to '+D.fmt(line,3)+', but the steps turn at right angles, so their squares add. The chain ends '+D.fmt(r,3)+' from the start.':pts.length?'There is only one step so far, of length '+D.fmt(line,3)+'.':'There are no steps so far.');
+ D.say('c',full?'The chain has reached the arc exactly, because f is a sum of just these waves.':lost?'Without sin '+(skip>1?skip:'')+'x at least '+D.fmt(lost,3)+' of the total is always missing, however many other waves are added. A right angle has been left out.':kind==2?'The arc is reached once both waves are used.':'More waves bring the chain as close to the arc as you like, and no step can cross it.')}
+P.c.style.cursor=Q.c.style.cursor='default';P.c.style.touchAction=Q.c.style.touchAction='auto';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

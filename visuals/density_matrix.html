@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Many recipes, one matrix</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Many recipes, one matrix</h1>
+<p>Each point of the circle is a qubit state with real amplitudes, and opposite points are perpendicular states. A source sends state A or state B at random. Its density matrix ρ is the black point on the line from A to B, nearer to the state that is sent more often. Drag A or B to change the recipe and keep ρ. Drag the black point to change ρ.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A circle of qubit states with a chord from state A to state B and the density matrix as a point on the chord"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><table><tr><th scope="col">Chance of</th><th scope="col">by A</th><th scope="col">by B</th><th scope="col">Total</th></tr><tr><th scope="row">0</th><td id="a0"></td><td id="b0"></td><td id="t0"></td></tr><tr><th scope="row">+</th><td id="a1"></td><td id="b1"></td><td id="t1"></td></tr></table><p id="m" style="margin-top:8px;white-space:pre-line"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn the recipe all the way around. Which column of the table never changes? Then find a ρ for which every recipe sends its two states equally often, and a ρ that leaves no choice of recipe.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=Math.PI/180,x=.5,z=.5,c=135,out;
+var P=D.plot('cv',{x:[-1.42,1.42],y:[-1.25,1.25],ratio:.88,equal:true});
+var C=D.slider('ui',{id:'c',label:'Turn the recipe',min:0,max:360,step:1,value:c,show:function(v){return D.fmt(v,0)+'°'},on:function(v){c=v;draw()}});
+var XS=D.slider('ui',{id:'x',label:'Move ρ sideways',min:-1,max:1,step:.05,value:x,on:function(v){x=v;var m=Math.sqrt(Math.max(0,1-x*x));z=Math.max(-m,Math.min(m,z));sync();draw()}});
+var ZS=D.slider('ui',{id:'z',label:'Move ρ up',min:-1,max:1,step:.05,value:z,on:function(v){z=v;var m=Math.sqrt(Math.max(0,1-z*z));x=Math.max(-m,Math.min(m,x));sync();draw()}});
+D.buttons('ui',['Perpendicular states','Center','Start again'],function(k){if(k==0&&Math.hypot(x,z)>1e-9)c=(Math.atan2(z,x)/R+360)%360;if(k==1)x=z=0;if(k==2){x=z=.5;c=135}sync();draw()});
+function sync(){C.set(c);XS.set(x);ZS.set(z)}
+function ends(){if(Math.hypot(x,z)>1-1e-9)return{A:[x,z],B:[x,z],p:1};var ux=Math.cos(c*R),uz=Math.sin(c*R),b=x*ux+z*uz,q=Math.sqrt(Math.max(0,b*b+1-x*x-z*z)),s=-b+q,t=b+q;if(s<1e-7)s=0;if(t<1e-7)t=0;var L=s+t;return{A:[x+s*ux,z+s*uz],B:[x-t*ux,z-t*uz],p:L<1e-6?1:t/L,L:L}}
+// the state at a point of the circle, written with a first amplitude that is not negative
+function vec(q){var t=Math.atan2(q[0],q[1]),v=[Math.cos(t/2),Math.sin(t/2)];return v[0]<1e-9?[0,1]:v}
+function pr(e,v){return Math.pow(e[0]*v[0]+e[1]*v[1],2)}
+function num(v,d){return D.fmt(v,d==null?3:d).replace('-','−')}
+function draw(){var E=ends(),a=vec(E.A),b=vec(E.B),p=E.p,r=Math.hypot(x,z),pure=r>1-1e-9,i,o=[],h=Math.SQRT1_2,e0=[1,0],e1=[h,h],M=[(1+z)/2,x/2,(1-z)/2];
+ var t=[p*pr(e0,a),(1-p)*pr(e0,b),p*pr(e1,a),(1-p)*pr(e1,b)];
+ P.begin();for(i=0;i<=120;i++)o.push([Math.cos(i*3*R),Math.sin(i*3*R)]);P.path(o,D.line,2,'#fbfaf6');P.line([-1,0],[1,0],D.grid,1).line([0,-1],[0,1],D.grid,1);
+ [['0',0,1],['1',0,-1],['+',1,0],['−',-1,0]].forEach(function(q){P.dot(q[1],q[2],D.gray,3);P.text(q[0],q[1]*.79,q[2]*.79,D.ink2,'center',14,q[1]?0:10,q[1]?11:0)});
+ if(!pure)P.line(E.A,E.B,D.ink,2.5);function lab(q,s,col){var g=Math.hypot(q[0],q[1]);P.text(s,q[0]*1.17/g,q[1]*1.17/g,col,'center',17,0,0,true)}
+ if(p<1-1e-9){P.dot(E.B[0],E.B[1],D.orange,9,'s','#fff');lab(E.B,'B',D.orange)}if(p>1e-9){P.dot(E.A[0],E.A[1],D.blue,9,'o','#fff');lab(E.A,'A',D.blue)}
+ P.dot(x,z,D.ink,8,'o','#fff');if(!pure)P.text('ρ',x,z,D.ink,'center',17,17*Math.sin(c*R)*(1),17*Math.cos(c*R),true);
+ var perp=!pure&&Math.abs(a[0]*b[0]+a[1]*b[1])<1e-6,mix=(1+r*r)/2;out={x:x,z:z,c:c,p:p,a:a,b:b,M:M,t:t,pure:pure,perp:perp,purity:mix,A:E.A,B:E.B};
+ function v2(v){return'('+num(v[0])+', '+num(v[1])+')'}
+ D.say('r',p>1-1e-9?'The source always sends A = '+v2(a)+'.':p<1e-9?'The source always sends B = '+v2(b)+'.':'The source sends A = '+v2(a)+' with chance '+num(p)+' and B = '+v2(b)+' with chance '+num(1-p)+'.');
+ D.$('a0').textContent=num(t[0]);D.$('b0').textContent=num(t[1]);D.$('t0').textContent=num(t[0]+t[1]);D.$('a1').textContent=num(t[2]);D.$('b1').textContent=num(t[3]);D.$('t1').textContent=num(t[2]+t[3]);
+ D.say('m','ρ has the rows ('+num(M[0])+', '+num(M[1])+') and ('+num(M[1])+', '+num(M[2])+'). Its purity is '+num(mix)+'.');
+ D.say('s',pure?'ρ is on the circle, so it is pure. Only one state can be sent, and turning the recipe changes nothing.':r<1e-9?'ρ is half the identity matrix. Any two perpendicular states, each sent half of the time, are a recipe for it.':'ρ is inside the circle, so it is mixed. Every line through the point is another recipe for the same ρ, and no measurement can tell these recipes apart.');
+ D.say('w',pure?'':perp?(r<1e-9?'':'A and B are perpendicular now. They are the eigenvectors of ρ, and their chances are the eigenvalues.'):'A and B are not perpendicular, so they are not the eigenvectors of ρ.')}
+P.drag({points:function(){return[[x,z],out.A,out.B]},move:function(i,u,v){if(i==0){var L=Math.hypot(u,v),q=L>.985?1/L:1;if(q==1&&L<1){u=Math.round(u*20)/20;v=Math.round(v*20)/20;if(u*u+v*v>1){q=1/Math.hypot(u,v)}}x=u*q;z=v*q}else{var L=Math.hypot(u,v);if(L<.05)return;u/=L;v/=L;if(Math.hypot(u-x,v-z)<.03)return;var t=Math.atan2(v-z,u-x)/R;c=Math.round(t+(i==2?180:0)+720)%360}sync();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What may you still use?</title><link rel="stylesheet" href="demo.css">
+<style>#proof button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;margin:0 0 4px;min-height:40px;padding:5px 10px}#proof .t{flex:1}#proof .r{font-size:13px;opacity:.8;text-align:right}#proof .box{border:2px solid #c2571a;border-radius:8px;padding:6px 6px 2px;margin:0 0 6px 14px}#proof .shut{border:2px dashed #8a887f;background:#f3f2ec}#proof .shut button[aria-pressed=false]{color:#52514e;background:#f3f2ec}#proof{margin-bottom:10px}</style></head><body><main>
+<h1>What may you still use?</h1>
+<p>The goal is (p ∧ q) → r, from the premise p → (q → r). Each assumption opens a box, and closing the box turns its last line into an "if" statement. The proof below is one step from the goal. Press a line to choose it, and then press a rule. Choose two lines for the rule "use if".</p>
+<div class="wrap"><div><div id="proof" role="group" aria-label="Lines of the proof"></div><canvas id="cv" style="cursor:default" aria-label="The eight cases for p, q and r, with the cases allowed by the open assumptions shaded and the truth of the chosen line in each"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Close the box. Then choose line 6 again and try to use it. Which cases show why the rule forbids this? Then start again and build the proof yourself.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var PR=['>','p',['>','q','r']],PQ=['&','p','q'],GOAL=['>',PQ,'r'],MAX=12,L,X,sel,msg,past=[],out;
+// L: lines {f: formula, why, box: the boxes around it}. X: boxes {at: index of its assumption, open}.
+var P=D.plot('cv',{x:[-2.4,8],y:[0,5],ratio:.4,pad:[8,6,6,6]});
+D.buttons('ui',['Assume p ∧ q','Assume p'],function(j){assume(j?'p':PQ)},{label:'Assume'});
+D.buttons('ui',['Use and: left','Use and: right','Use if'],function(j){j<2?and(j+1):mp()},{label:'Use'});
+D.buttons('ui',['Close the box'],shut);D.buttons('ui',['Undo','Start again'],function(j){if(j)first();else if(past.length){var s=JSON.parse(past.pop());L=s.L;X=s.X;sel=s.sel;msg='The last step is undone.'}else msg='There is no step to undo.';draw()});
+function txt(f,in_){if(typeof f==='string')return f;var t=txt(f[1],1)+(f[0]==='&'?' ∧ ':' → ')+txt(f[2],1);return in_?'('+t+')':t}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function val(f,v){return typeof f==='string'?v[f]:f[0]==='&'?val(f[1],v)&&val(f[2],v):!val(f[1],v)||val(f[2],v)}
+function open(){return X.map(function(b,i){return i}).filter(function(i){return X[i].open})}
+function live(i){return L[i].box.every(function(b){return X[b].open})}
+function save(){past.push(JSON.stringify({L:L,X:X,sel:sel}))}
+function full(){if(L.length>=MAX){msg='The page has room for '+MAX+' lines. Undo a step or start again.';return true}}
+function add(f,why,box){L.push({f:f,why:why,box:box||open()});sel=[L.length-1];msg='Line '+L.length+' is new: '+txt(f)+'.'+(live(L.length-1)&&!L[L.length-1].box.length&&same(f,GOAL)?' This is the goal, and it rests on the premise alone.':'')}
+function assume(f){if(open().length>2)msg='This page allows three open boxes at a time. Close one first.';else if(!full()){save();X.push({at:L.length,open:true});add(f,'assumed');msg='A box is open. Until you close it, everything below may rest on '+txt(f)+'.'}draw()}
+function dead(a){var d=a.filter(function(i){return!live(i)});if(d.length)msg='Not allowed. Line '+(d[0]+1)+' is inside a closed box, so it can no longer be used.';return d.length}
+function and(k){var i=sel[sel.length-1];if(i==null)msg='First choose a line.';else if(!dead([i])){if(L[i].f[0]!=='&')msg='This rule needs an "and" statement. Line '+(i+1)+' is '+txt(L[i].f)+'.';else if(!full()){save();add(L[i].f[k],'and, '+(i+1))}}draw()}
+function mp(){if(sel.length<2)msg='Choose two lines for this rule: an "if" statement and its first part.';else if(!dead(sel)){var a=sel[0],b=sel[1],t;if(!(L[a].f[0]==='>'&&same(L[a].f[1],L[b].f))){t=a;a=b;b=t}if(!(L[a].f[0]==='>'&&same(L[a].f[1],L[b].f)))msg='These two lines do not fit. One must be an "if" statement, and the other must be exactly its first part.';else if(!full()){save();add(L[a].f[2],'if, '+(a+1)+' and '+(b+1))}}draw()}
+function shut(){var o=open(),b=o[o.length-1];if(b==null)msg='No box is open, so there is nothing to close.';else if(!full()){save();var a=X[b].at,e=L.length;X[b].open=false;add(['>',L[a].f,L[e-1].f],'box '+(a+1)+' to '+e)}draw()}
+function first(){L=[];X=[];sel=[];past=[];add(PR,'premise');msg='Only the premise is left. Assume p ∧ q to begin.'}
+function begin(){first();assume(PQ);and(1);sel=[0,2];mp();sel=[1];and(2);sel=[3,4];mp();msg='Line 6 is the last one so far, and the box is still open.'}
+function pick(i){var k=sel.indexOf(i);if(k>=0)sel.splice(k,1);else{sel.push(i);if(sel.length>2)sel.shift()}msg='';draw();var e=document.querySelector('#proof [data-i="'+i+'"]');if(e)e.focus()}
+function list(){var root=D.$('proof'),st=[{b:-1,e:root}];root.textContent='';L.forEach(function(q,i){while(st.length-1>q.box.length||st.length>1&&q.box.indexOf(st[st.length-1].b)<0)st.pop();q.box.forEach(function(b,d){if(!st[d+1]){var e=document.createElement('div');e.className='box'+(X[b].open?'':' shut');st[d].e.appendChild(e);st.push({b:b,e:e})}});
+ var e=document.createElement('button');e.type='button';e.setAttribute('data-i',i);e.setAttribute('aria-pressed',String(sel.indexOf(i)>=0));e.setAttribute('aria-label','Line '+(i+1)+': '+txt(q.f)+', '+q.why+(live(i)?'':', in a closed box'));[['n',i+1],['t',txt(q.f)],['r',q.why]].forEach(function(z){var s=document.createElement('span');s.className=z[0];s.textContent=z[1];e.appendChild(s)});e.onclick=function(){pick(i)};st[st.length-1].e.appendChild(e)})}
+function draw(){if(!P.c.clientWidth)return;var i=sel.length?sel[sel.length-1]:L.length-1,q=L[i],o=open(),V=[],ok=[],tr=[],k,f=q.f,h=P.W;list();
+ for(k=0;k<8;k++)V.push({p:!(k&4),q:!(k&2),r:!(k&1)});V.forEach(function(v){ok.push(val(PR,v)&&o.every(function(b){return val(L[X[b].at].f,v)}));tr.push(!!val(f,v))});
+ P.begin();var z=h<380?12:13;V.forEach(function(v,k){if(ok[k])P.rect(k+.04,0,k+.96,5,'#dbe7f7');['p','q','r'].forEach(function(n,j){P.text(v[n]?'T':'F',k+.5,4.5-j,D.ink,'center',z,0,1)});P.g.globalAlpha=ok[k]?1:.3;if(ok[k])P.dot(k+.5,1.5,D.ink,5);if(tr[k])P.dot(k+.5,.5,D.blue,7,'s');else P.dot(k+.5,.5,D.orange,6,'x');P.g.globalAlpha=1});
+ ['p','q','r','allowed','line '+(i+1)].forEach(function(t,j){P.text(t,-2.35,4.5-j,D.ink,'left',z,0,1,j>2)});P.line([-2.4,2],[8,2],D.line,1);
+ var n=ok.filter(Boolean).length,bad=ok.filter(function(a,k){return a&&!tr[k]}).length,as=o.map(function(b){return txt(L[X[b].at].f)+' (line '+(X[b].at+1)+')'});
+ out={lines:L.map(function(q,i){return{f:txt(q.f),live:live(i)}}),at:i+1,live:live(i),open:o.length,n:n,bad:bad,sel:sel.map(function(i){return i+1})};
+ var c=n===1?'the one case':'the '+n+' cases';
+ D.say('l',msg);D.say('s','Open now: the premise'+(as.length?' and the assumption'+(as.length>1?'s ':' ')+as.join(' and '):' only')+'. '+(n===1?'One of the 8 cases makes':n+' of the 8 cases make')+(as.length?' all of these true.':' it true.'));
+ D.say('w',out.live?'Line '+(i+1)+', '+txt(f)+', may be used. It is true in '+(n===1?c:'all of '+c)+' that the open assumptions allow.':'Line '+(i+1)+', '+txt(f)+', is in a closed box, so it may not be used. '+(bad?'Of '+c+' allowed now, it is false in '+bad+'.':'It happens to be true in every case allowed now, but it was proved only inside the box. To use it, prove it again outside.'))}
+window.T={state:function(){return out}};L=[];X=[];sel=[];begin();past=[];D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

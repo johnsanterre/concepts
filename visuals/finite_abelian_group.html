@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two products, one parts list?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two products, one parts list?</h1>
+<p>Each side shows a product of two cyclic groups, C<sub>m</sub> × C<sub>n</sub>. The boxes at the top show how each factor splits into prime powers. Below, the same tiles are sorted: one row for each prime, with the largest power on the right. Multiplying down a column gives an invariant factor. Change the four sizes.</p>
+<canvas id="cv" aria-label="Two products of cyclic groups, each split into prime power tiles and sorted by prime"></canvas>
+<div class="wrap" style="margin-top:12px"><div id="ui"></div><div class="say" aria-live="polite" style="margin-top:0"><p id="s"></p><p id="w"></p><p id="o"></p></div></div>
+<p class="try"><b>Try this</b>Find another product that is the same group as C<sub>6</sub> × C<sub>12</sub>. Then find two products with the same number of elements that are different groups. Which tiles tell them apart? When does a product have only one column?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=[4,6,2,12],out,P=D.plot('cv',{x:[0,2],y:[0,1],ratio:.5}),ids=['m1','n1','m2','n2'],names=['Left m','Left n','Right m','Right n'];
+ids.forEach(function(id,i){D.slider('ui',{id:id,label:names[i],min:1,max:24,step:1,value:v[i],on:function(x){v[i]=x;draw()}})});
+D.buttons('ui',['Copy the left product to the right'],function(){v[2]=v[0];v[3]=v[1];D.$('m2').value=v[2];D.$('n2').value=v[3];['m2','n2'].forEach(function(i){D.$(i).nextSibling.textContent=D.$(i).value;D.$(i).setAttribute('aria-valuetext',D.$(i).value)});draw()});
+function split(n){var r=[],p,q;for(p=2;n>1;p++)if(n%p===0){q=1;while(n%p===0){q*=p;n/=p}r.push([p,q])}return r}
+function group(m,n){var t=split(m).concat(split(n)),by={},ps,inv=[1,1];t.forEach(function(x){(by[x[0]]=by[x[0]]||[]).push(x[1])});ps=Object.keys(by).map(Number).sort(function(a,b){return a-b});ps.forEach(function(p){var L=by[p].sort(function(a,b){return a-b});if(L.length<2)L.unshift(1);inv[0]*=L[0];inv[1]*=L[1]});
+ return{m:m,n:n,parts:[split(m),split(n)],by:by,ps:ps,el:[].concat.apply([],ps.map(function(p){return by[p].filter(function(q){return q>1})})),inv:inv.filter(function(d){return d>1})}}
+var col={2:D.blue,3:D.orange,5:D.green,7:D.purple};
+function draw(){var W=D.$('cv').clientWidth,wide=W>600,A=group(v[0],v[1]),B=group(v[2],v[3]),rows=Math.max(A.ps.length,B.ps.length,1),t=wide?44:34,H=(wide?172:158)+rows*(t+8)+22;P.o.ratio=H/W;P.begin();var g=P.g;
+ function px(s,x,y,c,al,z,b){P.text(s,0,1,c,al,z,x,y,b)}
+ function tile(q,p,x,y){g.fillStyle=col[p]||D.ink2;g.beginPath();g.roundRect(x-t/2+2,y-t/2+2,t-4,t-4,5);g.fill();px(String(q),x,y+1,'#fff','center',16,1)}
+ [A,B].forEach(function(G,k){var L=k*W/2,w=W/2,c=L+w/2,y0=wide?84:78,y1=y0+(wide?88:80),gap=wide?18:4,bw=(w-2*gap-(wide?20:10))/2;
+  px((k?'Right: ':'Left: ')+G.m+' × '+G.n+' = '+D.fmt(G.m*G.n,0),c,20,D.ink,'center',15,1);
+  G.parts.forEach(function(s,i){var bx=L+(wide?10:5)+i*(bw+2*gap),mid=bx+bw/2;g.strokeStyle=D.line;g.lineWidth=1.5;g.strokeRect(bx,y0-t/2-22,bw,t+26);px('size '+(i?G.n:G.m),mid,y0-t/2-11,D.ink2,'center',12);if(!s.length)px('no tile',mid,y0,D.ink2,'center',12);s.forEach(function(x,j){tile(x[1],x[0],mid+(j-(s.length-1)/2)*t,y0)})});
+  px('sorted by prime',c,y1-t/2-14,D.ink2,'center',12);
+  var x1=c-t*.35,x2=x1+t+(wide?26:14);G.ps.forEach(function(p,r){var y=y1+r*(t+8);px(String(p)+':',L+(wide?w*.22:14),y,D.ink2,'left',13);G.by[p].forEach(function(q,j){if(q>1)tile(q,p,j?x2:x1,y);else px('1',x1,y,D.gray,'center',14)})});
+  var yb=y1+rows*(t+8)-t/2+8;g.strokeStyle=D.line;g.beginPath();g.moveTo(x1-t/2,yb-8);g.lineTo(x2+t/2,yb-8);g.stroke();var d=G.inv.length>1?G.inv:[1,G.inv[0]||1];px(String(d[0]),x1,yb+8,G.inv.length>1?D.ink:D.gray,'center',16,1);px(String(d[1]),x2,yb+8,D.ink,'center',16,1)});
+ g.strokeStyle=D.line;g.lineWidth=1;g.beginPath();g.moveTo(W/2,8);g.lineTo(W/2,H-8);g.stroke();
+ var same=A.el.join()===B.el.join(),eq=A.m*A.n===B.m*B.n;out={v:v.slice(),A:A,B:B,same:same};
+ function nm(G){return'C'+sub(G.m)+' × C'+sub(G.n)}function sub(n){return String(n).split('').map(function(d){return String.fromCharCode(8320+ +d)}).join('')}
+ function list(G){return G.el.length?G.el.join(', '):'none'}
+ D.say('s',same?nm(A)+' and '+nm(B)+' are the same group up to renaming. Both have the elementary divisors '+(A.el.length?list(A):'of the trivial group, which are none')+'.':nm(A)+' and '+nm(B)+' are different groups. '+(eq?'Both have '+A.m*A.n+' elements, but the elementary divisors are '+list(A)+' on the left and '+list(B)+' on the right.':'They do not even have the same number of elements.'));
+ function mx(G){return G.inv.length?G.inv[G.inv.length-1]:1}
+ D.say('w','The largest order of an element is '+(mx(A)===mx(B)?mx(A)+' on both sides.':mx(A)+' on the left and '+mx(B)+' on the right.'));
+ function cyc(G){return G.inv.length<2}
+ D.say('o',cyc(A)&&cyc(B)?'Both products are cyclic.':cyc(A)?'Only the left product is cyclic.':cyc(B)?'Only the right product is cyclic.':'Neither product is cyclic.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

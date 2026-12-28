@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the order of flattening matter?</title><link rel="stylesheet" href="demo.css"><style>.lab{margin:6px 0 4px;font-size:14px}.row{margin-bottom:6px}</style></head><body><main>
+<h1>Does the order of flattening matter?</h1>
+<p>At the top is a set with three layers: a set of sets of sets of numbers. Flatten it to one layer in two orders. Below, wrap a set A in one extra layer in two ways, and flatten. A monad needs all of these to come out right. Tap a number to put it in a set or take it out. Equal sets count once, because these are sets.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three layers of nested sets flattened by two routes, and below them a set A wrapped in two ways and flattened"></canvas></div>
+<div><p class="lab">Flatten a set of sets by keeping</p><div id="r"></div><div id="ui"></div><p class="lab">Its numbers</p><div id="e"></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="u"></p><p id="c"></p><p id="w" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>With the second rule, which of the two wrappings is not undone? The third rule keeps the numbers that lie in an odd number of the sets. It returns A from both wrappings for every A. Change one or two numbers at the top to find where it fails.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a set of numbers is a bit pattern: 1 is bit 0, 2 is bit 1, 3 is bit 2
+var S=[1,3,4],A=3,r=0,ed=0,out,hot=[];
+var names=['In some set (union)','In every set','In an odd number'];
+D.buttons('r',names,function(k){r=k;draw()},{pick:0,label:'Flattening rule'});
+var l=document.createElement('label'),t=document.createElement('span'),sel=document.createElement('select');l.className='pick';t.textContent='Set to edit';sel.id='ed';['First set at the top','Second set at the top','Third set at the top','The set A'].forEach(function(n,i){var o=document.createElement('option');o.value=i;o.textContent=n;sel.appendChild(o)});sel.addEventListener('input',function(){ed=+sel.value;draw()});l.appendChild(t);l.appendChild(sel);D.$('ui').appendChild(l);
+var E=D.buttons('e',['1','2','3'],function(j){flip(ed,j)},{label:'Numbers in the set'});
+function flip(i,j){if(i<3)S[i]^=1<<j;else A^=1<<j;ed=i;sel.value=i;draw()}
+function uniq(a){return a.filter(function(x,i){return a.indexOf(x)==i})}
+// flatten a list of families over a universe: keep x by the number of members that contain it
+function keepBy(fam,all,has,k){fam=uniq(fam);return all.filter(function(x){var n=fam.filter(function(m){return has(m,x)}).length;return k==0?n>0:k==1?n==fam.length:n%2==1})}
+function mu(fam,k){return keepBy(fam,[0,1,2],function(m,x){return m>>x&1},k).reduce(function(s,x){return s|1<<x},0)}
+// the outer flattening works on sets of sets, so its elements are the 8 subsets; a family is a 256-value pattern
+function muOuter(groups,k){return keepBy(groups.map(function(g){return uniq(g).reduce(function(s,x){return s|1<<x},0)}),[0,1,2,3,4,5,6,7],function(m,x){return m>>x&1},k)}
+function routes(s,k){var o=muOuter([[s[0],s[1]],[s[2]]],k),i=uniq([mu([s[0],s[1]],k),mu([s[2]],k)]);return{o:o,i:i,ro:mu(o,k),ri:mu(i,k)}}
+function wrapIn(a){return[0,1,2].filter(function(x){return a>>x&1}).map(function(x){return 1<<x})}
+function nm(s){return'{'+[1,2,3].filter(function(n){return s>>(n-1)&1}).join(',')+'}'}
+function nn(f){return'{'+f.map(nm).join(',')+'}'}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1});
+function draw(){var R=routes(S,r),u1=mu([A],r),u2=mu(wrapIn(A),r),i,j,k,bad=0,b1=0,b2=0;for(i=0;i<512;i++){k=routes([i&7,i>>3&7,i>>6],r);if(k.ro!=k.ri)bad++}for(i=0;i<8;i++){if(mu([i],r)!=i)b1++;if(mu(wrapIn(i),r)!=i)b2++}
+ var cur=ed<3?S[ed]:A;E.el.forEach(function(e,j){e.setAttribute('aria-pressed',String(!!(cur>>j&1)))});
+ var w=P.c.clientWidth,h=470,c=26,bw=3*c+6,g=6,W=3*bw+8*g,x0=(w-W)/2,cx=w/2,xl=w*.25,xr=w*.75,G;P.o.x=[0,w];P.o.y=[0,h];P.o.ratio=h/w;P.begin();G=P.g;hot=[];
+ function T(s,x,y,col,al,z,bo,max){z=z||13;G.font=z+'px system-ui';while(max&&z>9&&G.measureText(s).width>max){z-=.5;G.font=z+'px system-ui'}P.text(s,x,h-y,col||D.ink,al||'center',z,0,0,bo)}
+ function box(x,y,a,b,fill,col,q){G.beginPath();G.rect(x,y,a,b);if(fill){G.fillStyle=fill;G.fill()}G.strokeStyle=col;G.lineWidth=q||1.5;G.stroke()}
+ function set(x,y,s,col,id){box(x,y,bw,30,'#fff',id!=null&&id==ed?D.ink:D.gray,id!=null&&id==ed?2.5:1.2);for(var j=0;j<3;j++){var on=s>>j&1;if(on){G.fillStyle=col;G.fillRect(x+3+j*c+2,y+4,c-4,22)}T(String(j+1),x+3+(j+.5)*c,y+15,on?'#fff':D.gray,'center',14,on);if(id!=null)hot.push([x+3+j*c,y-4,id,j])}}
+ function arr(xa,ya,xb,yb){var L=Math.hypot(xb-xa,yb-ya),u=(xb-xa)/L,v=(yb-ya)/L;G.strokeStyle=G.fillStyle=D.ink2;G.lineWidth=1.6;G.beginPath();G.moveTo(xa,ya);G.lineTo(xb-6*u,yb-6*v);G.stroke();G.beginPath();G.moveTo(xb,yb);G.lineTo(xb-9*u-4.5*v,yb-9*v+4.5*u);G.lineTo(xb-9*u+4.5*v,yb-9*v-4.5*u);G.fill()}
+ box(x0,12,W,54,'#f3f2ec',D.line);box(x0+g,18,2*bw+3*g,42,'#e4eefa',D.line);box(x0+2*bw+5*g,18,bw+2*g,42,'#e4eefa',D.line);
+ set(x0+2*g,24,S[0],D.blue,0);set(x0+3*g+bw,24,S[1],D.blue,1);set(x0+6*g+2*bw,24,S[2],D.blue,2);
+ var ok=R.ro==R.ri,cc=ok?D.green:D.orange,m=w/2-14;
+ arr(xl+20,70,xl,92);arr(xr-20,70,xr,92);T('Outer two layers first',xl,104,D.ink,'center',13,1,m);T('Inner two layers first',xr,104,D.ink,'center',13,1,m);T(nn(R.o),xl,126,D.ink,'center',14,0,m);T(nn(R.i),xr,126,D.ink,'center',14,0,m);
+ arr(xl,138,xl,162);arr(xr,138,xr,162);set(xl-bw/2,166,R.ro,cc);set(xr-bw/2,166,R.ri,cc);T(ok?'the same':'different',cx,181,cc,'center',13,1,w/2-bw-4);
+ P.line([0,h-218],[w,h-218],D.line,1);T('A',cx-bw/2-12,251,D.ink,'center',15,1);set(cx-bw/2,236,A,D.blue,3);
+ arr(cx-30,270,xl,296);arr(cx+30,270,xr,296);T('Wrap the whole set',xl,308,D.ink,'center',13,1,m);T('Wrap each member',xr,308,D.ink,'center',13,1,m);T(nn([A]),xl,330,D.ink,'center',14,0,m);T(nn(wrapIn(A)),xr,330,D.ink,'center',14,0,m);
+ arr(xl,342,xl,366);arr(xr,342,xr,366);[[xl,u1],[xr,u2]].forEach(function(q){var y=q[1]==A;set(q[0]-bw/2,370,q[1],y?D.green:D.orange);T(y?'A again':'not A',q[0],416,y?D.green:D.orange,'center',13,1)});T('Flattening must undo both wrappings.',cx,448,D.ink2,'center',13);
+ out={r:r,S:S.slice(),A:A,o:R.o,i:R.i,ro:R.ro,ri:R.ri,u1:u1,u2:u2,bad:bad,b1:b1,b2:b2,hot:hot.slice()};
+ D.say('s','Outer first gives '+nm(R.ro)+', and inner first gives '+nm(R.ri)+'. The order '+(ok?'does not matter here.':'matters here.'));
+ D.say('u','Wrapping A = '+nm(A)+' and flattening gives '+(u1==A&&u2==A?'A back both ways.':nm(u1)+' from the whole set and '+nm(u2)+' from each member.'));
+ D.say('c',(r==1?'With no sets at all, this rule keeps 1, 2 and 3. ':'')+'Over all 512 ways to fill the top sets, the two orders '+(bad?'disagree '+bad+' times.':'always agree.')+' Over all 8 sets A, '+(b1+b2?'the first wrapping fails '+b1+' times and the second '+b2+' times.':'both wrappings are always undone.'));
+ D.say('w',r==0?'Union passes every test here. With it, the power set is a monad.':'This rule is not the flattening of a monad. It breaks '+(b1+b2&&bad?'a unit law and the associativity law.':bad?'the associativity law, although both unit laws hold.':'a unit law.'))}
+P.drag({press:function(x,y){var Y=P.o.y[1]-y;hot.some(function(q){if(x>=q[0]&&x<q[0]+26&&Y>=q[1]&&Y<q[1]+38){flip(q[2],q[3]);return true}})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

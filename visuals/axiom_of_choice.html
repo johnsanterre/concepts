@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One pick from every set</title><link rel="stylesheet" href="demo.css"><style>button:disabled{color:#8a887f;background:#f4f3ef;cursor:default}</style></head><body><main>
+<h1>One pick from every set</h1>
+<p>Each row is one set of numbers, drawn in blue. The task is to pick one member from every set of the family. Choose a family and a way of picking. When you pick by hand, tap a row near the member you want. A rule picks in all rows at once, or it fails.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rows of sets drawn on number lines, with the picked member of each set marked by an orange triangle"></canvas></div>
+<div><div id="ui"><label class="pick" style="margin-bottom:10px"><span>Family</span><select id="fam" style="width:100%;min-width:0"><option value="0">Two sets, {1, 2, 3} and {4, 5}</option><option value="1">All nonempty sets of natural numbers</option><option value="2">All nonempty finite sets of real numbers</option><option value="3">All open intervals (p, q)</option><option value="4">Groups of real numbers</option></select></label></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n" style="color:var(--ink2)"></p></div></div></div>
+<p class="try"><b>Try this</b>For each family, look for a rule that never fails. For which family does neither rule work, and why does picking by hand not finish the job there either?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var fam=0,way=1,hand={},out,O={x:[-.4,10.4],y:[0,1],ratio:.5,pad:[8,8,6,6]},P=D.plot('cv',O);
+function fin(l,m){return{l:l,m:m}}function all(l,m){return{l:l,m:m,more:1}}function iv(p,q){return{l:'('+D.fmt(p)+', '+D.fmt(q)+')',p:p,q:q}}
+// a class s+Q is drawn with the members s+a/b, b up to 8, that lie between 0 and 10
+function cls(l,s){var m={},a,b;for(b=1;b<=8;b++)for(a=Math.ceil(-s*b);a<=(10-s)*b;a++)m[(s+a/b).toFixed(9)]=1;return{l:l,m:Object.keys(m).map(Number).sort(function(a,b){return a-b}),cls:1}}
+var F=[[fin('{1, 2, 3}',[1,2,3]),fin('{4, 5}',[4,5])],
+[fin('{2, 3, 7}',[2,3,7]),all('all even numbers',[0,2,4,6,8,10]),all('all primes',[2,3,5,7]),fin('{6}',[6]),all('all numbers from 4 on',[4,5,6,7,8,9,10])],
+[fin('{0.5, 3.2, 4.1}',[.5,3.2,4.1]),fin('{7.7}',[7.7]),fin('{1.4, 9}',[1.4,9]),fin('{2.5, 3, 6.6, 8.1}',[2.5,3,6.6,8.1]),fin('{5.3, 5.9}',[5.3,5.9])],
+[iv(1,4),iv(2.5,3.5),iv(0,10),iv(6,9.4),iv(4.8,7)],
+[cls('all rational numbers',0),cls('\u221a2 + any rational number',Math.SQRT2),cls('\u221a3 + any rational number',Math.sqrt(3)),cls('\u221a5 + any rational number',Math.sqrt(5)),cls('\u03c0 + any rational number',Math.PI)]];
+function pick(r,i){var a;if(way===0)return i in hand?{v:hand[i]}:{v:null,why:'not picked yet'};
+ if(way===1)return r.p!=null||r.cls?{v:null,why:'no least member'}:{v:Math.min.apply(null,r.m)};
+ if(r.p!=null)return{v:(r.p+r.q)/2};if(r.cls)return{v:null,why:'no ends'};if(r.more)return{v:null,why:'no greatest member'};
+ a=(Math.min.apply(null,r.m)+Math.max.apply(null,r.m))/2;return r.m.some(function(x){return Math.abs(x-a)<1e-9})?{v:a}:{v:null,why:D.fmt(a)+' is not a member'}}
+var sel=D.$('fam');sel.addEventListener('input',function(){fam=+sel.value;hand={};draw()});
+D.buttons('ui',['By hand','Least member','Midpoint of the ends'],function(k){way=k;hand={};B.disabled=k!==0;draw()},{pick:1,label:'Way of picking'});
+var B=D.buttons('ui',['Pick from the next set'],function(){var R=F[fam],i;for(i=0;i<R.length&&i in hand;i++);if(i<R.length)take(i,R[i].p!=null?R[i].p+.7*(R[i].q-R[i].p):R[i].m[R[i].m.length>>1])}).el[0];B.disabled=true;
+function take(i,x){var r=F[fam][i],e;if(r.p!=null){e=.04*(r.q-r.p);hand[i]=Math.max(r.p+e,Math.min(r.q-e,x))}else hand[i]=r.m.reduce(function(a,b){return Math.abs(b-x)<Math.abs(a-x)?b:a});draw()}
+function draw(){var R=F[fam],n=R.length,H=n*58+(fam?26:0),W=Math.max(120,P.c.clientWidth),k=R.map(pick),got=k.filter(function(q){return q.v!=null}).length;
+ O.y=[fam?-.45:0,n];O.ratio=(H+12)/W;P.begin();
+ R.forEach(function(r,i){var y=n-1-i,b=y+.3,q=k[i],t;P.line([-.2,b],[10.2,b],D.line,1);
+  if(r.p!=null){P.line([r.p,b],[r.q,b],D.blue,5);[r.p,r.q].forEach(function(e){P.dot(e,b,'#fff',4.5,'o',D.blue)})}
+  else if(r.cls)r.m.forEach(function(x){P.line([x,b-.09],[x,b+.09],'rgba(42,120,214,.55)',1)});
+  else r.m.forEach(function(x){P.dot(x,b,D.blue,5)});
+  if(q.v!=null)P.dot(q.v,b+.0,D.orange,9,'t','#fff');
+  P.text(r.l,-.2,y+.76,D.ink,'left',13);t=q.v!=null?'picks '+(r.cls?'one':D.fmt(q.v)):q.why;P.text(t,10.2,y+.76,q.v!=null?D.orange:D.ink2,'right',13,0,0,q.v!=null)});
+ if(fam)P.text('and infinitely many more sets',5,-.2,D.ink2,'center',13);
+ var inf=fam>0,okay=way>0&&got===n,s,w;
+ if(way===0){if(!inf){s=got<n?'You have picked from '+got+' of the 2 sets.':'Both picks are made, so the job is done. This is one of the 3 \u00d7 2 = 6 possible results.';w='A finite number of picks can be made one after another. No axiom of choice is needed.'}
+  else{s=got?'You have picked from '+got+(got===1?' set.':' sets.')+' Infinitely many sets are still waiting.':'No set has been picked from yet, and infinitely many are waiting.';w='After any number of separate picks this is still true. To finish, you need one rule for all the sets, or the axiom of choice.'}}
+ else if(okay){s='The rule works in every set of this family.';w=inf?'The family is infinite, and still no axiom of choice is needed, because the rule makes all the picks at once.':'No axiom of choice is needed. With only two sets, picking by hand would do as well.'}
+ else{s='The rule fails in '+(n-got)+' of the '+n+' sets shown.';w=fam===4?'No other rule can be proved to work. The usual axioms without choice, if they are consistent, do not prove even that a set with one member from each group exists. The axiom of choice says that it exists, but does not say what is in it.':'This does not show that the axiom of choice is needed. Another way of picking may work.'}
+ out={fam:fam,way:way,v:k.map(function(q){return q.v}),got:got,works:okay,counts:R.map(function(r){return r.m?r.m.length:null})};
+ D.say('s',s);D.say('w',w);D.say('n',fam===4?'Two numbers are in the same group when their difference is a rational number. Every stretch of the line, however short, contains members of every group. Only some members between 0 and 10 are drawn.':fam===1?'Sets that go on forever are drawn only up to 10.':fam?'Five sets of the family are shown.':'')}
+P.c.style.cursor='default';
+P.drag({press:function(x,y){var n=F[fam].length,i=n-1-Math.floor(y);if(way===0&&i>=0&&i<n)take(i,x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

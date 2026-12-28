@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can a later vote undo a decision?</title><link rel="stylesheet" href="demo.css"><style>#s,#v{min-height:2.9em}</style></head><body><main>
+<h1>Can a later vote undo a decision?</h1>
+<p>Three machines must settle on one value. In each numbered ballot, a new proposer with a value of its own asks two machines what they last accepted, and then asks them to accept a value. A value is chosen when two machines accept it in one ballot. Set up the next ballot, the dashed row, and run it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table with one row for each ballot, showing which of the machines A, B and C accepted which value"></canvas></div>
+<div><p style="margin:0">The next ballot hears from</p><div id="q"></div><p style="margin:0">Who receives the request to accept</p><div id="a"></div><p style="margin:0">The proposer uses</p><div id="r"></div><div id="go"></div><div class="say" aria-live="polite"><p id="v"></p><p id="s" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Red is chosen in ballot 1. Try to get another value chosen in a later ballot. Then clear the board and let some requests get lost. When can a later proposer still win with its own value? Last, let proposers always use their own value.</p>
+<p>Each ballot here ends before the next one starts. The promise to refuse lower ballots, which protects against late messages, is therefore never tested.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=['A','B','C'],Q=[[0,1],[0,2],[1,2]],W=['red','blue','green','gold','violet','gray'],F={red:'#f7d6d2',blue:'#d6e6f8',green:'#d9ecdf',gold:'#f6e7b8',violet:'#e6daf1',gray:'#e2e1dc'},rows=[],qi=0,ai=0,rule=0,out;
+function plan(){var b=rows.length+1,q=Q[qi],best=null,rep=q.map(function(m){var l=null;rows.forEach(function(r){if(r.acc.indexOf(m)>=0)l={m:m,b:r.b,v:r.v}});if(l&&(!best||l.b>best.b))best=l;return l});
+ var own=W[b-1],v=rule==0&&best?best.v:own;return{b:b,q:q,rep:rep,best:best,own:own,v:v,acc:ai==0?q.slice():ai==1?[q[0]]:ai==2?[q[1]]:[]}}
+function safe(v){return Q.every(function(q){var b=null;rows.forEach(function(r){if(q.some(function(m){return r.acc.indexOf(m)>=0}))b=r.v});return b==v})}
+function run(){if(rows.length<6)rows.push(plan())}
+var A;D.buttons('q',['A and B','A and C','B and C'],function(k){qi=k;names();draw()},{pick:0,label:'The next ballot hears from'});
+A=D.buttons('a',['Both','Only A','Only B','Nobody'],function(k){ai=k;draw()},{pick:0,label:'Who receives the request to accept'});
+D.buttons('r',['Highest report','Always its own value'],function(k){rule=k;draw()},{pick:0,label:'The proposer uses'});
+var G=D.buttons('go',['Run the ballot','Undo','Clear the board'],function(k){if(k==0)run();else if(k==1)rows.pop();else rows=[];draw()});
+function names(){A.el[1].textContent='Only '+M[Q[qi][0]];A.el[2].textContent='Only '+M[Q[qi][1]]}
+var P=D.plot('cv',{x:[0,5],y:[0,7],ratio:.92,pad:[4,4,4,6]});
+function draw(){var n=rows.length,i,p=n<6?plan():null;P.begin();P.text('ballot',.42,6.6,D.ink2,'center',12);M.forEach(function(m,i){P.text(m,1.35+i,6.6,D.ink,'center',15,0,0,true)});P.text('result',4.42,6.6,D.ink2,'center',12);
+ for(i=0;i<n+(p?1:0);i++){var r=i<n?rows[i]:p,y=5.65-i,now=i==n;P.text(String(r.b),.42,y,D.ink,'center',14,0,0,true);
+  M.forEach(function(m,j){var x=1.35+j,asked=r.q.indexOf(j)>=0,acc=r.acc.indexOf(j)>=0,l=x-.45,h=x+.45;if(!asked)return;
+   if(now){P.path([[l,y-.38],[h,y-.38],[h,y+.38],[l,y+.38],[l,y-.38]],D.ink2,1.5,null,[4,4]);P.text('asked',x,y,D.ink2,'center',12)}else{P.rect(l,y-.38,h,y+.38,acc?F[r.v]:'#fff',acc?D.ink:D.line,acc?1.5:1);P.text(acc?r.v:'no request',x,y,acc?D.ink:D.ink2,'center',acc?14:P.W<400?10:12,0,0,acc)}});
+  P.text(now?'next':r.acc.length>1?'chosen':'not chosen',4.42,y,now||r.acc.length<2?D.ink2:D.ink,'center',P.W<400?11:12,0,0,!now&&r.acc.length>1)}
+ var ch=[];rows.forEach(function(r){if(r.acc.length>1&&ch.indexOf(r.v)<0)ch.push(r.v)});out={rows:rows,p:p,ch:ch};
+ G.el[0].disabled=!p;G.el[1].disabled=!n;
+ var t='';if(!p)t='The board is full. Undo a ballot or clear the board.';else{t='Ballot '+p.b+' wants '+p.own+'. ';var R=p.rep.filter(Boolean).map(function(l){return M[l.m]+' reports '+l.v+' from ballot '+l.b});t+=R.length?R.join(', and ')+'. ':M[p.q[0]]+' and '+M[p.q[1]]+' have accepted nothing. ';t+=rule?'It will use '+p.own+' whatever they report.':p.best?'So it must propose '+p.v+(p.v==p.own?'.':' instead.'):'So it is free to propose '+p.own+'.'}
+ D.say('v',t);
+ D.say('s',ch.length>1?'Agreement is broken: '+(ch.length==2?ch.join(' and '):ch.slice(0,-1).join(', ')+' and '+ch[ch.length-1])+' have each been chosen.':ch.length?ch[0][0].toUpperCase()+ch[0].slice(1)+' is chosen. '+(rule?'Nothing protects it now, because later proposers ignore the reports.':!safe(ch[0])?'An earlier proposer ignored the reports, so a later ballot may now carry another value.':'Any two machines include one that accepted it, so every later ballot must carry it too.'):'No value is chosen yet, because no ballot has been accepted by two machines.')}
+run();qi=2;document.querySelectorAll('#q button').forEach(function(b,j){b.setAttribute('aria-pressed',String(j==2))});names();
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

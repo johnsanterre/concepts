@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Absorb every failure to commute</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:5.2em 1fr 5.4em}</style></head><body><main>
+<h1>Absorb every failure to commute</h1>
+<p>The group G is one of four: the rearrangements of 3 or 4 objects, the symmetries of a square (r is a quarter turn, s is a mirror), or the eight unit quaternions. Each row is an element a and each column an element b of G. The cell belongs to the commutator aba<sup>-1</sup>b<sup>-1</sup>. It is empty when a and b commute. Otherwise it has a blue dot if the commutator lies in the normal subgroup N, and an orange cross if it does not. Change N with the slider. Press a cell to choose a and b. In a product, the right factor acts first.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square table with one cell for each pair of elements, marked where their commutator lies inside or outside N"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Enlarge N until the last cross is gone. How many elements does the quotient G/N have then? Do the same in the other groups. For the square and for the quaternions, several choices of N have no cross. Which elements do all of these have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function comp(p,q){return q.map(function(i){return p[i]})}function inv(p){var r=[];p.forEach(function(v,i){r[v]=i});return r}
+function close(L){var seen={},A=[L[0].map(function(v,i){return i})],i;seen[A[0]]=1;for(i=0;i<A.length;i++)L.forEach(function(g){var q=comp(g,A[i]);if(!seen[q]){seen[q]=1;A.push(q)}});return A}
+function cycles(p){var s='',d={},i,j,c;for(i=0;i<p.length;i++)if(!d[i]&&p[i]!==i){c=[];j=i;while(!d[j]){d[j]=1;c.push(j+1);j=p[j]}s+='('+c.join(' ')+')'}return s||'e'}
+function sym(n){var L=close([Array.from({length:n},function(v,i){return(i+1)%n}),Array.from({length:n},function(v,i){return i<2?1-i:i})]);function rank(p){var c=cycles(p);return c==='e'?0:c.split('(').length>2?1:c.length===7?2:c.length===5?3:4}
+ L.sort(function(p,q){return rank(p)-rank(q)||(cycles(p)<cycles(q)?-1:1)});return{E:L,name:L.map(cycles)}}
+function square(){var r=[1,2,3,0],s=[0,3,2,1],E=[],k,t=[0,1,2,3];for(k=0;k<4;k++){E.push(t);t=comp(r,t)}for(k=0;k<4;k++)E.push(comp(E[k],s));return{E:E,name:['e','r','r²','r³','s','rs','r²s','r³s']}}
+function quat(){var U=[1,2,3,4].reduce(function(a,k){return a.concat([k,-k])},[]),T=[[1,2,3,4],[2,-1,4,-3],[3,-4,-1,2],[4,3,-2,-1]];function m(x,y){var v=T[Math.abs(x)-1][Math.abs(y)-1];return x*y<0?-v:v}
+ return{E:U.map(function(x){return U.map(function(y){return U.indexOf(m(x,y))})}),name:['1','−1','i','−i','j','−j','k','−k']}}
+function build(o){var E=o.E,ix={},n=E.length,i,j;E.forEach(function(p,i){ix[p]=i});o.n=n;o.C=E.map(function(a){return E.map(function(b){return ix[comp(comp(a,b),comp(inv(a),inv(b)))]})});
+ function gen(I){return close(I.map(function(i){return E[i]})).map(function(p){return ix[p]}).sort(function(a,b){return a-b})}
+ var all=E.map(function(x,i){return gen(E.map(function(g){return ix[comp(comp(g,x),inv(g))]}))}),S={};all.forEach(function(H){S[H]=H});for(i=0;i<all.length;i++)for(j=0;j<i;j++){var J=gen(all[i].concat(all[j]));S[J]=J}
+ o.normal=Object.keys(S).map(function(k){return S[k]}).sort(function(a,b){return a.length-b.length||(a.join()<b.join()?-1:1)});o.derived=gen([].concat.apply([],o.C));return o}
+var G=[build(sym(3)),build(square()),build(quat()),build(sym(4))],titles=['3 objects','Square','Quaternions','4 objects'],k=3,h=1,a,b,out,P=D.plot('cv',{x:[-1.6,24],y:[-24,1.6],ratio:1,pad:[2,4,4,2]});
+D.buttons('ui',titles,function(i){k=i;h=Math.min(1,G[k].normal.length-1);a=k===3?G[3].name.indexOf('(1 2 3)'):k===0?1:k===1?1:2;b=k===3?G[3].name.indexOf('(3 4)'):k===0?3:4;fit();draw()},{pick:3,label:'Group'});
+var H=D.slider('ui',{id:'h',label:'Size of N',min:0,max:3,step:1,value:1,show:function(v){return G[k].normal[v]?G[k].normal[v].length+' of '+G[k].n:''},on:function(v){h=v;draw()}});
+var A=D.slider('ui',{id:'a',label:'Row a',min:0,max:23,step:1,value:0,show:nm,on:function(v){a=v;draw()}}),B=D.slider('ui',{id:'b',label:'Column b',min:0,max:23,step:1,value:0,show:nm,on:function(v){b=v;draw()}});
+function nm(v){return G[k].name[v]||''}
+function fit(){H.el.max=G[k].normal.length-1;A.el.max=B.el.max=G[k].n-1;H.set(h);A.set(a);B.set(b)}
+a=G[3].name.indexOf('(1 2 3)');b=G[3].name.indexOf('(3 4)');fit();
+function draw(){var g=G[k],n=g.n,N=g.normal[h],In={},i,j,c,miss=0;N.forEach(function(i){In[i]=1});var e=n/15;P.o.x=[-e,n];P.o.y=[-n,e];P.begin();var u=P.sx,r=Math.min(9,u*.32);
+ P.rect(0,-a,n,-a-1,'#eaf1fb');P.rect(b,0,b+1,-n,'#eaf1fb');for(i=0;i<=n;i++){P.line([0,-i],[n,-i],D.grid,1);P.line([i,0],[i,-n],D.grid,1)}
+ for(i=0;i<n;i++)for(j=0;j<n;j++){c=g.C[i][j];if(!c)continue;if(In[c])P.dot(j+.5,-i-.5,D.blue,r*.9);else{miss++;P.dot(j+.5,-i-.5,D.orange,r*.7,'x')}}
+ P.rect(b,-a,b+1,-a-1,null,D.ink,2.5);P.text('a',0,-a-.5,D.ink,'center',14,-9,0,1);P.text('b',b+.5,0,D.ink,'center',14,0,-9,1);
+ c=g.C[a][b];var q=n/N.length,min=N.length===g.derived.length&&N.join()===g.derived.join();
+ out={k:k,n:n,N:N,a:a,b:b,c:c,cname:g.name[c],miss:miss,derived:g.derived,normals:g.normal,E:g.E,quotient:q,min:min,cell:[P.X(1.5),P.Y(-2.5)]};
+ D.say('s','For a = '+g.name[a]+' and b = '+g.name[b]+', '+(c?'the commutator is '+g.name[c]+'. It is '+(In[c]?'':'not ')+'in N.':'the commutator is '+g.name[0]+', so a and b commute.'));
+ D.say('m',N.length===n?'N is the whole group.':N.length<=4?'N = {'+N.map(function(i){return g.name[i]}).join(', ')+'}.':'N has '+N.length+' elements'+(n===24?', the even rearrangements.':'.'));
+ D.say('w',miss?miss+' of the '+n*n+' cells have a commutator outside N. So the quotient G/N, with '+q+' elements, is not abelian.':'No commutator lies outside N. So the quotient G/N, with '+q+(q===1?' element':' elements')+', is abelian.');
+ D.say('c',min?'This N is the commutator subgroup. Every normal subgroup without a cross contains it.':miss?'N does not contain the commutator subgroup.':'N contains the commutator subgroup and is larger than it.')}
+P.drag({press:function(x,y){var i=Math.floor(-y),j=Math.floor(x),n=G[k].n;if(i<0||i>=n||j<0||j>=n)return;a=i;b=j;A.set(a);B.set(b);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

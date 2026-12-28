@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the present say enough?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the present say enough?</h1>
+<p>A quiz team gains or loses one point on each question, each with chance one half. The blue line is its score, and the dashed orange line is its best score so far. Choose what the board shows. The lower picture lists every past that the board could have shown and that ends at the same present value. Each bar is the forecast for someone who knows that past. If the bars differ, the present is not enough.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The score and the best score after each question, with the two possible next steps"></canvas><canvas id="cw" aria-label="One bar for each past that ends at the same present, showing the forecast after that past"></canvas></div>
+<div><p style="margin:0 0 6px">The board shows</p><div id="u1"></div><p style="margin:0 0 6px">Answers so far: press to change right and wrong</p><div id="u2"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the best score on the board, reach a best score of 2 after four questions. Which pasts disagree there, and what do they reveal that the board leaves out? Then show both numbers, and explain why the past has nothing left to add.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,mode=1,st=[1,-1,1,1],out,yo=[-4,4],P=D.plot('cv',{x:[-.15,5.15],y:[-5.5,5.5],ratio:.55,pad:[34,12,10,38]}),qo={x:[0,1],y:[0,1],ratio:.4,pad:[100,50,44,8]},Q=D.plot('cw',qo);
+D.buttons('u1',['Score','Best score','Both'],function(k){mode=k;draw()},{pick:1,label:'The board shows'});
+var B=D.buttons('u2',['1','2','3','4'],function(i){st[i]=-st[i];draw()},{label:'Answers'});
+D.slider('ui',{id:'n',label:'Questions so far',min:2,max:4,step:1,value:n,on:function(v){n=v;draw()}});
+function walk(a){var s=[0],m=[0];a.forEach(function(x,i){s.push(s[i]+x);m.push(Math.max(m[i],s[i+1]))});return{s:s,m:m}}
+function val(w,i){return mode==0?''+w.s[i]:mode==1?''+w.m[i]:w.m[i]+','+w.s[i]}
+function neg(v){return String(v).replace('-','\u2212')}
+function draw(){var me=walk(st.slice(0,n)),now=val(me,n),G={},keys=[],i,k;
+ for(i=(1<<n)-1;i>=0;i--){var a=[];for(k=0;k<n;k++)a.push(i>>(n-1-k)&1?1:-1);var w=walk(a);if(val(w,n)!=now)continue;var h=w.s.map(function(x,j){return val(w,j)}).join(' ');if(!G[h]){G[h]={h:h,seq:(mode==1?w.m:w.s).slice(),c:0,up:0,next:{}};keys.push(h)}var g=G[h];
+  [1,-1].forEach(function(x){var u=walk(a.concat(x)),z=val(u,n+1);g.c++;g.next[z]=(g.next[z]||0)+1;if(mode==0?x>0:u.m[n+1]>u.m[n])g.up++})}
+ var rows=keys.map(function(h){var g=G[h];g.p=g.up/g.c;g.d=Object.keys(g.next).sort().map(function(z){return z+':'+g.next[z]/g.c}).join('|');return g}),mine=me.s.map(function(x,j){return val(me,j)}).join(' '),same=rows.every(function(r){return r.d==rows[0].d});
+ P.begin().axes([0,1,2,3,4,5],[-4,-2,0,2,4],'question','',null,neg);var s=me.s[n],m=me.m[n];
+ P.line([n,s],[n+1,s+1],D.gray,2,[2,4]).line([n,s],[n+1,s-1],D.gray,2,[2,4]);P.dot(n+1,s+1,'#fff',4.5,'o',D.gray).dot(n+1,s-1,'#fff',4.5,'o',D.gray);
+ P.path(me.m.map(function(y,j){return[j,y]}),D.orange,3,null,[7,5]);P.path(me.s.map(function(y,j){return[j,y]}),D.blue,3);me.m.forEach(function(y,j){if(y!=me.s[j])P.dot(j,y,D.orange,5,'s')});me.s.forEach(function(y,j){P.dot(j,y,D.blue,j==n?8:5,'o',j==n)});
+ var W=Q.c.clientWidth||300;qo.ratio=(52+30*rows.length)/W;qo.y=[0,rows.length];qo.pad[0]=Math.min(128,38+20*(n+1));Q.begin();
+ Q.text(mode==1?'Past best scores':'Past scores',0,rows.length,D.ink2,'left',12,8-qo.pad[0],-13);Q.text(mode==0?'Chance that the score rises next':'Chance that the best rises next',1,rows.length,D.ink2,'right',12,40,-31);
+ rows.forEach(function(r,i){var y=rows.length-1-i,on=r.h==mine;Q.rect(0,y+.17,1,y+.83,'#f3f2ec');Q.rect(0,y+.17,r.p,y+.83,on?D.ink:'#8fb8e8');Q.line([0,y+.1],[0,y+.9],D.line,1);r.seq.forEach(function(v,j){Q.text(neg(v),0,y+.5,D.ink,'right',13,-12-20*(n-j),0,on)});Q.text(D.pct(r.p),1,y+.5,D.ink,'left',13,8,0,on)});
+ B.el.forEach(function(e,i){e.style.display=i<n?'':'none';e.textContent=(i+1)+(st[i]>0?' right':' wrong');e.setAttribute('aria-pressed',String(st[i]>0))});
+ out={n:n,mode:mode,now:now,rows:rows.map(function(r){return{h:r.h,p:r.p,c:r.c,d:r.d}}),same:same,mine:mine};
+ var L=rows.length,what=mode==0?'the score '+neg(s):mode==1?'the best score '+m:'the best score '+m+' with the score '+neg(s),u=[];rows.forEach(function(r){var t=D.pct(r.p);if(u.indexOf(t)<0)u.push(t)});
+ D.say('s',L==1?'Only one past on the board ends at '+what+', so there is nothing to compare here. Your past is in bold type.':L+' pasts end at '+what+'. '+(same?'They all give the same forecast, '+u[0]+'.':'Their forecasts differ: '+u.join(' and ')+'.')+' Your past is in bold type.');
+ D.say('w',mode==0?'The score has the Markov property. The next answer is a fresh coin flip, whatever came before.':mode==1?(same?'The best score does not have the Markov property, although this present value does not show it. '+(n==2?'Look again after three questions.':'Look for one whose pasts disagree.'):'So the best score does not have the Markov property. Its past still says something about whether the team stands at its best now.'):'The pair has the Markov property. It shows whether the team stands at its best now, and the next answer is a fresh coin flip. The list shows the past scores only, because they fix the best score as well.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

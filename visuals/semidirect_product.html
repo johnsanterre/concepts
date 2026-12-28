@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Moving a rescale past a shift</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Moving a rescale past a shift</h1>
+<p>A robot stands at one of 7 stations on a ring. A shift adds a number to its station, and a rescale multiplies its station by 1, 2 or 4, both modulo 7. On the left the shift comes first. On the right the rescale comes first, and you choose the shift that follows. Blue arrows are shifts and dashed orange arrows are rescales. Drag the robot, the ringed station, to start elsewhere. The black station is the end. In a pair (n, h), n is the shift, and h = 0, 1, 2 stands for the rescale by 1, 2, 4.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two rings of seven stations with the two-step path of a robot on each"></canvas>
+<table id="tb" style="margin-top:10px"></table></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Change the right-hand shift until both routes end at the same station. Do you have to repair it again for another start? Then change the left-hand shift and the rescale, and find the rule for the shift that works.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,h=1,m=3,x=1,out,F=[1,2,4],R=3.75,C=[[5,5.1],[15,5.1]];
+var P=D.plot('cv',{x:[0,20],y:[0,11.2],ratio:.56,pad:[0,0,0,0]});
+D.slider('ui',{id:'n',label:'Left shift',min:0,max:6,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'h',label:'Rescale',min:0,max:2,step:1,value:h,show:function(v){return'\u00d7 '+F[v]},on:function(v){h=v;draw()}});
+D.slider('ui',{id:'m',label:'Right shift',min:0,max:6,step:1,value:m,on:function(v){m=v;draw()}});
+var S=D.slider('ui',{id:'x',label:'Start',min:0,max:6,step:1,value:x,on:function(v){x=v;draw()}});
+function pt(r,k,q){var a=Math.PI/2-2*Math.PI*k/7;return[C[r][0]+(q||R)*Math.cos(a),C[r][1]+(q||R)*Math.sin(a)]}
+function shift(v,k){return(v+k)%7}function scale(v){return v*F[h]%7}
+function arrow(r,a,b,col,dash,bend){if(a===b)return;var p=pt(r,a),q=pt(r,b),mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy),c=[mx-dy/l*bend,my+dx/l*bend],pts=[],i,t,off=(P.W<400?13:17)/P.sx;
+ for(i=0;i<=40;i++){t=i/40;var u=(1-t)*(1-t)*p[0]+2*t*(1-t)*c[0]+t*t*q[0],v=(1-t)*(1-t)*p[1]+2*t*(1-t)*c[1]+t*t*q[1];if(Math.hypot(u-p[0],v-p[1])>off*.8&&Math.hypot(u-q[0],v-q[1])>off)pts.push([u,v])}
+ if(pts.length<2)return;P.path(pts,col,3,null,dash);var e=pts[pts.length-1],d=Math.atan2(-(q[1]-e[1]),q[0]-e[0]),X=P.X(e[0]),Y=P.Y(e[1]),z=P.W<400?8:10;P.g.beginPath();P.g.moveTo(X+z*.6*Math.cos(d),Y+z*.6*Math.sin(d));P.g.lineTo(X+z*Math.cos(d+2.5),Y+z*Math.sin(d+2.5));P.g.lineTo(X+z*Math.cos(d-2.5),Y+z*Math.sin(d-2.5));P.g.closePath();P.g.fillStyle=col;P.g.fill()}
+function map(a,b){return'x \u2192 '+(a==1?'x':a+'x')+(b?' + '+b:'')}
+function draw(){P.begin();var sm=P.W<400,fs=sm?12:14,rad=sm?10:14,A=[],B=[],i,same=0,want=scale(n);
+ for(i=0;i<7;i++){A.push(scale(shift(i,n)));B.push(shift(scale(i),m));if(A[i]===B[i])same++}
+ var way=[[x,shift(x,n),A[x]],[x,scale(x),B[x]]];
+ [0,1].forEach(function(r){var c=[];for(i=0;i<=90;i++)c.push([C[r][0]+R*Math.cos(i*Math.PI/45),C[r][1]+R*Math.sin(i*Math.PI/45)]);P.path(c,D.grid,1.5);
+  P.text(r?'Rescale, then shift':'Shift, then rescale',C[r][0],10.5,D.ink,'center',fs,0,0,true);
+  for(i=0;i<7;i++){var p=pt(r,i),end=way[r][2]===i;P.dot(p[0],p[1],end?D.ink:'#fff',rad,'o',end?null:D.line);if(i===x){P.g.beginPath();P.g.arc(P.X(p[0]),P.Y(p[1]),rad+2.5,0,7);P.g.strokeStyle=D.green;P.g.lineWidth=3;P.g.stroke()}P.text(String(i),p[0],p[1],end?'#fff':D.ink,'center',fs,0,0,end)}
+  var w=way[r];if(r){arrow(r,w[0],w[1],D.orange,[6,4],.6);arrow(r,w[1],w[2],D.blue,null,.6)}else{arrow(r,w[0],w[1],D.blue,null,.6);arrow(r,w[1],w[2],D.orange,[6,4],.6)}
+  P.text(w.join(' \u2192 '),C[r][0],.35,D.ink,'center',fs)});
+ var row=function(t,a,cl){return'<tr><th scope="row" style="text-align:left">'+t+'</th>'+a.map(function(v,i){return'<td style="'+(i===x?'background:#eaf3ec;font-weight:650;':'')+'padding:4px 7px">'+v+'</td>'}).join('')+'</tr>'};
+ D.$('tb').innerHTML=row('Start',[0,1,2,3,4,5,6])+row('Left ends at',A)+row('Right ends at',B);
+ D.say('s','Together, the two steps on the left are '+map(F[h],want)+', and those on the right are '+map(F[h],m)+', modulo 7. '+(same==7?'The two routes end at the same station from every start.':'The two routes end at different stations from every start.'));
+ D.say('w',same==7?(want===n?(n===0?'With no shift there is nothing to change.':'The rescale by 1 leaves the shift '+n+' as it is.')+' As pairs, (0, '+h+')('+n+', 0) = ('+want+', '+h+').':'The rescale has moved past the shift and turned '+n+' into '+want+'. As pairs, (0, '+h+')('+n+', 0) = ('+want+', '+h+').'):m===n?'The same two commands in the other order give a different result.':'A right-hand shift of '+m+' does not repair the difference.');
+ out={n:n,h:h,m:m,x:x,A:A,B:B,same:same,way:way}}
+function near(X,Y){var b=0,bd=1e9;[0,1].forEach(function(r){for(var i=0;i<7;i++){var p=pt(r,i),d=Math.hypot(p[0]-X,p[1]-Y);if(d<bd){bd=d;b=i}}});if(b!==x){x=b;S.set(b);draw()}}
+P.drag({points:function(){return[pt(0,x),pt(1,x)]},move:function(i,X,Y){near(X,Y)},press:near});
+window.T={state:function(){return out},at:function(r,i){var p=pt(r,i);return[P.X(p[0]),P.Y(p[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

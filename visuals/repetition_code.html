@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Safety paid for with speed</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Safety paid for with speed</h1>
+<p>One bit is sent n times, each copy is flipped independently with probability p, and the receiver takes a majority vote. Each small dot is an odd n. Its height is the risk of a wrong vote, and its place from left to right is the rate 1/n. Drag the large dot. In the green area, longer codes of another kind can make the risk as small as you like at the same rate.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The risk of a wrong vote against the rate for different numbers of copies, with the capacity of the channel as a vertical line"></canvas><canvas id="cb" aria-label="Bars for the probability of each number of flipped copies, with those that make the vote fail in orange"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="r"></p><p id="g"></p></div></div></div>
+<p class="try"><b>Try this</b>Go from 3 copies to 4. What did the extra copy buy? Then look for a risk below one in a million and read the rate you pay. What do more copies do when p is above 0.5?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,p=.1,out,LO=-9,P=D.plot('cv',{x:[0,1.03],y:[LO,0],ratio:.74,pad:[58,12,26,38]}),Q=D.plot('cb',{x:[0,1],y:[0,1],ratio:.42,pad:[14,12,24,34]});
+var SN=D.slider('ui',{id:'n',label:'Copies n',min:1,max:61,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'p',label:'Flip risk p',min:.01,max:.6,step:.01,value:p,on:function(v){p=v;draw()}});
+function bars(n){var a=[Math.pow(1-p,n)],j;for(j=1;j<=n;j++)a.push(a[j-1]*(n-j+1)/j*p/(1-p));return a}
+function risk(n){var a=bars(n),s=0,j;for(j=n;2*j>n;j--)s+=a[j];return s+(n%2?0:a[n/2]/2)}
+function cap(){return 1+p*Math.log2(p)+(1-p)*Math.log2(1-p)}
+// fewest copies with a risk below one in a million; the risk falls from n to n + 2 copies by (1 - 2p) C(n, (n+1)/2) (p(1-p))^((n+1)/2)
+function need(){if(p>=.5)return 0;var r=p,n=1,t=p*(1-p);while(r>=1e-6&&n<2001){r-=(1-2*p)*t;n+=2;t*=n*(n-1)/(((n+1)/2)*((n-1)/2))*p*(1-p)}return r<1e-6?n:-1}
+function big(v){var m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return D.fmt(Math.round(v/m)*m,0)}
+function words(r){return r>=1e-3?D.fmt(r,r<.1?5:3):'about 1 in '+big(1/r)}
+function draw(){var r=risk(n),C=p===.5?0:Math.max(0,cap()),R=1/n,i,y;
+ P.begin();if(C>0)P.rect(0,LO,C,0,'#e3f0e7');P.axes([0,.2,.4,.6,.8,1],[-8,-6,-4,-2,0],'rate 1/n','',null,function(v){return['1','10⁻²','10⁻⁴','10⁻⁶','10⁻⁸'][-v/2]});P.text('risk',0,0,D.ink2,'left',12,-52,-16);
+ P.line([C,LO],[C,0],D.green,2);P.text('capacity '+D.fmt(C,3),C,0,D.green,C>.78?'right':C<.15?'left':'center',12,C>.78?4:0,-13,1);
+ if(C>.44){P.text('open to better,',(.13+C)/2,LO+1.35,D.green,'center',12);P.text('longer codes',(.13+C)/2,LO+.75,D.green,'center',12)}
+ for(i=1;i<=61;i+=2){y=Math.log10(risk(i));if(y>=LO)P.dot(1/i,y,D.blue,3.5)}
+ y=Math.log10(r);if(y>=LO)P.dot(R,y,D.orange,8,'o',true);else{P.path([[R,LO+.08],[R-.022,LO+.5],[R+.022,LO+.5]],D.ink,1.5,D.orange);P.text('below',R,LO+.32,D.orange,'left',12,12,0,1)}
+ var a=bars(n),m=Math.max.apply(null,a),w=1/(n+1),every=n<16?1:n<32?5:10;Q.begin();Q.line([0,0],[1,0],D.line,1);
+ a.forEach(function(v,j){var x=j*w,h=v/m*.98,g=Math.min(.12*w,.006);if(2*j===n){Q.rect(x+g,0,x+w-g,h/2,D.orange);Q.rect(x+g,h/2,x+w-g,h,D.blue)}else Q.rect(x+g,0,x+w-g,h,2*j>n?D.orange:D.blue);if(j%every==0)Q.text(j,x+w/2,0,D.ink2,'center',12,0,10)});
+ Q.line([.5,0],[.5,1],D.ink,1.5,[5,4]);Q.text('vote right',.5,1,D.blue,'right',12,-8,-11,1);Q.text('vote wrong',.5,1,D.orange,'left',12,8,-11,1);Q.text('copies flipped',1,0,D.ink2,'right',12,0,25);
+ var f=Math.floor(n/2)+1;D.say('s',(n==1?'With 1 copy there is no vote, and the risk is p itself, ':n%2?'With '+n+' copies the vote fails when '+f+(f==n?'':' or more')+' are flipped. The risk is ':'With '+n+' copies the vote fails when '+f+(f==n?'':' or more')+' are flipped, and '+n/2+(n==2?' flip':' flips')+' give a tie, which a fair coin decides. The risk is ')+words(r)+(n%2?'':', exactly as with '+(n-1)+(n==2?' copy':' copies'))+'.');
+ var rt='The rate is '+(n==1?'1':'1/'+n+(n==2||n==4||n==5||n==10||n==20||n==25||n==40||n==50?' = ':' ≈ ')+D.fmt(R,3))+', and the capacity is '+(p===.5?'0':'about '+D.fmt(C,C<.001?5:3))+'. ';
+ D.say('r',rt+(p===.5?'Every copy is a coin toss, so no code of any kind can help.':R>C?'This rate is above the capacity, so no code can bring the risk near zero at this rate.':C/R<1.05?'This rate is just below the capacity, so another code could hardly be faster.':'Another code could be up to '+D.fmt(C/R,C/R<10?1:0)+' times as fast and still as reliable.'));
+ var N=need();D.say('g',p>.5?'Because p is above 0.5, most copies are usually wrong, and more copies make the vote worse.':p===.5?'More copies change nothing. The risk stays at 0.5.':N<0?'More than 2,000 copies are needed for a risk below one in a million.':'For a risk below one in a million, this vote needs '+N+' copies.');
+ out={n:n,p:p,risk:r,C:C,rate:R,need:N,bars:a,at:[P.X(R),P.Y(Math.max(y,LO))],to:[P.X(1/7),P.Y(-3)]}}
+function mv(x){var b=1;for(var i=1;i<=61;i++)if(Math.abs(1/i-x)<Math.abs(1/b-x))b=i;n=b;SN.set(n);draw()}
+P.drag({points:function(){return[[1/n,Math.max(LO,Math.log10(risk(n)))]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

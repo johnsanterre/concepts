@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three transfers in a circle</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three transfers in a circle</h1>
+<p>Each of three tasks needs two locks, takes them one at a time, and releases both when it finishes. An arrow goes from a task that has to wait to the task that holds the lock it wants. Press a task in the picture, or its button, to let it run one step.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three tasks P, Q and R with the locks they hold, and an arrow from each waiting task to the holder of the lock it wants"></canvas></div>
+<div><div id="ui"></div><div id="go"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first version, run R and see what happens. Then start over and find an order in which all three finish. Now change only the order in which R takes its locks. Can you still get all three stuck?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['P','Q','R'],V=[[[1,2],[2,3],[3,1]],[[1,2],[2,3],[1,3]]],w=0,s=[1,1,0],msg='',out,C=[[0,.62],[.8,-.62],[-.8,-.62]];
+// state: how many locks each task has taken; 3 means finished, with both released
+function holder(p,q,l){for(var t=0;t<3;t++)if(q[t]<3&&p[t].slice(0,q[t]).indexOf(l)>=0)return t;return-1}
+function wait(p,q,t){return q[t]<2?holder(p,q,p[t][q[t]]):-1}
+function can(p,q,t){return q[t]<3&&wait(p,q,t)<0}
+function next(p,q){return[0,1,2].filter(function(t){return can(p,q,t)}).map(function(t){var n=q.slice();n[t]++;return n})}
+function reach(p,a){var seen={},L=[a];seen[a]=1;for(var i=0;i<L.length;i++)next(p,L[i]).forEach(function(n){if(!seen[n]){seen[n]=1;L.push(n)}});return L}
+function done(q){return q.join()=='3,3,3'}
+D.buttons('ui',['R takes 3, then 1','R takes 1, then 3'],function(k){w=k;s=[0,0,0];msg='All three tasks start again with nothing.';draw()},{pick:0,label:'Order in which R takes its locks'});
+D.buttons('go',['Run P','Run Q','Run R','Start over'],function(k){if(k==3){s=[0,0,0];msg='Nobody holds a lock yet.';draw()}else run(k)});
+function run(t){var p=V[w],h=wait(p,s,t);if(s[t]==3)msg=N[t]+' has already finished.';else if(h>=0)msg=N[t]+' asks for lock '+p[t][s[t]]+' and has to wait, because '+N[h]+' holds it.';else{s=s.slice();s[t]++;msg=s[t]==3?N[t]+' finishes and releases locks '+p[t][0]+' and '+p[t][1]+'.':N[t]+' takes lock '+p[t][s[t]-1]+'.'}draw()}
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.05,1.05],ratio:.84,equal:true});
+function draw(){var p=V[w],W=[0,1,2].map(function(t){return wait(p,s,t)}),R=.27,i,on={};P.begin();
+ for(i=0;i<3;i++){var a=i,path=[];while(a>=0&&path.indexOf(a)<0){path.push(a);a=W[a]}if(a>=0)path.slice(path.indexOf(a)).forEach(function(t){on[t]=1})}
+ W.forEach(function(h,t){if(h<0)return;var a=C[t],b=C[h],d=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/d,(b[1]-a[1])/d],col=on[t]?D.orange:D.ink2,n=[-u[1],u[0]],o=W[h]==t?.09:0,A=[a[0]+u[0]*(R+.03)+n[0]*o,a[1]+u[1]*(R+.03)+n[1]*o],B=[b[0]-u[0]*(R+.05)+n[0]*o,b[1]-u[1]*(R+.05)+n[1]*o];
+  P.line(A,[B[0]-u[0]*.08,B[1]-u[1]*.08],col,on[t]?4:2.5);P.path([B,[B[0]-u[0]*.13+n[0]*.06,B[1]-u[1]*.13+n[1]*.06],[B[0]-u[0]*.13-n[0]*.06,B[1]-u[1]*.13-n[1]*.06]],null,0,col);
+  var M=[(A[0]+B[0])/2,(A[1]+B[1])/2],g=Math.hypot(M[0],M[1])<.2?1:(M[0]*n[0]+M[1]*n[1]>0?1:-1);var nx=n[0]*g,sl=Math.abs(nx)>.3;P.text('lock '+p[t][s[t]],M[0],M[1],col,sl?(nx>0?'left':'right'):'center',13,sl?(nx>0?12:-12):0,sl?0:-15,true)});
+ N.forEach(function(n,t){var c=C[t],f=s[t]==3,cc=can(p,s,t);P.dot(c[0],c[1],f?'#e4f0e8':on[t]?'#f6d9c8':cc?'#e3edf9':'#efeee9',R*P.sx,'o',f?D.green:on[t]?D.orange:cc?D.blue:D.gray);P.text(n,c[0],c[1],D.ink,'center',18,0,-9,true);P.text(f?'finished':cc?'can run':'waits',c[0],c[1],D.ink,'center',12,0,10);
+  P.text(f?'holds nothing':s[t]?'holds '+p[t].slice(0,s[t]).join(' and '):'holds nothing',c[0],c[1],D.ink2,'center',13,0,t?R*P.sx+14:-R*P.sx-14)});
+ var fr=[1,2,3].filter(function(l){return holder(p,s,l)<0});P.text(fr.length?'free: '+fr.join(', '):'no lock is free',-1.3,.95,D.ink2,'left',13);
+ var cyc=Object.keys(on).length,dead=reach(p,s).filter(function(q){return!done(q)&&!next(p,q).length}).length,ends=reach(p,s).some(done);
+ out={w:w,s:s,W:W,cyc:cyc,dead:dead,ends:ends};
+ D.say('m',msg||'P holds lock 1 and waits for lock 2, which Q holds.');
+ D.say('s',done(s)?'All three tasks have finished.':cyc?'Deadlock. The arrows form a circle of '+cyc+', and no task on it can ever move.':'No deadlock now. The arrows do not form a circle, so somebody can run.');
+ D.say('w',done(s)?'Start over to try another order.':cyc?'':dead?'A deadlock can still happen from here. It depends on who runs next.':'From here, no order of steps can end in a deadlock.')}
+P.drag({press:function(x,y){C.forEach(function(c,t){if(Math.hypot(x-c[0],y-c[1])<.33)run(t)})}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

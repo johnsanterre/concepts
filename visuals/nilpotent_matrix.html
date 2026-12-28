@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does it ever become zero?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does it ever become zero?</h1>
+<p>The picture shows N and its next three powers. Blue entries are positive, orange entries are negative, and white entries are zero. Change the two outlined entries of N with the sliders, or press one to step through its values from -2 to 2. Which matrices reach zero?</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The three-by-three matrix N and its second, third and fourth powers as colored grids of numbers"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Power</th><td>N</td><td>N²</td><td>N³</td><td>N⁴</td></tr><tr><th scope="row">Rank</th><td id="r0"></td><td id="r1"></td><td id="r2"></td><td id="r3"></td></tr><tr><th scope="row">Null space dimension</th><td id="n0"></td><td id="n1"></td><td id="n2"></td><td id="n3"></td></tr></table><p id="e" style="margin-top:8px"></p><p id="c"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In each of the three matrices, look for all the settings of the two outlined entries that give a nilpotent matrix. Is a diagonal of zeros needed? Is it enough?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MS=[[-1,1,0,0,0,1,1,-1,1],[0,1,0,0,0,1,0,0,0],[0,-1,0,1,0,0,0,0,0]],N=MS[0].slice(),k=0,out;
+var P=D.plot('cv',{x:[-.15,7.15],y:[-.15,7.75],ratio:1.02,equal:true,pad:[6,6,6,6]});
+D.buttons('ui',['Example','Shift','Turn'],function(q){k=q;N=MS[q].slice();A.set(N[6]);B.set(N[8]);draw()},{pick:0,label:'Which matrix'});
+var A=D.slider('ui',{id:'p',label:'Lower left',min:-2,max:2,step:1,value:N[6],on:function(v){N[6]=v;draw()}}),B=D.slider('ui',{id:'q',label:'Lower right',min:-2,max:2,step:1,value:N[8],on:function(v){N[8]=v;draw()}});
+function mul(X,Y){var R=[],i,j,m,s;for(i=0;i<3;i++)for(j=0;j<3;j++){s=0;for(m=0;m<3;m++)s+=X[3*i+m]*Y[3*m+j];R.push(s)}return R}
+function minor(M,a,b,c,d){return M[3*a+c]*M[3*b+d]-M[3*a+d]*M[3*b+c]}
+function rank(M){var i,j,Q=[[0,1],[0,2],[1,2]];if(M[0]*minor(M,1,2,1,2)-M[1]*minor(M,1,2,0,2)+M[2]*minor(M,1,2,0,1))return 3;for(i=0;i<3;i++)for(j=0;j<3;j++)if(minor(M,Q[i][0],Q[i][1],Q[j][0],Q[j][1]))return 2;return M.some(function(v){return v})?1:0}
+function term(c,s){return c?(c<0?' - ':' + ')+(Math.abs(c)==1&&s?'':Math.abs(c))+s:''}
+function draw(){var Q=[N.slice()],i,j,m,g=P.g;for(i=0;i<3;i++)Q.push(mul(Q[i],N));var R=Q.map(rank),nil=R[2]===0,idx=R.indexOf(0)+1;P.begin();
+ Q.forEach(function(M,q){var x0=(q%2)*4,y0=q<2?4:0,z=R[q]===0;P.text(['N','N²','N³','N⁴'][q]+(z?' is zero':''),x0,y0+3,z?D.green:D.ink,'left',14,1,-12,true);
+  for(i=0;i<3;i++)for(j=0;j<3;j++){var v=M[3*i+j],t=.12+.55*Math.abs(v)/(3+Math.abs(v));P.rect(x0+j,y0+2-i,x0+j+1,y0+3-i,v?(v>0?'rgba(42,120,214,':'rgba(216,110,40,')+t+')':'#fff',D.line,1);P.text(String(v),x0+j+.5,y0+2.5-i,v?D.ink:D.gray,'center',Math.abs(v)>99?12:15,0,0,!!v)}
+  if(z)P.rect(x0,y0,x0+3,y0+3,null,D.green,3)});
+ [0,2].forEach(function(j){P.rect(j+.05,4.05,j+.95,4.95,null,D.ink,2.5)});
+ for(i=0;i<4;i++){D.$('r'+i).textContent=R[i];D.$('n'+i).textContent=3-R[i]}
+ var T=N[0]+N[4]+N[8],M2=minor(N,0,1,0,1)+minor(N,0,2,0,2)+minor(N,1,2,1,2),de=N[0]*minor(N,1,2,1,2)-N[1]*minor(N,1,2,0,2)+N[2]*minor(N,1,2,0,1),only=!nil&&de===0&&T*T-4*M2<0;
+ out={k:k,N:N.slice(),Q:Q,R:R,nil:nil,idx:idx,T:T,M:M2,D:de,only:only};
+ D.say('e',nil?'N is nilpotent, and its index is '+idx+'.':'N is not nilpotent. Its third power is not zero, so no later power is zero.');
+ D.say('c','The characteristic polynomial is λ³'+term(-T,'λ²')+term(M2,'λ')+term(-de,'')+'. '+(nil?'So 0 is the only eigenvalue.':only?'So 0 is the only real eigenvalue, and the other two are complex. That is why real eigenvalues alone do not settle the question.':'So there is a real eigenvalue other than 0.'));
+ var dg=[N[0],N[4],N[8]],z=dg.every(function(v){return v===0});D.say('w',z?(nil?'The diagonal of N is all zeros here.':'The diagonal of N is all zeros here, and that is not enough.'):nil?'The diagonal entries '+dg.join(', ')+' are not all zero. They add up to 0.':'The diagonal entries '+dg.join(', ')+' add up to '+T+'.'+(T===0?' That is needed, and it is not enough.':' For a nilpotent matrix the sum must be 0.'))}
+P.drag({press:function(x,y){if(y<4||y>5)return;var c=Math.floor(x);if(c!==0&&c!==2)return;var i=6+c;N[i]=N[i]>=2?-2:N[i]+1;(c?B:A).set(N[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

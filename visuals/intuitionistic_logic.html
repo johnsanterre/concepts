@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Neither yes nor no yet</title><link rel="stylesheet" href="demo.css">
+<style>td:first-child,th:first-child{text-align:left}.row button{min-width:44px}select{width:100%}.st{display:grid;grid-template-columns:5.6em auto;align-items:center}.st .row{margin:0 0 6px}</style></head><body><main>
+<h1>Neither yes nor no yet</h1>
+<p>Each box is a stage of knowledge, and arrows lead to later stages. A fact that is known stays known. Press the letters p and q to say when each becomes known. ¬A holds at a stage only if A holds neither there nor at any later stage. A → B holds at a stage if, there and at every later stage, B holds whenever A does. A green square means that the chosen formula holds at that stage.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Stages of knowledge joined by upward arrows, each with the letters p and q marked known or not known, and a mark showing whether the chosen formula holds"></canvas></div>
+<div><label class="pick"><span>Formula</span><select id="f"></select></label><div id="sh" style="margin-top:8px"></div><div id="ui"></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Every formula in the list is always true in an ordinary truth table. Which of them can you make fail now? One of them needs two futures. Is there a setting where the negation of "p or not p" holds?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function N(a){return['>',a,'F']}var p='p',q='q',em=['|',p,N(p)];
+var F=[em,['>',N(N(p)),p],N(N(em)),['>',p,N(N(p))],['>',N(['&',p,q]),['|',N(p),N(q)]],['>',['>',p,q],['>',N(q),N(p)]],['>',['>',N(p),N(q)],['>',q,p]]];
+function show(f,in_){if(typeof f=='string')return f=='F'?'⊥':f;if(f[0]=='>'&&f[2]=='F')return'¬'+show(f[1],1);var s=show(f[1],1)+{'>':' → ','&':' ∧ ','|':' ∨ '}[f[0]]+show(f[2],1);return in_?'('+s+')':s}
+// K[letter][stage]; stage 0 is now, and the later stages see only themselves
+var two=0,pick=0,K={p:[0,1,1],q:[0,0,0]},out;
+function n(){return two?3:2}function name(i){return i==0?'now':two?'future '+i:'later'}function at(i){return i==0?'now':two?'in '+name(i):'later'}
+function later(i){if(i)return[i];var a=[],j;for(j=0;j<n();j++)a.push(j);return a}
+function holds(f,i,k){if(f=='F')return false;if(typeof f=='string')return!!k[f][i];var a=f[1],b=f[2];if(f[0]=='&')return holds(a,i,k)&&holds(b,i,k);if(f[0]=='|')return holds(a,i,k)||holds(b,i,k);return later(i).every(function(j){return!holds(a,j,k)||holds(b,j,k)})}
+function ups(){var r=[],m,a;for(m=0;m<(two?8:4);m++){a=[m&1,m>>1&1,m>>2&1];if(!a[0]||a[1]&&(!two||a[2]))r.push(a)}return r}
+function toggle(l,i){var v=K[l][i]?0:1;if(v){K[l][i]=1;if(!i)K[l]=[1,1,1]}else{K[l][i]=0;K[l][0]=0}if(!two)K[l][2]=K[l][1];draw()}
+var sel=D.$('f');F.forEach(function(f,i){var o=document.createElement('option');o.value=i;o.textContent=show(f);sel.appendChild(o)});sel.onchange=function(){pick=+sel.value;draw()};
+D.buttons('sh',['One future','Two futures'],function(k){two=k;if(!two)['p','q'].forEach(function(l){K[l][2]=K[l][1]});draw()},{pick:0,label:'Number of futures'});
+var B=[],R=[];[0,1,2].forEach(function(i){var d=document.createElement('div'),s=document.createElement('span'),r=document.createElement('div');d.className='st';r.className='row';d.appendChild(s);d.appendChild(r);D.$('ui').appendChild(d);R.push([d,s]);B.push(['p','q'].map(function(l){var b=document.createElement('button');b.type='button';b.id=l+i;b.onclick=function(){toggle(l,i)};r.appendChild(b);return b}))});
+var P=D.plot('cv',{x:[0,10],y:[0,8.2],ratio:.82});
+function boxes(){return two?[[5,1.3],[2.6,4.8],[7.4,4.8]]:[[5,1.3],[5,4.8]]}
+function chips(){var r=[];boxes().forEach(function(b,i){r.push([b[0]-.95,b[1]+.8,'p',i],[b[0]+.95,b[1]+.8,'q',i])});return r}
+function draw(){var f=F[pick],b=boxes(),g=P.g,i;P.begin();
+ for(i=1;i<b.length;i++){var a=[5+(b[i][0]-5)*.3,3.55],z=[b[i][0]+(5-b[i][0])*.12,4.65],an=Math.atan2(P.Y(z[1])-P.Y(a[1]),P.X(z[0])-P.X(a[0])),x=P.X(z[0]),y=P.Y(z[1]);P.line(a,z,D.ink2,2);g.fillStyle=D.ink2;g.beginPath();g.moveTo(x,y);g.lineTo(x-11*Math.cos(an-.45),y-11*Math.sin(an-.45));g.lineTo(x-11*Math.cos(an+.45),y-11*Math.sin(an+.45));g.fill()}
+ b.forEach(function(c,i){var h=holds(f,i,K),v=i?c[1]+2.65:c[1]-.5;P.rect(c[0]-2,c[1],c[0]+2,c[1]+2.15,'#fbfaf6',D.line,1.5);P.text(name(i),c[0],c[1]+1.8,D.ink,'center',14,0,0,1);
+  if(h)P.dot(c[0]-1.35,v,D.green,8,'s');else P.dot(c[0]-1.35,v,'#fff',7,'o',D.orange);P.text(h?'holds':'does not hold',c[0]-1.35,v,h?D.green:D.orange,'left',14,14,0,1)});
+ chips().forEach(function(c){var on=K[c[2]][c[3]];P.rect(c[0]-.8,c[1]-.55,c[0]+.8,c[1]+.55,on?D.blue:'#fff',on?D.blue:D.gray,1.5);P.text(c[2],c[0],c[1],on?'#fff':D.gray,'center',17,0,-1,1)});
+ R.forEach(function(r,i){r[0].style.display=i<n()?'':'none';r[1].textContent=i==0?'Now':two?'Future '+i:'Later';['p','q'].forEach(function(l,j){var e=B[i][j];e.textContent=l+(K[l][i]?' known':' not known');e.setAttribute('aria-pressed',String(!!K[l][i]));e.setAttribute('aria-label',l+(K[l][i]?' known ':' not known ')+(i==0?'now':name(i)))})});
+ var now=holds(f,0,K),t=show(f),w,j;
+ if(f[0]=='|'){w=K.p[0]?'p is known now, so the left side holds.':now?'p is known at no stage here, so ¬p holds now.':'p is not known now. But ¬p does not hold now either, because p becomes known '+at(K.p[1]?1:2)+'.'}
+
+ if(f[2]=='F')w='If ¬(p ∨ ¬p) held at a stage, then p could hold neither there nor later. That gives ¬p, and so p ∨ ¬p after all. So ¬(p ∨ ¬p) holds at no stage, and its negation holds now.';
+ else if(f[0]!='|'){j=later(0).filter(function(j){return holds(f[1],j,K)&&!holds(f[2],j,K)});var any=later(0).some(function(j){return holds(f[1],j,K)}),c=j.length?at(j[0]):'';w=j.length?c[0].toUpperCase()+c.slice(1)+', '+show(f[1])+' holds and '+show(f[2])+' does not. An implication needs the second wherever it has the first.':any?'Wherever '+show(f[1])+' holds, '+show(f[2])+' holds too.':show(f[1])+' holds at no stage here, so nothing more is asked.'}
+ var U=ups(),bad=0;U.forEach(function(a){U.forEach(function(c){if(!holds(f,0,{p:a,q:c}))bad++})});
+ out={two:two,pick:pick,K:JSON.parse(JSON.stringify(K)),h:b.map(function(c,i){return holds(f,i,K)}),bad:bad,all:U.length*U.length,neg:holds(N(f),0,K),chips:chips().map(function(c){return[P.X(c[0]),P.Y(c[1])]})};
+ D.say('s',t+(now?' holds now.':' does not hold now'+(out.neg?', and its negation does.':', and its negation does not hold either.')));D.say('w',w);
+ D.say('c',bad?'With '+(two?'two futures':'one future')+', '+bad+' of the '+out.all+' ways to set p and q make it fail now. So it is not provable in intuitionistic logic.':'With '+(two?'two futures':'one future')+', none of the '+out.all+' ways to set p and q makes it fail now. '+(pick==4?'That does not settle it: more stages may.':'It is provable, so no arrangement of stages will.'))}
+P.drag({press:function(x,y){chips().forEach(function(c){if(Math.abs(x-c[0])<.95&&Math.abs(y-c[1])<.7)toggle(c[2],c[3])})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

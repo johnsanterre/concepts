@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>No root, and still it factors</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>No root, and still it factors</h1>
+<p>The marks are the four complex roots of f = x⁴ + bx² + c. A factor of f collects some of these roots. Roots with the same color and shape, joined by lines, belong to the same irreducible factor over the chosen field.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The complex plane with the four roots of the polynomial, grouped by irreducible factor"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Over the rational numbers, find a polynomial that has real roots and is irreducible, and one that has no real root and factors. Then keep the polynomial and change the field. Which part of the picture stays the same?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var b=0,c=4,F=0,out,names=['rational','real','complex'];
+var P=D.plot('cv',{x:[-3.6,3.6],y:[-3.6,3.6],ratio:.92,equal:true,pad:[24,12,12,24]});
+D.buttons('ui',['Rational','Real','Complex'],function(k){F=k;draw()},{pick:0,label:'Field'});
+D.slider('ui',{id:'b',label:'b',min:-9,max:9,step:1,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'c',label:'c',min:-9,max:9,step:1,value:c,on:function(v){c=v;draw()}});
+// polynomials are lists of coefficients, constant term first
+function div(f,g){var r=f.slice(),q=[],i,j,m=g.length-1;for(i=f.length-1-m;i>=0;i--){q[i]=r[i+m];for(j=0;j<=m;j++)r[i+j]-=q[i]*g[j]}for(i=0;i<m;i++)if(r[i]!==0)return null;return q}
+function overQ(f){var n=f.length-1,p,q,h;if(n<=1)return[f];for(q=-12;q<=12;q++)if(h=div(f,[q,1]))return[[q,1]].concat(overQ(h));if(n>3)for(p=-8;p<=8;p++)for(q=-12;q<=12;q++)if(h=div(f,[q,p,1]))return[[q,p,1]].concat(overQ(h));return[f]}
+function roots(){var d=b*b-4*c,r=[],s,p,m;if(d>=0)[(-b+Math.sqrt(d))/2,(-b-Math.sqrt(d))/2].forEach(function(y){s=Math.sqrt(Math.abs(y));r.push(y>=0?[s,0]:[0,s],y>=0?[-s,0]:[0,-s])});else{m=Math.sqrt(c);p=Math.sqrt((m-b/2)/2);s=Math.sqrt((m+b/2)/2);r=[[p,s],[p,-s],[-p,s],[-p,-s]]}return r.map(function(z){return[z[0]||0,z[1]||0]})}
+function overR(R){var o=[];R.forEach(function(z){if(z[1]===0)o.push([-z[0]||0,1]);else if(z[1]>0)o.push([z[0]*z[0]+z[1]*z[1],-2*z[0]||0,1])});return o}
+function at(g,z){var u=0,v=0,i,t;for(i=g.length-1;i>=0;i--){t=u*z[0]-v*z[1]+g[i];v=u*z[1]+v*z[0];u=t}return Math.hypot(u,v)}
+function num(v){return D.fmt(v,2)}
+function poly(g){var s='',i,sup=['','x','x²','x³','x⁴'];for(i=g.length-1;i>=0;i--){if(Math.abs(g[i])<1e-9)continue;var a=num(Math.abs(g[i]));s+=(s?(g[i]<0?' - ':' + '):(g[i]<0?'-':''))+(i&&a=='1'?'':a)+sup[i]}return s}
+function cx(z){if(z[1]===0)return poly([-z[0],1]);var i=num(Math.abs(z[1]));i=(i=='1'?'':i)+'i';return z[0]===0?'x '+(z[1]>0?'- ':'+ ')+i:'x '+(z[0]>0?'- ':'+ ')+num(Math.abs(z[0]))+(z[1]>0?' - ':' + ')+i}
+function draw(){var f=[c,0,b,0,1],R=roots(),fs=F==0?overQ(f):F==1?overR(R):R.map(function(z){return{z:z}}),G=[],T;
+ T=fs.map(function(g){return g.z?cx(g.z):poly(g)});
+ fs.forEach(function(g,i){if(T.indexOf(T[i])<i)return;var pts=[];R.forEach(function(z){if((g.z?Math.hypot(g.z[0]-z[0],g.z[1]-z[1]):at(g,z))<1e-6&&!pts.some(function(q){return Math.hypot(q[0]-z[0],q[1]-z[1])<1e-6}))pts.push(z)});G.push(pts)});
+ var real=R.some(function(z){return z[1]===0}),lin=fs.some(function(g){return g.length==2}),top=fs.length;out={b:b,c:c,F:F,fs:F==2?R:fs,R:R,G:G,n:top,real:real};
+ P.begin().axes([-3,-2,-1,0,1,2,3],[-3,-2,-1,0,1,2,3]);P.line([-3.6,0],[3.6,0],D.line,1.5).line([0,-3.6],[0,3.6],D.line,1.5);P.text('real',3.55,0,D.ink2,'right',12,0,-11);P.text('imaginary',0,3.45,D.ink2,'left',12,7,0);
+ var C=[D.blue,D.orange,D.green,D.purple],Sh=['o','s','t','x'];
+ G.forEach(function(p,i){var m=p.slice().sort(function(u,v){return Math.atan2(u[1],u[0])-Math.atan2(v[1],v[0])});if(m.length>1)P.path(m.length>2?m.concat([m[0]]):m,C[i],2.5)});
+ G.forEach(function(p,i){p.forEach(function(z){P.dot(z[0],z[1],C[i],8,Sh[i]);var k=R.filter(function(q){return Math.hypot(q[0]-z[0],q[1]-z[1])<1e-6}).length;if(k>1)P.text(k+' times',z[0],z[1],D.ink,z[0]<0?'right':'left',12,z[0]<0?-12:12,z[1]>0?-16:16)})});
+ var dec=F&&(F==1?fs:R).some(function(g){return g.some(function(v){return Math.abs(v-Math.round(v*100)/100)>1e-9})});
+ D.say('l',top==1?'f = '+poly(f)+' has no factors of lower degree here.':poly(f)+' = '+T.map(function(t){return t=='x'?t:'('+t+')'}).join('')+(dec?', rounded to two decimals.':'.'));
+ D.say('s',top==1?'Irreducible over the rational numbers.':'Not irreducible over the '+names[F]+' numbers.');
+ D.say('w',F==2?'Over the complex numbers each root gives its own factor of degree 1.':F==1?(real?'Each real root gives a factor of degree 1.'+(R.some(function(z){return z[1]!==0})?' The other two roots are mirror images and share a factor of degree 2.':''):'There is no real root, yet f factors: each root and its mirror image below the real axis share a factor of degree 2.'):top==1?(real?'It has real roots, but no smaller group of roots gives a factor with rational coefficients.':'It has no real root, and no pair of roots gives a factor with rational coefficients.'):lin?'It has a rational root, and that gives a factor of degree 1.':'It has no rational root, and it still factors into two factors of degree 2. The root test is enough only in degrees 2 and 3.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

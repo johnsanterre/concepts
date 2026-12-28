@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which x does show mean?</title><link rel="stylesheet" href="demo.css"><style>.lab{margin:0 0 4px;color:var(--ink)}#ui .row{margin-bottom:8px}.say{min-height:170px}@media(max-width:640px){.say{min-height:240px}}</style></head><body><main>
+<h1>Which x does show mean?</h1>
+<p>Each box is a scope: the file, and each function written in it. The search for <b>x</b> starts in the line <b>return x</b> and goes outward, box by box, until a box declares x. The solid blue arrow points to the declaration it finds. The dashed orange arrow is the other rule, dynamic scope, which looks through the callers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A short program drawn as nested boxes, with one arrow to the x found by lexical scope and another to the x found by dynamic scope"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="d"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the text of show where it is and change who calls it. Which arrow moves? Then keep the caller and move the text. Can you find two different ways to make the two rules agree?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var fx=10,ins=0,byFile=0,decl=0,own=0,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.8});
+function lab(t){var p=document.createElement('p');p.className='lab';p.textContent=t;D.$('ui').appendChild(p)}
+function pick(t,a,f){lab(t);D.buttons('ui',a,function(k){f(k);draw()},{pick:0,label:t})}
+D.slider('ui',{id:'fx',label:'x in the file',min:0,max:40,step:1,value:fx,on:function(v){fx=v;draw()}});
+pick('Where show is written',['In the file','Inside outer'],function(k){ins=k});
+pick('Who calls show',['outer','the file'],function(k){byFile=k});
+pick('x in outer',['x = 20','No x in outer'],function(k){decl=k});
+pick('x in show',['No x in show','x = 5'],function(k){own=k});
+// the program as lines: [indent, text, scope, tag]
+function prog(){var L=[[0,'x = '+fx,'file','xf']],show=function(i){L.push([i,'def show():','show','ds']);if(own)L.push([i+1,'x = 5','show','xs']);L.push([i+1,'return x','show','use'])};
+ if(!ins)show(0);L.push([0,'def outer():','outer','do']);if(!decl)L.push([1,'x = 20','outer','xo']);if(ins)show(1);
+ L.push([1,byFile?'return show':'return show()','outer','ro']);L.push([0,byFile?'print(outer()())':'print(outer())','file','pr']);return L}
+function draw(){var L=prog(),scopes={file:{p:null,x:'xf',v:fx},outer:{p:'file',x:decl?null:'xo',v:20},show:{p:ins?'outer':'file',x:own?'xs':null,v:5}},s='show',path=[];
+ while(true){path.push(s);if(scopes[s].x)break;s=scopes[s].p}var chain=byFile?['show','file']:['show','outer','file'],dp=[],i;for(i=0;i<chain.length;i++){dp.push(chain[i]);if(scopes[chain[i]].x)break}var t=dp[dp.length-1];
+ var small=document.body.clientWidth<=640,lh=(small?250:276)/L.length;P.o.ratio=((small?342:372)/Math.max(120,P.c.clientWidth));P.begin();var g=P.g,W=P.W,fs=small?14:16,x0=small?18:28,ind=small?24:34,ys={},xs={},ww={},top=30,rt=small?86:104;
+ function mono(z,b){g.font=(b?'700 ':'')+z+'px ui-monospace,Menlo,monospace'}
+ L.forEach(function(l,k){ys[l[3]]=top+lh*(k+.5)+(small?4:6);xs[l[3]]=x0+ind*l[0]+(l[0]?6:0);mono(fs);ww[l[3]]=g.measureText(l[1]).width});
+ function box(n,a,b,x,r,col){g.strokeStyle=col;g.lineWidth=path.indexOf(n)>=0?2.5:1.2;g.fillStyle=n=='file'?'#fff':n=='outer'?'#f6f5f0':'#eef4fc';g.beginPath();g.rect(x,a,W-x-r,b-a);g.fill();g.stroke()}
+ var end=top+lh*L.length+12;box('file',12,end+4,6,6,path.indexOf('file')>=0?D.blue:D.line);
+ var oe=ys.ro+lh*.45,se=ys.use+lh*.43;box('outer',ys.do-lh*.43,oe,x0-8,rt-26,path.indexOf('outer')>=0?D.blue:D.line);box('show',ys.ds-lh*.43,se-(ins?1:3),ins?x0+ind-4:x0-8,ins?rt-14:rt-26,D.blue);
+ L.forEach(function(l){var hit=l[3]==scopes[s].x,dh=l[3]==scopes[t].x;mono(fs,hit||l[3]=='use');g.fillStyle=D.ink;g.textAlign='left';g.textBaseline='middle';g.fillText(l[1],xs[l[3]],ys[l[3]])});
+ function lab2(z,x,y,c,al){g.font='650 '+(small?12:13)+'px system-ui';g.fillStyle=c;g.textAlign=al||'left';g.textBaseline='middle';g.fillText(z,x,y)}
+ // each arrow leaves the line "return x", runs in the right margin, and comes back to the declaration
+ function arrow(to,col,dash,rx,dyy){var k=scopes[to].x,x1=xs.use+ww.use+8,y1=ys.use+dyy,x2=xs[k]+ww[k]+10,y2=ys[k]+dyy;g.strokeStyle=col;g.lineWidth=2.5;g.setLineDash(dash);g.beginPath();g.moveTo(x1,y1);g.lineTo(rx,y1);g.lineTo(rx,y2);g.lineTo(x2+7,y2);g.stroke();g.setLineDash([]);g.fillStyle=col;g.beginPath();g.moveTo(x2,y2);g.lineTo(x2+10,y2-5);g.lineTo(x2+10,y2+5);g.closePath();g.fill()}
+ arrow(s,D.blue,[],W-(small?46:64),-4);arrow(t,D.orange,[6,4],W-(small?28:40),5);
+ var ly=end+28;g.lineWidth=2.5;g.strokeStyle=D.blue;g.beginPath();g.moveTo(12,ly);g.lineTo(38,ly);g.stroke();lab2('lexical: '+scopes[s].v,44,ly,D.blue);g.strokeStyle=D.orange;g.setLineDash([6,4]);g.beginPath();g.moveTo(W/2,ly);g.lineTo(W/2+26,ly);g.stroke();g.setLineDash([]);lab2('dynamic: '+scopes[t].v,W/2+32,ly,D.orange);
+ var nm={file:'the file',outer:'outer',show:'show'};out={lex:scopes[s].v,dyn:scopes[t].v,ls:s,ds:t,path:path,dp:dp,code:L.map(function(l){return'    '.repeat(l[0])+l[1]}).join('\n')};
+ function list(a){return a.map(function(q){return nm[q]}).join(', then ')}
+ D.say('l','Lexical scope looks in '+list(path)+'. The program prints '+out.lex+'.');
+ D.say('d','Dynamic scope would look in '+list(dp)+', and the program would print '+out.dyn+'.');
+ D.say('w',s==t?(s=='show'?'Both rules stop at once, because show declares its own x. It hides every x outside.':'Here both rules reach the same declaration, so the result does not tell you which rule is in use.'):out.lex==out.dyn?'The rules reach different variables that happen to hold the same number.':byFile?'The call to outer is over when show runs, and show still finds the x of outer, because outer surrounds it in the text.':'The function outer calls show and does not surround it in the text, so its x is not the one that show means.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

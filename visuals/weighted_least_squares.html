@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much should the noisy point count?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How much should the noisy point count?</h1>
+<p>Three measurements lie at x = 0, 1 and 2. The first two have error standard deviation 1 and weight 1. The third has error standard deviation σ₃, and you choose its weight w₃. Bars reach one standard deviation each way. Drag any point up or down. The second picture shows how much the slope would vary from sample to sample under each weight.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three points with error bars, the weighted line and the dashed unweighted line"></canvas><canvas id="cb" aria-label="The variance of the slope against the weight of the third point, with the chosen weight and the best weight marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="v"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Set σ₃ to 3 and try the three buttons. Which one reaches the lowest place on the curve? Then drag the third point. Why does the second picture stay still?</p>
+<p>The errors are taken as uncorrelated with mean zero, and the true relation as a straight line. Then every weight fixed in advance gives the right slope on average.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y=[0,1,5],z=2,w=.25,out;
+var P=D.plot('cv',{x:[-.3,2.3],y:[-6,11],ratio:.62,pad:[34,10,28,38]}),Q=D.plot('cb',{x:[-2.2,.66],y:[0,2],ratio:.5,pad:[38,14,28,38]});
+D.slider('ui',{id:'z',label:'Error σ₃',min:.5,max:5,step:.5,value:z,on:function(v){z=v;draw()}});
+var W=D.slider('ui',{id:'w',label:'Weight w₃',min:-2,max:.62,step:.02,value:Math.log10(w),show:function(v){return D.fmt(Math.pow(10,v))},on:function(v){w=Math.pow(10,v);draw()}});
+D.buttons('ui',['w₃ = 1','w₃ = 1/σ₃','w₃ = 1/σ₃²'],function(k){w=Math.pow(z,-k);W.set(Math.log10(w));draw()});
+function fit(u,y){var a=[1,1,u],s=2+u,m=(1+2*u)/s,ym=0,xx=0,c;a.forEach(function(v,i){ym+=v*y[i]/s;xx+=v*(i-m)*(i-m)});c=a.map(function(v,i){return v*(i-m)/xx});var b=c[0]*y[0]+c[1]*y[1]+c[2]*y[2];return{b:b,a:ym-b*m,v:c[0]*c[0]+c[1]*c[1]+c[2]*c[2]*z*z}}
+function draw(){var F=fit(w,Y),U=fit(1,Y),best=1/(z*z),B=fit(best,Y),pts=[],i,top=0,u;
+ P.begin().axes([0,1,2],[-5,0,5,10],'x').text('solid: weighted; dashed: all weights 1',-.3,11,D.ink2,'left',12,0,-13);P.clip();
+ P.line([-.3,U.a-.3*U.b],[2.3,U.a+2.3*U.b],D.gray,2,[7,5]);P.line([-.3,F.a-.3*F.b],[2.3,F.a+2.3*F.b],D.blue,3);
+ Y.forEach(function(y,i){var s=i==2?z:1,c=i==2?D.orange:D.ink;P.line([i,y-s],[i,y+s],c,2);P.line([i-.04,y-s],[i+.04,y-s],c,2);P.line([i-.04,y+s],[i+.04,y+s],c,2);P.dot(i,y,c,7,i==2?'s':'o')});P.g.restore();
+ for(i=0;i<=131;i++){u=-2+.02*i;var vv=fit(Math.pow(10,u),Y).v;pts.push([u,vv]);top=Math.max(top,vv)}
+ var st=top<2?.5:top<4?1:top<6?2:3,n=Math.ceil(top*1.04/st),ys=[];for(i=0;i<=n;i++)ys.push(i*st);Q.o.y=[0,n*st];
+ Q.begin().axes([-2,-1,0],ys,'weight w₃','',function(v){return D.fmt(Math.pow(10,v))}).text('variance of the slope; dashed: best weight',-2.2,n*st,D.ink2,'left',12,0,-13);
+ Q.line([Math.log10(best),0],[Math.log10(best),n*st],D.green,2,[6,5]);Q.path(pts,D.blue,3);Q.dot(Math.log10(w),F.v,D.orange,7,'s',true);
+ var at=Math.abs(w/best-1)<1e-9,r=F.v/B.v;out={w:w,z:z,Y:Y.slice(),b:F.b,a:F.a,v:F.v,best:best,bv:B.v,ub:U.b,ua:U.a,uv:U.v};
+ D.say('r','The weighted line has slope '+D.fmt(F.b)+' and intercept '+D.fmt(F.a)+'. With all weights 1, the slope is '+D.fmt(U.b)+' and the intercept is '+D.fmt(U.a)+'.');
+ D.say('v','The variance of the weighted slope is '+D.fmt(F.v,3)+'. With all weights 1 it is '+D.fmt(U.v,3)+'.');
+ D.say('q',at?'This weight is 1/σ₃² = '+D.fmt(best,3)+', and no other weight gives a smaller variance.':'The third point has '+(w>best?'more':'less')+' weight than the best value, 1/σ₃² = '+D.fmt(best,3)+'. '+(r>=1.005?'The variance is '+D.fmt(r)+' times the smallest one.':'The variance is within half a percent of the smallest one.'))}
+P.drag({points:function(){return Y.map(function(y,i){return[i,y]})},move:function(i,x,y){Y[i]=Math.max(-5,Math.min(10,Math.round(y*2)/2));draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

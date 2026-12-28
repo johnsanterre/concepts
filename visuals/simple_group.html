@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can this group be broken?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can this group be broken?</h1>
+<p>A normal subgroup is made of whole conjugacy classes, and it contains the identity. In the top row each block is one class, as wide as its number of elements, and the black block is the identity. Press blocks to choose classes. The bar puts the chosen elements together. Below it, each line is a divisor of the size of the group, and each dot is a size that some choice of classes can have.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Conjugacy classes as blocks, the chosen elements as one bar, and the divisors of the group size as lines with the possible sizes as dots"></canvas></div>
+<div><div id="ui"></div><div id="cl" class="row" role="group" aria-label="Classes to choose"></div><div id="ac"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In the group of 168 matrices, try to reach a dot that sits on a line without choosing everything. Then do the same with the 24 permutations. Among the symmetries of the hexagon, find a choice with 6 elements that is a subgroup and one that is not.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function key(p){return p.join('')}function mul(a,b){return b.map(function(i){return a[i]})}
+function gen(gs){var e=gs[0].map(function(x,i){return i}),L=[e],M={};M[key(e)]=1;for(var i=0;i<L.length;i++)gs.forEach(function(g){var q=mul(g,L[i]);if(!M[key(q)]){M[key(q)]=1;L.push(q)}});return L}
+function order(p){var q=p,n=1;while(q.some(function(x,i){return x!==i})){q=mul(p,q);n++}return n}
+function fixed(p){return p.filter(function(x,i){return x===i}).length}
+// a matrix with entries modulo 2, given by its columns as numbers 1 to 7, moves the seven nonzero vectors
+function mat(c){var o=[];for(var v=1;v<8;v++)o.push(((v&1?c[0]:0)^(v&2?c[1]:0)^(v&4?c[2]:0))-1);return o}
+var DEF=[
+ {b:'168 matrices',g:[mat([2,4,1]),mat([3,2,4])],keep:'one chosen nonzero vector in place',name:function(p,o){return'of order '+o}},
+ {b:'60 even permutations',g:[[1,2,0,3,4],[1,2,3,4,0]],keep:'the first of the five things in place',name:function(p,o){return o==2?'double swaps':o==3?'three-cycles':'five-cycles'}},
+ {b:'24 permutations',g:[[1,0,2,3],[1,2,3,0]],keep:'the first of the four things in place',name:function(p,o){return o==4?'four-cycles':o==3?'three-cycles':fixed(p)?'single swaps':'double swaps'}},
+ {b:'12 hexagon symmetries',g:[[1,2,3,4,5,0],[0,5,4,3,2,1]],keep:'the first corner in place',name:function(p,o){return o==6?'sixth turns':o==3?'third turns':fixed(p)?'flips through corners':p[0]==3&&p[1]==4?'half turn':'flips through sides'}}];
+function build(d){var L=gen(d.g),ix={},C=[],of=[],seen=[];L.forEach(function(p,i){ix[key(p)]=i});var T=L.map(function(a){return L.map(function(b){return ix[key(mul(a,b))]})}),inv=T.map(function(r){return r.indexOf(0)});
+ L.forEach(function(p,i){if(seen[i])return;var c=[];L.forEach(function(q,g){var y=T[T[g][i]][inv[g]];if(!seen[y]){seen[y]=1;c.push(y)}});C.push({m:c,n:c.length,o:order(p),t:i?d.name(p,order(p)):'identity'})});
+ var id=C.shift();C.sort(function(a,b){return a.n-b.n||a.o-b.o||a.m[0]-b.m[0]});C.unshift(id);var cnt={};C.forEach(function(c){var q=c.n+c.t;cnt[q]=(cnt[q]||0)+1;c.dup=cnt[q]});C.forEach(function(c){if(cnt[c.n+c.t]>1)c.t+=c.dup==1?', first kind':', second kind'});C.forEach(function(c,k){c.m.forEach(function(e){of[e]=k})});
+ var G={d:d,N:L.length,C:C,T:T,of:of,stab:L.map(function(p,i){return i}).filter(function(i){return L[i][0]===0}),div:[],un:[]};for(var i=1;i<=G.N;i++)if(G.N%i==0)G.div.push(i);
+ for(var m=0;m<1<<(C.length-1);m++){var on=C.map(function(c,k){return k==0||!!(m>>(k-1)&1)}),n=0;C.forEach(function(c,k){if(on[k])n+=c.n});var dv=G.N%n==0;G.un.push({n:n,dv:dv,sub:dv&&!leak(G,on)})}return G}
+// the first product of two chosen elements that is not chosen
+function leak(G,on){var E=[],i,j;G.of.forEach(function(k,e){if(on[k])E.push(e)});for(i=0;i<E.length;i++)for(j=0;j<E.length;j++){var q=G.T[E[i]][E[j]];if(!on[G.of[q]])return[G.of[E[i]],G.of[E[j]],G.of[q]]}return null}
+var cache=[],G,on,stab=false,out,gi=0;
+var P=D.plot('cv',{x:[0,168],y:[0,10],ratio:.72,pad:[12,16,8,8]});
+D.buttons('ui',DEF.map(function(d){return d.b}),function(k){pick(k);draw()},{pick:0,label:'Group'});
+D.buttons('ac',['Add all products','Only the identity','Show another subgroup'],function(k){if(k==0){if(stab)clear();var q,i;while(q=leak(G,on))on[q[2]]=true}else if(k==1)clear();else{clear();stab=true}draw()});
+function clear(){stab=false;on=G.C.map(function(c,k){return k==0})}
+function flip(k){if(stab)clear();on[k]=!on[k];draw()}
+function pick(k){gi=k;G=cache[k]||(cache[k]=build(DEF[k]));clear();on[1]=true;P.o.x=[0,G.N];var h=D.$('cl');h.textContent='';G.C.forEach(function(c,j){if(!j)return;var b=document.createElement('button');b.type='button';b.textContent=c.n+' '+c.t;b.onclick=function(){flip(j)};h.appendChild(b)})}
+function draw(){var g=P.begin().g,x=0,n=0,Y1=9,Y0=6.9,parts=[];
+ var take=G.C.map(function(c,k){return stab?G.stab.filter(function(e){return G.of[e]==k}).length:on[k]?c.n:0});
+ P.text('The classes',0,9.7,D.ink2,'left',12);
+ G.C.forEach(function(c,k){var f=take[k]/c.n,e=x+c.n;P.rect(x,Y0,e,Y1,'#f3f2ed');if(f)P.rect(x,Y0,e,Y0+(Y1-Y0)*f,k?D.blue:D.ink);P.rect(x,Y0,e,Y1,null,k?D.gray:D.ink,1);P.text(String(c.n),x+c.n/2,Y0,D.ink2,'center',12,0,11);x=e;n+=take[k];if(take[k])parts.push(take[k])});
+ P.text(stab?'The subgroup: '+n:'Chosen: '+n,0,5.55,D.ink,'left',13,0,0,true);x=0;P.rect(0,3.9,G.N,5.1,'#f3f2ed');take.forEach(function(t,k){if(!t)return;P.rect(x,3.9,x+t,5.1,k?D.blue:D.ink,'#fff',1);x+=t});
+ G.div.forEach(function(d){P.line([d,1.35],[d,3.5],D.orange,1.5)});P.line([0,2.45],[G.N,2.45],D.line,1);
+ var U={};G.un.forEach(function(u){U[u.n]=1});Object.keys(U).forEach(function(u){P.dot(+u,2.45,G.N%u==0?D.orange:D.gray,G.N%u==0?6:3.5)});
+ P.line([n,3.9],[n,2.45],D.ink,1.5,[3,3]);P.dot(n,2.45,'rgba(0,0,0,0)',8,'o',true);
+ var last=1e9;G.div.slice().reverse().forEach(function(d){var a=P.X(d);if(last-a<22)return;last=a;P.text(String(d),d,1.35,D.orange,'center',12,0,10)});P.text('Divisors of '+G.N,0,.2,D.orange,'left',12);
+ var B=D.$('cl').children,i;for(i=0;i<B.length;i++)B[i].setAttribute('aria-pressed',String(!stab&&on[i+1]));
+ var dv=G.N%n==0,q=stab?null:leak(G,on),sum=parts.length>1?parts.join(' + ')+' = '+n:String(n),t,nm=function(k){return k?'the class "'+G.C[k].n+' '+G.C[k].t+'"':'the identity'};
+ var mid=G.un.filter(function(u){return u.sub&&u.n>1&&u.n<G.N}).length,hit=G.un.filter(function(u){return u.dv&&u.n>1&&u.n<G.N}).length;
+ if(stab)t='The elements that keep '+G.d.keep+' form a subgroup with '+sum+' elements. It takes only a part of some class, so it is not normal.'+(mid?'':' A simple group can have subgroups like this one.');
+ else if(n==1)t='Only the identity is chosen. Every group has this normal subgroup.';
+ else if(n==G.N)t='Every class is chosen, so this is the whole group. Every group is a normal subgroup of itself.';
+ else if(!dv)t='The choice has '+sum+' elements. '+n+' does not divide '+G.N+', so this is not a subgroup.';
+ else if(q)t='The choice has '+sum+' elements, and '+n+' divides '+G.N+'. Still, it is not a subgroup: a product of two chosen elements lies in '+nm(q[2])+', which is not chosen.';
+ else t='The choice has '+sum+' elements, and every product of two of them is chosen too. This is a normal subgroup between the identity and the whole group.';
+ D.say('s',t);
+ D.say('w',mid?'This group is not simple. Of the '+G.un.length+' possible choices, '+mid+(mid==1?' is a normal subgroup':' are normal subgroups')+' in between.':'This group is simple. '+(hit?'':'None of the '+G.un.length+' possible choices has a size that divides '+G.N+', except the identity alone and the whole group.'));
+ out={g:gi,N:G.N,on:on.slice(),stab:stab,n:n,take:take,sizes:G.C.map(function(c){return c.n}),names:G.C.map(function(c){return c.t}),orders:G.C.map(function(c){return c.o}),un:G.un,div:G.div,mid:mid,hit:hit,leak:q}}
+function press(x,y){if(y<6.2||y>9.4)return;var s=0;for(var k=0;k<G.C.length;k++){s+=G.C[k].n;if(x<s){if(k)flip(k);return}}}
+P.drag({press:press});P.c.style.cursor='pointer';
+window.T={state:function(){return out},xy:function(k){var s=0;for(var i=0;i<k;i++)s+=G.C[i].n;return[P.X(s+G.C[k].n/2),P.Y(8)]}};pick(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

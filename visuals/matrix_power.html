@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An entry of a power adds up routes</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An entry of a power adds up routes</h1>
+<p>A route starts at a row number of A, makes k steps between the places 1 and 2, and ends at a column number. A step from i to j multiplies by the entry of A in row i, column j. The entry of A<sup>k</sup> is the sum of the products of all routes. The thick line is one route, with its factors above it. Tap a place to send the route through it. Tapping the first or last column picks another entry of A<sup>k</sup>.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="All routes of k steps between two places, with one route drawn thick and its factors written above"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><td id="p1"></td><td id="p2"></td></tr><tr><td id="p3"></td><td id="p4"></td></tr></table><p style="margin-top:8px"><span class="k" id="t"></span></p><p id="q"></p><p id="l"></p><p id="s"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with k = 2 and find both routes. Which route do you keep if you square only the entry 4? Then set entries to 0 until raising each entry to the power gives the right answer. What kind of matrix is left?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[[4,-2],[1,1]],k=2,R=[0,0,0],out,P=D.plot('cv',{x:[-.25,2.25],y:[-.45,1.6],ratio:.62,pad:[8,8,8,8]});
+D.slider('ui',{id:'k',label:'Steps k',min:1,max:5,step:1,value:k,on:function(v){var e=R[k];while(R.length<v+1)R.splice(R.length-1,0,R[0]);R=R.slice(0,v).concat([e]);k=v;draw()}});
+[[0,0],[0,1],[1,0],[1,1]].forEach(function(p){D.slider('ui',{id:'a'+p[0]+p[1],label:'Row '+(p[0]+1)+', '+(p[1]?'right':'left'),min:-4,max:4,step:1,value:A[p[0]][p[1]],on:function(v){A[p[0]][p[1]]=v;draw()}})});
+D.buttons('ui',['Next route','Next entry'],function(b){if(b){var e=(2*R[0]+R[k]+1)%4;R[0]=e>>1;R[k]=e%2}else for(var i=k-1;i>0;i--){R[i]=1-R[i];if(R[i])break}draw()});
+function n0(v){return v?D.fmt(v,0):'0'}function par(v){return v<0?'('+n0(v)+')':n0(v)}
+function prod(r){var p=1;for(var i=0;i<k;i++)p*=A[r[i]][r[i+1]];return p||0}
+function all(a,b){var L=[],m,i;for(m=0;m<1<<(k-1);m++){var r=[a];for(i=k-2;i>=0;i--)r.push(m>>i&1);r.push(b);L.push(prod(r))}return L}
+function sum(L){return L.reduce(function(a,b){return a+b},0)||0}
+function draw(){var i,a,b,w=.5/k*2,x0=0;P.o.x=[-.32,k+.32];if(k<3)P.o.x=[-.4,k+.4];P.begin();
+ for(i=0;i<k;i++)for(a=0;a<2;a++)for(b=0;b<2;b++)if((i>0||a===R[0])&&(i<k-1||b===R[k]))P.line([i,1-a],[i+1,1-b],A[a][b]?D.line:'#dedcd3',A[a][b]?2:1.5,A[a][b]?[]:[3,5]);
+ for(i=0;i<k;i++){P.line([i,1-R[i]],[i+1,1-R[i+1]],D.orange,6);P.text(n0(A[R[i]][R[i+1]]),i+.5,1.42,D.orange,'center',17,0,0,true);if(i)P.text('\u00d7',i,1.42,D.ink2,'center',15)}
+ for(i=0;i<=k;i++)for(a=0;a<2;a++){var on=R[i]===a,end=(i===0||i===k);P.dot(i,1-a,on?D.orange:'#fff',15,end?'s':'o',on?D.orange:end?D.line:D.gray);P.text(String(a+1),i,1-a,on?'#fff':D.ink2,'center',14,0,1,true)}
+ P.text('start',0,-.33,D.ink2,'center',13);P.text('end',k,-.33,D.ink2,'center',13);
+ var L=all(R[0],R[k]),t=sum(L),e=A[R[0]][R[k]],pw=Math.pow(e,k)||0,rp=prod(R),M=[0,1,2,3].map(function(z){return sum(all(z>>1,z%2))}),same=pw===t;
+ M.forEach(function(v,z){var c=D.$('p'+(z+1));c.textContent=n0(v);c.style.background=z===2*R[0]+R[k]?'#f6e3d8':''});
+ D.say('t','The table shows A'+(k>1?'\u00b2\u00b3\u2074\u2075'[k-2]:'')+'. The shaded entry is in row '+(R[0]+1)+', column '+(R[k]+1)+'.');
+ D.say('q','This route gives '+R.slice(0,k).map(function(v,i){return par(A[v][R[i+1]])}).join(' \u00d7 ')+(k>1?' = '+n0(rp):'')+'.');
+ D.say('l',k===1?'It is the only route.':'All '+L.length+' routes together: '+L.map(function(v,i){return i?(v<0?' - ':' + ')+n0(Math.abs(v)):n0(v)}).join('')+' = '+n0(t)+'.');
+ var stay=R[0]===R[k],oth=stay&&L.every(function(v,i){return i===(R[0]?L.length-1:0)||v===0});
+ D.say('s',k===1?'With one step, the sum is just the entry of A.':'Raising the entry '+n0(e)+' itself to the power '+k+' gives '+n0(pw)+'. '+(stay?(same?(oth?'That is right here, because every other route has product 0.':'That is right here only because the other routes cancel.'):'That counts only the route that stays at '+(R[0]+1)+' and leaves out the rest.'):(same?'The two numbers agree here, but no route repeats that step.':'No route can repeat the step from '+(R[0]+1)+' to '+(R[k]+1)+', so that is not the entry.')));
+ out={A:A.map(function(r){return r.slice()}),k:k,R:R.slice(),L:L,t:t,M:M,pw:pw,rp:rp,same:same,oth:oth}}
+P.drag({press:function(x,y){var i=Math.max(0,Math.min(k,Math.round(x)));R[i]=y>.5?0:1;draw()}});
+window.T={state:function(){return out},at:function(i,a){return[P.X(i),P.Y(1-a)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

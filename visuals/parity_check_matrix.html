@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A word chooses columns</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A word chooses columns</h1>
+<p>The ones in the word c choose columns of H. The chosen columns are added modulo 2, and c is a codeword exactly when the sum is zero. Press a bit of c, or press an entry of H to change the matrix itself. Below, all 32 words of length 5 are sorted by their number of ones, and the filled squares are codewords. Press one to load it into c.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A word of five bits above a matrix of three rows and five columns, with the sum of the chosen columns at the right"></canvas><canvas id="cw" aria-label="All 32 words of five bits, sorted by the number of ones, with the codewords filled"></canvas></div>
+<div><p style="margin:0 0 4px">Flip a bit of c</p><div id="ub"></div><p style="margin:0 0 4px">Change H</p><div id="uh"></div><div class="say" aria-live="polite"><p id="s"></p><p id="r"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Change H so that it has 8 codewords, although it still has three rows. Then keep the rank at 3 and make the minimum distance 1. Can you do it by changing the entries of one column only?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var H0=[[1,1,1,0,0],[1,0,0,1,0],[0,1,0,0,1]],H=copy(H0),c=[1,1,0,1,0],out;
+function copy(m){return m.map(function(r){return r.slice()})}
+var P=D.plot('cv',{x:[-1.35,7],y:[-.1,5.45],ratio:.66,pad:[2,2,2,2]}),Q=D.plot('cw',{x:[-1.35,6.1],y:[-.95,10.6],ratio:.62,pad:[2,2,2,2]});
+D.buttons('ub',['1','2','3','4','5'],function(k){c[k]^=1;draw()},{label:'Bit of c to flip'});
+D.buttons('uh',['Row 3 = row 1 + row 2','Column 5 = column 4','Column 3 = zero','Back to the start'],function(k){if(k==0)H[2]=H[0].map(function(v,j){return v^H[1][j]});if(k==1)H.forEach(function(r){r[4]=r[3]});if(k==2)H.forEach(function(r){r[2]=0});if(k==3){H=copy(H0);c=[1,1,0,1,0]}draw()});
+function rank(M){var A=copy(M),r=0,j,i,p;for(j=0;j<5&&r<3;j++){for(p=r;p<3&&!A[p][j];p++);if(p==3)continue;var t=A[p];A[p]=A[r];A[r]=t;for(i=0;i<3;i++)if(i!=r&&A[i][j])A[i]=A[i].map(function(v,k){return v^A[r][k]});r++}return r}
+function sum(w){return H.map(function(h){return h.reduce(function(s,v,j){return s^(v&w[j])},0)})}
+var W=[],cnt=[0,0,0,0,0,0];for(var n=31;n>=0;n--){var w=[0,1,2,3,4].map(function(j){return n>>(4-j)&1}),k=w.reduce(function(a,b){return a+b},0);W.push({w:w,k:k,y:cnt[k]++})}
+function list(a){return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:''+a[0]}
+function ones(w){var a=[];w.forEach(function(v,j){if(v)a.push(j+1)});return a}
+function draw(){var s=sum(c),zero=!(s[0]|s[1]|s[2]),ch=ones(c),r=rank(H),C=W.filter(function(q){var t=sum(q.w);return!(t[0]|t[1]|t[2])}),i,j,best=null;C.forEach(function(q){if(q.k&&(!best||q.k<best.k))best=q});
+ P.begin();function cell(x,y,t,f,k,b,col){P.rect(x+.05,y+.05,x+.95,y+.95,f,col||D.line,col?2:1);P.text(t,x+.5,y+.5,k,'center',17,0,0,b)}
+ P.text('c',-.15,4.5,D.ink,'right',15,0,0,1);
+ for(j=0;j<5;j++){P.text(j+1,j+.5,5.22,D.ink2,'center',12);cell(j,4,c[j],c[j]?D.ink:'#fff',c[j]?'#fff':D.ink,c[j]);if(c[j])P.line([j+.5,3.95],[j+.5,3.2],D.orange,2.5);for(i=0;i<3;i++)cell(j,2-i,H[i][j],c[j]?'#f6ddcf':'#fff',H[i][j]?D.ink:D.gray,H[i][j])}
+ P.text('H',.05,3.45,D.ink,'left',15,0,0,1);P.text('sum',6.4,3.45,D.ink2,'center',14);
+ for(i=0;i<3;i++){P.text('check '+(i+1),-.12,2.5-i,D.ink2,'right',12);P.text('=',5.45,2.5-i,D.ink2,'center',16);cell(5.9,2-i,s[i],s[i]?D.orange:'#fff',s[i]?'#fff':D.ink,1,s[i]?D.orange:D.green)}
+ Q.begin();for(i=0;i<6;i++)Q.text(i,i+.5,-.55,D.ink2,'center',13);Q.text('ones:',-.05,-.55,D.ink2,'right',12);
+ var cur=c.join('');W.forEach(function(q){var z=C.indexOf(q)>=0,x=q.k,y=q.y;Q.rect(x+.05,y+.08,x+.95,y+.92,z?D.green:'#fff',z?D.green:D.line,1);Q.text(q.w.join(''),x+.5,y+.5,z?'#fff':D.ink2,'center',Q.W<420?11:12,0,0,z);if(q.w.join('')==cur)Q.rect(x+.02,y+.02,x+.98,y+.98,null,D.ink,3)});
+ var bad=[];s.forEach(function(v,i){if(v)bad.push(i+1)});
+ D.say('s',!ch.length?'The word 00000 chooses no column, so the sum is zero. It is a codeword for every H.':(ch.length>1?'Columns '+list(ch)+' add up to ':'Column '+ch[0]+' is ')+(zero?'zero, so '+cur+' is a codeword.':'('+s.join(', ')+'), so '+cur+' is not a codeword. '+(bad.length>1?'Checks '+list(bad)+' fail.':'Check '+bad[0]+' fails.')));
+ D.say('r','The rank of H is '+r+', so there are 2'+['','','²','³','⁴','⁵'][5-r]+' = '+C.length+' codewords.'+(r<3?' '+(r==0?'Every row is zero, so nothing is tested.':'The three rows contain only '+(r==1?'1 independent test.':'2 independent tests.')):''));
+ var b=ones(best.w);D.say('d','The minimum distance is '+best.k+'. '+(best.k==1?'Column '+b[0]+' is zero, so '+best.w.join('')+' is a codeword.':best.k==2?'Columns '+list(b)+' are equal, so '+best.w.join('')+' is a codeword.':'No column is zero and no two are equal, but columns '+list(b)+' add up to zero.'));
+ out={H:copy(H),c:cur,s:s,rank:r,N:C.length,d:best.k,best:best.w.join(''),words:C.map(function(q){return q.w.join('')}),at:{h:[P.X(3.5),P.Y(.5)],c:[P.X(4.5),P.Y(4.5)],w:[Q.X(3.5),Q.Y(9.5)]},top:W.filter(function(q){return q.k==3&&q.y==9})[0].w.join('')}}
+P.drag({press:function(x,y){var j=Math.floor(x);if(j<0||j>4)return;if(y>=4&&y<5)c[j]^=1;else if(y>=0&&y<3)H[2-Math.floor(y)][j]^=1;else return;draw()}});
+Q.drag({press:function(x,y){var q=W.filter(function(q){return q.k==Math.floor(x)&&q.y==Math.floor(y)})[0];if(q){c=q.w.slice();draw()}}});
+P.c.style.cursor=Q.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

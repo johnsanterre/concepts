@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Always one set outside</title><link rel="stylesheet" href="demo.css"><style>sub{line-height:0}button:disabled{color:#8a887f;background:#f4f3ef;cursor:default}</style></head><body><main>
+<h1>Always one set outside</h1>
+<p>The large box is a set A. The blue box inside it is R<sub>A</sub>, the set of all members of A that are not members of themselves. Tap an object to move it into A or out of A. Then try to get R<sub>A</sub> itself into A.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A box for the set A with its members, an inner box for the members that are not members of themselves, and the objects that are outside A"></canvas></div>
+<div><p style="margin:0 0 6px">Members of A</p><div id="ui"></div><div id="ui2"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="d" style="color:var(--ink2)"></p></div></div></div>
+<p class="try"><b>Try this</b>Put R<sub>A</sub> into A, and do it again. Why does it never stay inside? Then empty A and start from nothing. What would happen to this game if A could be the set of all sets?</p>
+<p>The object 7 has no members here. The object Ω has exactly one member, which is Ω itself. The axiom of foundation forbids such a set, and it is offered here to show that the result does not depend on that axiom.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// an object: n its name, m its members as keys. Two sets are the same when their members are the same, so a set's key is its sorted member keys.
+var E='\u2205',OM='\u03a9',MAX=4;function key(a){return'{'+a.slice().sort().join(',')+'}'}
+var k0=key([]),k1=key([k0]),k2=key([k0,k1]),pool=[{n:E,k:k0,m:[]},{n:'{'+E+'}',k:k1,m:[k0]},{n:'{'+E+', {'+E+'}}',k:k2,m:[k0,k1]},{n:'7',k:'7',m:null},{n:OM,k:OM,m:[OM]}];
+var inn,made,out,spots,P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.92,pad:[2,2,2,2]});
+function reset(){inn=[k0,k1,'7'];made=[]}
+var Bp=D.buttons('ui',pool.map(function(o){return o.n}),function(i){flip(pool[i].k)},{label:'Members of A'}).el;
+var B2=D.buttons('ui2',['Put R into A','Start again'],function(i){if(i)reset();else put();draw()}).el;B2[0].innerHTML='Put R<sub>A</sub> into A';B2[0].setAttribute('aria-label','Put R_A into A');
+// taking a set B out also takes away the sets B that were made after it
+function flip(k){var i=inn.indexOf(k),j=made.map(function(o){return o.k}).indexOf(k);if(j>=0){made.splice(j).forEach(function(o){i=inn.indexOf(o.k);if(i>=0)inn.splice(i,1)});return draw()}if(i<0)inn.push(k);else inn.splice(i,1);draw()}
+function every(){return pool.concat(made)}function self(o){return!!o.m&&o.m.indexOf(o.k)>=0}
+function A(){return every().filter(function(o){return inn.indexOf(o.k)>=0})}
+function R(){var m=A().filter(function(o){return!self(o)});return{list:m,k:key(m.map(function(o){return o.k}))}}
+function put(){var r=R(),old=every().filter(function(o){return o.k===r.k})[0];if(!old){if(made.length>=MAX)return;made.push({n:'B'+'\u2081\u2082\u2083\u2084'[made.length],k:r.k,m:r.list.map(function(o){return o.k}),t:'{'+r.list.map(function(o){return o.n}).join(', ')+'}'})}inn.push(r.k)}
+function chip(o,x,y,c,dash,name){var g=P.g,w=2.02*P.sx,h=.95*P.sy,a=P.X(x)-w/2,b=P.Y(y)-h/2;g.beginPath();g.roundRect(a,b,w,h,8);g.fillStyle='#fff';g.fill();g.strokeStyle=c;g.lineWidth=dash?2.5:1.5;g.setLineDash(dash?[6,4]:[]);g.stroke();g.setLineDash([]);if(name)ra(x,y,c);else P.text(o.n,x,y,D.ink,'center',13);if(o)spots.push({k:o.k,x:x,y:y})}
+function ra(x,y,c){P.text('R',x,y,c,'center',15,-4,0,1).text('A',x,y,c,'center',10,6,5,1)}
+function names(l){return l.map(function(o){return o.n}).join(', ')}
+function draw(){var a=A(),r=R(),inA=inn.indexOf(r.k)>=0,sf=a.filter(self),off=every().filter(function(o){return inn.indexOf(o.k)<0}),at=off.filter(function(o){return o.k===r.k})[0];spots=[];
+ P.begin();P.rect(.1,3.55,9.9,9.9,'#fafaf7',D.ink,2).text('A',.45,9.4,D.ink,'left',15,0,0,1);
+ P.rect(.4,3.85,7.3,8.95,'rgba(42,120,214,.09)',D.blue,1.5);ra(.9,8.45,D.blue);P.text('not in themselves',1.5,8.45,D.blue,'left',12);
+ P.text('in themselves',8.6,8.45,D.ink2,'center',11);
+ r.list.forEach(function(o,i){chip(o,1.6+2.25*(i%3),7.4-1.25*Math.floor(i/3),D.blue)});sf.forEach(function(o,i){chip(o,8.6,7.4-1.25*i,D.orange)});
+ P.text('Outside A',.1,3.05,D.ink2,'left',12);
+ var n=0;function place(f){f(1.25+2.5*(n%4),2.1-1.35*Math.floor(n/4));n++}
+ place(function(x,y){chip(at||null,x,y,D.orange,1,1)});off.forEach(function(o){if(o!==at)place(function(x,y){chip(o,x,y,D.gray)})});
+ pool.forEach(function(o,i){Bp[i].setAttribute('aria-pressed',String(inn.indexOf(o.k)>=0))});B2[0].disabled=!at&&made.length>=MAX;
+ var RA='R<sub>A</sub>',h=!a.length?'A is empty, so '+RA+' is the empty set too.':!sf.length?'No member of A is a member of itself, so '+RA+' has the same members as A.':r.list.length?OM+' is a member of itself, so it is left out of '+RA+'. The rest of A is in '+RA+'.':'The only member of A is a member of itself, so '+RA+' is empty.';
+ D.$('s').innerHTML=h+(at?' It is the set '+at.n+'.':'');
+ var last=made.length&&inn.indexOf(made[made.length-1].k)>=0?made[made.length-1]:null;
+ D.$('w').innerHTML=inA?'Error: '+RA+' is in A.':RA+' is not a member of A. '+(last?last.n+' was '+RA+' before you put it in. It is not a member of itself, so it had to join '+RA+', and that made '+RA+' a different set.':a.length?'If it were, it would belong to itself exactly when it did not.':'Nothing is.')+(B2[0].disabled?' The picture stops here for lack of room, but the game never ends.':'');
+ D.$('d').innerHTML=made.map(function(o){return o.n+' = '+o.t}).join('<br>');
+ out={A:a.map(function(o){return o.n}),R:r.list.map(function(o){return o.n}),key:r.k,keys:a.map(function(o){return o.k}),inA:inA,off:off.map(function(o){return o.n}),same:at?at.n:null,made:made.map(function(o){return o.t}),spots:spots.map(function(q){return[q.k,P.X(q.x),P.Y(q.y)]})}}
+P.drag({press:function(x,y){spots.some(function(q){if(Math.abs(q.x-x)<1.1&&Math.abs(q.y-y)<.65){flip(q.k);return true}})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

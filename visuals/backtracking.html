@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three tests for one search</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three tests for one search</h1>
+<p>Four queens must stand on a 4 by 4 board, one in each row, with no two in the same column or on the same diagonal. The search fills the rows from the top and tries columns from left to right. In the tree, each circle is a queen placed, with its column inside. The orange path is the board shown below it, gray circles have been undone, and white ones are still to come. Click a circle to go to that moment.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The tree of partial answers that the search visits, with the current path in orange"></canvas><canvas id="cb" aria-label="The board with the queens of the current partial answer, and crosses on the squares of the next row that the test rejects"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Run each test to its end. The weak test checks columns only, and checks diagonals when the board is full. The eager test checks everything and also rejects a queen more than 2 columns away from the one above. Which test costs time, and which one costs the answer?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mode=0,k=4,N=4,nodes,sol,leaves,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.56,pad:[10,10,16,18]}),C=D.plot('cb',{x:[-1.4,4.1],y:[0,4],ratio:.44,equal:true,pad:[4,4,8,8]});
+D.buttons('ui',['Full test','Weak test','Eager test'],function(b){mode=b;build();k=nodes.length;S.set(k);draw()},{pick:0,label:'Test'});
+var S=D.slider('ui',{id:'k',label:'Placement',min:0,max:8,step:1,value:k,on:function(x){k=x;draw()}});
+D.buttons('ui',['Back','Next'],function(b){k=Math.max(0,Math.min(nodes.length,k+(b?1:-1)));S.set(k);draw()});
+function clash(p,c){return p.some(function(a,i){return a===c||Math.abs(a-c)===p.length-i})}
+function pass(p,c){if(mode===1)return p.indexOf(c)<0;return!clash(p,c)&&!(mode===2&&p.length&&Math.abs(p[p.length-1]-c)>2)}
+function legal(p){return p.every(function(c,i){return!clash(p.slice(0,i),c)})}
+function options(p){return[1,2,3,4].filter(function(c){return pass(p,c)})}
+function build(){nodes=[];sol=null;leaves=0;(function go(p,par){if(p.length===N){if(legal(p))sol=p;return}var o=options(p);for(var i=0;i<o.length&&!sol;i++){var e={p:p.concat(o[i]),par:par,kids:[]};nodes.push(e);if(par)par.kids.push(e);go(e.p,e)}})([],null);
+ nodes.forEach(function(e){if(!e.kids.length)e.x=leaves++});for(var i=nodes.length-1;i>=0;i--){var e=nodes[i];if(e.kids.length)e.x=(e.kids[0].x+e.kids[e.kids.length-1].x)/2}S.el.max=nodes.length}
+function lst(p){return'('+p.join(', ')+')'}
+function draw(){var cur=k?nodes[k-1]:null,p=cur?cur.p:[],path=[],a=cur,tops=nodes.filter(function(e){return!e.par}),rx=(tops[0].x+tops[tops.length-1].x)/2,i,c;while(a){path.push(a);a=a.par}
+ P.o.x=[-.6,leaves-.4];P.o.y=[0,4];P.begin();var Y=function(e){return e?4-e.p.length:4},r=Math.min(13,P.sx*.43);
+ nodes.forEach(function(e,j){var on=path.indexOf(e)>=0;P.line([e.par?e.par.x:rx,Y(e.par)],[e.x,Y(e)],on?D.orange:j<k?D.gray:D.line,on?3.5:1.2,j<k?null:[3,3])});P.dot(rx,4,D.ink,5);
+ nodes.forEach(function(e,j){var on=path.indexOf(e)>=0,win=on&&e.p===sol;P.dot(e.x,Y(e),win?D.green:on?D.orange:j<k?'#dddcd5':'#fff',r,win?'s':'o',win?D.green:on?D.orange:j<k?D.gray:D.line);P.text(String(e.p[e.p.length-1]),e.x,Y(e),on?'#fff':j<k?D.ink2:D.gray,'center',r<11?11:13,0,1,on)});
+ C.begin();var opt=p.length<N?options(p):[];for(i=0;i<N;i++){C.text('row '+(i+1),-.15,3.5-i,D.ink2,'right',12);for(c=0;c<N;c++){C.rect(c,3-i,c+1,4-i,(i+c)%2?'#f1f0ea':'#fff',D.line,1);if(p[i]===c+1)C.dot(c+.5,3.5-i,D.orange,.3*C.sx,'o',D.ink);else if(i===p.length&&opt.indexOf(c+1)<0)C.dot(c+.5,3.5-i,D.gray,.17*C.sx,'x')}}
+ var full=p.length===N,good=full&&legal(p),n=nodes.length;out={mode:mode,k:k,total:n,p:p.slice(),opt:opt,sol:sol,nodes:nodes.map(function(e){return e.p.join('')})};
+ D.say('s',k?'Queen placement '+k+' of '+n+' is row '+p.length+', column '+p[p.length-1]+'. The partial answer is now '+lst(p)+'.':'The board is empty, and every column in row 1 passes the test.');
+ D.say('w',!k?'':good?'All rows are filled and no two queens attack each other, so the search stops with a solution.':full?'All rows are filled, but two queens attack each other. The answer is refused and the last queen is taken back.':opt.length?'In row '+(p.length+1)+' the test lets through column'+(opt.length>1?'s ':' ')+opt.join(' and ')+'. The crosses are rejected.':'In row '+(p.length+1)+' the test rejects every column. This is a dead end, so the last queen is taken back.'+(k===n?' Nothing is left to try.':''));
+ D.say('q',sol?'With this test the whole search places '+n+' queens and finds '+lst(sol)+'.':'With this test the whole search places '+n+' queens and finds nothing, although (2, 4, 1, 3) is a solution.')}
+P.drag({press:function(x,y){var b=null,m=24;nodes.forEach(function(e,j){var d=Math.hypot(P.X(e.x)-P.X(x),P.Y(4-e.p.length)-P.Y(y));if(d<m){m=d;b=j}});if(b!=null){k=b+1;S.set(k);draw()}}});
+window.T={state:function(){return out}};build();S.set(k);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

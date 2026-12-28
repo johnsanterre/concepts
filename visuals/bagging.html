@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One copied well, or many averaged</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One copied well, or many averaged</h1>
+<p>Three wells along a road (squares) have known depths to water. The dashed line predicts by copying the nearest well. The thick line applies the same rule to B resamples, each made by drawing three wells with replacement, and averages the B predictions. Drag the triangle to move the new site. Drag a square up or down to change a depth.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Depth to water along a road, with three wells, a dashed step line for the nearest well, and a thick line for the average over resamples"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Well copied</th><th scope="col">Depth</th><th scope="col">In these B</th><th scope="col">In all 27</th></tr><tr><th scope="row">Nearest</th><td id="d0"></td><td id="n0"></td><td id="e0"></td></tr><tr><th scope="row">Second</th><td id="d1"></td><td id="n1"></td><td id="e1"></td></tr><tr><th scope="row">Farthest</th><td id="d2"></td><td id="n2"></td><td id="e2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the site slowly past the middle between two wells and compare how far the two lines jump. Then set B to 1 and press the button several times. What does a larger B change, and what does it leave alone?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[2,5,9],Y=[10,10,4],at=4.5,B=200,seed=3,R=[],out;Y[0]=16;
+var P=D.plot('cv',{x:[0,11],y:[0,20],ratio:.8,pad:[36,10,12,40]});
+var A=D.slider('ui',{id:'at',label:'New site',min:0,max:11,step:.1,value:at,on:function(v){at=v;draw()}});
+D.slider('ui',{id:'B',label:'B',min:1,max:300,step:1,value:B,on:function(v){B=v;draw()}});
+D.buttons('ui',['Draw new resamples'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed*7919),b;R=[];for(b=0;b<300;b++)R.push([r.i(3),r.i(3),r.i(3)])}
+// rank of the wells by distance; at an exact tie the well on the left counts as nearer
+function rank(x){return[0,1,2].sort(function(a,b){var d=Math.abs(X[a]-x)-Math.abs(X[b]-x);return Math.abs(d)<1e-9?a-b:d})}
+function counts(x){var o=rank(x),n=[0,0,0],b,k;for(b=0;b<B;b++){for(k=0;k<3;k++)if(R[b].indexOf(o[k])>=0){n[k]++;break}}return{o:o,n:n}}
+function bag(x){var c=counts(x),s=0;c.o.forEach(function(w,k){s+=c.n[k]*Y[w]/B});return s}
+function limit(x){var o=rank(x);return(19*Y[o[0]]+7*Y[o[1]]+Y[o[2]])/27}
+var cuts=[0,3.5,5.5,7,11];
+function steps(f){var p=[],i,v;for(i=0;i<4;i++){v=f((cuts[i]+cuts[i+1])/2);p.push([cuts[i],v],[cuts[i+1],v])}return p}
+function leap(p){var m=0,i;for(i=1;i<p.length-1;i+=2)m=Math.max(m,Math.abs(p[i][1]-p[i+1][1]));return m}
+function draw(){var one=steps(function(x){return Y[rank(x)[0]]}),many=steps(bag),lim=steps(limit),c=counts(at),pr=bag(at),ex=limit(at);
+ P.begin().axes([0,2,4,6,8,10],[0,5,10,15,20],'place along the road (km)','depth (m)');
+ P.line([at,0],[at,20],D.line,1.5);P.path(one,D.orange,2.5,null,[7,5]);P.path(many,D.blue,4);
+ X.forEach(function(x,i){P.dot(x,Y[i],D.ink,7,'s')});P.dot(at,pr,D.blue,6,'o',true);P.dot(at,.6,D.ink,9,'t');
+ out={at:at,B:B,Y:Y.slice(),n:c.n,pr:pr,ex:ex,one:Y[c.o[0]],l1:leap(one),lb:leap(many),le:leap(lim)};
+ c.o.forEach(function(w,k){D.$('d'+k).textContent=D.fmt(Y[w],1);D.$('n'+k).textContent=D.pct(c.n[k]/B);D.$('e'+k).textContent=[19,7,1][k]+' of 27'});
+ D.say('s','Copying the nearest well predicts '+D.fmt(out.one,1)+' m here. The average over '+(B==1?'1 resample':B+' resamples')+' is '+D.fmt(pr,2)+' m, and over all 27 possible resamples it is '+D.fmt(ex,2)+' m.');
+ D.say('w',out.l1<1e-9?'All three depths are equal, so neither line jumps and averaging changes nothing.':'Along the road, the largest jump is '+D.fmt(out.l1,1)+' m for the copied well and '+D.fmt(out.lb,2)+' m for the average of these resamples. '+(out.lb<out.l1-1e-9?'Averaging has softened the jump.':'These resamples have not softened the jump.'))}
+function site(x){at=Math.max(0,Math.min(11,Math.round(x*10)/10));A.set(at);draw()}
+P.drag({points:function(){return X.map(function(x,i){return[x,Y[i]]}).concat([[at,.6]])},move:function(i,x,y){if(i==3)site(x);else{Y[i]=Math.max(1.5,Math.round(y*2)/2);draw()}},press:function(x){site(x)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A walk by switches</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A walk by switches</h1>
+<p>Each vertex is a setting of the switches, and each edge is one flip. The start is at the bottom, and the rows show how many flips away the other settings are. Click a neighbor of the orange vertex to walk there, or press a switch. The orange line is your walk. The wide blue edges are all the shortest routes from the start to where you are.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The hypercube graph drawn in rows by distance from the start, with the walk and all shortest routes marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Click a setting that is two flips away. Is there an edge? Walk to the setting in the top row and count the blue edges that leave the start. Then flip one switch twice. Can a walk with an odd number of flips ever end at the start?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var d=4,s='0000',walk=['0000','0100','0101','1101'],note='',turn=0,out;
+var P=D.plot('cv',{x:[0,1],y:[-.45,4.45],ratio:.9,pad:[52,6,6,6]});
+D.slider('ui',{id:'d',label:'Switches d',min:1,max:4,step:1,value:4,on:function(v){if(v===d)return;var e=walk[walk.length-1];function fit(x){return(x+'0000').slice(0,v)}s=fit(s);e=fit(e);d=v;note='';turn=0;walk=route(perms(diff(s,e))[0]);show();draw()}});
+var F=D.buttons('ui',['Flip 1','Flip 2','Flip 3','Flip 4'],function(k){step(flip(here(),k))},{label:'Switches'});
+D.buttons('ui',['Another shortest route','Start here'],function(k){note='';if(k){s=here();walk=[s];turn=0}else{var p=perms(diff(s,here()));if(p.length<2)note=p[0].length?'There is only one shortest route.':'You are at the start, so there is no route to change.';turn=(turn+1)%p.length;walk=route(p[turn])}draw()});
+function show(){F.el.forEach(function(e,k){e.style.display=k<d?'':'none'})}
+function here(){return walk[walk.length-1]}
+function flip(x,k){return x.slice(0,k)+(x[k]==='0'?'1':'0')+x.slice(k+1)}
+function diff(a,b){var r=[],i;for(i=0;i<a.length;i++)if(a[i]!==b[i])r.push(i);return r}
+function perms(a){if(!a.length)return[[]];var r=[];a.forEach(function(x,i){perms(a.slice(0,i).concat(a.slice(i+1))).forEach(function(p){r.push([x].concat(p))})});return r}
+function route(p){var x=s,r=[s];p.forEach(function(k){x=flip(x,k);r.push(x)});return r}
+function step(y){note='';turn=0;walk.push(y);if(walk.length>400)walk=route(diff(s,y));draw()}
+function verts(){var a=[],i;for(i=0;i<1<<d;i++)a.push(('000'+i.toString(2)).slice(-d));return a}
+function layout(){var rows=[],at={};verts().forEach(function(v){var k=diff(s,v).length;(rows[k]=rows[k]||[]).push(v)});rows.forEach(function(r,k){r.sort(function(a,b){return diff(s,a).join()<diff(s,b).join()?-1:1});r.forEach(function(v,i){at[v]=[(i+.5)/r.length*(r.length>4?1:.88)+(r.length>4?0:.06),d===4?k:k*4/d]})});return{rows:rows,at:at}}
+function choose(k){return k<2?1:k*choose(k-1)}
+function draw(){var L=layout(),A=L.at,e=here(),V=verts(),E=[],blue=[],wide=P.c.clientWidth>400,g=P.g,k=diff(s,e).length,n=walk.length-1;P.begin();
+ V.forEach(function(v){for(var i=0;i<d;i++)if(v[i]==='0')E.push([v,flip(v,i)])});
+ E.forEach(function(q){var a=q[0],b=q[1],on=Math.min(diff(s,a).length+diff(b,e).length,diff(s,b).length+diff(a,e).length)+1===k;if(on)blue.push(q);else P.line(A[a],A[b],D.line,1.2)});blue.forEach(function(q){P.line(A[q[0]],A[q[1]],'#9cc3f0',8)});
+ for(var i=1;i<walk.length;i++)P.line(A[walk[i-1]],A[walk[i]],D.orange,2.5);
+ V.forEach(function(v){var w=(wide?11:7.5)*d+(wide?12:7),h=wide?26:21,x=P.X(A[v][0])-w/2,y=P.Y(A[v][1])-h/2,on=v===e;g.fillStyle=on?D.orange:v===s?D.ink:'#fff';g.fillRect(x,y,w,h);g.strokeStyle=on?D.orange:v===s?D.ink:D.gray;g.lineWidth=1.2;g.strokeRect(x,y,w,h);P.text(v,A[v][0],A[v][1],on||v===s?'#fff':D.ink,'center',wide?15:11,0,0,on||v===s)});
+ L.rows.forEach(function(r,j){P.text(j+(j===1?' flip':' flips'),0,d===4?j:j*4/d,D.ink2,'left',12,-46,0)});
+ var c=L.rows.map(function(r){return r.length});out={d:d,s:s,e:e,k:k,walk:walk.slice(),edges:E.length,E:E,blue:blue,rows:c,routes:choose(k)};
+ D.say('s',k===0?'You are at the start, '+s+'. The distance is 0.':s+' and '+e+' differ in '+k+(k===1?' place':' places')+', so the distance is '+k+'. '+(k===1?'There is 1 shortest route.':'The '+k+' flips can come in any order, which gives '+choose(k)+' shortest routes.'));
+ D.say('w',n===k?(n?'Your walk has '+n+(n===1?' flip':' flips')+', the fewest possible.':'You have not walked yet.'):'Your walk has '+n+' flips, which is '+(n-k)+' more than needed. The extra number is always even, because every flip changes the row by one.');
+ D.say('q',note||'The rows hold '+(c.length===2?c.join(' and '):c.slice(0,-1).join(', ')+' and '+c[c.length-1])+' settings, '+(1<<d)+' in all, joined by '+E.length+(E.length===1?' edge':' edges')+'. No setting is more than '+d+(d===1?' flip':' flips')+' from the start.')}
+P.drag({press:function(x,y){var A=layout().at,b=1e9,v=null,e=here();verts().forEach(function(u){var dx=Math.abs(A[u][0]-x)*P.sx,dy=Math.abs(A[u][1]-y)*P.sy,q=Math.hypot(dx,dy);if(dx<28&&dy<22&&q<b){b=q;v=u}});if(!v||v===e)return;var f=diff(v,e);if(f.length===1)step(v);else{note='There is no edge from '+e+' to '+v+'. They differ in '+f.length+' places, so that takes '+f.length+' flips.';draw()}}});P.c.style.cursor='pointer';
+window.T={state:function(){return out},at:function(v){var a=layout().at[v];return[P.X(a[0]),P.Y(a[1])]}};show();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

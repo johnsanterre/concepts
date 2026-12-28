@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Walk, trail or path?</title><link rel="stylesheet" href="demo.css"><style>button:disabled{opacity:.4;cursor:default}</style></head><body><main>
+<h1>Walk, trail or path?</h1>
+<p>Four towns, with a road between every two. Press a town to go there next. The numbers on a road are the steps that used it. Orange marks a road used more than once or a town visited more than once.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four towns a, b, c and d joined by six roads, with the steps of the present walk numbered on the roads"></canvas></div>
+<div><div id="go"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="wk" class="k"></p><p id="s"></p><p id="r"></p>
+<table><tr><th scope="col">Walks</th><th scope="col">Trails</th><th scope="col">Paths</th></tr><tr><td id="nw"></td><td id="nt"></td><td id="np"></td></tr></table><p id="c" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Build a trail that is not a path. Then build a walk of 8 steps and cut out its repeats one at a time. How long can the result be, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V='abcd',Q=[[0,1],[1,1],[0,0],[1,0]],MAX=8,w=[0,2,0,1],out;
+var P=D.plot('cv',{x:[-.22,1.22],y:[-.24,1.24],ratio:.9});
+var G=D.buttons('go',['Go to a','Go to b','Go to c','Go to d'],step);
+var U=D.buttons('ui',['Cut out a repeat','Back one step','Start over at a'],function(k){if(k==0){var r=rep(w);if(r)w=w.slice(0,r[0]).concat(w.slice(r[1]))}else if(k==1){if(w.length>1)w.pop()}else w=[0];draw()});
+function step(v){if(v!=w[w.length-1]&&w.length<=MAX){w.push(v);draw()}}
+function rep(w){for(var i=0;i<w.length;i++)for(var j=i+1;j<w.length;j++)if(w[i]==w[j])return[i,j];return null}
+function key(a,b){return Math.min(a,b)+''+Math.max(a,b)}
+function kind(w){var e={},trail=true,seen={},path=true,i;for(i=0;i<w.length;i++){if(seen[w[i]])path=false;seen[w[i]]=1;if(i){var q=key(w[i-1],w[i]);if(e[q])trail=false;e[q]=1}}var closed=w[0]==w[w.length-1];return{trail:trail,path:path,closed:closed,cycle:closed&&w.length>3&&!rep(w.slice(1))}}
+function count(k,end){var c=[0,0,0];(function f(u){if(u.length==k+1){if(u[k]==end){var t=kind(u);c[0]++;if(t.trail)c[1]++;if(t.path)c[2]++}return}for(var v=0;v<4;v++)if(v!=u[u.length-1])f(u.concat(v))})([0]);return c}
+function steps(n){return n+(n==1?' step':' steps')}
+function draw(){var k=w.length-1,end=w[k],t=kind(w),c=count(k,end),use={},vis=[0,0,0,0],a,b,i,r=rep(w);w.forEach(function(v,i){vis[v]++;if(i){var q=key(w[i-1],v);(use[q]=use[q]||[]).push(i)}});P.begin();
+ for(a=0;a<4;a++)for(b=a+1;b<4;b++){var u=use[key(a,b)];P.line(Q[a],Q[b],!u?D.line:u.length>1?D.orange:D.blue,!u?1.5:u.length>1?6:4)}
+ for(a=0;a<4;a++)for(b=a+1;b<4;b++){u=use[key(a,b)];if(!u)continue;var f=a+b==3?.27:.5,x=Q[a][0]+f*(Q[b][0]-Q[a][0]),y=Q[a][1]+f*(Q[b][1]-Q[a][1]),m=u.join(', '),g=P.g;g.font='650 14px system-ui,-apple-system,"Segoe UI",sans-serif';var h=g.measureText(m).width/2+6;x=Math.max(P.inv(h+2,0)[0],Math.min(P.inv(P.W-h-2,0)[0],x));g.fillStyle='#fff';g.fillRect(P.X(x)-h,P.Y(y)-11,2*h,22);P.text(m,x,y,u.length>1?D.orange:D.blue,'center',14,0,1,true)}
+ for(i=0;i<4;i++){P.dot(Q[i][0],Q[i][1],i==end?D.ink:'#fff',19,'o',vis[i]>1?D.orange:vis[i]?D.blue:D.gray);P.text(V[i],Q[i][0],Q[i][1],i==end?'#fff':D.ink,'center',17,0,0,true);var l=(i==0?'start':'')+(i==0&&end==0?', ':'')+(i==end?'now here':'');if(l)P.text(l,Q[i][0],Q[i][1],D.ink2,'center',13,0,Q[i][1]?-32:33)}
+ G.el.forEach(function(e,i){e.disabled=i==end||k>=MAX});U.el[0].disabled=!r;U.el[1].disabled=!k;
+ D.say('wk',w.map(function(v){return V[v]}).join(', ')+' ('+steps(k)+')');
+ D.say('s',!k?'This walk has no steps yet. It repeats nothing, so it counts as a path.':t.path?'No town repeats, so this walk is a path, and therefore also a trail.':t.cycle?'Only the last town repeats the first, so this closed walk is a cycle. It is a trail but not a path.':t.trail?'A town repeats but no road does, so this walk is a trail and not a path.':'A road is used more than once, so this walk is neither a trail nor a path.');
+ var cut=r&&w.slice(0,r[0]).concat(w.slice(r[1]));
+ D.say('r',(r?'Cutting between the first two visits to '+V[w[r[0]]]+' leaves '+cut.map(function(v){return V[v]}).join(', ')+', which still goes from a to '+V[end]+'.':'There is no repeat to cut.')+(k>=MAX?' This picture stops at '+MAX+' steps.':''));
+ D.$('nw').textContent=D.fmt(c[0],0);D.$('nt').textContent=c[1];D.$('np').textContent=c[2];
+ D.say('c','The table counts every way to go from a to '+V[end]+' in exactly '+steps(k)+'.');
+ out={w:w.slice(),k:k,t:t,c:c,r:r}}
+P.drag({press:function(x,y){for(var i=0;i<4;i++)if(Math.hypot(P.X(x)-P.X(Q[i][0]),P.Y(y)-P.Y(Q[i][1]))<30)step(i)}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

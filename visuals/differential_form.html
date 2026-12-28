@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two maps, one area</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two maps, one area</h1>
+<p>One region of the globe is drawn on two maps. Map 1 uses the angle &theta; from the north pole and the longitude &phi;. Map 2 uses the height z = cos &theta; and &phi;. The boxes differ, but both maps carry the same area form, written in their own coordinates. Darker places on a map count for more. Drag the region on any of the pictures.</p>
+<style>.maps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.maps canvas+canvas{margin-top:0}.say td,.say thead th{white-space:nowrap}.say td,.say th{padding:4px 5px}</style>
+<div class="wrap"><div><canvas id="cv" aria-label="A globe with a shaded region"></canvas><div class="maps"><canvas id="m1" aria-label="Map 1, polar angle against longitude, with the region as a box"></canvas><canvas id="m2" aria-label="Map 2, height against longitude, with the region as a box"></canvas></div></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th></th><th scope="col">Map 1</th><th scope="col">Map 2</th></tr></thead><tr><th scope="row">Form &omega;</th><td id="w1"></td><td id="w2"></td></tr><tr><th scope="row">Plain size of box</th><td id="b1"></td><td id="b2"></td></tr><tr><th scope="row">Integral of &omega;</th><td id="i1"></td><td id="i2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Slide the region toward a pole. Which box keeps its size, and which one tells the truth about the area? Then reverse the orientation. What changes in the pictures, and what changes in the integrals?</p>
+<p>The globe has radius 1, and all angles in the forms are in radians. The integral on map 1 is a sum over 2,000 thin strips.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=Math.PI/180,th=60,ph=0,sz=30,or=1,out,EL=22*K,P=D.plot('cv',{x:[-1.1,1.1],y:[-1.08,1.08],ratio:.62,equal:true}),A=D.plot('m1',{x:[-180,180],y:[-180,0],ratio:.92,pad:[30,15,24,36]}),B=D.plot('m2',{x:[-180,180],y:[-1,1],ratio:.92,pad:[30,15,24,36]});
+var sT=D.slider('ui',{id:'th',label:'Center θ',min:5,max:175,step:5,value:th,show:dg,on:function(v){th=v;draw()}});
+var sP=D.slider('ui',{id:'ph',label:'Center φ',min:-150,max:150,step:5,value:ph,show:dg,on:function(v){ph=v;draw()}});
+D.slider('ui',{id:'sz',label:'Box side',min:10,max:60,step:10,value:sz,show:dg,on:function(v){sz=v;draw()}});
+D.buttons('ui',['θ first, then φ','φ first, then θ'],function(k){or=k?-1:1;draw()},{pick:0,label:'Orientation'});
+function dg(v){return v+'°'}
+function pr(t,p){var s=Math.sin(t*K),x=s*Math.cos(p*K),y=s*Math.sin(p*K),z=Math.cos(t*K);return[y,z*Math.cos(EL)-x*Math.sin(EL),x*Math.cos(EL)+z*Math.sin(EL)]}
+function curve(f,col,w,n){for(var i=0;i<n;i++){var a=pr.apply(0,f(i/n)),b=pr.apply(0,f((i+1)/n)),k=a[2]+b[2]>=0;if(k||i%2)P.line(a,b,k?col:'#d5dde6',k?w:1)}}
+function shade(v){var c=function(a,b){return Math.round(a+(b-a)*v)};return'rgb('+c(255,205)+','+c(255,221)+','+c(255,242)+')'}
+function draw(){var h=sz/2;th=Math.max(h,Math.min(180-h,th));sT.set(th);var t0=th-h,t1=th+h,p0=ph-h,p1=ph+h,i,j,a=[],n=2000,s=0,z0=Math.cos(t1*K),z1=Math.cos(t0*K),dp=sz*K;
+ for(i=0;i<n;i++)s+=Math.sin((t0+(i+.5)*sz/n)*K)*dp/n*dp;var I2=(z1-z0)*dp;
+ P.begin();for(i=0;i<=90;i++)a.push([Math.cos(i*4*K),Math.sin(i*4*K)]);P.path(a,D.line,1.5,'#f7f9fc');[30,60,90,120,150].forEach(function(t){curve(function(f){return[t,360*f]},'#c9d3de',1,120)});for(i=0;i<360;i+=30)(function(p){curve(function(f){return[180*f,p]},'#c9d3de',1,60)})(i);
+ for(i=0;i<16;i++)for(j=0;j<16;j++){a=[[0,0],[1,0],[1,1],[0,1]].map(function(c){return pr(t0+(i+c[0])*sz/16,p0+(j+c[1])*sz/16)});if(a.every(function(q){return q[2]>=0}))P.path(a,null,0,'rgba(194,87,26,.5)')}
+ [[t0,p0,t1,p0],[t1,p0,t1,p1],[t1,p1,t0,p1],[t0,p1,t0,p0]].forEach(function(e){curve(function(f){return[e[0]+f*(e[2]-e[0]),e[1]+f*(e[3]-e[1])]},D.orange,2.5,24)});
+ A.begin();for(i=0;i<60;i++)A.rect(-180,-3*i,180,-3*i-3.2,shade(Math.sin((3*i+1.5)*K)));A.axes([-180,0,180],[-180,-90,0],'φ','',null,function(v){return String(-v)});A.text('Map 1: θ, φ',-180,0,D.ink,'left',12,0,-12,true);
+ B.begin().rect(-180,-1,180,1,shade(1));B.axes([-180,0,180],[-1,0,1],'φ');B.text('Map 2: z, φ',-180,1,D.ink,'left',12,0,-12,true);
+ A.rect(p0,-t0,p1,-t1,'rgba(194,87,26,.45)',D.orange,2);B.rect(p0,z0,p1,z1,'rgba(194,87,26,.45)',D.orange,2);
+ var f=D.fmt;out={th:th,ph:ph,sz:sz,or:or,b1:dp*dp,b2:I2,i1:or*s,i2:or*I2,fac:Math.sin(th*K)};
+ D.$('w1').textContent='sin θ dθ∧dφ';D.$('w2').textContent='dφ∧dz';D.$('b1').textContent=f(dp*dp,4);D.$('b2').textContent=f(I2,4);D.$('i1').textContent=f(or*s,4);D.$('i2').textContent=f(or*I2,4);
+ D.say('s','Both maps give '+f(or*I2,4)+', the '+(or>0?'area of the region on the globe.':'area of the region with a minus sign, because the orientation is reversed.'));
+ D.say('u','At the center of the region, sin θ = '+f(out.fac,3)+'. '+(th==90?'On the equator map 1 needs no correction at the center.':'There, map 1 shows a small piece '+(1/out.fac<1.095?'slightly':f(1/out.fac,1)+' times')+' too large.').replace(/times too large/,'times as large as it is'))}
+function setP(p){ph=Math.max(-150,Math.min(150,Math.round(p/5)*5))||0;sP.set(ph)}
+A.drag({points:function(){return[[ph,-th]]},move:function(i,x,y){th=Math.round(-y/5)*5;setP(x);draw()},press:function(x,y){th=Math.round(-y/5)*5;setP(x);draw()}});
+B.drag({points:function(){return[[ph,Math.cos(th*K)]]},move:mb,press:function(x,y){mb(0,x,y)}});function mb(i,x,y){th=Math.round(Math.acos(Math.max(-1,Math.min(1,y)))/K/5)*5;setP(x);draw()}
+function mg(i,x,y){var b=9e9,t,p,q,c,m;for(t=5;t<=175;t+=5)for(p=-150;p<=150;p+=5){q=pr(t,p);if(q[2]<0)continue;c=Math.hypot(q[0]-x,q[1]-y);if(c<b){b=c;m=[t,p]}}th=m[0];setP(m[1]);draw()}
+P.drag({points:function(){var q=pr(th,ph);return q[2]>=0?[q]:[]},move:mg,press:function(x,y){if(x*x+y*y<1)mg(0,x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

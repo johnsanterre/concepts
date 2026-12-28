@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Many ceilings for one sum</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Many ceilings for one sum</h1>
+<p>Two short lists a and b give the sum a₁b₁ + a₂b₂. Each p, with its partner q so that 1/p + 1/q = 1, gives a ceiling on that sum: the p-norm of a times the q-norm of b. The upper picture shows every ceiling as a blue curve and the sum as a dashed line. Drag the dot to choose p.</p>
+<p>The lower picture shows shares. The share of an entry of a is its p-th power divided by the total of the p-th powers in a. For b, use q.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The ceiling for every p as a curve above a dashed line at the actual sum, with a movable dot"></canvas><canvas id="c2" aria-label="For each of the two entries, its share in list a beside its share in list b"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Partner q</th><td id="q"></td></tr><tr><th scope="row">Actual sum</th><td id="u"></td></tr><tr><th scope="row">Ceiling at this p</th><td id="v"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep p = 3 and swap b. What happens to the ceiling, to the sum and to the shares? Then make b equal to a. Which p brings the ceiling down to the sum now? Look for two lists whose sum stays below the ceiling for every p.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=[1,2],b=[4,1],k=4,out,H=1;
+var o={x:[0,1],y:[0,1],ratio:.62,pad:[38,16,26,38]},P=D.plot('cv',o),Q=D.plot('c2',{x:[0,2],y:[0,1],ratio:.5,pad:[46,12,26,26]});
+D.slider('ui',{id:'a1',label:'a₁',min:0,max:5,step:1,value:1,on:function(v){a[0]=v;draw()}});D.slider('ui',{id:'a2',label:'a₂',min:0,max:5,step:1,value:2,on:function(v){a[1]=v;draw()}});
+var B1=D.slider('ui',{id:'b1',label:'b₁',min:0,max:5,step:1,value:4,on:function(v){b[0]=v;draw()}}),B2=D.slider('ui',{id:'b2',label:'b₂',min:0,max:5,step:1,value:1,on:function(v){b[1]=v;draw()}});
+var S=D.slider('ui',{id:'k',label:'Choose p',min:0,max:12,step:1,value:k,show:function(v){return v?D.fmt(12/v):'∞'},on:function(v){k=v;draw()}});
+D.buttons('ui',['Swap b₁ and b₂'],function(){b=[b[1],b[0]];B1.set(b[0]);B2.set(b[1]);draw()});
+function norm(v,t){var M=Math.max(v[0],v[1]);if(!M||t<=0)return M;return M*Math.pow(Math.pow(v[0]/M,1/t)+Math.pow(v[1]/M,1/t),t)}
+function top(t){return norm(a,t)*norm(b,1-t)}
+function share(v,t){var M=Math.max(v[0],v[1]);if(!M||t<=0)return null;var x=Math.pow(v[0]/M,1/t),y=Math.pow(v[1]/M,1/t);return[x/(x+y),y/(x+y)]}
+function draw(){var t=k/12,sum=a[0]*b[0]+a[1]*b[1],c=top(t),i,z,pts=[],hi=0,lo=1e9,at=0;for(i=0;i<=300;i++){z=top(i/300);pts.push([i/300,z]);if(z>hi)hi=z;if(z<lo-1e-12){lo=z;at=i/300}}
+ // the logarithm of the ceiling is convex in 1/p, so narrowing around the lowest sample finds the lowest point
+ var l=Math.max(0,at-1/300),h=Math.min(1,at+1/300);for(i=0;i<80;i++){var x=l+(h-l)/3,y=h-(h-l)/3;if(top(x)<top(y))h=y;else l=x}z=(l+h)/2;if(top(z)<lo){lo=top(z);at=z}
+ var st=[1,2,5,10,20].filter(function(s){return Math.max(hi,1)/s<=6})[0],ys=[];H=Math.max(hi,1)*1.12;for(i=0;i<=H;i+=st)ys.push(i);o.y=[0,H];
+ P.begin().axes([0,1/6,1/3,1/2,2/3,1],ys,'p','',function(v){return v?D.fmt(1/v):'∞'});P.text('ceiling (blue) and sum (dashed)',0,H,D.ink2,'left',12,0,-13);
+ P.path(pts,D.blue,3);P.line([0,sum],[1,sum],D.ink,2,[7,5]);P.line([t,sum],[t,c],D.orange,2);P.dot(t,c,D.blue,8,'o',true);
+ var A=share(a,t),Bb=share(b,1-t);Q.begin().axes([],[0,.5,1],'','',null,function(v){return D.pct(v)});[0,1].forEach(function(e){Q.text('entry '+(e+1),e+.5,0,D.ink2,'center',12,0,13);
+  [[A,'a',D.blue,'rgba(42,120,214,.35)',.16],[Bb,'b',D.orange,'rgba(194,87,26,.35)',.52]].forEach(function(r){var X=e+r[4];if(r[0]){Q.rect(X,0,X+.32,r[0][e],r[3],r[2],2);Q.text(r[1]+': '+D.pct(r[0][e]),X+.16,r[0][e],D.ink,'center',12,0,-10)}else Q.text(r[1]+': none',X+.16,0,D.ink2,'center',12,0,-12)})});
+ var zero=!Math.max(a[0],a[1])||!Math.max(b[0],b[1]),flat=hi-lo<1e-9*Math.max(1,hi),same=A&&Bb&&Math.abs(A[0]-Bb[0])<1e-12,eq=zero||(k%12?same:c-sum<1e-12),tiny=!eq&&D.fmt(c,3)===D.fmt(sum,3)?' The gap is too small for the table to show.':'';
+ out={a:a.slice(),b:b.slice(),t:t,sum:sum,c:c,A:A,B:Bb,eq:eq,lo:lo,at:at,flat:flat,same:!!same,zero:zero};
+ D.$('q').textContent=k==12?'∞':D.fmt(12/(12-k));D.$('u').textContent=D.fmt(sum,3);D.$('v').textContent=D.fmt(c,3);
+ D.say('s',zero?'One list is all zeros, so the sum and every ceiling are 0.':(k%12?(eq?'The ceiling is reached, because each entry has the same share in both lists.':'The sum stays below this ceiling, because the shares in the two lists differ.'+tiny):(eq?'The ceiling is reached. ':'The sum stays below this ceiling. ')+'With an infinite exponent only the largest entry of '+(k?'b':'a')+' counts, and that list has no shares.'));
+ D.say('w',zero?'':flat?'For these lists every p gives the same ceiling.':'Over all p, the lowest ceiling is '+(Math.abs(lo-Math.round(lo))<1e-9?'':'about ')+D.fmt(lo,3)+', at p = '+(at<1e-6?'∞':D.fmt(1/at,2))+(lo-sum<=1e-11*Math.max(1,lo)?', and it equals the sum.':', and it is above the sum.'))}
+function near(x){k=Math.max(0,Math.min(12,Math.round(12*x)));S.set(k);draw()}
+P.drag({points:function(){return[[out.t,out.c]]},move:function(i,x){near(x)},press:near});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

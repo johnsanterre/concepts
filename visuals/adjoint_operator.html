@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One score, computed from both sides</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One score, computed from both sides</h1>
+<p>Water flows into an empty tank at rate f(t). The level is Tf, the total of the past inflow, and the score is the level times a weight g(x), added up over the hour. The upper picture does this directly. The lower picture leaves the inflow alone and sends the weight back through a second map S. Each shaded area is a score, and area below zero counts as negative. Drag the round and square handles.</p>
+<div class="wrap"><div><canvas id="c1" aria-label="The level of the tank, the weight g with two movable ends, and their product shaded"></canvas><canvas id="c2" aria-label="The inflow f with two movable halves, the weight sent back, and their product shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Upper area, &lt;Tf, g&gt;</th><td id="a1"></td></tr><tr><th scope="row">Lower area, &lt;f, Sg&gt;</th><td id="a2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move all four handles while S adds up the future. Then choose another S and make the two areas differ. Can you also find an f and a g where that wrong S agrees by luck? In the lower picture, when is a liter of inflow worth most, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var f=[1,1],g=[0,1],k=0,out,N=80;
+var A=D.plot('c1',{x:[-.05,1.05],y:[0,1.1],ratio:.5,pad:[34,14,24,38]}),B=D.plot('c2',{x:[-.05,1.05],y:[0,1.1],ratio:.5,pad:[34,14,24,38]});
+D.buttons('ui',['Add up the future','Add up the past','Differentiate'],function(i){k=i;draw()},{pick:0,label:'The map S that sends g back'});
+var R=[['f0','f, half 1',f,0],['f1','f, half 2',f,1],['g0','g at 0',g,0],['g1','g at 1',g,1]].map(function(q){return D.slider('ui',{id:q[0],label:q[1],min:0,max:1,step:.05,value:q[2][q[3]],on:function(v){q[2][q[3]]=v;draw()}})});
+function F(t){return t<.5?f[0]:f[1]}function G(x){return g[0]+(g[1]-g[0])*x}
+function T(x){return x<.5?f[0]*x:f[0]*.5+f[1]*(x-.5)}function I(x){return g[0]*x+(g[1]-g[0])*x*x/2}
+function S(t){return k==0?I(1)-I(t):k==1?I(t):g[1]-g[0]}
+// Simpson's rule on each half: exact here, because every product is a polynomial of degree at most 3 on each half
+function area(h){return(h(0,0)+4*h(.25,0)+h(.5,0)+h(.5,1)+4*h(.75,1)+h(1,1))/12}
+function curve(h){var a=[],i;for(i=0;i<=N;i++)a.push([i/N,h(i/N)]);return a}
+function shade(P,pts,c){P.path([[pts[0][0],0]].concat(pts,[[pts[pts.length-1][0],0]]),null,0,c)}
+function key(P,items){var x=36;items.forEach(function(q){var c=P.g;c.strokeStyle=q[1];c.lineWidth=q[3]||2.5;c.setLineDash(q[2]||[]);c.beginPath();c.moveTo(x,12);c.lineTo(x+20,12);c.stroke();c.setLineDash([]);c.font='13px system-ui,-apple-system,"Segoe UI",sans-serif';c.fillStyle=D.ink;c.textAlign='left';c.textBaseline='middle';c.fillText(q[0],x+25,12);x+=c.measureText(q[0]).width+42})}
+function draw(){
+ A.begin().axes([0,.25,.5,.75,1],[0,.5,1],'hours');shade(A,curve(function(x){return T(x)*G(x)}),'rgba(47,125,79,.25)');A.path(curve(T),D.blue,3);A.path([[0,g[0]],[1,g[1]]],D.purple,2.5,null,[7,5]);A.dot(0,g[0],D.purple,8,'s');A.dot(1,g[1],D.purple,8,'s');key(A,[['level Tf',D.blue],['weight g',D.purple,[7,5]],['product','rgba(47,125,79,.35)',null,10]]);
+ var neg=k==2&&g[1]<g[0];B.o.y=neg?[-1.1,1.1]:[0,1.1];B.begin().axes([0,.25,.5,.75,1],neg?[-1,0,1]:[0,.5,1],'hours');var h=N/2,c=curve(S),q=c.map(function(p,i){return[p[0],p[1]*(i<=h?f[0]:f[1])]}),r=c.slice(h).map(function(p){return[p[0],p[1]*f[1]]});shade(B,q.slice(0,h+1),'rgba(47,125,79,.25)');shade(B,r,'rgba(47,125,79,.25)');
+ if(neg)B.line([0,0],[1,0],D.line,1.5);B.path([[0,f[0]],[.5,f[0]],[.5,f[1]],[1,f[1]]],D.blue,3);B.path(c,D.orange,2.5,null,[7,5]);B.dot(.25,f[0],D.blue,8);B.dot(.75,f[1],D.blue,8);key(B,[['inflow f',D.blue],['Sg',D.orange,[7,5]],['product','rgba(47,125,79,.35)',null,10]]);
+ var a=area(function(x){return T(x)*G(x)}),b=area(function(t,i){return f[i]*S(t)}),same=Math.abs(a-b)<1e-9;out={f:f.slice(),g:g.slice(),k:k,a:a,b:b};D.$('a1').textContent=D.fmt(a,4);D.$('a2').textContent=D.fmt(b,4);
+ D.say('s',k==0?'The areas agree, and they agree for every f and g. Adding up the future is the adjoint of T.':same?'The areas agree for this f and g only. Other choices make them differ, so this S is not the adjoint.':'The areas differ by '+D.fmt(Math.abs(a-b),4)+', so this S is not the adjoint of T.');
+ D.say('w',k==0?'Sg(t) is the worth of one liter that enters at time t: it counts in the level from t to the end.':k==1?'This S is T itself. It credits a liter with the weights from before it entered.':'Differentiating undoes T. Undoing a map and moving it across the pairing are different jobs.')}
+function set(a,i,v){a[i]=Math.round(20*Math.max(0,Math.min(1,v)))/20;R[(a===g?2:0)+i].set(a[i]);draw()}
+A.drag({points:function(){return[[0,g[0]],[1,g[1]]]},move:function(i,x,y){set(g,i,y)}});B.drag({points:function(){return[[.25,f[0]],[.75,f[1]]]},move:function(i,x,y){set(f,i,y)}});
+window.T={state:function(){return out},P:[A,B]};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

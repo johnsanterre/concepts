@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Equal here, or equal always?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Equal here, or equal always?</h1>
+<p>Three sets A, B and C cut the picture into eight regions, counting the outside. Choose two expressions to compare. With Compare, blue regions belong to both expressions, and striped orange regions belong to only one of them. With one side chosen, blue shows that side alone. Drag a number into another region to change the sets.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three overlapping circles A, B and C with numbers in their regions, and the regions of the two expressions shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="l"></p><p id="r"></p><p id="s"></p><p id="w" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the second pair of expressions. Move numbers until both sides give the same set. Have you now shown that the two expressions are always equal? What do the stripes tell you that your numbers do not?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=[1,2,3,4,5,6,9],reg=[1,3,1,7,5,1,4],cur=1,id=0,view=2,out,P=D.plot('cv',{x:[0,10],y:[0,10],ratio:.95,equal:true});
+var r=2.9,O=[5,4.55],C=[90,210,330].map(function(t){return[O[0]+1.75*Math.cos(t*Math.PI/180),O[1]+1.75*Math.sin(t*Math.PI/180)]});
+var Z=[[1.25,8.7],[5,O[1]+3.35],[O[0]-2.9,O[1]-1.68],[O[0]-1.78,O[1]+1.03],[O[0]+2.9,O[1]-1.68],[O[0]+1.78,O[1]+1.03],[5,O[1]-2.05],[5,O[1]]];
+var E=[['A \\ (B \u222a C)','(A \\ B) \u2229 (A \\ C)',function(a,b,c){return a&&!(b||c)},function(a,b,c){return(a&&!b)&&(a&&!c)}],
+ ['A \\ (B \\ C)','(A \\ B) \\ C',function(a,b,c){return a&&!(b&&!c)},function(a,b,c){return(a&&!b)&&!c}],
+ ['A \\ (B \u2229 C)','(A \\ B) \u222a (A \\ C)',function(a,b,c){return a&&!(b&&c)},function(a,b,c){return(a&&!b)||(a&&!c)}],
+ ['A \u222a (B \u2229 C)','(A \u222a B) \u2229 C',function(a,b,c){return a||(b&&c)},function(a,b,c){return(a||b)&&c}]];
+D.buttons('ui',E.map(function(e){return e[0]+'  and  '+e[1]}),function(i){id=i;draw()},{pick:0,label:'Expressions to compare'});
+D.buttons('ui',['Left side','Right side','Compare'],function(i){view=i;draw()},{pick:2,label:'What to shade'});
+var S=D.slider('ui',{id:'num',label:'Number',min:0,max:6,step:1,value:cur,show:function(v){return String(N[v])},on:function(v){cur=v;draw()}});
+var M=D.buttons('ui',['in A','in B','in C'],function(i){reg[cur]^=1<<i;draw()},{label:'Sets that contain the chosen number'});
+function val(k,z){return!!E[id][2+k](!!(z&1),!!(z&2),!!(z&4))}
+function at(x,y){var z=0;C.forEach(function(c,i){if(Math.hypot(x-c[0],y-c[1])<r)z|=1<<i});return z}
+function set(k){var a=N.filter(function(_,i){return val(k,reg[i])});return{a:a,t:a.length?'{'+a.join(', ')+'}':'\u2205'}}
+function where(z){return z===0?'outside all three sets':['A','B','C'].filter(function(_,i){return z>>i&1}).join(' and ')}
+function list(a){return a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function shade(z,mode){var g=P.g,i;g.save();for(i=0;i<3;i++){g.beginPath();if(!(z>>i&1))g.rect(0,0,P.W,P.H);g.arc(P.X(C[i][0]),P.Y(C[i][1]),r*P.sx,0,2*Math.PI);g.clip('evenodd')}
+ g.fillStyle=mode==='one'?'#fbeadf':'#cfe2f7';g.fillRect(0,0,P.W,P.H);if(mode==='one'){g.strokeStyle='#e0a27c';g.lineWidth=2;g.beginPath();for(i=-P.H;i<P.W;i+=11){g.moveTo(i,P.H);g.lineTo(i+P.H,0)}g.stroke()}g.restore()}
+function spots(){var n={},q=reg.map(function(z){n[z]=(n[z]||0)+1;return n[z]-1});return reg.map(function(z,i){var m=n[z],cols=m<3?m:m===4?2:3,rows=Math.ceil(m/cols),row=Math.floor(q[i]/cols),inrow=Math.min(cols,m-row*cols);return[Z[z][0]+(q[i]%cols-(inrow-1)/2)*.66,Z[z][1]-(row-(rows-1)/2)*.66]})}
+function draw(){var z,g=P.begin().g,L=set(0),R=set(1),dif=[],i;for(z=0;z<8;z++){var a=val(0,z),b=val(1,z);if(a!==b)dif.push(z);if(view===2){if(a&&b)shade(z,'both');else if(a!==b)shade(z,'one')}else if(view?b:a)shade(z,'both')}
+ C.forEach(function(c,i){g.beginPath();g.strokeStyle=D.ink;g.lineWidth=2;g.arc(P.X(c[0]),P.Y(c[1]),r*P.sx,0,7);g.stroke()});
+ P.text('A',7.75,8.75,D.ink,'center',18,0,0,true);P.text('B',.55,5.35,D.ink,'center',18,0,0,true);P.text('C',9.45,5.35,D.ink,'center',18,0,0,true);
+ spots().forEach(function(q,i){P.dot(q[0],q[1],i===cur?D.ink:'#fff',Math.min(11,P.W*.0295),'o',i===cur?D.ink:D.gray);P.text(String(N[i]),q[0],q[1],i===cur?'#fff':D.ink,'center',P.W<400?12:14,0,1,true)});
+ var c=reg[cur],inL=val(0,c),inR=val(1,c),sep=N.filter(function(_,i){return dif.indexOf(reg[i])>=0});M.el.forEach(function(e,i){e.textContent=(c>>i&1?'in ':'not in ')+'ABC'[i];e.setAttribute('aria-pressed',String(!!(c>>i&1)))});
+ out={L:L.a,R:R.a,dif:dif,sep:sep,reg:reg.slice(),spots:spots(),id:id,cur:N[cur]};
+ D.say('l','Left side: '+E[id][0]+' = '+L.t);D.say('r','Right side: '+E[id][1]+' = '+R.t);
+ D.say('s','The number '+N[cur]+' is '+(c?'in '+where(c)+(c===7?'':' only'):where(c))+'. It belongs to '+(inL&&inR?'both sides.':inL?'the left side and not to the right side.':inR?'the right side and not to the left side.':'neither side.'));
+ D.say('w',!dif.length?'The two sides agree in all eight regions, so they are equal for all sets, not only for these.':sep.length?'The two sides differ here, because of '+list(sep)+'. One such example proves that they are not always equal.':'The two sides are equal for these sets, but not always. No number lies in a region where they differ.')}
+P.drag({points:spots,move:function(i,x,y){cur=i;S.set(i);reg[i]=at(x,y);draw()},press:function(x,y){reg[cur]=at(x,y);draw()}});
+P.c.addEventListener('pointerdown',function(e){var b=P.c.getBoundingClientRect(),best=26,k=null;spots().forEach(function(p,i){var d=Math.hypot(P.X(p[0])-e.clientX+b.left,P.Y(p[1])-e.clientY+b.top);if(d<best){best=d;k=i}});if(k!==null&&k!==cur){cur=k;S.set(k);draw()}});
+window.T={state:function(){return out},at:at,Z:Z,load:function(q){reg=q.slice();draw()}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

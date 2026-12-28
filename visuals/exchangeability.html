@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the order matter?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the order matter?</h1>
+<p>The row shows the results of a few draws, red or blue. Under each draw is its chance, given the draws before it. Drag a draw sideways to put it in another place, or click it to change its color. The lower picture compares every order of the same colors.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row of red and blue draws, each with its chance given the draws before it"></canvas><canvas id="cw" aria-label="One bar for the probability of each order of the same colors"></canvas></div>
+<div><div id="u1"></div><p id="r"></p><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>For the urn, swap two draws and watch the tops and the bottoms of the fractions. What changes, and what never does? Then find the one source for which the order matters, and the one whose draws are independent. Which of the four are exchangeable without being independent?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var RED='#b3302a',n=3,src=0,a=[1,1,0,1,0],out,cur=null,moved=0,qo={x:[0,1],y:[0,1],ratio:.4,pad:[100,60,28,8]},P=D.plot('cv',{x:[0,5],y:[0,1],ratio:.27,pad:[6,6,6,6]}),Q=D.plot('cw',qo);
+var R=['The urn starts with one red and one blue ball. Each drawn ball goes back with one more of its color.','A box holds two red and three blue balls. A drawn ball does not go back.','Each draw is red with chance 1/3, whatever came before.','The first draw is red with chance 1/2. Each later draw repeats the color before it with chance 3/4.'];
+D.buttons('u1',['Growing urn','Box, no return','Known coin','Sticky draws'],function(k){src=k;draw()},{pick:0,label:'Source of the draws'});
+D.slider('ui',{id:'n',label:'Draws',min:2,max:5,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Move first to the end','Change first color'],function(k){if(k)a[0]=1-a[0];else{var x=a.shift();a.splice(n-1,0,x)}draw()});
+function gcd(x,y){return y?gcd(y,x%y):x}
+function fr(x){return x[0]==0?'0':x[0]==x[1]?'1':x[0]+'/'+x[1]}
+function red(x){var g=gcd(x[0],x[1])||1;return[x[0]/g,x[1]/g]}
+// the chance of each draw given the draws before it, as [top, bottom]; null after something impossible
+function fac(s){var c=src==1?[3,2]:[1,1],o=[],dead=0;s.forEach(function(x,i){var f;if(dead){o.push(null);return}if(src==0){f=[c[x],c[0]+c[1]];c[x]++}else if(src==1){f=[c[x],c[0]+c[1]];c[x]--}else if(src==2)f=[x?1:2,3];else f=i==0?[1,2]:[x==s[i-1]?3:1,4];if(!f[0])dead=1;o.push(f)});return o}
+function pr(s){return red(fac(s).reduce(function(p,f){return f?[p[0]*f[0],p[1]*f[1]]:p},[1,1]))}
+function mark(p,x,y,v,r){p.dot(x,y,v?RED:D.blue,r,v?'o':'s')}
+function draw(){var s=a.slice(0,n),k=0,i,j,O=[],F=fac(s),me=pr(s);s.forEach(function(x){k+=x});
+ for(i=(1<<n)-1;i>=0;i--){var t=[],c=0;for(j=0;j<n;j++){t.push(i>>(n-1-j)&1);c+=t[j]}if(c==k)O.push({s:t,p:pr(t)})}
+ P.begin();var r=Math.min(24,P.H*.24);s.forEach(function(v,i){mark(P,i+.5,.68,v,r);P.text(v?'R':'B',i+.5,.68,'#fff','center',15,0,0,true);var f=F[i];P.text(!f?'none':f[0]+'/'+f[1],i+.5,.18,D.ink,'center',16);if(i<n-1)P.text('×',i+1,.18,D.ink2,'center',15)});
+ var W=Q.c.clientWidth||300,L=O.length,mx=0;O.forEach(function(o){mx=Math.max(mx,o.p[0]/o.p[1])});qo.ratio=(36+26*L)/W;qo.y=[0,L];qo.pad[0]=18+19*n;Q.begin();Q.text('Probability of each order',0,L,D.ink2,'left',12,8-qo.pad[0],-14);
+ O.forEach(function(o,i){var y=L-1-i,on=o.s.join('')==s.join('');Q.rect(0,y+.15,1,y+.85,'#f3f2ec');if(mx)Q.rect(0,y+.15,o.p[0]/o.p[1]/mx,y+.85,on?D.ink:'#a9a79d');o.s.forEach(function(v,j){mark(Q,Q.inv(16+19*j,0)[0],y+.5,v,7)});Q.text(fr(o.p),1,y+.5,D.ink,'left',13,7,0,on)});
+ var same=O.every(function(o){return o.p[0]*O[0].p[1]==o.p[1]*O[0].p[0]}),rr=pr([1,1]),br=pr([0,1]),r1=pr([1]),m2=red([rr[0]*br[1]+br[0]*rr[1],rr[1]*br[1]]),c2=red([rr[0]*r1[1],rr[1]*r1[0]]),ind=m2[0]*c2[1]==m2[1]*c2[0];
+ out={n:n,src:src,s:s,F:F,me:me,O:O.map(function(o){return{s:o.s.join(''),p:o.p[0]/o.p[1]}}),same:same,m2:m2,c2:c2,ind:ind};
+ D.say('r',R[src]);
+ D.say('s',me[0]?'This order has probability '+F.map(function(f){return f[0]+'/'+f[1]}).join(' × ')+' = '+fr(me)+'.':'This order cannot happen, because the box runs out of '+(k>2?'red':'blue')+' balls.');
+ D.say('w',(L==1?'These colors have only one order, so there is nothing to compare here. ':same?'All '+L+' orders have the same probability'+(me[0]?'. ':', which is 0. '):'The '+L+' orders do not all have the same probability. ')+(src==3?(same?'Still, these draws are not exchangeable in general. Try three draws with both colors.':'These draws are not exchangeable: colors in a run are more likely than colors that alternate.'):'These draws are exchangeable: only the number of reds matters, at every length.'));
+ D.say('q','Before anything is seen, the second draw is red with chance '+fr(m2)+'. After a red first draw, the chance is '+fr(c2)+'. '+(ind?'The draws are independent.':'The draws are dependent.'))}
+P.drag({points:function(){return a.slice(0,n).map(function(v,i){return[i+.5,.68]})},move:function(i,x){if(cur==null)cur=i;var j=Math.max(0,Math.min(n-1,Math.floor(x)));if(j!=cur){var v=a.splice(cur,1)[0];a.splice(j,0,v);cur=j;moved=1;draw()}},done:function(i){if(!moved){a[i]=1-a[i];draw()}cur=null;moved=0}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

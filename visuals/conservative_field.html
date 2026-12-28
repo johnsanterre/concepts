@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The work only reads the levels</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The work only reads the levels</h1>
+<p>The field is F = (2xy + 1, x² + 3y²). Every place has a level, φ = x²y + x + y³, and each thin line joins places of equal level. A route goes from A to B through a corner. Drag the corner (the square), B (the triangle), or the walker (the round point).</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map of level curves with a route from A through a movable corner to a movable end B"></canvas><canvas id="c2" aria-label="The work collected so far, drawn against the part of the route walked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Work up to the walker</th><td id="w"></td></tr><tr><th scope="row">Level there minus level at A</th><td id="l"></td></tr><tr><th scope="row">Climbed on the whole route</th><td id="u"></td></tr><tr><th scope="row">Lost on the whole route</th><td id="d"></td></tr><tr><th scope="row">Total work, A to B</th><td id="t"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Move only the corner. Which rows of the table change, and which one cannot? Then put B on A and look for a corner that makes the total different from zero.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[0,0],B=[2,1],C=[2,-1],s=.4,out,R=[-1,2.6],S=[-1.2,1.6];
+function phi(x,y){return x*x*y+x+y*y*y}function F(x,y){return[2*x*y+1,x*x+3*y*y]}
+var P=D.plot('cv',{x:R,y:S,ratio:.8,pad:[34,10,10,34]}),Q=D.plot('c2',{x:[0,1],y:[-5,18],ratio:.42,pad:[34,22,20,34]});
+var W=D.slider('ui',{id:'walk',label:'Walker',min:0,max:1,step:.01,value:s,show:function(v){return D.pct(v)},on:function(v){s=v;draw()}});
+var X=D.slider('ui',{id:'cx',label:'Corner x',min:-1,max:2.6,step:.1,value:C[0],on:function(v){C[0]=v;draw()}}),Y=D.slider('ui',{id:'cy',label:'Corner y',min:-1.2,max:1.6,step:.1,value:C[1],on:function(v){C[1]=v;draw()}});
+D.buttons('ui',['Put B on A','Put B at (2, 1)'],function(k){B=k?[2,1]:[0,0];draw()});
+function lens(){var a=Math.hypot(C[0]-A[0],C[1]-A[1]),b=Math.hypot(B[0]-C[0],B[1]-C[1]);return[a,b,a+b]}
+function at(q){var L=lens(),m=q*L[2];if(L[2]<1e-9)return A.slice();if(m<=L[0]&&L[0]>0){var u=m/L[0];return[A[0]+u*(C[0]-A[0]),A[1]+u*(C[1]-A[1])]}var v=L[1]?(m-L[0])/L[1]:1;return[C[0]+v*(B[0]-C[0]),C[1]+v*(B[1]-C[1])]}
+// work on a straight piece, by adding F times the step (Simpson's rule on each small step)
+function seg(p,q){var dx=q[0]-p[0],dy=q[1]-p[1],f=[F(p[0],p[1]),F((p[0]+q[0])/2,(p[1]+q[1])/2),F(q[0],q[1])];return((f[0][0]+4*f[1][0]+f[2][0])*dx+(f[0][1]+4*f[1][1]+f[2][1])*dy)/6}
+function walk(q){var L=lens(),c=L[2]?L[0]/L[2]:0,ts=[],i;for(i=0;i<=200;i++)ts.push(q*i/200);if(c<q)ts.push(c);ts.sort(function(a,b){return a-b});var p=at(0),w=0,up=0,dn=0,pts=[[0,0]];for(i=1;i<ts.length;i++){var n=at(ts[i]),e=seg(p,n);w+=e;if(e>0)up+=e;else dn-=e;p=n;pts.push([ts[i],w])}return{w:w,up:up,dn:dn,pts:pts}}
+function levels(){var n=60,i,j,hx=(R[1]-R[0])/n,hy=(S[1]-S[0])/n;for(var L=-4;L<=17;L++){P.g.strokeStyle=L%5==0?'#8a887f':'#d5d3c8';P.g.lineWidth=L%5==0?1.6:1;P.g.beginPath();for(i=0;i<n;i++)for(j=0;j<n;j++){var x=R[0]+i*hx,y=S[0]+j*hy,k=[[x,y],[x+hx,y],[x+hx,y+hy],[x,y+hy]],v=k.map(function(p){return phi(p[0],p[1])-L-1e-7}),h=[];for(var e=0;e<4;e++){var f=(e+1)%4;if(v[e]*v[f]<0){var u=v[e]/(v[e]-v[f]);h.push([k[e][0]+u*(k[f][0]-k[e][0]),k[e][1]+u*(k[f][1]-k[e][1])])}}for(e=0;e+1<h.length;e+=2){P.g.moveTo(P.X(h[e][0]),P.Y(h[e][1]));P.g.lineTo(P.X(h[e+1][0]),P.Y(h[e+1][1]))}}P.g.stroke()}
+ [[0,2.45],[5,2.45],[10,2.45]].forEach(function(a){var y0=S[0],y1=S[1],m;for(var i=0;i<40;i++){m=(y0+y1)/2;if(phi(a[1],m)<a[0])y0=m;else y1=m}P.g.fillStyle='#fff';P.g.fillRect(P.X(a[1])-10,P.Y(m)-8,20,16);P.text(String(a[0]),a[1],m,D.ink2,'center',12)})}
+function tag(p,n){var r=p[0]>R[1]-.25;P.text(n,p[0],p[1],D.ink,r?'right':'left',15,r?-12:12,p[1]>S[1]-.2?14:-14,true)}
+function draw(){var w=walk(s),a=walk(1),p=at(s),same=Math.hypot(B[0]-A[0],B[1]-A[1])<1e-9;
+ P.begin().axes([-1,0,1,2],[-1,0,1],'x','y');P.clip();levels();P.path([A,C,B],D.blue,3.5);P.g.restore();P.dot(A[0],A[1],D.ink,6,'o');P.dot(C[0],C[1],D.blue,8,'s');P.dot(B[0],B[1],D.green,9,'t');P.dot(p[0],p[1],D.orange,7,'o',true);var left=C[0]>=0;P.text(same?'A and B':'A',0,0,D.ink,left?'right':'left',15,left?-12:12,(left?C[1]<0&&C[0]<.3:C[1]<0)?-14:14,true);if(!same)tag(B,'B');
+ Q.begin().axes([0,.5,1],[-5,0,5,10,15],'part of the route walked','',function(v){return D.pct(v)});Q.text('work collected so far',0,18,D.ink2,'left',12,2,-10);Q.line([0,0],[1,0],D.line,1.5);Q.line([0,a.w],[1,a.w],D.green,1.5,[6,5]);Q.path(a.pts,'#b9cfee',2);Q.path(w.pts,D.blue,3.5);Q.dot(s,w.w,D.orange,6,'o',true);
+ out={A:A,B:B,C:C,s:s,p:p,work:w.w,diff:phi(p[0],p[1])-phi(0,0),up:a.up,down:a.dn,total:a.w,end:phi(B[0],B[1])};
+ D.$('w').textContent=D.fmt(w.w,2);D.$('l').textContent=D.fmt(out.diff,2);D.$('u').textContent=D.fmt(a.up,2);D.$('d').textContent=D.fmt(a.dn,2);D.$('t').textContent=D.fmt(a.w,2);
+ D.say('s',same?'The route returns to its start, so the total is zero. Everything climbed on the way is lost again.':a.dn<.005?'The level rises all along this route, and nothing is lost on the way.':a.up<.005?'The level falls all along this route, and nothing is gained on the way.':'Part of this route goes up in level and part goes down. The climb minus the loss is the total.');
+ D.say('z','Any other corner gives the same total, '+D.fmt(out.end,2)+', because B has level '+D.fmt(out.end,2)+' and A has level 0.')}
+P.drag({points:function(){return[C,B,at(s)]},move:function(i,x,y){x=Math.round(x*20)/20;y=Math.round(y*20)/20;if(i==0){C=[x,y];X.set(x);Y.set(y)}else if(i==1)B=[x,y];else{var L=lens(),b=9,k,q;for(k=0;k<=100;k++){q=at(k/100);var e=Math.hypot(q[0]-x,q[1]-y);if(e<b){b=e;s=k/100}}W.set(s)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

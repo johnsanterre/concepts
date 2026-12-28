@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One coin, stored in two ways</title><link rel="stylesheet" href="demo.css"><style>i.l{display:inline-block;width:26px;height:0;border-top:3px solid;vertical-align:middle;margin-right:7px}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>One coin, stored in two ways</h1>
+<p>Four programs learn the chance of heads p from the same data (the dotted line is the share of heads in it), with the same start and the same step size. Two of them store p. The other two store the log odds η = ln(p/(1 − p)). In each pair, one uses the plain gradient and one the natural gradient. Drag the round point to change the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The chance of heads held by each of the four programs after each step"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Program</th><th scope="col" id="h"></th></tr>
+<tr><td><i class="l" style="color:#c2571a"></i>Plain, stores p</td><td id="v0"></td></tr><tr><td><i class="l" style="color:#c2571a;border-top-style:dashed"></i>Plain, stores η</td><td id="v1"></td></tr><tr><td><i class="l" style="color:#8fbdf0;border-top-width:7px"></i>Natural, stores p</td><td id="v2"></td></tr><tr><td><i class="l" style="color:#0b0b0b;border-top-style:dashed;border-top-width:2px"></i>Natural, stores η</td><td id="v3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Which pair of curves stays together? Make the step size smaller and watch the gap in the other pair. Then make it as large as it goes. Which program gets into trouble, and why that one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.1,p0=.5,f=.9,n=1,M=30,R,out,P=D.plot('cv',{x:[-1.5,30],y:[0,1],ratio:.86,pad:[34,12,12,36]});
+D.slider('ui',{id:'a',label:'Step size α',min:.01,max:.3,step:.01,value:a,on:function(v){a=v;draw()}});
+var B=D.slider('ui',{id:'p0',label:'Start p',min:.1,max:.9,step:.05,value:p0,on:function(v){p0=v;draw()}});
+D.slider('ui',{id:'f',label:'Data heads',min:.1,max:.9,step:.05,value:f,on:function(v){f=v;draw()}});
+D.slider('ui',{id:'n',label:'Read step',min:1,max:M,step:1,value:n,on:function(v){n=v;draw()}});
+function sg(e){return 1/(1+Math.exp(-e))}function lo(p){return Math.log(p/(1-p))}
+// loss L = -f ln p - (1-f) ln(1-p); its slope in p and in eta, and the Fisher information in p and in eta
+function gp(p){return-f/p+(1-f)/(1-p)}function ge(p){return p-f}function Fp(p){return 1/(p*(1-p))}function Fe(p){return p*(1-p)}
+function run(k){var x=k%2?lo(p0):p0,L=[p0],i,p=p0,dead=0;for(i=1;i<=M;i++){x-=a*(k==0?gp(p):k==1?ge(p):k==2?gp(p)/Fp(p):ge(p)/Fe(p));p=k%2?sg(x):x;if(!(p>0&&p<1)){dead=i;break}L.push(p)}return{L:L,dead:dead,last:p}}
+function draw(){R=[0,1,2,3].map(run);P.begin().axes([0,10,20,30],[0,.25,.5,.75,1],'step');P.text('p',-1.5,.875,D.ink2,'right',12,-8,0);P.line([n,0],[n,1],D.line,1.5);P.line([0,f],[30,f],D.green,1.5,[2,4]);
+ function pts(r){return r.L.map(function(p,i){return[i,p]})}P.path(pts(R[2]),'#8fbdf0',8);P.path(pts(R[3]),D.ink,2,null,[6,5]);P.path(pts(R[0]),D.orange,2.5);P.path(pts(R[1]),D.orange,2.5,null,[7,5]);
+ if(R[0].dead){var m=R[0].dead,e=R[0].last>=1?1:0,u=R[0].L[m-1];P.line([m-1,u],[m,e],D.orange,2.5);P.dot(m,e,D.orange,6,'x')}
+ R.forEach(function(r,k){if(n<r.L.length)P.dot(n,r.L[n],k<2?D.orange:k==2?'#8fbdf0':D.ink,k==2?7:k==3?3.5:5,k==0?'s':k==1?'t':'o')});P.dot(0,p0,D.ink,8,'o',true);
+ var v=R.map(function(r){return n<r.L.length?r.L[n]:null});D.$('h').textContent='p after step '+n;v.forEach(function(x,k){D.$('v'+k).textContent=x==null?'left (0, 1)':D.fmt(x,4)});
+ var same=Math.abs(p0-f)<1e-9;out={a:a,p0:p0,f:f,n:n,v:v,dead:R[0].dead,L:R.map(function(r){return r.L})};
+ D.say('s',same?'The start already matches the data. Every slope is 0, so no program moves.':'After step '+n+' the two natural programs differ by '+gap(v[3]-v[2])+' in p. '+(v[0]==null?'The two plain programs can no longer be compared.':'The two plain programs differ by '+gap(v[1]-v[0])+'.'));
+ D.say('d',same?'':R[0].dead?'At step '+R[0].dead+' the plain program that stores p asks for a chance of '+D.fmt(R[0].last,2)+'. No coin has that chance, so it stops.':'At the start, moving p by 0.01 changes η by about '+D.fmt(.01/(p0*(1-p0)),3)+'. The plain slope is taken per unit of the stored number, so it depends on that choice.')}
+function gap(x){x=Math.abs(x);return x<5e-7?'less than 0.000001':D.fmt(x,x<.001?6:4)}
+P.drag({points:function(){return[[0,p0]]},move:function(i,x,y){p0=Math.max(.1,Math.min(.9,Math.round(y*20)/20));B.set(p0);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

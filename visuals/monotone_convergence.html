@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pour, and never take away</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Pour, and never take away</h1>
+<p>Choose a sequence of functions and raise n. The upper picture shows f<sub>n</sub>. Green is what step n added to the step before, and orange with a dashed edge is what it took away. The dashed curve is the limit f that the values reach at each fixed x. The lower picture shows the integral of every f<sub>n</sub> so far, and a dashed line at the integral of f. Drag the triangle to follow the values at one x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The current function of the sequence with the part just added and the part just removed, the limit function, and a movable place x"></canvas><canvas id="c2" aria-label="The integrals of the functions up to n, with a dashed line at the integral of the limit"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="d"></p><table><tr><th scope="row">Integral of f<sub>n</sub></th><td id="i"></td></tr><tr><th scope="row">Integral of the limit f</th><td id="l"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>In which of the four sequences does the integral of f<sub>n</sub> approach the integral of f? Look for orange in the upper picture before you answer. For the spike, follow the values at one x: they reach 0 and stay there. Where did the area go?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kind=0,n=4,u=8,out,TOP;
+var o={x:[0,1],y:[0,6],ratio:.6,pad:[34,12,12,36]},q={x:[0,31],y:[0,2.4],ratio:.46,pad:[52,12,26,38]},P=D.plot('cv',o),Q=D.plot('c2',q);
+// each kind: width, height, value at x for step n, limit, integral of f_n, integral of f. Places are u/20 of the width, compared in whole numbers.
+var K=[{w:1,h:6,t:[0,1,2,3,4,5,6],xt:[0,.25,.5,.75,1],v:function(n,u){return u*n>=20?Math.pow(u/20,-.5):0},f:function(u){return Math.pow(u/20,-.5)},I:function(n){return 2-2/Math.sqrt(n)},L:2,q:2.4,qt:[0,1,2]},
+{w:1,h:4.2,t:[0,1,2,3,4],xt:[0,.25,.5,.75,1],v:function(n,u){return part(n,u/20)},f:function(u){return -Math.log(1-u/20)/(u/20)},I:function(n){var s=0,k;for(k=1;k<=n;k++)s+=1/k/k;return s},L:Math.PI*Math.PI/6,q:2.1,qt:[0,1,2]},
+{w:1,h:32,t:[0,10,20,30],xt:[0,.25,.5,.75,1],v:function(n,u){return u*n<20?n:0},f:function(){return 0},I:function(){return 1},L:0,q:1.5,qt:[0,1]},
+{w:40,h:1.6,t:[0,1],xt:[0,10,20,30,40],v:function(n,u){return 2*u>=n?1:0},f:function(){return 0},I:function(){return Infinity},L:0,q:1.5,qt:[0,1]}];
+function part(n,x){var s=0,p=1,k;for(k=1;k<=n;k++){s+=p/k;p*=x}return s}
+var names=['Cut curve','Sum of terms','Spike','Moving tail'];
+D.buttons('ui',names,function(k){kind=k;draw()},{pick:0,label:'Sequence'});
+var S=D.slider('ui',{id:'n',label:'Step n',min:1,max:30,step:1,value:n,on:function(v){n=v;draw()}});
+var U=D.slider('ui',{id:'u',label:'Place x',min:1,max:19,step:1,value:u,show:function(v){return D.fmt(v/20*K[kind].w)},on:function(v){u=v;draw()}});
+var G='rgba(47,125,79,.45)',B='rgba(42,120,214,.2)',R='rgba(194,87,26,.25)';
+function curve(f,a,b){var r=[],i;for(i=0;i<=200;i++){var x=a+(b-a)*i/200;r.push([x,f(x)])}return r}
+function under(c){return[[c[0][0],0]].concat(c,[[c[c.length-1][0],0]])}
+function lost(x0,x1,y){P.rect(x0,0,x1,y,R);P.path([[x0,0],[x0,y],[x1,y],[x1,0]],D.orange,2,null,[5,4])}
+function draw(){var k=K[kind],W=k.w,x=u/20*W,i,c,g,sq=function(x){return 1/Math.sqrt(x)},lg=function(x){return x<1e-9?1:-Math.log(1-x)/x};
+ U.set(u);if(kind===2){k.h=Math.max(4,n*1.2);var e=k.h>24?10:k.h>12?5:k.h>6?2:1;k.t=[];for(i=0;i<=k.h;i+=e)k.t.push(i)}o.x=[0,W];o.y=[0,k.h];q.y=[0,k.q];TOP=k.q;P.begin().axes(k.xt,k.t,'x');P.clip();
+ if(kind===0){c=curve(function(z){return z},0,1).slice(1).map(function(e){var z=1/n+(1-1/n)*e[0]*e[0];return[z,sq(z)]});c.unshift([1/n,sq(1/n)]);if(n>1){P.path(under(c),null,0,B);g=curve(sq,1/n,1/(n-1));P.path(under(g),null,0,G);P.path([[0,0],[1/n,0],[1/n,sq(1/n)]].concat(c),D.blue,3)}else P.line([0,0],[1,0],D.blue,3);P.path(curve(sq,.02,1),D.ink,2,null,[7,5])}
+ if(kind===1){c=curve(function(z){return part(n,z)},0,1);g=curve(function(z){return part(n-1,z)},0,1);P.path(under(c),null,0,B);P.path(c.concat(g.reverse()),null,0,G);P.path(c,D.blue,3);P.path(curve(lg,0,.995),D.ink,2,null,[7,5])}
+ if(kind===2){if(n>1){P.rect(0,0,1/n,n-1,B);P.rect(0,n-1,1/n,n,G);lost(1/n,1/(n-1),n-1)}else P.rect(0,0,1,1,G);P.path([[0,n],[1/n,n],[1/n,0],[1,0]],D.blue,3);P.line([0,0],[1,0],D.ink,2,[7,5])}
+ if(kind===3){P.rect(n,0,41,1,n>1?B:G);if(n>1)lost(n-1,n,1);P.path([[0,0],[n,0],[n,1],[41,1]],D.blue,3);P.line([0,0],[40,0],D.ink,2,[7,5])}
+ P.g.restore();P.line([x,0],[x,k.h],D.purple,1.5,[2,3]);var v=k.v(n,u),f=k.f(u);P.dot(x,v,D.purple,5,'o',true);P.dot(x,k.h*.94,D.purple,9,'t');
+ Q.begin().axes([1,10,20,30],k.qt,'n','',null,null);Q.text('integral',0,TOP,D.ink2,'left',12,0,-13);
+ if(kind===3){Q.text('infinite',0,TOP*.9,D.ink2,'right',12,-5,0);Q.line([0,TOP*.9],[31,TOP*.9],D.line,1,[3,4])}
+ Q.line([0,k.L],[31,k.L],D.ink,2,[7,5]);for(i=1;i<=n;i++)Q.dot(i,Math.min(k.I(i),TOP*.9),i===n?D.ink:D.blue,i===n?6:4);
+ var I=k.I(n),vals=[],up=true,down=false;for(i=1;i<=6;i++)vals.push(k.v(i,u));
+ out={kind:kind,n:n,x:x,v:v,f:f,I:I===Infinity?'inf':I,L:k.L,vals:vals};
+ D.$('i').textContent=I===Infinity?'infinite':D.fmt(I,3);D.$('l').textContent=D.fmt(k.L,3);
+ D.say('s',kind<2?'No step takes anything away, so the theorem applies and the integrals must climb toward '+D.fmt(k.L,3)+'. At this step an area of '+D.fmt(k.L-I,3)+' is still missing.':
+  kind===2?(n===1?'The first step only adds, but every later step also takes area away.':'This step took area away between x = 1/'+n+' and x = '+(n===2?'1':'1/'+(n-1))+', so the theorem does not apply.')+' Every integral is 1, and the integral of the limit is 0.':
+  (n===1?'Every later step takes away a piece':'This step took away the piece from x = '+(n-1)+' to x = '+n)+', so the theorem does not apply. Every integral is infinite, and the integral of the limit is 0.');
+ D.say('d',['This f is 1/√x from 1/n to 1, and 0 before 1/n.','This f is the sum of the first n terms of 1 + x/2 + x²/3 + x³/4 + ...','This f is n between 0 and 1/n, and 0 elsewhere.','This f is 1 from x = n onward without end, and 0 before n.'][kind].replace('This f','The function at step n'));
+ D.say('w','At x = '+D.fmt(x)+' the first six values are '+vals.map(function(a){return D.fmt(a)}).join(', ')+'. As n grows, the values '+(f===0?'end at 0.':(kind===0?'end at ':'climb toward ')+D.fmt(f)+'.'))}
+function near(x){u=Math.max(1,Math.min(19,Math.round(x/K[kind].w*20)));U.set(u);draw()}
+P.drag({points:function(){return[[u/20*K[kind].w,K[kind].h*.94]]},move:function(i,x){near(x)},press:near});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

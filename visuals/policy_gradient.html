@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One draw, one push</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One draw, one push</h1>
+<p>A softmax policy chooses among three actions that pay 1, 2 and 4. It draws one action, sees only that payoff, and moves its parameters by (payoff &minus; baseline) times the slope of the log-probability. Press a bar to say which action was drawn. The upper picture shows the chances before and after the step. The lower one shows the push on each parameter.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Chances of three actions before and after one update"></canvas><canvas id="cg" aria-label="Push on each of the three parameters from this draw, with the average over all draws marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="h" class="k"></p><p id="s"></p><p id="j"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Suppose that action 1 is drawn. It is the worst action. Why does its chance go up? Compare this with the average over all draws. Then find a baseline for which drawing action 1 lowers its chance. Did the average push change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[1,2,4],S0=[.5,.3,.2],th,b=0,eta=.5,pick=0,seed=1,rng=D.rng(1),out;
+var P=D.plot('cv',{x:[-.6,2.6],y:[0,1],ratio:.55,pad:[44,8,20,44]}),Q=D.plot('cg',{x:[-.6,2.6],y:[-4,4],ratio:.48,pad:[44,8,12,28]});
+function sm(t){var m=Math.max.apply(null,t),e=t.map(function(v){return Math.exp(v-m)}),s=e[0]+e[1]+e[2];return e.map(function(v){return v/s})}
+function dot(u,v){return u[0]*v[0]+u[1]*v[1]+u[2]*v[2]}
+function reset(){th=S0.map(Math.log);rng=D.rng(1)}
+function push(a,p){return p.map(function(q,k){return(R[a]-b)*((a==k?1:0)-q)})}
+function avg(p){return[0,1,2].map(function(k){var s=0;for(var a=0;a<3;a++)s+=p[a]*push(a,p)[k];return s})}
+function step(g){th=th.map(function(v,k){return v+eta*g[k]})}
+var K=D.buttons('ui',['Draw 1','Draw 2','Draw 3','Average'],function(i){pick=i;draw()},{pick:0,label:'Which draw'});
+D.slider('ui',{id:'b',label:'Baseline',min:0,max:5,step:.1,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'eta',label:'Step size',min:.1,max:1,step:.1,value:eta,on:function(v){eta=v;draw()}});
+D.buttons('ui',['Take this step','50 random draws','Start again'],function(i){if(i==0)step(out.g);else if(i==1){for(var n=0;n<50;n++){var p=sm(th),u=rng();step(push(u<p[0]?0:u<p[0]+p[1]?1:2,p))}}else reset();draw()});
+function pc(v){return v<.001?'under 0.1%':v>.999?'over 99.9%':D.pct(v,1)}
+function draw(){var p=sm(th),A=avg(p),g=pick<3?push(pick,p):A,q=sm(th.map(function(v,k){return v+eta*g[k]})),J=dot(p,R),J2=dot(q,R),k,s=pick<3?R[pick]-b:0;if(Math.abs(s)<1e-9)s=0;
+ P.begin().axes([],[0,.25,.5,.75,1],'','',null,function(v){return D.pct(v)});
+ for(k=0;k<3;k++){P.rect(k-.32,0,k-.02,p[k],k==pick?D.ink2:'#d8d6cd');P.rect(k+.02,0,k+.32,q[k],k==pick?'rgba(194,87,26,.5)':'rgba(194,87,26,.18)',D.orange,2);P.text('before',k-.03,p[k],D.ink2,'right',11,-1,-8);P.text('after',k+.03,q[k],D.orange,'left',11,2,-9);P.text('Action '+(k+1),k,0,D.ink,'center',13,0,13,k==pick);P.text('pays '+R[k],k,0,D.ink2,'center',12,0,31)}
+ Q.begin().axes([],[-4,-2,0,2,4]);for(k=0;k<3;k++){Q.rect(k-.2,0,k+.2,g[k],pick<3?D.blue:'rgba(42,120,214,.35)');Q.text('θ'+'₁₂₃'[k],k,-4,D.ink,'center',14,0,13);}
+ Q.line([-.6,0],[2.6,0],D.gray,1.5);for(k=0;k<3;k++)Q.line([k-.34,A[k]],[k+.34,A[k]],D.ink,2.5,[4,3]);
+ out={p:p,q:q,g:g,A:A,J:J,J2:J2,b:b,eta:eta,pick:pick};
+ D.say('h',pick<3?'Action '+(pick+1)+' was drawn and paid '+R[pick]+'.':'The average push, each draw weighted by its chance.');
+ function v3(u){return u.map(function(z){return D.fmt(z,3).replace('-','−')}).join(', ')}
+ D.say('s',pick<3?'Payoff minus baseline is '+D.fmt(s,1).replace('-','−')+'. '+(s==0?'The step changes nothing.':'The step '+(s>0?'raises':'lowers')+' the chance of this action'+(pc(p[pick])==pc(q[pick])?' by less than the picture can show. It is '+pc(q[pick])+'.':' from '+pc(p[pick])+' to '+pc(q[pick])+'.')+(s>0&&pick==0?' One draw holds no comparison with the other actions.':'')):'The push is ('+v3(A)+'). It raises the parameters of actions that pay more than the expected payoff of '+D.fmt(J,3)+' and lowers the others.');
+ var dj=J2-J;D.say('j',Math.abs(dj)<5e-4?'The expected payoff stays at '+D.fmt(J,3)+', to three places.':'The expected payoff '+(dj>0?'rises':'falls')+' from '+D.fmt(J,3)+' to '+D.fmt(J2,3)+'.');
+ D.say('w','Dashed lines mark the average push ('+v3(A)+'). It is the slope of the expected payoff, whatever the baseline.')}
+[P,Q].forEach(function(Z){Z.drag({press:function(x){pick=Math.max(0,Math.min(2,Math.round(x)));K.set(pick);draw()}})});
+window.T={state:function(){return out},px:function(k){return[P.X(k),P.Y(.5)]}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

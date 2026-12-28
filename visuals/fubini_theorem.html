@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The dip that disappears</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The dip that disappears</h1>
+<p>On the unit square, f = (x − y)/(x + y)³ is positive below the diagonal, negative above it, and unbounded at the corner (0, 0). Cut a small square of side c out of that corner. Then integrate f over the rest, one variable at a time. Drag the cut, or use the slider. At c = 0 nothing is cut.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The unit square, colored by the sign of the function, with a small square cut from one corner"></canvas><canvas id="c2" aria-label="The totals of the single columns or rows, with the area under them shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Columns first</th><td id="a"></td></tr><tr><th scope="row">Rows first</th><td id="b"></td></tr><tr><th scope="row">Integral of |f|</th><td id="m"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the column totals on show, make the cut smaller step by step. The dip in the lower picture gets thinner and deeper. What happens to its area? Then set c to 0 and explain where the 1/2 comes from.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=.2,rows=0,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.86,equal:true,pad:[34,14,12,34]}),Q=D.plot('c2',{x:[0,1],y:[-10,2],ratio:.5,pad:[34,14,22,34]});
+var K=D.slider('ui',{id:'c',label:'Cut c',min:0,max:.5,step:.02,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['Show column totals','Show row totals'],function(k){rows=k;draw()},{pick:0,label:'Which totals to draw'});
+// total of the column at x, from y = 0 (or from the cut) up to 1. y/(x+y)^2 is an antiderivative in y.
+function col(x){var lo=x<c?c:0,at=lo?lo/Math.pow(x+lo,2):0;return 1/Math.pow(1+x,2)-at}
+function draw(){var g,n=50,i,j,sg=rows?-1:1,name=rows?'row':'column',v=rows?'y':'x';
+ P.begin().axes([0,.5,1],[0,.5,1],'x','');g=P.g;
+ for(i=0;i<n;i++)for(j=0;j<n;j++){var x=(i+.5)/n,y=(j+.5)/n;if(x<c&&y<c)continue;var f=(x-y)/Math.pow(x+y,3),o=i==j?0:Math.min(1,.12+.3*Math.log(1+Math.abs(f)));g.fillStyle=f>0?'rgba(194,87,26,'+o+')':'rgba(42,120,214,'+o+')';var x0=Math.round(P.X(i/n)),y0=Math.round(P.Y((j+1)/n));g.fillRect(x0,y0,Math.round(P.X((i+1)/n))-x0,Math.round(P.Y(j/n))-y0)}P.line([c,c],[1,1],'#fff',3)
+ if(c){P.rect(0,0,c,c,'#fff',D.ink,2);P.dot(c,c,D.ink,8,'s')}else P.dot(0,0,D.ink,8,'s');
+ P.g.fillStyle='rgba(255,255,255,.85)';P.g.fillRect(P.X(.74)-42,P.Y(.3)-12,84,24);P.g.fillRect(P.X(.3)-44,P.Y(.78)-12,88,24);P.text('f positive',.74,.3,D.ink,'center',14);P.text('f negative',.3,.78,D.ink,'center',14);
+ var lim=rows?[-2,10]:[-10,2];Q.o.y=lim;Q.begin().axes([0,.5,1],rows?[0,5,10]:[-10,-5,0],'position '+v+' of the '+name);Q.text('total of the '+name+' at each '+v,0,lim[1],D.ink2,'left',12,2,-11);
+ var pts=[],k;function add(a,b){for(k=0;k<=80;k++){var x=a+(b-a)*k/80;pts.push([x,sg*Math.max(-11,Math.min(2,k==80&&b==c?1/Math.pow(1+c,2)-c/(4*c*c):col(x)))])}}
+ if(c)add(0,c);var dip=pts.length;add(c,1);
+ Q.clip();if(c)Q.path([[0,0]].concat(pts.slice(0,dip),[[c,0]]),null,0,rows?'rgba(194,87,26,.35)':'rgba(42,120,214,.35)');Q.path([[c,0]].concat(pts.slice(dip),[[1,0]]),null,0,rows?'rgba(42,120,214,.35)':'rgba(194,87,26,.35)');Q.line([0,0],[1,0],D.ink,1.2);if(c)Q.path(pts.slice(0,dip),D.ink,2.5);Q.path(pts.slice(dip),D.ink,2.5);Q.g.restore();
+ // exact areas: integral of 1/(1+x)^2 over [0,1] is 1/2; integral of c/(x+c)^2 over [0,c] is 1/2 for every c > 0
+ var A=c?0:.5,abs=c?.5*Math.log(1/c):Infinity,d0=c?1-1/c:null,ins=c?c/(1+c)-.5:0,rest=c?.5-c/(1+c):.5;
+ out={c:c,rows:rows,cols:A,rowsum:-A,abs:c?abs:null,dip:ins,rest:rest,low:d0};
+ D.$('a').textContent=D.fmt(A,3);D.$('b').textContent=D.fmt(-A,3);D.$('m').textContent=c?D.fmt(abs,3):'infinite';
+ D.say('s',c?'The '+name+'s that meet the cut total '+D.fmt(sg*ins,3)+', and the others total '+D.fmt(sg*rest,3)+'. They cancel'+(1/c-1>10?'. The curve reaches '+D.fmt(sg*d0,0)+', beyond the edge of the picture.':'.'):'Nothing is cut, and the dip is gone. Every '+name+' with '+v+' > 0 has a '+(rows?'negative':'positive')+' total, and together they give '+D.fmt(sg*.5,1)+'.');
+ D.say('w',c?'The integral of |f| is finite here, so the two orders must agree.':'The integral of |f| is infinite, so nothing forces the two orders to agree, and they do not.')}
+function mv(x,y){c=Math.max(0,Math.min(.5,Math.round((x+y)/2/.02)*.02));c=+c.toFixed(2);K.set(c);draw()}
+P.drag({points:function(){return[[c,c]]},move:function(i,x,y){mv(x,y)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

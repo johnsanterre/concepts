@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What survives when order is forgotten</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What survives when order is forgotten</h1>
+<p>A word is a list of letters, multiplied in the order written. Each mark is one of the 12 elements of the group. The four boxes are the cosets of the commutator subgroup, so each box is one element of the abelianization. The ringed blue circle is the product of the word. Orange squares are all the products that the same letters give in any order. Tap a letter to swap it with the next one.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twelve group elements in four boxes. The product of the word is ringed and the products of its reorderings are marked"></canvas></div>
+<div><div id="gp"></div><div id="wd" class="row" role="group" aria-label="The word: tap a letter to swap it with the next one"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Swap letters and try to leave the box. Then add one letter and see which box you enter. In each group, how many times must you add the same letter to a word before you are back in the box you started from?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// elements are [i, j]: r^i s^j in D6 (i mod 6, j mod 2) or x^i y^j in Q (i mod 3, j mod 4); the second letter turns the first into its inverse
+var G=[{n:[6,2],L:['r','s'],name:'D₆'},{n:[3,4],L:['x','y'],name:'Q'}],q=0,word=[0,0,1,0],out,P=D.plot('cv',{x:[0,2],y:[0,2],ratio:.7,pad:[8,8,8,8]});
+D.buttons('gp',['Hexagon group D₆','Group Q'],function(k){q=k;draw()},{pick:0,label:'Group'});var A=D.buttons('ui',['Add first letter','Add second letter','Remove last'],function(k){if(k<2){if(word.length<8)word.push(k)}else word.pop();draw()});
+function mod(a,n){return(a%n+n)%n}
+function mul(a,b){var n=G[q].n;return[mod(a[0]+(a[1]%2?-1:1)*b[0],n[0]),mod(a[1]+b[1],n[1])]}
+var sup='⁰¹²³⁴⁵⁶⁷⁸⁹';function pw(c,k){return k?c+(k>1?sup[k]:''):''}
+function nm(e){return(pw(G[q].L[0],e[0])+pw(G[q].L[1],e[1]))||'1'}
+function box(e){return q?e[1]:(e[0]%2)+2*e[1]}
+function reach(a,b){var M={},f=function(i,j){var k=i+'.'+j,S={};if(M[k])return M[k];if(!i&&!j)S['0,0']=1;if(i)Object.keys(f(i-1,j)).forEach(function(e){S[mul(e.split(',').map(Number),[1,0])]=1});if(j)Object.keys(f(i,j-1)).forEach(function(e){S[mul(e.split(',').map(Number),[0,1])]=1});return M[k]=S};return Object.keys(f(a,b)).map(function(e){return e.split(',').map(Number)})}
+var focus=null;
+function letters(){var h=D.$('wd');h.textContent='';if(!word.length){h.textContent='The word is empty.';return}word.forEach(function(l,i){var b=document.createElement('button');b.type='button';b.textContent=G[q].L[l];b.style.minWidth='34px';b.style.padding='8px 6px';b.disabled=i===word.length-1;b.setAttribute('aria-label',b.disabled?'Last letter '+G[q].L[l]:'Swap letter '+(i+1)+', '+G[q].L[l]+', with the next');b.onclick=function(){var t=word[i];word[i]=word[i+1];word[i+1]=t;focus=i;draw()};h.appendChild(b)});if(focus!==null&&h.children[focus])h.children[focus].focus();focus=null}
+function draw(){var e=[0,0],c=[0,0],i,j,n=G[q].n,L=G[q].L;word.forEach(function(l){e=mul(e,l?[0,1]:[1,0]);c[l]++});var R=reach(c[0],c[1]),has=function(a){return R.some(function(b){return b[0]===a[0]&&b[1]===a[1]})},cnt=[0,0,0,0],bx=box(e);letters();
+ A.el[0].textContent='Add '+L[0];A.el[1].textContent='Add '+L[1];A.el[0].disabled=A.el[1].disabled=word.length>=8;A.el[2].disabled=!word.length;
+ P.begin();for(i=0;i<4;i++)P.rect(i%2+.03,2-(i>>1)-.03,i%2+.97,1-(i>>1)+.03,i===bx?'#e9f1fa':'#fafaf7',i===bx?D.blue:D.line,i===bx?2.5:1);
+ for(i=0;i<4;i++)P.text(q?['1','y','y²','y³'][i]+' box':['1','r','s','rs'][i]+' box',i%2+.08,1.88-(i>>1),D.ink2,'left',13);
+ for(j=0;j<n[1];j++)for(i=0;i<n[0];i++){var a=[i,j],b=box(a),x=b%2+.2+.3*cnt[b]++,y=1.45-(b>>1),me=i===e[0]&&j===e[1];if(has(a)){P.dot(x,y,'#f3cdb8',19,'s',D.orange)}if(me)P.dot(x,y,'#fff',15,'o',D.blue);else if(!has(a))P.dot(x,y,'#fff',15,'o',D.line);P.text(nm(a),x,y,D.ink,'center',14,0,0,me)}
+ out={q:q,word:word.slice(),e:e,R:R,box:bx,c:c};
+ D.say('s',word.length?word.map(function(l){return L[l]}).join('')+' = '+nm(e):'The empty word is the identity, 1.');
+ D.say('w','The word has '+c[0]+' of '+L[0]+' and '+c[1]+' of '+L[1]+'. In all possible orders, these letters give '+R.length+(R.length===1?' element':' different elements')+', '+(R.length===1?'so order does not matter for this word.':'all in the same box.'));
+ D.say('t',q?'The box depends only on the number of y modulo 4. The abelianization is ℤ/4.':'The box depends only on the number of r modulo 2 and the number of s modulo 2. The abelianization is ℤ/2 × ℤ/2.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

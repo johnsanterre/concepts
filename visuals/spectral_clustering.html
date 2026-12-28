@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where the graph comes apart</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where the graph comes apart</h1>
+<p>Six people form two triangles of friends, and one tie joins 3 and 4. Each person is placed from left to right by the entry in the second eigenvector of the graph Laplacian. The dashed line splits them into two groups. Drag its triangle, and change the weight w of the tie between 3 and 4. All other ties have weight 1.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six people placed by their eigenvector entries, joined by their ties, with a movable dividing line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Weight of the ties cut</th><td id="a"></td></tr><tr><th scope="row">Ratio cut</th><td id="b"></td></tr><tr><th scope="row">Second eigenvalue λ₂</th><td id="c"></td></tr><tr><th scope="row">Smallest ratio cut of all</th><td id="d"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>With w = 1, move the line and find the cheapest split. Then keep the line at 0 and raise w. When does the split by sign stop being the best one, and what does λ₂ do in the meantime?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var w=1,at=0,H=[.62,-.62,0,0,.62,-.62],E=[[0,1],[0,2],[1,2],[3,4],[3,5],[4,5],[2,3]],out;
+var P=D.plot('cv',{x:[-1.35,1.35],y:[-1.25,1.05],ratio:.72,pad:[12,12,10,38]});
+D.slider('ui',{id:'w',label:'Tie 3 to 4, w',min:0,max:5,step:.05,value:w,on:function(v){w=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Split at',min:-1.2,max:1.2,step:.05,value:at,on:function(v){at=v;draw()}});
+// by symmetry the eigenvector is (a, a, b, -b, -a, -a), with a = -1 here, (2 + 2w - lambda)(1 - lambda) = 2 and b = (1 - lambda)a
+function eig(){var s=3+2*w,l=(s-Math.sqrt(s*s-8*w))/2;return{l:l,v:[-1,-1,l-1,1-l,1,1]}}
+function cut(m){var c=0,n=0,i;E.forEach(function(e,k){if((m>>e[0]&1)!=(m>>e[1]&1))c+=k==6?w:1});for(i=0;i<6;i++)n+=m>>i&1;return{c:c,n:n,r:n&&n<6?c*(1/n+1/(6-n)):Infinity}}
+function draw(){var e=eig(),m=0,i,best=9e9,o,q,g=P.g,tl=[],tr=[];for(i=0;i<6;i++){if(e.v[i]<at){m|=1<<i;tl.push(i+1)}else tr.push(i+1)}for(i=1;i<63;i++)best=Math.min(best,cut(i).r);o=cut(m);out={w:w,at:at,l:e.l,v:e.v,left:tl,c:o.c,r:o.r,best:best};
+ P.begin().axes([-1,-.5,0,.5,1],[],'entry in the second eigenvector');
+ E.forEach(function(k,j){var cutit=(m>>k[0]&1)!=(m>>k[1]&1),wt=j==6?w:1;if(wt>0)P.line([e.v[k[0]],H[k[0]]],[e.v[k[1]],H[k[1]]],cutit?D.orange:D.gray,1+1.8*wt,cutit?[8,5]:[])});
+ P.line([at,-1.25],[at,1.05],D.ink,1.5,[4,4]);P.dot(at,-1.12,D.ink,9,'t');
+ for(i=0;i<6;i++){q=m>>i&1;P.dot(e.v[i],H[i],q?D.blue:D.green,13,q?'s':'o');P.text(i+1,e.v[i],H[i],'#fff','center',14,0,1,true)}
+ D.$('a').textContent=D.fmt(o.c,2);D.$('b').textContent=isFinite(o.r)?D.fmt(o.r,3):'none';D.$('c').textContent=D.fmt(e.l,3);D.$('d').textContent=D.fmt(best,3);
+ D.say('s',!isFinite(o.r)?'Everyone is on one side of the line, so this is not a split yet.':'The line separates '+tl.join(', ')+' from '+tr.join(', ')+'. '+(o.r<best+1e-9?'No other split of the six has a smaller ratio cut.':'Another split of the six has a smaller ratio cut.'));
+ D.say('t',w==0?'The two triangles are not tied at all, so separating them costs nothing and λ₂ is 0.':best-e.l<5e-4?'':'Every split costs more than λ₂ = '+D.fmt(e.l,3)+', because the eigenvector may use values in between and a split may not.'+(w>2.25?' With w above 2.25, the split by sign is no longer the cheapest.':''))}
+function go(x){at=Math.max(-1.2,Math.min(1.2,Math.round(x*20)/20));A.set(at);draw()}
+P.drag({points:function(){return[[at,-1.12]]},move:function(i,x){go(x)},press:function(x){go(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

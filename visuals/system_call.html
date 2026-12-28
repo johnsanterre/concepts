@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Asking the kernel to write</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Asking the kernel to write</h1>
+<p>A program asks the kernel to write some bytes from memory into a file. The program may use only addresses 4000 to 7999 itself. The kernel can reach every address. Drag the orange block to choose which bytes the program asks for.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The path of one request from user mode through the kernel's checks and back, above a strip of memory with the requested bytes marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="u"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the block so that the request is accepted. Then move it partly outside and leave the checks out. Whose power did the program just use? Why can the program not skip the checks by itself?</p>
+<p>This is a small model with invented addresses. Its kernel refuses the whole request if any byte lies outside the program's memory.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=7400,n=1000,rw=0,off=0,out,T=12000,lo=4000,hi=8000;
+var P=D.plot('cv',{x:[0,T],y:[0,10],ratio:.86,pad:[14,14,8,30]});
+var A=D.slider('ui',{id:'a',label:'First byte',min:0,max:11900,step:100,value:a,show:function(v){return String(v)},on:function(v){a=v;draw()}});
+D.slider('ui',{id:'n',label:'Bytes',min:100,max:3000,step:100,value:n,show:function(v){return String(v)},on:function(v){n=v;draw()}});
+D.buttons('ui',['File open for writing','File open only for reading'],function(k){rw=k;draw()},{pick:0,label:'How the program opened the file'});
+D.buttons('ui',['Kernel checks','Checks left out'],function(k){off=k;draw()},{pick:0,label:'What the kernel does'});
+function draw(){a=Math.min(a,T-n);if(A.get()!==a)A.set(a);var g=P.g,inside=Math.max(0,Math.min(a+n,hi)-Math.max(a,lo)),bad=n-inside,f=rw===0,m=bad===0,stop=off?0:!f?1:!m?2:0,w=stop?0:n;
+ P.begin();P.rect(0,7.4,T,9.9,'#eef4fb');P.rect(0,3.7,T,7.1,'#f1efe8');P.text('user mode',0,9.5,D.ink2,'left',12,6,0);P.text('kernel mode',T,4.1,D.ink2,'right',12,-6,0);
+ var X=[1200,3600,6000,8400,10800],Y=[8.4,5.6,5.6,5.6,8.4],nm=['ask','file?','memory?','write','result'],path=stop==1?[0,1,4]:stop==2?[0,1,2,4]:[0,1,2,3,4];
+ P.path(path.map(function(i){return[X[i],Y[i]]}),D.ink,2.5);
+ X.forEach(function(x,i){var on=path.indexOf(i)>=0,skip=off&&(i==1||i==2),no=i==stop&&stop>0,h=.62;P.rect(x-1130,Y[i]-h,x+1130,Y[i]+h,on&&!skip?'#fff':'#f1efe8',no?D.orange:on&&!skip?D.ink:D.line,no?3:1.5);P.text(nm[i],x,Y[i],on&&!skip?D.ink:D.gray,'center',11.5,0,0,on&&!skip);
+  if(i==1||i==2)P.text(skip?'left out':!on?'not reached':no?'refused':'passed',x,Y[i]-1.02,no?D.orange:!on||skip?D.gray:D.green,'center',12,0,0,!skip&&on)});
+ P.text('trap',X[0],7.25,D.ink2,'center',12,-4,0);P.text(w?w+' bytes':'0 bytes',X[3],4.58,D.ink2,'center',12);
+ P.rect(0,.5,T,1.9,'#f1efe8',D.line,1);P.rect(lo,.5,hi,1.9,'#cfe0f5',D.blue,1.5);P.text('others',2000,2.35,D.ink2,'center',12);P.text("the program's memory",6000,2.35,D.ink2,'center',12);P.text('others',10000,2.35,D.ink2,'center',12);
+ P.rect(a,.72,a+n,1.68,D.orange,'#fff',1);if(bad){g.save();g.beginPath();[[a,Math.min(a+n,lo)],[Math.max(a,hi),a+n]].forEach(function(r){if(r[1]>r[0])g.rect(P.X(r[0]),P.Y(1.68),(r[1]-r[0])*P.sx,.96*P.sy)});g.clip();g.strokeStyle='#fff';g.lineWidth=2;for(var q=P.X(a)-60;q<P.X(a+n)+10;q+=7){g.beginPath();g.moveTo(q,P.Y(.72));g.lineTo(q+.96*P.sy,P.Y(1.68));g.stroke()}g.restore()}
+ [0,4000,8000,12000].forEach(function(v){P.text(String(v),v,0,D.ink2,v==0?'left':v==T?'right':'center',12,0,10)});
+ out={a:a,n:n,rw:rw,off:off,inside:inside,bad:bad,stop:stop,written:w,leak:w?bad:0};
+ D.say('s',stop==1?'Refused. The file is not open for writing, so nothing is written.':stop==2?'Refused. '+(inside?bad+' of the '+n+' bytes lie':'All '+n+' bytes lie')+" outside the program's memory, so nothing is written.":off&&(bad||!f)?'The kernel writes all '+n+' bytes without asking whether it should.':'Accepted. The kernel writes '+n+" bytes from the program's own memory.");
+ D.say('u',!off?(stop==1&&!m?'The memory check would also have failed, but the kernel had already stopped.':stop?'The program gets an error back and continues in user mode.':'The program gets the count '+n+' back and continues in user mode.'):bad?(bad==n?'None of them belong':bad+' of them do not belong')+' to the program. It could not have read those itself in user mode.'+(f?'':' It also had no right to write to this file.'):!f?'The program had no right to write to this file.':'This request was harmless, so the missing checks did not show.');
+ D.say('w',off?'A kernel that leaves out a check lends its own power to whoever asks.':'The trap jumps to an address that the kernel chose, so the program always meets these checks.')}
+P.drag({points:function(){return[[a+n/2,1.2],[a+100,1.2],[a+n-100,1.2]]},move:function(i,x){a=Math.max(0,Math.min(T-n,Math.round((x-n/2)/100)*100));draw()},press:function(x,y){if(y<2.2){a=Math.max(0,Math.min(T-n,Math.round((x-n/2)/100)*100));draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

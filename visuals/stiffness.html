@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which rule sets the step size?</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:5.2em 1fr 4em}</style></head><body><main>
+<h1>Which rule sets the step size?</h1>
+<p>A solution has a slow part and a fast part: y(t) = e<sup>&minus;t</sup> + e<sup>&minus;rt</sup>. The blue curve is the longest step that accuracy allows at time t. The dashed orange line is the longest step at which the explicit Euler method stays stable. Explicit Euler must obey both, and implicit Euler only the blue curve. Drag the triangle to choose when the calculation ends.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The longest step allowed by accuracy and by stability against time, on logarithmic scales, with a movable end time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Steps, about</th><th scope="col">Explicit</th><th scope="col">Implicit</th></tr><tr><th scope="row">This tolerance</th><td id="e1"></td><td id="i1"></td></tr><tr><th scope="row">10 times looser</th><td id="e2"></td><td id="i2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Loosen the tolerance and compare how much each method gains. Then, with r still large, move the end time until the two methods need equally many steps. Is a fast rate alone enough to make a problem stiff?</p>
+<p>The accuracy rule keeps the error made in each step, about &frac12;h&sup2;y&Prime;, at the tolerance. An implicit step costs more work than an explicit one, and the counts leave that out.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=1000,q=-4,u=1,out,P=D.plot('cv',{x:[-5,1.3],y:[-7.2,2.2],ratio:.92,pad:[42,12,28,42]}),SU={'-':'\u207b',0:'\u2070',1:'\u00b9',2:'\u00b2',3:'\u00b3',4:'\u2074',5:'\u2075',6:'\u2076',7:'\u2077'};
+function ten(v){return v===0?'1':v===1?'10':'10'+String(v).split('').map(function(c){return SU[c]}).join('')}function two(e){return Number(Math.pow(10,e).toPrecision(2))}function n0(v){return v>=1000?D.fmt(v,0):String(v)}
+D.slider('ui',{id:'r',label:'Fast rate r',min:0,max:4,step:.1,value:3,show:function(v){return n0(two(v))},on:function(v){r=two(v);draw()}});
+D.slider('ui',{id:'q',label:'Tolerance',min:-6,max:-2,step:1,value:q,show:ten,on:function(v){q=v;draw()}});
+var U=D.slider('ui',{id:'u',label:'End time',min:-4,max:1,step:.1,value:u,show:function(v){return String(two(v))},on:function(v){u=v;draw()}});
+function acc(t,e){return Math.sqrt(2*Math.pow(10,e)/(Math.exp(-t)+r*r*Math.exp(-r*t)))}
+/* number of steps = integral of 1/h over time, on a grid that is even in log t */
+function count(T,e,lim){var n=1500,a=Math.log(1e-8),b=Math.log(T),s=1e-8/Math.min(acc(0,e),lim),i,f=function(i){var t=Math.exp(a+(b-a)*i/n);return t/Math.min(acc(t,e),lim)};for(i=0;i<n;i++)s+=(f(i)+f(i+1))/2*(b-a)/n;return Math.max(1,s)}
+function cross(e){var a=0,b=60,i,m;for(i=0;i<80;i++){m=(a+b)/2;if(acc(m,e)>2/r)b=m;else a=m}return b}
+function draw(){var T=two(u),L=2/r,x=cross(q),e1=count(T,q,L),i1=count(T,q,1/0),e2=count(T,q+1,L),i2=count(T,q+1,1/0),lt=Math.log10(T),a=[],i,R=e1/i1;function n(v){return D.fmt(Math.round(v),0)}
+ P.begin().axes([-5,-4,-3,-2,-1,0,1],[-6,-4,-2,0,2],'time t',null,ten,ten).text('step size',-5,2.2,D.ink2,'left',12,0,-14);P.clip();
+ if(T>x){var p=[],lo=Math.max(-5,Math.log10(x));for(i=0;i<=100;i++){var z=lo+(lt-lo)*i/100;p.push([z,Math.log10(Math.max(L,acc(Math.pow(10,z),q)))])}p.push([lt,Math.log10(L)],[lo,Math.log10(L)]);P.path(p,null,0,'rgba(194,87,26,.17)')}
+ for(i=0;i<=300;i++){z=-5+6.3*i/300;a.push([z,Math.log10(acc(Math.pow(10,z),q))])}P.path(a,D.blue,3.5);P.line([-5,Math.log10(L)],[1.3,Math.log10(L)],D.orange,3,[8,5]);P.line([lt,-7.2],[lt,2.2],D.ink,1.5);P.g.restore();P.dot(lt,-6.75,D.ink,10,'t','#fff');
+ D.$('e1').textContent=n(e1);D.$('i1').textContent=n(i1);D.$('e2').textContent=n(e2);D.$('i2').textContent=n(i2);
+ D.say('s',T<=x?'Up to the end time, accuracy sets every step. Both methods need equally many steps, so the problem is not stiff over this span.':'From about t = '+Number(x.toPrecision(2))+' on, accuracy would allow longer steps, but stability holds explicit Euler below 2/r = '+Number(L.toPrecision(2))+'. The shaded part is the lost step size.');
+ D.say('w',T<=x?'':R<2?'Over the whole span this costs explicit Euler little, so the problem is hardly stiff.':'Explicit Euler needs about '+D.fmt(R,R<10?1:0)+' times as many steps as implicit Euler. '+(R<10?'The problem is mildly stiff.':'The problem is stiff.'));
+ out={r:r,tol:Math.pow(10,q),T:T,L:L,cross:x,e1:e1,i1:i1,e2:e2,i2:i2}}
+function mv(x){u=Math.max(-4,Math.min(1,Math.round(10*x)/10));U.set(u);draw()}
+P.drag({points:function(){return[[Math.log10(out.T),-6.75]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

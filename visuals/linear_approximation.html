@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far can you trust the tangent?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far can you trust the tangent?</h1>
+<p>You know the square root exactly at the base a, a perfect square. To predict √x somewhere else, you follow the blue tangent line. Drag the triangle to choose x, and the round point to choose another base. The green stretch of the axis holds every x where the prediction is within the allowed error.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The square root curve, its tangent line at a movable base, the predicted and the true value at a movable target, and the stretch where the prediction is good"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" style="text-align:left">Predicted value</th><td id="p1"></td></tr><tr><th scope="row" style="text-align:left">True value √x</th><td id="t1"></td></tr><tr><th scope="row" style="text-align:left">Error</th><td id="e1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep x at 100 and move the base until the error is as small as you can make it. Then watch the green stretch as the base grows. Why does it get longer? Can you find any x for which the prediction is too low?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=4,x=100,q=1,out,O={x:[0,110],y:[0,30],ratio:.84,pad:[30,12,10,36]},P=D.plot('cv',O);
+function L(u){return Math.sqrt(a)+(u-a)/(2*Math.sqrt(a))}
+var A=D.slider('ui',{id:'a',label:'Base a',min:1,max:10,step:1,value:2,show:function(v){return String(v*v)},on:function(v){a=v*v;draw()}});
+var X=D.slider('ui',{id:'x',label:'Target x',min:.5,max:110,step:.1,value:x,show:function(v){return D.fmt(v,1)},on:function(v){x=Math.round(v*10)/10;draw()}});
+D.slider('ui',{id:'q',label:'Allowed',min:.1,max:10,step:.1,value:q,show:function(v){return D.fmt(v,1)+'%'},on:function(v){q=Math.round(v*10)/10;draw()}});
+D.buttons('ui',['x = 4.1','x = 100'],function(k){x=k?100:4.1;draw()});
+// with r = square root of x/a, prediction / true value = (r + 1/r)/2, so the good stretch solves r + 1/r = 2(1 + q/100)
+function zone(){var c=1+q/100,d=Math.sqrt(c*c-1);return[a*(c-d)*(c-d),a*(c+d)*(c+d)]}
+function rel(b,u){var r=Math.sqrt(u/b);return(r+1/r)/2-1}
+function draw(){var p=L(x),t=Math.sqrt(x),e=p-t,z=zone(),re=e/t*100,top=a===1?60:a===4?30:a===9?20:16,m=1/(2*Math.sqrt(a)),i,best=1,c=[],zero=x===a;if(zero)e=re=0;
+ for(i=2;i<=10;i++)if(rel(i*i,x)<rel(best*best,x)-1e-12)best=i;var ok=re<=q;
+ A.set(Math.sqrt(a));X.set(x);O.y=[-top*.09,top];
+ P.begin();P.axes([0,20,40,60,80,100],[0,1,2,3,4].map(function(k){return k*top/(a===1||a===4?3:4)}).filter(function(v){return v<=top}),'x','');
+ P.clip();P.rect(z[0],-top*.09,Math.min(z[1],110),0,'rgba(47,125,79,.28)');P.line([0,0],[110,0],D.line,1);
+ for(i=0;i<=220;i++)c.push([110*i*i/48400,Math.sqrt(110*i*i/48400)]);P.path(c,D.ink,2.5);P.line([0,L(0)],[110,L(110)],D.blue,2.5);
+ P.line([x,0],[x,Math.min(p,t)],D.gray,1.2,[4,4]);P.line([x,t],[x,p],D.orange,4);P.g.restore();
+ P.dot(x,p,D.orange,7,'s','#fff').dot(x,t,D.ink,5,'o','#fff').dot(a,Math.sqrt(a),D.blue,9,'o','#fff').dot(x,-top*.045,D.ink,8,'t');
+ D.$('p1').textContent=D.fmt(p,5);D.$('t1').textContent=D.fmt(t,5);D.$('e1').textContent=zero?'0':e<.0001?e.toExponential(1):D.fmt(e,5);
+ D.say('s',zero?'The target is the base itself. There is no step, and the prediction is exact.':'The step is '+D.fmt(x-a,1)+' and the slope at '+a+' is '+D.fmt(m,4)+(Math.abs(m-Number(D.fmt(m,4)))>1e-9?' (rounded)':'')+'. The prediction is '+Math.sqrt(a)+(x>a?' plus ':' minus ')+'slope times '+D.fmt(Math.abs(x-a),1)+', which is '+D.fmt(p,5)+'.');
+ D.say('w',(zero?'':'It is too high by '+(re<.01?'less than 0.01':D.fmt(re))+' percent, because the curve bends down, away from its tangent. ')+'From the base '+a+', the error is at most '+D.fmt(q,1)+' percent for x between '+D.fmt(z[0])+' and '+D.fmt(z[1])+'.');
+ D.say('b',zero||rel(a,x)<=rel(best*best,x)+1e-12?'No other perfect square up to 100 gives a smaller error for this x.':'Another perfect square gives a smaller error for this x.');
+ out={a:a,x:x,q:q,p:p,t:t,e:e,z:z,ok:ok,best:best*best,px:[[P.X(a),P.Y(Math.sqrt(a))],[P.X(x),P.Y(-top*.045)]],u:P.sx}}
+P.drag({points:function(){return[[a,Math.sqrt(a)],[x,O.y[0]/2]]},move:function(i,v){if(i)x=Math.max(.5,Math.min(110,Math.round(v*10)/10));else{var k=Math.max(1,Math.min(10,Math.round(Math.sqrt(Math.max(0,v)))));a=k*k}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

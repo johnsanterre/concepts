@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One pair of objects at a time</title><link rel="stylesheet" href="demo.css"><style>.lab{margin:6px 0 4px;font-size:14px}.row{margin-bottom:6px}</style></head><body><main>
+<h1>One pair of objects at a time</h1>
+<p>A functor F takes every arrow of C to an arrow of D. Each cell of the table is one pair, from A to B. It counts the arrows from A to B in C, and then the arrows from F(A) to F(B) in D. Tap a cell to see where F sends the arrows of that pair.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table with a cell for each pair of objects, and below it the arrows of the chosen pair in C joined to their images in D"></canvas></div>
+<div><div id="ui"></div><div id="keep"><p class="lab">Objects kept in C</p><div id="kb"></div></div>
+<div class="say" aria-live="polite"><p id="d"></p><p id="s"></p><p id="fa" class="k"></p><p id="fu" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>In the first functor, one pair stops F from being full. Which single objects can you remove from C to make F full? Then look at the functor from two objects to one. It sends two different arrows to the same arrow. Why is it still faithful?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=[1,2,3,6],keep=[true,true,true,true],k=0,a=1,b=2,out,cells=[];
+function id4(m,h){return{obs:function(){return['p']},ob:function(){return'p'},C:function(){return['0','1','2','3']},D:function(){return m==2?['0','1']:['0','1','2','3']},f:function(i,A,B,x){return h(+x)}}}
+var F=[{name:'Divides, into at most',say:'C has an arrow a → b when a divides b. D is made of 1, 2, 3, 6 and has an arrow a → b when a ≤ b. F keeps every number as it is.',obs:function(){return N.filter(function(n,i){return keep[i]})},ob:String,C:function(A,B){return B%A?[]:[A+' → '+B]},D:function(A,B){return A<=B?[A+' → '+B]:[]},f:function(){return 0}},
+{name:'Two objects, into one',say:'C has two objects x and y and only their identity arrows. D has one object p and one arrow. F sends everything to them.',obs:function(){return['x','y']},ob:function(){return'p'},C:function(A,B){return A==B?['identity of '+A]:[]},D:function(){return['identity of p']},f:function(){return 0}},
+id4(2,function(x){return x%2}),id4(4,function(x){return 2*x%4})];
+F[2].name='Remainder modulo 2';F[2].say='C has one object p, and its arrows are 0, 1, 2, 3, composed by adding modulo 4. D also has one object p, with arrows 0 and 1, added modulo 2. F takes the remainder modulo 2.';
+F[3].name='Doubling modulo 4';F[3].say='C and D both have one object p, with arrows 0, 1, 2, 3, composed by adding modulo 4. F doubles each arrow modulo 4.';
+function pick(id,label,on){var l=document.createElement('label'),t=document.createElement('span'),e=document.createElement('select');l.className='pick';t.textContent=label;e.id=id;e.addEventListener('input',function(){on(+e.value);draw()});l.appendChild(t);l.appendChild(e);D.$('ui').appendChild(l);return{el:e,fill:function(L,v){e.textContent='';L.forEach(function(n,i){var o=document.createElement('option');o.value=i;o.textContent=n;e.appendChild(o)});e.value=v}}}
+var S=pick('fn','Functor F',function(v){k=v;a=0;b=F[k].obs().length>1?1:0}),Pa=pick('a','From A',function(v){a=v}),Pb=pick('b','To B',function(v){b=v});S.fill(F.map(function(f){return f.name}),0);
+var K=D.buttons('kb',N.map(String),function(i){var o=F[0].obs(),A=o[a],B=o[b];if(keep[i]&&o.length==1)return;keep[i]=!keep[i];o=F[0].obs();a=Math.max(0,o.indexOf(A));b=Math.max(0,o.indexOf(B));draw()},{label:'Objects kept in C'});
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1});
+function hom(A,B){var f=F[k],c=f.C(A,B),d=f.D(A,B),m=c.map(function(x,i){return f.f(i,A,B,x)}),hit={};m.forEach(function(j){hit[j]=(hit[j]||0)+1});return{A:A,B:B,c:c,d:d,m:m,one:m.every(function(j){return hit[j]==1}),onto:d.every(function(x,j){return hit[j]})}}
+function pairs(L){return L.slice(0,4).map(function(h){return'('+h.A+', '+h.B+')'}).join(' and ')}
+function num(n){return n==1?'1 arrow':n+' arrows'}
+function draw(){var f=F[k],o=f.obs(),n=o.length,all=[],H,w=P.c.clientWidth,h,i,j;
+ S.el.value=k;Pa.fill(o,a);Pb.fill(o,b);D.$('keep').hidden=k!=0;K.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(keep[i]))});
+ o.forEach(function(A){o.forEach(function(B){all.push(hom(A,B))})});H=all[a*n+b];
+ var cw=Math.min((w-62)/n,n==1?170:120),ch=n==1?56:46,x0=(w-cw*n-34)/2+34,y0=58,yb=y0+ch*n+30,rows=Math.max(H.c.length,H.d.length,1),rh=34;h=yb+40+(k<2?1:4)*rh+4;
+ P.o.x=[0,w];P.o.y=[0,h];P.o.ratio=h/w;P.begin();function T(s,x,y,c,al,z,bo){P.text(s,x,h-y,c||D.ink,al||'center',z||13,0,0,bo)}
+ T('to B',x0+cw*n/2,16,D.ink2);T('from A',x0-6,40,D.ink2,'right',12);o.forEach(function(q,i){T(String(q),x0+cw*(i+.5),42,D.ink,'center',14,1);T(String(q),x0-14,y0+ch*(i+.5),D.ink,'center',14,1)});cells=[];
+ all.forEach(function(q,z){var i=z%n,j=Math.floor(z/n),X=x0+i*cw,Y=y0+j*ch,g=q.one&&q.onto;cells.push([X,Y]);P.rect(X+2,h-Y-2,X+cw-2,h-Y-ch+2,g?'#eef5f0':'#fbeee6');T('C '+q.c.length+', D '+q.d.length,X+cw/2,Y+ch/2-(g?0:8),D.ink,'center',14);if(!g)T(q.one?'misses':q.onto?'merges':'merges and misses',X+cw/2,Y+ch/2+10,D.orange,'center',12,1)});
+ cells.w=cw;cells.h=ch;P.rect(x0+b*cw+2,h-y0-a*ch-2,x0+b*cw+cw-2,h-y0-a*ch-ch+2,null,D.ink,2.5);
+ var xl=w*.34,xr=w*.66,yt=yb+46;T('In C, from '+H.A+' to '+H.B,w*.25,yb,D.ink,'center',13,1);T('In D, from '+f.ob(H.A)+' to '+f.ob(H.B),w*.75,yb,D.ink,'center',13,1);P.line([0,h-yb+20],[w,h-yb+20],D.line,1);
+ function yy(i,m){return yt+(rows-m)*rh/2+i*rh}
+ H.m.forEach(function(t,i){P.line([xl,h-yy(i,H.c.length)],[xr,h-yy(t,H.d.length)],D.ink2,2)});
+ H.c.forEach(function(s,i){var y=yy(i,H.c.length);P.dot(xl,h-y,D.blue,8);T(s,xl-15,y,D.ink,'right',13)});
+ H.d.forEach(function(s,i){var y=yy(i,H.d.length),c=H.m.filter(function(t){return t==i}).length;P.dot(xr,h-y,c?D.blue:'#fff',8,'s',c?D.blue:D.orange);T(s,xr+15,y,D.ink,'left',13)});
+ if(!H.c.length)T('no arrow',xl-15,yy(0,1),D.ink2,'right');if(!H.d.length)T('no arrow',xr+15,yy(0,1),D.ink2,'left');
+ var mg=all.filter(function(q){return!q.one}),ms=all.filter(function(q){return!q.onto});
+ out={k:k,A:H.A,B:H.B,c:H.c.length,d:H.d.length,one:H.one,onto:H.onto,faithful:!mg.length,full:!ms.length,nc:all.reduce(function(s,q){return s+q.c.length},0),misses:ms.map(function(q){return[q.A,q.B]}),merges:mg.length,cells:cells.slice(),cw:cw,ch:ch,w:w};
+ D.say('d',f.say);
+ D.say('s','From '+H.A+' to '+H.B+', C has '+num(H.c.length)+' and D has '+num(H.d.length)+' between the images. '+(H.one&&H.onto?(H.c.length?'They match one to one.':'With nothing on either side, there is nothing to merge or miss.'):(H.one?'No two arrows are merged':'Different arrows are merged')+(H.onto?', and every arrow in D is reached.':H.one?', but an arrow in D is not reached.':', and some arrows in D are not reached.')));
+ D.say('fa',mg.length?'F is not faithful. It merges arrows with the same ends, from '+mg[0].A+' to '+mg[0].B+'.':'F is faithful. It merges no arrows within any pair.');
+ D.say('fu',ms.length?'F is not full. It does not reach every arrow of D for '+(ms.length==1?'the pair ':'the pairs ')+pairs(ms)+'.':'F is full. It misses no arrow for any pair.')}
+P.drag({press:function(x,y){var Y=P.o.y[1]-y,n=F[k].obs().length;cells.forEach(function(c,z){if(x>=c[0]&&x<c[0]+cells.w&&Y>=c[1]&&Y<c[1]+cells.h){a=Math.floor(z/n);b=z%n;draw()}})}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

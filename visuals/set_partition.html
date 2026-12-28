@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut the row, then count the repeats</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut the row, then count the repeats</h1>
+<p>Four letters stand in a row, and the cuts split the row into blocks. Below are all 24 orders of the letters, cut in the same places. Each band holds the orders that put the same letters together, so each band is one partition. Press a gap in the row to cut or join it, and press any order to see its partition.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row of four letters with movable cuts, above the 24 orders of the letters sorted into bands, one band for each partition"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="p" class="k"></p><p id="s"></p><p id="i"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep only the middle cut and compare the two rows inside one band. What changed between them? Then find the cuts that give the most partitions, and say why cutting everywhere gives only one.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var cut=[0,1,0],sel=0,L='abcd',out,G,cols,rows,flat,H=9.25,P=D.plot('cv',{x:[0,12],y:[0,12],ratio:.96});
+var all=[];(function go(s){if(s.length==4){all.push(s);return}for(var i=0;i<4;i++)if(s.indexOf(L[i])<0)go(s+L[i])})('');
+var bt=D.buttons('ui',['Gap 1','Gap 2','Gap 3'],function(i){flip(i)},{label:'Cuts'});
+var O=D.slider('ui',{id:'o',label:'Order',min:1,max:24,step:1,value:1,on:function(v){sel=v-1;draw()}});
+function flip(i){var w=flat[sel];cut[i]=1-cut[i];sort();sel=flat.indexOf(w);O.set(sel+1);draw()}
+function blocks(w){var r=[''],i;for(i=0;i<4;i++){r[r.length-1]+=w[i];if(i<3&&cut[i])r.push('')}return r}
+function canon(w){return blocks(w).map(function(b){return b.split('').sort().join('')}).sort().join('|')}
+function sort(){var m={};G=[];all.forEach(function(w){var c=canon(w);if(!m[c]){m[c]={c:c,w:[]};G.push(m[c])}m[c].w.push(w)});flat=[];G.forEach(function(g){function key(w){return blocks(w).map(function(b){return b.split('').sort().join('')}).join('|')+w}g.w.sort(function(a,b){return key(a)<key(b)?-1:1});flat=flat.concat(g.w)});cols=G[0].w.length%6?4:6;rows=24/cols}
+function fact(n){return n<2?1:n*fact(n-1)}
+function cell(j){var h=H/rows;return[.9+(j%cols)*10.9/cols,H-Math.floor(j/cols)*h,10.9/cols,h]}
+function gx(i){return 4.03+i*1.97}
+function draw(){var w=flat[sel],sz=blocks(w).map(function(b){return b.length}),i,j=0,me=canon(w),n=G[0].w.length;
+ P.begin();for(i=0;i<4;i++){var x=gx(i)-.98;P.rect(x-.55,10,x+.55,11.5,'#e8f0fb',D.blue,1.5);P.text(w[i],x,10.75,D.ink,'center',20,0,1,1)}
+ for(i=0;i<3;i++){if(cut[i])P.line([gx(i),9.75],[gx(i),11.75],D.ink,5);else P.line([gx(i),9.9],[gx(i),11.6],D.gray,1.5,[3,4])}
+ G.forEach(function(g,q){var a=cell(j),e=cell(j+g.w.length-1),on=g.c==me;P.rect(0,a[1]-.04,12,e[1]-e[3]+.04,on?'#fbe6da':q%2?'#f4f3ee':'#fff',on?D.orange:D.line,on?2:1);P.text(String(q+1),.45,(a[1]+e[1]-e[3])/2,on?D.orange:D.ink2,'center',13,0,0,1);
+  g.w.forEach(function(v,t){var c=cell(j+t);if(v==w)P.rect(c[0]+.06,c[1]-.16,c[0]+c[2]-.12,c[1]-c[3]+.16,'#fff',D.ink,2);P.text(blocks(v).join('|'),c[0]+c[2]/2,c[1]-c[3]/2,D.ink,'center',P.W<360?13:16)});j+=g.w.length});
+ var b=G.filter(function(g){return g.c==me})[0],inside=1,m={},sw=1,S=sz.slice().sort(function(a,b){return b-a}),wd=['','','two','three','four'];sz.forEach(function(s){inside*=fact(s);m[s]=(m[s]||0)+1});var eq=[];Object.keys(m).forEach(function(s){sw*=fact(m[s]);if(m[s]>1)eq.push('The '+wd[m[s]]+' blocks of size '+s+' can change places in '+m[s]+'! = '+fact(m[s])+' ways.')});
+ var lab={},c=0,std=L.split('').map(function(x){var k=me.split('|').findIndex(function(q){return q.indexOf(x)>=0});if(!(k in lab))lab[k]=c++;return lab[k]});
+ out={cut:cut.slice(),w:w,sel:sel,bands:G.length,size:n,inside:inside,swap:sw,part:me,std:std,groups:G.map(function(g){return g.w.slice()})};
+ bt.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!cut[i]));e.textContent='Gap '+(i+1)+(cut[i]?': cut':': joined')});
+ D.say('p',(sz.length>1?'Block sizes '+S.join(' + '):'One block of size 4')+': '+(G.length>1?'24/'+n+' = '+G.length+' partitions.':'24/24 = 1 partition.'));
+ D.say('s','The marked order gives the partition '+me.split('|').join(' | ')+'. Its standard form is '+std.join(', ')+'.');
+ D.say('i',(inside>1?'Letters can be reordered inside their blocks in '+S.filter(function(s){return s>1}).map(function(s){return s+'!'}).join(' · ')+' = '+inside+' ways.':'Every block has one letter, so nothing can be reordered inside a block.')+' '+(sw>1?eq.join(' '):'No two blocks have the same size, so no blocks can change places.'));
+ D.say('w','So each partition appears '+(sw>1&&inside>1?inside+' · '+sw+' = ':'')+n+' times among the 24 orders.'+(sw>1?' Forgetting that equal blocks can change places would give '+24/inside+' instead of '+G.length+'.':''))}
+P.drag({press:function(x,y){if(y>9.4){for(var i=0;i<3;i++)if(Math.abs(x-gx(i))<.75)flip(i);return}for(var j=0;j<24;j++){var c=cell(j);if(x>=c[0]&&x<c[0]+c[2]&&y<=c[1]&&y>c[1]-c[3]){sel=j;O.set(j+1);draw();return}}}});
+window.T={state:function(){return out},gap:function(i){return[P.X(gx(i)),P.Y(10.7)]},cell:function(j){var c=cell(j);return[P.X(c[0]+c[2]/2),P.Y(c[1]-c[3]/2)]}};sort();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

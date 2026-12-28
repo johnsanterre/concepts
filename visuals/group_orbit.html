@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where can the piece end up?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where can the piece end up?</h1>
+<p>A piece, the black ring, stands on a board with eight places. The button σ moves it along the gray arrow, if one starts there. The button τ swaps the two places joined by the dashed orange line. Blue places are the orbit of the piece, and they are dark once the piece has been there. Press a place to put the piece on it. Drag the orange squares to change the places that τ swaps.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight numbered places in a ring, with the arrows of one move and the swap of the other"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Visit the whole orbit of 1. Then let τ swap a place with itself, so that it does nothing, and count the orbits. Which swaps lower this number by one, and which leave it as it is? Can one swap ever lower it by two?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var sg={1:5,5:3,3:1,2:6,6:2,4:4,7:7,8:8},at=1,c=3,d=7,seen={1:1},out,P=D.plot('cv',{x:[-1.6,1.6],y:[-1.6,1.6],ratio:1,equal:true});
+D.buttons('ui',['Press σ','Press τ'],function(i){at=i?tau(at):sg[at];seen[at]=1;S.set(at);draw()});
+var S=D.slider('ui',{id:'at',label:'Piece at',min:1,max:8,step:1,value:1,on:function(v){put(v)}});
+var C=D.slider('ui',{id:'c',label:'τ swaps',min:1,max:8,step:1,value:3,on:function(v){c=v;put(at)}}),E=D.slider('ui',{id:'d',label:'with',min:1,max:8,step:1,value:7,on:function(v){d=v;put(at)}});
+function tau(x){return x===c?d:x===d?c:x}
+function put(v){at=v;seen={};seen[v]=1;S.set(v);draw()}
+function pos(i,r,t){var a=Math.PI/2-(i-1)*Math.PI/4-(t||0);return[r*Math.cos(a),r*Math.sin(a)]}
+function reach(x,G){var L=[x],i;for(i=0;i<L.length;i++)G.forEach(function(g){var y=g(L[i]);if(L.indexOf(y)<0)L.push(y)});return L.sort()}
+function s1(x){return sg[x]}function set(L){return'{'+L.join(', ')+'}'}
+function near(x,y){return(Math.round((Math.PI/2-Math.atan2(y,x))/(Math.PI/4))%8+8)%8+1}
+function arrow(a,b){var g=P.g,p=pos(a,1),q=pos(b,1),ax=P.X(p[0]),ay=P.Y(p[1]),bx=P.X(q[0]),by=P.Y(q[1]),l=Math.hypot(bx-ax,by-ay),nx=(by-ay)/l,ny=-(bx-ax)/l,w=a===1?-.16:.16,mx=(ax+bx)/2+nx*l*w,my=(ay+by)/2+ny*l*w,R=P.sx*.15+7;
+ function cut(x,y){var h=Math.hypot(mx-x,my-y);return[x+(mx-x)*R/h,y+(my-y)*R/h]}var u=cut(ax,ay),v=cut(bx,by),t=Math.atan2(v[1]-my,v[0]-mx);g.strokeStyle=g.fillStyle=D.ink2;g.lineWidth=2.2;g.beginPath();g.moveTo(u[0],u[1]);g.quadraticCurveTo(mx,my,v[0]-6*Math.cos(t),v[1]-6*Math.sin(t));g.stroke();
+ g.beginPath();g.moveTo(v[0],v[1]);g.lineTo(v[0]-12*Math.cos(t-.42),v[1]-12*Math.sin(t-.42));g.lineTo(v[0]-12*Math.cos(t+.42),v[1]-12*Math.sin(t+.42));g.fill()}
+function handles(){return[pos(c,1.38,-.12),pos(d,1.38,.12)]}
+function draw(){var O=reach(at,[s1,tau]),one=reach(at,[s1]),all=[],used={},i,p,g,r;for(i=1;i<9;i++)if(!used[i]){var L=reach(i,[s1,tau]);L.forEach(function(x){used[x]=1});all.push(L)}
+ P.begin();g=P.g;r=P.sx*.15;if(c!==d)P.line(pos(c,1),pos(d,1),D.orange,2.5,[7,5]);for(i=1;i<9;i++)if(sg[i]!==i)arrow(i,sg[i]);
+ for(i=1;i<9;i++){p=pos(i,1);var on=O.indexOf(i)>=0,v=seen[i];P.dot(p[0],p[1],v?D.blue:on?'#cfe1f7':'#fff',r,'o',on?D.blue:D.line);P.text(String(i),p[0],p[1],v?'#fff':D.ink,'center',16,0,1,1);if(i===at){g.strokeStyle=D.ink;g.lineWidth=3.5;g.beginPath();g.arc(P.X(p[0]),P.Y(p[1]),r+5,0,7);g.stroke()}}
+ handles().forEach(function(h){P.dot(h[0],h[1],D.orange,10,'s');P.text('τ',h[0],h[1],'#fff','center',14,0,0,1)});
+ var n=Object.keys(seen).length;out={at:at,c:c,d:d,orbit:O,cycle:one,all:all,seen:Object.keys(seen).map(Number),places:[1,2,3,4,5,6,7,8].map(function(i){var q=pos(i,1);return[P.X(q[0]),P.Y(q[1])]}),handles:handles().map(function(h){return[P.X(h[0]),P.Y(h[1])]})};
+ D.say('s','The piece is at '+at+'. '+(O.length===1?'Neither button moves it, so its orbit is '+set(O)+'.':'Its orbit is '+set(O)+', and it has been at '+n+' of these '+O.length+' places.'));
+ D.say('w',one.length<O.length?'With σ alone it could only reach '+set(one)+'.':'With σ alone it would reach the same places.');
+ D.say('n',all.length===1?'There is one orbit.':'The board splits into '+all.length+' orbits: '+all.map(set).join(', ')+'. The sizes add up to 8.')}
+P.drag({points:handles,move:function(i,x,y){if(Math.hypot(x,y)<.2)return;var v=near(x,y);if(i){if(v===d)return;d=v;E.set(v)}else{if(v===c)return;c=v;C.set(v)}put(at)},press:function(x,y){var v=near(x,y),p=pos(v,1);if(Math.hypot(p[0]-x,p[1]-y)<.27)put(v)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

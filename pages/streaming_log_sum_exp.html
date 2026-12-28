@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Streaming log-sum-exp</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Streaming log-sum-exp</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Streaming log-sum-exp combines blocks of log values by remembering one maximum and a sum expressed relative to it.</strong></p><p>A model compares many possible explanations and gives each one a log score. Computing the total score requires the logarithm of the sum of their exponentials. If the scores arrive in blocks, the model can keep a small summary of each block and combine those summaries. It does not need to save every score or raise a large score to an exponential on its own.</p>
+<p>The stable calculation for one block uses the same shift as <a href="stable_cross_entropy.html">cross-entropy from logits</a>. Store its largest finite log score \(m\) and the shifted sum \(s=\sum_i e^{z_i-m}\). The log of the block's exponential sum is \(m+\log s\). Scores of negative infinity contribute zero and can be omitted.</p>
+<p>To merge blocks summarized by \((m_1,s_1)\) and \((m_2,s_2)\), take \(m=\max(m_1,m_2)\). Rescale each sum to use the new maximum, and add:</p>
+<div class="math">\[
+s=s_1e^{m_1-m}+s_2e^{m_2-m}.
+\]</div>
+<p>Keep \((m,s)\) as the summary of the combined block. This follows because a block's unshifted sum would be \(e^{m_i}s_i\). The correction factors never require a positive exponent, which helps avoid <a href="overflow_underflow.html">overflow</a>.</p></div><div class="txt"><h4>Example</h4><p>The first block contains log scores \(1000,1000\). It stores \((1000,2)\). The second contains only 999, so it stores \((999,1)\). Their combined summary is \((1000,2+e^{-1})\). The log of the whole sum is \(1000+\log(2+e^{-1})\) without forming \(e^{1000}\).</p><h4>Where it goes wrong</h4><p>An empty block, or a block full of negative infinities, has sum zero. Treat it as an empty summary rather than subtracting its nonfinite maximum from itself. This lesson assumes all other scores are finite. Different merge orders represent the same sum in exact arithmetic but may produce small differences after rounding.</p><h4>Try it</h4><p>A third block arrives with a single log score of 1001. What is the new combined maximum and shifted sum?</p><details><summary>Show the solution</summary><p>The maximum becomes 1001. The earlier scores of 1000 each contribute \(e^{-1}\) at that reference, and the score of 999 contributes \(e^{-2}\). The new block contributes one. The shifted sum is \(1+2e^{-1}+e^{-2}\).</p></details><h4>Check</h4><div class="q"><p>Why rescale the first block's shifted sum when a larger maximum arrives?</p><button type="button">Every previous score now has a new mathematical value</button><p class="why" role="status" hidden>Not this one. Only the reference used to store the sum changes.</p><button type="button" data-ok=1>The sums must be expressed relative to the same maximum before addition</button><p class="why" role="status" hidden>Right. The earlier block was using another reference.</p><button type="button">The previous block should be discarded if its maximum is smaller</button><p class="why" role="status" hidden>Not this one. Its exponential terms still contribute to the total.</p></div><h4>How it connects</h4><ul><li><a href="stable_cross_entropy.html">Computing cross-entropy from logits</a>: Shifting by a maximum also keeps the exponentials in a single loss calculation within range.</li><li><a href="overflow_underflow.html">Overflow and underflow</a>: The shift avoids forming huge exponentials, and the smallest relative terms may still round to zero.</li><li><a href="softmax.html">Softmax</a>: The combined sum provides the normalizer for exponentiated scores.</li><li><a href="mergeable_variance.html">Merging variance summaries</a>: That calculation also stores a small block summary and adjusts it before merging.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import exp, inf, isclose, log
+
+def summary(scores):
+    finite = [score for score in scores if score != -inf]
+    if not finite:
+        return None
+    peak = max(finite)
+    return peak, sum(exp(score - peak) for score in finite)
+
+def merge(first, second):
+    if first is None:
+        return second
+    if second is None:
+        return first
+    peak = max(first[0], second[0])
+    return peak, sum(size * exp(old_peak - peak) for old_peak, size in (first, second))
+
+def from_summary(pair):
+    return -inf if pair is None else pair[0] + log(pair[1])
+
+first = summary([1000, 1000])
+second = summary([999])
+combined = merge(first, second)
+assert first == (1000, 2) and second == (999, 1)
+assert combined == (1000, 2 + exp(-1))
+third = merge(combined, summary([1001]))
+assert third[0] == 1001
+assert isclose(third[1], 1 + 2*exp(-1) + exp(-2))
+assert from_summary(merge(None, summary([-inf]))) == -inf
+assert from_summary(merge(third, None)) == from_summary(third)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="stable_cross_entropy.html">Computing cross-entropy from logits</a>, <a href="overflow_underflow.html">Overflow and underflow</a></p><p><b>Inside.</b> <a href="stable_cross_entropy.html">Computing cross-entropy from logits</a></p><p><b>Also connected.</b> <a href="smoothed_worst_group_loss.html">A smooth worst-group loss</a>, <a href="importance_weighted_evidence_bound.html">Importance-weighted evidence bound</a>, <a href="mergeable_variance.html">Merging variance summaries</a>, <a href="softmax.html">Softmax</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-27T20:42:58-06:00. -->
+</body></html>

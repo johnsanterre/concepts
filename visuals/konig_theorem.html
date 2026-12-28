@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One end of each matched edge, but which?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One end of each matched edge, but which?</h1>
+<p>The graph and the table show the same thing: a 1 in row r, column c is an edge between r and c. The thick blue edges are a largest matching. We want equally many vertices that touch every edge, so we must take one end of each blue edge. Black squares are the ends taken. Click an entry of the table to add or remove an edge.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A bipartite graph with four rows on the left and four columns on the right, a largest matching and the chosen vertices"></canvas><canvas id="tb" aria-label="The same graph as a four by four table of zeros and ones, with chosen rows and columns shaded"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Take the row ends and then the column ends. What is missed? Then follow the search one step at a time. Why must the search start at a row without a blue edge? Can you change the table so that taking all row ends works?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[1,1,0,0, 1,0,0,0, 0,1,0,0, 0,1,1,1],mode=0,step=0,M,In,St,out,rnd=D.rng(11);
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.62,pad:[34,34,8,8]}),B=D.plot('tb',{x:[-.7,4],y:[-4,.7],ratio:.56,equal:true,pad:[6,6,6,6]});
+var K=D.buttons('ui',['Row ends','Column ends','Follow the search'],function(k){mode=k;if(k===2)step=0;sync();draw()},{pick:0,label:'Which end to take'});
+var Z=D.slider('ui',{id:'t',label:'Search step',min:0,max:1,step:1,value:0,on:function(v){step=v;mode=2;K.set(2);draw()}});
+var Q=D.slider('ui',{id:'c',label:'Entry',min:1,max:16,step:1,value:5,show:function(v){return'r'+(((v-1)/4|0)+1)+' c'+((v-1)%4+1)},on:function(){draw()}});
+D.buttons('ui',['Change this entry','Random table','First table'],function(k){if(k===0)flip(Q.get()-1);else{A=k===2?[1,1,0,0,1,0,0,0,0,1,0,0,0,1,1,1]:A.map(function(){return rnd()<.4?1:0});solve();draw()}});
+function flip(i){A[i]=1-A[i];Q.set(i+1);solve();draw()}
+// largest matching: first take what fits, then grow by augmenting paths; then the search from the unmatched rows
+function solve(){var r,c;M=[-1,-1,-1,-1];In=[-1,-1,-1,-1];for(r=0;r<4;r++)for(c=0;c<4;c++)if(A[4*r+c]&&M[r]<0&&In[c]<0){M[r]=c;In[c]=r}
+ function go(r,seen){for(var c=0;c<4;c++)if(A[4*r+c]&&!seen[c]){seen[c]=1;if(In[c]<0||go(In[c],seen)){In[c]=r;M[r]=c;return true}}return false}
+ for(r=0;r<4;r++)if(M[r]<0)go(r,{});
+ St=[];var zr=M.map(function(c){return c<0}),zc=[false,false,false,false],q=[];zr.forEach(function(x,i){if(x)q.push(i)});while(q.length){r=q.shift();for(c=0;c<4;c++)if(A[4*r+c]&&!zc[c]){zc[c]=true;St.push([r,c,0]);if(In[c]>=0&&!zr[In[c]]){zr[In[c]]=true;St.push([In[c],c,1]);q.push(In[c])}}}sync()}
+function sync(){Z.el.max=St.length+1;step=Math.min(step,St.length+1);Z.set(step)}
+function names(R,C){var a=[];R.forEach(function(x,i){if(x)a.push('r'+(i+1))});C.forEach(function(x,i){if(x)a.push('c'+(i+1))});return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function y(i){return .9-.8*i/3}
+function draw(){var zr=[0,0,0,0],zc=[0,0,0,0],R=[0,0,0,0],C=[0,0,0,0],nu=M.filter(function(c){return c>=0}).length,last=mode===2&&step===St.length+1,has=mode<2||last,miss=[],m=0,i,cur=null,used={},lit=P.c.clientWidth>400;
+ if(mode===2){M.forEach(function(c,r){if(c<0)zr[r]=1});St.slice(0,step).forEach(function(e){if(e[2])zr[e[0]]=1;else zc[e[1]]=1;used[4*e[0]+e[1]]=1});if(step>0&&step<=St.length)cur=St[step-1]}
+ if(mode===0)M.forEach(function(c,r){if(c>=0)R[r]=1});if(mode===1)In.forEach(function(r,c){if(r>=0)C[c]=1});if(last){R=zr.map(function(x){return x?0:1});C=zc.slice()}
+ A.forEach(function(x,i){if(!x)return;m++;if(has&&!R[i/4|0]&&!C[i%4])miss.push(i)});
+ P.begin();A.forEach(function(x,i){if(!x)return;var r=i/4|0,c=i%4,on=M[r]===c,bad=miss.indexOf(i)>=0;if(used[i])P.line([0,y(r)],[1,y(c)],'#a8d3b8',on?13:9);P.line([0,y(r)],[1,y(c)],bad?D.orange:on?D.blue:D.gray,on?5:bad?3.5:1.6,bad?[8,5]:null)});
+ if(cur){var a=cur[2]?1:0,ya=y(cur[2]?cur[1]:cur[0]),yb=y(cur[2]?cur[0]:cur[1]),t,g=P.g;t=Math.atan2(P.Y(yb)-P.Y(ya),P.X(1-a)-P.X(a));g.save();g.translate(P.X(a+(1-2*a)*.7),P.Y(ya+(yb-ya)*.7));g.rotate(t);g.beginPath();g.moveTo(11,0);g.lineTo(-7,9);g.lineTo(-7,-9);g.closePath();g.fillStyle=D.green;g.fill();g.restore()}
+ function v(x,i,cov,z,n){P.dot(x,y(i),cov?D.ink:z?'#a8d3b8':'#fff',lit?15:13,cov?'s':'o',z?D.green:cov?D.ink:D.gray);P.text(n+(i+1),x,y(i),cov?'#fff':D.ink,'center',12)}
+ for(i=0;i<4;i++){v(0,i,R[i],zr[i],'r');v(1,i,C[i],zc[i],'c')}
+ B.begin();for(i=0;i<4;i++){if(R[i])B.rect(0,-i-.92,4,-i-.08,'#deddd6');if(C[i])B.rect(i+.08,-4,i+.92,0,'#deddd6')}for(i=0;i<4;i++){if(R[i])for(var j=0;j<4;j++)if(C[j])B.rect(j+.08,-i-.92,j+.92,-i-.08,'#c9c7bd')}
+ var s=Q.get()-1;B.rect(s%4+.02,-(s/4|0)-.98,s%4+.98,-(s/4|0)-.02,null,D.gray,1.2);
+ A.forEach(function(x,i){var r=i/4|0,c=i%4,on=x&&M[r]===c,bad=miss.indexOf(i)>=0;if(on)B.dot(c+.5,-r-.5,'#fff',lit?17:13,'o',D.blue);if(bad)B.dot(c+.5,-r-.5,'#fff',lit?16:12,'s',D.orange);B.text(String(x),c+.5,-r-.5,bad?D.orange:x?D.ink:'#aaa89d','center',16,0,1,!!x)});
+ for(i=0;i<4;i++){B.text('r'+(i+1),-.35,-i-.5,R[i]?D.ink:D.ink2,'center',13,0,0,R[i]);B.text('c'+(i+1),i+.5,.35,C[i]?D.ink:D.ink2,'center',13,0,0,C[i])}B.line([0,0],[4,0],D.line,1).line([0,0],[0,-4],D.line,1);
+ var size=R.concat(C).filter(Boolean).length;out={A:A.slice(),M:M.slice(),mode:mode,step:step,steps:St.length,zr:zr,zc:zc,R:R,C:C,size:size,nu:nu,miss:miss,m:m,has:has};
+ var me='The matching has '+nu+(nu===1?' edge':' edges');
+ if(!m){D.say('s','The table has no 1, so there is no edge to match and nothing to touch.');D.say('w',mode===2&&!last?'Every row starts the search, and no edge leads on.':'No vertex is needed. Both numbers are 0.');return}
+ if(has){D.say('s',me+', and '+(size===1?'the vertex ':'the vertices ')+names(R,C)+(size===1?' is':' are')+' taken'+(last?': rows the search did not reach, and columns it did.':'.'));
+  D.say('w',miss.length?'This choice misses '+miss.length+(miss.length===1?' edge, drawn':' edges, drawn')+' orange and dashed: '+miss.map(function(i){return'r'+((i/4|0)+1)+' c'+(i%4+1)}).join(', ')+'. It is not a cover.':(m===1?'The only edge is touched. ':'All '+m+' edges are touched. ')+'The blue edges share no vertex, so no cover can have fewer than '+nu+'. Matching and cover are both proved best.')}
+ else if(!step){var u=names(zr,[]);D.say('s',u?'The search starts at every row without a blue edge: '+u+'.':'Every row has a blue edge, so the search has no place to start and reaches nothing.');D.say('w','Move the search step to go on.')}
+ else{D.say('s',cur[2]?'From c'+(cur[1]+1)+' the search returns along the blue edge to r'+(cur[0]+1)+'.':'From r'+(cur[0]+1)+' the search goes along an edge that is not blue to c'+(cur[1]+1)+'.');D.say('w','Reached so far: '+names(zr,zc)+'.'+(step===St.length?' Nothing more can be reached.':''))}}
+B.drag({press:function(x,y){if(x<0||x>=4||y>=0||y<-4)return;flip(4*Math.min(3,Math.floor(-y))+Math.floor(x))}});B.c.style.cursor='pointer';P.c.style.cursor='default';
+window.T={state:function(){return out},at:function(i){return[B.X(i%4+.5),B.Y(-(i/4|0)-.5)]}};solve();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

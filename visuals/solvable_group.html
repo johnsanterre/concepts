@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How deep does the disorder go?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How deep does the disorder go?</h1>
+<p>Every cell is one element of the group. Choose two of them, f and h, and compare fh with hf, where the right one acts first. The blue cells are the commutator subgroup of the current layer, which all the elements fhf<sup>-1</sup>h<sup>-1</sup> generate. The outlined blocks are its cosets. Then go down, so that the blue cells become the new layer.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The elements of the group as cells in blocks, with f, h, both products and their commutator marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" style="color:#c2571a">f (orange frame)</th><td id="f1"></td></tr><tr><th scope="row" style="color:#2f7d4f">h (green frame)</th><td id="h1"></td></tr><tr><th scope="row" style="color:#783ca0">fh (triangle)</th><td id="fh"></td></tr><tr><th scope="row" style="color:#783ca0">hf (round)</th><td id="hf"></td></tr><tr><th scope="row">fhf<sup>-1</sup>h<sup>-1</sup> (cross)</th><td id="cm"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="c" class="k"></p><p id="w"></p><p id="n" style="color:#52514e"></p></div></div></div>
+<p class="try"><b>Try this</b>In the top layer of the maps, try to find two elements whose products fh and hf fall in different rows. Go down as far as you can in each group. How many steps does the group of 24 permutations need? What happens with 120?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var DEF=[{b:'20 maps ax + b',cols:5},{b:'24 permutations',cols:4,n:4},{b:'120 permutations',cols:12,n:5}];
+function perms(n){var o=[];(function r(p){if(p.length==n){o.push(p);return}for(var i=0;i<n;i++)if(p.indexOf(i)<0)r(p.concat(i))})([]);return o}
+function build(d){var L,mul,lab,i,a,b;
+ if(d.n){L=perms(d.n);mul=function(p,q){return q.map(function(i){return p[i]})};lab=function(p){return p.map(function(i){return i+1}).join('')}}
+ else{L=[];for(a=1;a<5;a++)for(b=0;b<5;b++)L.push([a,b]);mul=function(p,q){return[p[0]*q[0]%5,(p[0]*q[1]+p[1])%5]};lab=function(p){return(p[0]>1?p[0]:'')+'x'+(p[1]?' + '+p[1]:'')}}
+ var ix={};L.forEach(function(p,i){ix[p.join()]=i});var T=L.map(function(p){return L.map(function(q){return ix[mul(p,q).join()]})}),inv=T.map(function(r){return r.indexOf(0)});
+ function com(f,h){return T[T[f][h]][T[inv[f]][inv[h]]]}
+ function derived(H){var S={},g,K=[0],M={0:1};H.forEach(function(f){H.forEach(function(h){S[com(f,h)]=1})});g=Object.keys(S).map(Number);for(var i=0;i<K.length;i++)g.forEach(function(s){var y=T[s][K[i]];if(!M[y]){M[y]=1;K.push(y)}});return K.sort(function(a,b){return a-b})}
+ var ch=[L.map(function(p,i){return i})],nx;while(ch[ch.length-1].length>1){nx=derived(ch[ch.length-1]);ch.push(nx);if(nx.length==ch[ch.length-2].length)break}
+ var keyOf=L.map(function(p,g){var k=[];for(var j=1;j<ch.length&&ch[j].length>1;j++){var r=Math.min.apply(null,ch[j].map(function(t){return T[g][t]}));k.push(r);g=T[inv[r]][g]}return k});
+ var ord=ch[0].slice().sort(function(a,b){for(var j=0;j<keyOf[a].length;j++)if(keyOf[a][j]!=keyOf[b][j])return keyOf[a][j]-keyOf[b][j];return a-b}),pos=[];ord.forEach(function(e,i){pos[e]=i});
+ return{d:d,L:L,T:T,com:com,ch:ch,ord:ord,pos:pos,lab:L.map(lab),stuck:ch[ch.length-1].length>1}}
+var cache=[],G,lv=0,f,h,who=0,out,gi=0,SF,SH,W,go;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.86,pad:[8,8,8,8]});
+D.buttons('ui',DEF.map(function(d){return d.b}),function(k){pick(k);draw()},{pick:0,label:'Group'});
+W=D.buttons('ui',['Press a cell for f','Press a cell for h'],function(k){who=k},{pick:0,label:'What a press on a cell sets'});
+SF=D.slider('ui',{id:'f',label:'Element f',min:0,max:19,step:1,value:0,show:lab,on:function(v){f=G.ord[v];draw()}});
+SH=D.slider('ui',{id:'h',label:'Element h',min:0,max:19,step:1,value:0,show:lab,on:function(v){h=G.ord[v];draw()}});
+[SF,SH].forEach(function(s){s.label.style.gridTemplateColumns='5em 1fr 4em'});
+go=D.buttons('ui',['Go down one layer','Back to the top'],function(k){if(k==0){if(lv<G.ch.length-1)lv++}else lv=0;start();draw()});
+function lab(v){return G?G.lab[G.ord[v]]:''}
+function find(s){return G.lab.indexOf(s)}
+function pick(k){gi=k;G=cache[k]||(cache[k]=build(DEF[k]));lv=0;start()}
+function start(){var H=G.ch[lv],i,j,a=null;if(gi==0&&lv==0)a=['2x','x + 1'];if(gi==1&&lv==0)a=['2134','1324'];if(gi==2)a=lv?['24315','32541']:['21345','13245'];
+ if(a){f=find(a[0]);h=find(a[1])}else{f=H[Math.min(1,H.length-1)];h=H[Math.min(2,H.length-1)];for(i=0;i<H.length&&!a;i++)for(j=0;j<H.length&&!a;j++)if(G.T[H[i]][H[j]]!=G.T[H[j]][H[i]]){f=H[i];h=H[j];a=1}}
+ [SF,SH].forEach(function(s){s.el.max=H.length-1});SF.set(G.pos[f]);SH.set(G.pos[h])}
+function draw(){var g=P.begin().g,C=G.d.cols,N=G.L.length,R=N/C,w=1/C,q=1/R,H=G.ch[lv],Z=G.ch[Math.min(lv+1,G.ch.length-1)],inH={},inZ={},i,small=C>6;H.forEach(function(e){inH[e]=1});Z.forEach(function(e){inZ[e]=1});
+ function at(e){var p=G.pos[e];return[(p%C)*w,1-Math.floor(p/C)*q]}
+ var ix=3/P.sx,iy=3/P.sy;G.ord.forEach(function(e){var a=at(e);P.rect(a[0]+ix,a[1]-iy,a[0]+w-ix,a[1]-q+iy,inZ[e]?'#d3e4f8':inH[e]?'#f0efea':'#fff',inH[e]?null:'#eceae3',1);if(!small)P.text(G.lab[e],a[0]+w/2,a[1]-q*.36,inH[e]?D.ink:D.line,'center',P.W<380?12:14)});
+ var m=Z.length;if(m>=C)for(i=0;i<H.length/m;i++)P.rect(0,1-i*m/C*q,1,1-(i+1)*m/C*q,null,D.gray,1.5);else for(i=0;i<H.length;i++){var a0=at(G.ord[i]);P.rect(a0[0],a0[1],a0[0]+w,a0[1]-q,null,D.gray,1.5)}
+ function fr(e,col,k){var a=at(e),x=k/P.sx,y=k/P.sy;P.rect(a[0]+x,a[1]-y,a[0]+w-x,a[1]-q+y,null,col,3)}
+ fr(f,D.orange,3);fr(h,D.green,f==h?7:3);
+ var fh=G.T[f][h],hf=G.T[h][f],c=G.com(f,h),r=small?4:6,yy=small?.7:.74,a;a=at(fh);P.dot(a[0]+w*.27,a[1]-q*yy,D.purple,r,'t');a=at(hf);P.dot(a[0]+w*.73,a[1]-q*yy,D.purple,r);a=at(c);P.dot(a[0]+w*.5,a[1]-q*(small?.3:yy),D.ink,small?3.5:5,'x');
+ function t(i,e){D.$(i).textContent=G.lab[e]}t('f1',f);t('h1',h);t('fh',fh);t('hf',hf);t('cm',c);
+ var n=H.length,end=n==1,next=G.ch[lv+1];
+ D.say('s',end?'Only the identity is left.':fh==hf?'Here fh and hf are the same element, so the commutator is the identity.':'Here fh and hf differ, but they lie in the same block. Their difference, the commutator, is a blue cell.');
+ D.say('c','Layers so far: '+G.ch.slice(0,lv+1).map(function(x){return x.length}).join(', '));
+ var same=G.stuck&&lv>=G.ch.length-2;
+ D.say('w',end?'The chain has reached the identity after '+lv+' steps. The group is solvable, with derived length '+lv+'.':same?'The commutators generate the whole layer again. Every further layer has the same '+n+' elements, so the chain never reaches the identity. The group is not solvable.':m==1?'All '+n+' elements of this layer commute with each other. The next layer is the identity alone.':'This layer has '+n+' elements, and the blue part has '+m+'. The quotient has '+n/m+' elements, one for each block, and it is commutative.');
+ D.say('n',gi?'A label lists where 1, 2, 3'+(gi==1?' and 4':', 4 and 5')+' go, in this order.':'The numbers are remainders modulo 5.');
+ go.el[0].disabled=lv>=G.ch.length-1;go.el[0].style.opacity=go.el[0].disabled?.45:1;
+ out={g:gi,lv:lv,f:G.lab[f],h:G.lab[h],fh:G.lab[fh],hf:G.lab[hf],c:G.lab[c],H:H.map(function(e){return G.lab[e]}),Z:Z.map(function(e){return G.lab[e]}),sizes:G.ch.map(function(x){return x.length}),block:[Math.floor(G.pos[fh]/m),Math.floor(G.pos[hf]/m)],order:G.ord.map(function(e){return G.lab[e]})}}
+P.drag({press:function(x,y){var C=G.d.cols,R=G.L.length/C,i=Math.floor((1-y)*R)*C+Math.floor(x*C);if(x<0||x>=1||y<=0||y>1||i>=G.ch[lv].length)return;if(who){h=G.ord[i];SH.set(i)}else{f=G.ord[i];SF.set(i)}draw()}});P.c.style.cursor='pointer';
+window.T={state:function(){return out},xy:function(i){var C=G.d.cols,R=G.L.length/C;return[P.X((i%C+.5)/C),P.Y(1-(Math.floor(i/C)+.5)/R)]}};pick(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

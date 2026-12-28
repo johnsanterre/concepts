@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Bags that remember enough</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Bags that remember enough</h1>
+<p>Each column of the table is a bag, and a dark tile means that the vertex is in the bag. The bags stand in a row, which is the simplest kind of tree. Click a tile to put a vertex in a bag or take it out. The dashed line cuts the row of bags in two. Black squares in the graph are the vertices shared by the two bags next to the cut.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph whose vertices are marked by the side of the cut on which they lie"></canvas><canvas id="tb" aria-label="A table with a row for each vertex and a column for each bag"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Give the 5-cycle one bag per edge. The bags are smaller, so what has gone wrong? Repair it by adding vertices to bags. How large does the largest bag become? Then try one bag per edge on the tree.</p>
+<p>Circles lie only to the left of the cut, diamonds only to the right. Orange marks what breaks a rule. In general the bags may form a tree with branches. For these three graphs a row is enough to reach the treewidth.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function r(a){return a.map(function(x){return x.slice()})}
+var G=[{n:5,name:'5-cycle',tw:2,E:[[1,2],[2,3],[3,4],[4,5],[5,1]],good:[[1,2,3],[1,3,4],[1,4,5]],pos:[0,1,2,3,4].map(function(i){var a=Math.PI/2-i*2*Math.PI/5;return[Math.cos(a),Math.sin(a)-.08]})},
+{n:9,name:'3 by 3 grid',tw:3,E:[[1,2],[2,3],[1,4],[2,5],[3,6],[4,5],[5,6],[4,7],[5,8],[6,9],[7,8],[8,9]],good:[1,2,3,4,5,6].map(function(i){return[i,i+1,i+2,i+3]}),pos:[0,1,2,3,4,5,6,7,8].map(function(i){return[i%3-1,.9-.9*(i/3|0)]})},
+{n:6,name:'tree',tw:1,E:[[1,2],[2,5],[2,3],[3,6],[3,4]],good:[[1,2],[2,5],[2,3],[3,6],[3,4]],pos:[[-1.4,.4],[-.5,.4],[.5,.4],[1.4,.4],[-.5,-.6],[.5,-.6]]}];
+var gi=0,g=G[0],B=r(g.good),cut=1,out;
+var P=D.plot('cv',{x:[-1.65,1.65],y:[-1.15,1.15],ratio:.56,equal:true,pad:[4,4,6,6]}),T,To={x:[-1.3,12],y:[-9,.9],ratio:.62,pad:[4,4,4,4]};T=D.plot('tb',To);
+D.buttons('ui',['5-cycle','3 by 3 grid','Tree'],function(k){gi=k;g=G[k];B=r(g.good);cut=1;sync();draw()},{pick:0,label:'Graph'});
+D.buttons('ui',['Good bags','One bag per edge'],function(k){B=r(k?g.E:g.good);cut=k?Math.ceil(B.length/2):1;sync();draw()});
+var C=D.slider('ui',{id:'cut',label:'Cut after',min:1,max:2,step:1,value:1,show:function(v){return'bag '+v},on:function(v){cut=v;draw()}});
+var Vs=D.slider('ui',{id:'v',label:'Vertex',min:1,max:5,step:1,value:3,on:function(){draw()}}),Bs=D.slider('ui',{id:'b',label:'Bag',min:1,max:3,step:1,value:3,on:function(){draw()}});
+D.buttons('ui',['Put in or take out'],function(){flip(Vs.get(),Bs.get()-1)});
+function sync(){C.el.max=B.length-1;C.set(cut);Vs.el.max=g.n;Vs.set(Math.min(Vs.get(),g.n));Bs.el.max=B.length;Bs.set(Math.min(Bs.get(),B.length))}
+function flip(v,b){var i=B[b].indexOf(v);if(i<0){B[b].push(v);B[b].sort()}else B[b].splice(i,1);Vs.set(v);Bs.set(b+1);draw()}
+function has(b,v){return b.indexOf(v)>=0}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var V=[],i,v,n=B.length,lit=P.c.clientWidth>400;for(i=1;i<=g.n;i++)V.push(i);
+ var none=V.filter(function(v){return!B.some(function(b){return has(b,v)})}),bare=g.E.filter(function(e){return!B.some(function(b){return has(b,e[0])&&has(b,e[1])})}),gaps=V.filter(function(v){var a=[];B.forEach(function(b,i){if(has(b,v))a.push(i)});return a.length&&a[a.length-1]-a[0]+1!==a.length});
+ var L=V.filter(function(v){return B.slice(0,cut).some(function(b){return has(b,v)})}),R=V.filter(function(v){return B.slice(cut).some(function(b){return has(b,v)})}),X=V.filter(function(v){return has(B[cut-1],v)&&has(B[cut],v)}),stray=V.filter(function(v){return has(L,v)&&has(R,v)&&!has(X,v)}),lo=L.filter(function(v){return!has(R,v)}),ro=R.filter(function(v){return!has(L,v)}),cross=g.E.filter(function(e){return has(lo,e[0])&&has(ro,e[1])||has(lo,e[1])&&has(ro,e[0])});
+ var big=Math.max.apply(null,B.map(function(b){return b.length})),valid=!none.length&&!bare.length&&!gaps.length;
+ P.begin();g.E.forEach(function(e){var bad=has(bare,e);P.line(g.pos[e[0]-1],g.pos[e[1]-1],bad?D.orange:D.gray,bad?3.5:2,bad?[7,5]:null)});
+ V.forEach(function(v){var p=g.pos[v-1],q=P.g,s=lit?15:13,sh=has(X,v),st=has(stray,v),no=has(none,v);if(has(ro,v)){q.save();q.translate(P.X(p[0]),P.Y(p[1]));q.rotate(Math.PI/4);q.fillStyle='#d9ecdf';q.strokeStyle=D.green;q.lineWidth=2.5;q.fillRect(-s*.95,-s*.95,s*1.9,s*1.9);q.strokeRect(-s*.95,-s*.95,s*1.9,s*1.9);q.restore()}else P.dot(p[0],p[1],sh?D.ink:st?'#fbe3d5':no?'#fff':'#cfe0f6',s,sh||st?'s':'o',sh?D.ink:st?D.orange:no?D.line:D.blue);P.text(String(v),p[0],p[1],sh?'#fff':D.ink,'center',14,0,1,true)});
+ To.x=[-1.3,Math.max(n,5)+.2];To.y=[-g.n-.1,.95];To.ratio=gi===1?.66:.5;T.begin();
+ B.forEach(function(b,i){T.text((n>6&&!lit?'':n>8?'':'bag ')+(i+1),i+.5,.45,D.ink2,'center',12);V.forEach(function(v){var on=has(b,v),y=-v,bad=has(gaps,v);T.rect(i+.07,y+.07,i+.93,y+.93,on?(bad?D.orange:'#3d3c39'):'#f4f3ee',D.line,1);if(on)T.text(String(v),i+.5,y+.5,'#fff','center',13,0,1,true)})});
+ V.forEach(function(v){T.text((lit&&n<7?'vertex ':'')+v,-.12,-v+.5,has(gaps,v)||has(none,v)?D.orange:D.ink2,'right',12,0,0,has(gaps,v))});
+ T.line([cut,.9],[cut,-g.n-.08],D.ink,2.5,[6,4]);T.rect(Bs.get()-1+.01,-Vs.get()+.01,Bs.get()-.01,-Vs.get()+.99,null,D.blue,2.5);
+ out={gi:gi,B:r(B),cut:cut,E:g.E,n:g.n,none:none,bare:bare,gaps:gaps,L:L,R:R,X:X,stray:stray,cross:cross,big:big,valid:valid,tw:g.tw};
+ var f=[];if(none.length)f.push('Rule 1 fails: '+(none.length===1?'vertex ':'vertices ')+list(none)+(none.length===1?' is':' are')+' in no bag.');if(bare.length)f.push('Rule 2 fails: no bag holds both ends of '+(bare.length===1?'the edge ':'the edges ')+list(bare.map(function(e){return e.join('-')}))+'.');if(gaps.length)f.push('Rule 3 fails: '+(gaps.length>1?'for each of the vertices '+list(gaps)+', the bags that hold it':'the bags with vertex '+gaps[0])+' are not all next to each other.');
+ D.say('s',valid?'All three rules hold. The largest bag has '+big+' vertices, so the width is '+(big-1)+'.':f.join(' '));
+ function vs(a){return(a.length===1?'vertex ':'vertices ')+list(a)}
+ D.say('w',valid?(big-1===g.tw?'No arrangement for the '+g.name+' has a smaller width: its treewidth is '+g.tw+'.':'This proves only that the treewidth is at most '+(big-1)+'. Smaller bags are possible: it is '+g.tw+'.'):'This is not a tree decomposition, so the size of the bags says nothing about the treewidth.');
+ D.say('q',stray.length?'At the cut, '+vs(stray)+(stray.length===1?' is':' are')+' on both sides but not in both bags next to the cut. The two sides cannot know that they mean the same '+(stray.length===1?'vertex.':'vertices.'):cross.length?'At the cut, the edge '+cross[0].join('-')+' runs from one side to the other past the shared vertices.':!valid?'The marked cut shows no problem by itself. Look at the rule named above.':!lo.length||!ro.length?'At this cut, one side has no vertex of its own, so there is nothing to separate.':X.length?'Take away '+vs(X)+', and no edge joins '+vs(lo)+' to '+vs(ro)+'.':'No vertex is shared at this cut, and no edge crosses it.')}
+T.drag({press:function(x,y){var b=Math.floor(x),v=Math.ceil(-y);if(b>=0&&b<B.length&&v>=1&&v<=g.n)flip(v,b)}});T.c.style.cursor='pointer';P.c.style.cursor='default';
+window.T={state:function(){return out},at:function(v,b){return[T.X(b+.5),T.Y(-v+.5)]}};sync();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

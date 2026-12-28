@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Look at how the ends join</title><link rel="stylesheet" href="demo.css"><style>.ctl label{grid-template-columns:8.4em 1fr 3em}</style></head><body><main>
+<h1>Look at how the ends join</h1>
+<p>The upper picture shows two periods of a function. It starts from 3/(5 − 4 cos x), which is smooth everywhere, and three sliders add a defect at the join, x = π. Inside each period it stays smooth. The lower picture shows the sizes |c<sub>n</sub>| of its Fourier coefficients. Both of its scales go up by factors of ten, so 1/n, 1/n² and 1/n³ are straight lines there. Drag the triangle to choose n.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two periods of a function with a dashed line at the join between them"></canvas><canvas id="lg" aria-label="Sizes of the Fourier coefficients against n on logarithmic scales, with a movable triangle"></canvas></div>
+<div class="ctl"><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the jump in f to zero, and then add only a corner. How does the tail of the lower picture change? Next make the corner large and bring back the smallest jump in f, which is hard to see in the curve. Which of the two wins for small n, and which for large n?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var pi=Math.PI,J=[.05,0,0],n=10,out;
+// three pieces with average zero; each is the derivative of the next, and at the join they jump in value, in slope and in second derivative
+function g0(x){return x/(2*pi)}function g1(x){return x*x/(4*pi)-pi/12}function g2(x){return x*x*x/(12*pi)-pi*x/12}
+function f(x){return 3/(5-4*Math.cos(x))+J[0]*g0(x)+J[1]*g1(x)-J[2]*g2(x)}
+function parts(m){return[J[0]/(2*pi*m),J[1]/(2*pi*m*m),J[2]/(2*pi*m*m*m),Math.pow(2,-m)]}
+function size(m){var p=parts(m),s=m%2?-1:1;return Math.hypot(p[3]+s*p[1],p[0]+p[2])}
+var P=D.plot('cv',{x:[-pi,3*pi],y:[-2.2,5],ratio:.46,pad:[34,10,10,38]}),Q=D.plot('lg',{x:[0,2],y:[-8,.3],ratio:.66,pad:[52,14,14,40]});
+[['Jump in f',1,.05],['Jump in slope',3,.1],["Jump in f''",5,.25]].forEach(function(r,i){D.slider('ui',{id:'j'+i,label:r[0],min:0,max:r[1],step:r[2],value:J[i],on:function(v){J[i]=v;draw()}})});
+var H=D.slider('ui',{id:'n',label:'Look at n',min:1,max:50,step:1,value:n,on:function(v){n=v;draw()}});
+var L=Math.log10,SUP=['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸'];
+function sci(v){if(v>=.001)return D.fmt(v,v<.01?5:4);var e=Math.floor(L(v)),m=(v/Math.pow(10,e)).toFixed(2);if(m=='10.00'){m='1.00';e++}return m+' × 10⁻'+String(-e).split('').map(function(d){return'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]}).join('')}
+function draw(){var k=J[0]?0:J[1]?1:J[2]?2:3,i,a,x;
+ P.begin().axes([-3,0,3,6,9],[-2,0,2,4],'x');P.line([pi,-2.2],[pi,5],D.orange,1.5,[5,5]);P.text('the join',pi,5,D.orange,'left',12,6,9);
+ [0,1].forEach(function(t){a=[];for(i=0;i<=240;i++){x=-pi+2*pi*i/240;a.push([x+2*pi*t,f(x)])}P.path(a,D.ink,2.5)});
+ Q.begin().axes([0,1,2],[-8,-6,-4,-2,0],'n','',function(v){return D.fmt(Math.pow(10,v))},function(v){return v?'10⁻'+SUP[-v]:'1'});Q.text('|cₙ|',2,.3,D.ink2,'right',13,-4,10);Q.clip();
+ if(k<3)Q.line([0,L(J[k]/(2*pi))],[2,L(J[k]/(2*pi))-2*(k+1)],D.orange,2,[7,5]);
+ Q.line([L(n),-8],[L(n),.3],D.line,1.5);for(i=1;i<=100;i++){var v=size(i);if(v>1e-8)Q.dot(L(i),L(v),D.blue,i==n?6:3)}Q.g.restore();Q.dot(L(n),-7.65,D.ink,9,'t');
+ var p=parts(n),A=size(n),B=size(2*n),q=A/B,end=k<3?Math.pow(2,k+1):Math.pow(2,n),nm=['the jump in f','the corner',"the jump in f''",'the smooth part'],big=p.indexOf(Math.max.apply(null,p));
+ out={J:J.slice(),n:n,k:k,size:A,q:q,parts:p,big:big,tri:[Q.X(L(n)),Q.Y(-7.65)],dec:Q.sx};
+ D.say('s',k==3?'There is no defect at the join. Here |cₙ| = 1/2ⁿ, which falls faster than every power of n.':'The first defect at the join is a jump in '+['f itself','the slope, which is a corner',"the second derivative f''"][k]+'. In the end |cₙ| falls like '+['1/n','1/n²','1/n³'][k]+', the dashed line.');
+ D.say('w','At n = '+n+' the size is '+sci(A)+'. From n = '+n+' to n = '+2*n+(q<1?' it does not fall.':' it falls by a factor of '+(q>1e6?'more than a million':D.fmt(q,q>100?0:2))+'.')+(k<3?(Math.abs(q/end-1)<.05?' That is close to '+end+', the factor for '+['1/n','1/n²','1/n³'][k]+'.':' The final factor for a doubling is '+end+', so that rule has not taken hold here.'):''));
+ D.say('c',k==3?'Try the smallest jump in f and watch the right end of the lower picture.':'At this n the largest part of the coefficient comes from '+nm[big]+'.'+(big==k?'':' For large enough n, '+nm[k]+' takes over, however small it is.'))}
+Q.drag({points:function(){return[[L(n),-7.65]]},move:function(i,x){n=Math.max(1,Math.min(50,Math.round(Math.pow(10,x))));H.set(n);draw()}});
+P.c.style.cursor='default';P.c.style.touchAction='auto';
+window.T={state:function(){return out},f:f};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

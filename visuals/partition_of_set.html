@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two records of one plan</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two records of one plan</h1>
+<p>Six parcels go out in vans. The boxes are the loading list. The grid is the other record: the square in row x and column y is blue when parcels x and y travel together. Drag a parcel into another van and watch the squares.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six vans holding six parcels, above a six by six grid of the pairs that travel together"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="p" class="k"></p><p id="c"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the loading with the fewest blue squares and the one with the most. Can you load the vans so that exactly 7 squares are blue? Then order the grid by van. What shape does each van make, and why can there never be a blue square between two vans?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=[0,1,0,2,0,1],cur=1,byvan=0,note='',out,P=D.plot('cv',{x:[0,10],y:[0,12.6],ratio:1.26});
+var S=D.slider('ui',{id:'x',label:'Parcel',min:1,max:6,step:1,value:2,on:function(q){cur=q-1;V.set(v[cur]+1);note='';draw()}});
+var V=D.slider('ui',{id:'van',label:'Its van',min:1,max:6,step:1,value:2,on:function(q){put(cur,q-1)}});
+D.buttons('ui',['Order 1 to 6','Order by van'],function(i){byvan=i;draw()},{pick:0,label:'Order of the rows and columns'});
+D.buttons('ui',['Exchange vans 1 and 2'],function(){v=v.map(function(q){return q===0?1:q===1?0:q});V.set(v[cur]+1);note='swap';draw()});
+function put(i,q){cur=i;v[i]=q;S.set(i+1);V.set(q+1);note='';draw()}
+function box(q){var c=q%3,r=Math.floor(q/3);return[.2+3.23*c,r?9.15:10.9,3.34+3.23*c,r?10.65:12.4]}
+function spots(){var n=[0,0,0,0,0,0];var m=[0,0,0,0,0,0];v.forEach(function(q){m[q]++});return v.map(function(q){var b=box(q),k=n[q]++;return[b[0]+1.2+.72*(k%3),b[3]-(m[q]>3?.4:.75)-.7*Math.floor(k/3)]})}
+function list(a){return a.length<2?String(a[0]):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var B=[[],[],[],[],[],[]],i,j,b,g=P.begin().g,o=[0,1,2,3,4,5];v.forEach(function(q,i){B[q].push(i+1)});var bl=B.filter(function(a){return a.length}).sort(function(a,b){return a[0]-b[0]}),sz=bl.map(function(a){return a.length}),tot=0;
+ if(byvan)o.sort(function(a,b){return v[a]-v[b]||a-b});
+ for(i=0;i<6;i++){b=box(i);var e=!B[i].length;P.rect(b[0],b[1],b[2],b[3],e?'#fff':'#f3f2ec',i===v[cur]?D.ink:D.line,i===v[cur]?2.5:1);P.text('van',b[0]+.42,b[3]-.45,D.ink2,'center',12);P.text(String(i+1),b[0]+.42,b[1]+.5,D.ink2,'center',14,0,0,true);if(e)P.text('empty',b[0]+1.95,(b[1]+b[3])/2,D.ink2,'center',13)}
+ spots().forEach(function(q,i){P.dot(q[0],q[1],i===cur?D.ink:'#fff',P.sx*.32,'o',i===cur?D.ink:D.gray);P.text(String(i+1),q[0],q[1],i===cur?'#fff':D.ink,'center',13,0,1,true)});
+ var c=1.3,x0=1.4,top=8.05,at=o.indexOf(cur);
+ for(i=0;i<6;i++){P.text(String(o[i]+1),x0+(i+.5)*c,top+.38,D.ink,'center',14,0,0,true);P.text(String(o[i]+1),x0-.4,top-(i+.5)*c,D.ink,'center',14,0,0,true);
+  for(j=0;j<6;j++){var on=v[o[i]]===v[o[j]];if(on)tot++;P.rect(x0+j*c,top-(i+1)*c,x0+(j+1)*c,top-i*c,on?D.blue:'#fff',D.line,1)}}
+ P.text('x',.45,top-3*c,D.ink2,'center',14);P.text('y',x0+6*c+.4,top+.38,D.ink2,'center',14);
+ P.rect(x0,top-(at+1)*c,x0+6*c,top-at*c,null,D.ink,3);
+ var mates=B[v[cur]].filter(function(q){return q!==cur+1}),emp=6-bl.length;
+ out={v:v.slice(),blocks:bl,total:tot,order:o.map(function(q){return q+1}),spots:spots(),box:[0,1,2,3,4,5].map(box)};
+ D.say('p','Partition: '+bl.map(function(a){return'{'+a.join(', ')+'}'}).join(', '));
+ D.say('c','Blue squares: '+(bl.length>1?sz.map(function(k){return k+'\u00b2'}).join(' + ')+' = '+tot:'6\u00b2 = 36')+'. A block of k parcels makes k\u00b2 ordered pairs, and each parcel counts as together with itself.');
+ D.say('s','The row of parcel '+(cur+1)+' has '+(mates.length+1)+' blue square'+(mates.length?'s':'')+': '+(mates.length?'its own and '+(mates.length>1?'those':'that')+' of '+list(mates)+'.':'only its own, because it travels alone.')+' Reading the row gives back the block.');
+ D.say('w',note==='swap'?'You exchanged the numbers of two vans. No pair of parcels changed its answer, so this is the same partition.':emp?(emp===1?'The empty van is not a block. The grid cannot show that it exists.':'The '+emp+' empty vans are not blocks. The grid cannot show that they exist.'):'Every parcel is alone, so this is the finest partition.')}
+P.drag({points:spots,move:function(i,x,y){for(var q=0;q<6;q++){var b=box(q);if(x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]){if(v[i]!==q||cur!==i)put(i,q);return}}},press:function(x,y){for(var q=0;q<6;q++){var b=box(q);if(x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])put(cur,q)}}});
+window.T={state:function(){return out},load:function(a){v=a.slice();V.set(v[cur]+1);note='';draw()}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

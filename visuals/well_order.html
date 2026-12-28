@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The pile can grow, but the game must end</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The pile can grow, but the game must end</h1>
+<p>You have r red tokens and b blue ones. A move removes one blue token, or removes one red token and then adds as many blue ones as you like. Each row below is a position in the game, with the newest at the bottom. Its dot stands at the place of the pair (r, b) in the order that compares red first and blue second. Smaller pairs are further left.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rows of the game, each with a dot at the place of its pair in the order and its number of tokens at the right"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p>In each band the blue count runs 0, 1, 2, ... to the right without end, so the marks are drawn closer and closer, and far to the right one step is too small to see. The picture keeps the last eight rows.</p>
+<p class="try"><b>Try this</b>Start again with 1 red and 0 blue, and try to make the game last. Can you make it longer than any number a friend names? Can you find a move that sends the dot to the right?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[0,1,2,5,20,100,1000,1e6,1e9],R=2,B=3,add=6,H,moves,last,out,N=8;
+var P=D.plot('cv',{x:[-.08,3.94],y:[0,9.4],ratio:.86,pad:[6,96,4,6]});
+function big(v){return D.fmt(v,0)}function pair(p){return'('+p[0]+', '+p[1]+')'}
+function place(p){return p[0]+.78*p[1]/(p[1]+4)}
+var sr=D.slider('ui',{id:'r',label:'Start red',min:0,max:3,step:1,value:R,on:function(v){R=v;reset();draw()}});
+var sb=D.slider('ui',{id:'b',label:'Start blue',min:0,max:8,step:1,value:B,on:function(v){B=v;reset();draw()}});
+D.slider('ui',{id:'a',label:'Blue to add',min:0,max:8,step:1,value:add,show:function(v){return v==7?'million':v==8?'billion':big(A[v])},on:function(v){add=v;draw()}});
+var b1=D.buttons('ui',['Remove one blue','Remove one red, then add blue'],function(k){k?red():blue(1);draw()});
+var b2=D.buttons('ui',['Remove all blue, one by one','Start again'],function(k){k?reset():blue(H[H.length-1][1]);draw()});
+function reset(){H=[[R,B]];moves=0;last=null}
+function cur(){return H[H.length-1]}
+function blue(k){var c=cur();if(!c[1])return;last={kind:'blue',k:k,from:c};H.push([c[0],c[1]-k]);moves+=k}
+function red(){var c=cur();if(!c[0])return;last={kind:'red',k:1,from:c};H.push([c[0]-1,c[1]+A[add]]);moves++}
+function many(n,w){return big(n)+' '+w+(n==1?'':'s')}
+function draw(){var c=cur(),v=H.slice(-N),r,i,g;P.begin();
+ for(r=0;r<4;r++){P.rect(r-.05,0,r+.88,9.4,r%2?'#f8f7f3':'#f1f0ea');P.text(r+' red',r+.415,8.95,D.ink,'center',12,0,0,true);for(i=0;i<=40;i++){g=place([r,i]);P.line([g,8.1],[g,8.5],D.gray,1)}}
+ P.text('tokens',3.94,8.95,D.ink2,'right',12,90,0);
+ v.forEach(function(p,j){var y=7.4-j*.97,x=place(p),e=j==v.length-1;if(j)P.line([place(v[j-1]),y+.97],[x,y],D.line,2);P.text(big(p[0]+p[1]),3.94,y,e?D.ink:D.ink2,'right',12,90,0,e)});
+ v.forEach(function(p,j){var e=j==v.length-1;P.dot(place(p),7.4-j*.97,e?D.orange:D.blue,e?7:5,e?'s':'o')});
+ var t=c[0]+c[1],s;
+ if(!last)s='The game starts at the pair '+pair(c)+', with '+many(t,'token')+'.';
+ else{var f=last.from,o=f[0]+f[1];s=(last.k>1?'The last '+big(last.k)+' moves took ':'The last move took ')+pair(f)+' to '+pair(c)+'. ';
+  if(last.kind=='blue')s+='The red count stayed the same and the blue count fell, so the pair went down.';
+  else s+=(t>o?'The number of tokens rose from '+big(o)+' to '+big(t)+', but the pair still went down':t==o?'The number of tokens did not change, but the pair went down':'The number of tokens fell, and the pair went down')+', because the red count is compared first.'}
+ D.say('s',s);
+ D.say('w',t==0?'No tokens are left. The game is over, and (0, 0) is the least pair.':c[0]==0?'No red token is left, so exactly '+many(c[1],'move')+(c[1]==1?' remains.':' remain.')+' Exactly '+many(c[1],'pair')+(c[1]==1?' lies':' lie')+' below this one.':'At least '+many(t,'more move').replace(/^1 more moves$/,'1 more move')+(t==1?' is':' are')+' needed. No largest number can be named, because removing a red token may add any amount of blue. Endlessly many pairs lie below this one, yet every way down from it is finite.');
+ D.say('n','Moves so far: '+big(moves)+'.');
+ b1.el[0].disabled=b2.el[0].disabled=!c[1];b1.el[1].disabled=!c[0];[b1.el[0],b1.el[1],b2.el[0]].forEach(function(e){e.style.opacity=e.disabled?.45:1});
+ out={r:c[0],b:c[1],H:H.map(function(p){return p.slice()}),x:H.map(place),moves:moves,add:A[add]}}
+window.T={state:function(){return out}};reset();blue(1);red();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

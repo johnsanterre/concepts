@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Follow one drone, or look at them all</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Follow one drone, or look at them all</h1>
+<p>A drone changes its state every hour. From base it goes out on a delivery. From a delivery it returns to base with chance 3/4 and goes to repair with chance 1/4. From repair it returns to base. An hour of delivery earns 90 coins, an hour of repair costs 45, and an hour at base earns 0. Each thin line follows one drone and shows its average per hour so far. In a second town, a delivery earns only 45. Drag the triangle to choose the hour.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Running averages of twelve simulated drones against time on a scale of powers of ten, with level lines for the averages over states"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With two towns and no road, find an hour after which a single drone can tell you the average over all the drones. Then open the road and make crossings rare. How long would you have to follow one drone before you trust its average, and what would mislead you if you stopped early?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=100,NS=[],i,mode=0,le=3,k=40,seed=3,M=12,W,out;for(i=0;i<=K;i++)NS.push(Math.round(Math.pow(10,i/20)));
+var P=D.plot('cv',{x:[0,5],y:[0,50],ratio:.8,pad:[34,34,12,38]});
+D.buttons('ui',['One town','Two towns, no road','Two towns and a road'],function(j){mode=j;gen();draw()},{pick:0,label:'Setting'});
+var A=D.slider('ui',{id:'e',label:'Crossing',min:1,max:4,step:1,value:le,show:function(v){return'1 in '+D.fmt(Math.pow(10,v),0)},on:function(v){le=v;gen();draw()}});A.label.style.gridTemplateColumns='5.6em 1fr 6em';
+var B=D.slider('ui',{id:'k',label:'Hours',min:0,max:K,step:1,value:k,show:function(v){return D.fmt(NS[v],0)},on:function(v){k=v;draw()}});B.label.style.gridTemplateColumns='5.6em 1fr 6em';
+D.buttons('ui',['New drones'],function(){seed++;gen();draw()});
+function eps(){return mode==2?Math.pow(10,-le):0}
+var PAY=[[0,90,-45],[0,45,-45]];
+function gen(){var r=D.rng(seed),e=eps(),j,t,c,town,x,s,H=NS[K];W=[];A.el.disabled=mode<2;A.label.style.opacity=mode<2?.4:1;for(j=0;j<M;j++){town=mode?j%2:0;x=0;s=0;c=0;var a=[],w={town:town,a:a};for(t=1;t<=H;t++){s+=PAY[town][x];while(c<=K&&NS[c]==t){a.push(s/t);c++}
+ if(x==0){if(e&&r()<e)town=1-town;else x=1}else if(x==1)x=r()<.75?0:2;else x=0}W.push(w)}}
+// long-run shares inside a town, from the balance equations: base 1, delivery 1-e, repair (1-e)/4
+function level(t){var e=eps(),d=1-e,z=1+d+d/4;return(d*PAY[t][1]+d/4*PAY[t][2])/z}
+function draw(){var a0=level(0),a1=level(1),all=mode?(a0+a1)/2:a0,v=W.map(function(w){return w.a[k]}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v),n=NS[k],e=eps(),gap=e?(1+1.25*(1-e))/e:null,x=Math.log10(n);
+ out={mode:mode,n:n,e:e,all:all,a0:a0,a1:a1,v:v,town:W.map(function(w){return w.town}),gap:gap,lo:lo,hi:hi};
+ P.begin().axes([0,1,2,3,4,5],[0,10,20,30,40,50],'hours','',function(q){return D.fmt(Math.pow(10,q),0)});P.text('average per hour so far',0,50,D.ink2,'left',12,8,8);
+ function lev(y,c,d,b){P.line([0,y],[5,y],c,2.5,d);P.text(D.fmt(y,1),5,y,c,'left',13,5,0,1)}
+ W.forEach(function(w){P.path(w.a.map(function(y,j){return[Math.log10(NS[j]),y]}),w.town?'rgba(194,87,26,.45)':'rgba(42,120,214,.45)',1.4)});
+ if(mode==1){lev(a0,D.blue);lev(a1,D.orange);lev(all,D.ink,[6,5])}else lev(all,D.ink);
+ P.line([x,0],[x,46],D.ink,1.2);W.forEach(function(w){P.dot(x,w.a[k],w.town?D.orange:D.blue,4.5,w.town?'s':'o','#fff')});P.dot(x,1.6,D.ink,9,'t');
+ var H=D.fmt(n,0)+(n==1?' hour':' hours');
+ D.say('r','After '+H+', '+(hi-lo<.05?'the averages of the 12 drones are all '+D.fmt(lo,1)+'.':'the averages of the 12 drones lie between '+D.fmt(lo,1)+' and '+D.fmt(hi,1)+'.'));
+ D.say('s',mode==0?'The average over the states, weighted by their long-run shares, is 35. Every drone tends to it as the hours go on.':mode==1?'Circles start in the first town, and their averages tend to 35. Squares start in the second town, and theirs tend to 15. The average over all 12 drones tends to 25, and no single drone goes there.':'Circles start in the first town and squares in the second. Every drone tends to the same number, '+D.fmt(all,1)+', because the road joins the two towns into one system.');
+ D.say('w',mode==0?'So one path, followed long enough, gives the average over all the states.':mode==1?'The system falls into two separate parts, and one path never sees the other part.':'A drone at base takes the road with chance 1 in '+D.fmt(1/e,0)+', which is one crossing in about '+D.fmt(gap,0)+' hours. '+(n<gap?'That is longer than the '+H+' shown, so many drones know only their first town.':n<30*gap?'The hours shown hold only about '+D.fmt(n/gap,n/gap<10?1:0)+' crossings per drone, so the averages can still be some way off.':'The hours shown hold about '+D.fmt(n/gap,0)+' crossings per drone.'))}
+function mv(x){k=Math.max(0,Math.min(K,Math.round(20*x)));B.set(k);draw()}
+P.drag({points:function(){return[[Math.log10(NS[k]),1.6]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How long can a bound last?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How long can a bound last?</h1>
+<p>Someone promises that |f(z)| is at most M on the whole complex plane. The promise holds where the plane is blue and fails where it is orange. Drag the white point to change the radius R of the circle. The second picture shows the largest |f| on that circle for every R.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The complex plane, blue where the size of f is at most M and orange elsewhere, with a circle of radius R"></canvas><canvas id="cw" aria-label="The largest size of f on the circle against R, with the bound M"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="v"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With sin z, look only at the horizontal axis. Would you believe the promise? For which functions does it last for every R? What is special about each of them?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var fi=0,M=1,R=.6,out,NM=['sin z','exp(z)','z/2','1/(1 + |z|²)','1 (constant)'],SH=['|sin z|','|exp(z)|','|z/2|','1/(1 + |z|²)','|f|'],d0=[1,1,.5,null,0];
+var A=[function(x,y){return Math.hypot(Math.sin(x)*Math.cosh(y),Math.cos(x)*Math.sinh(y))},function(x){return Math.exp(x)},function(x,y){return Math.hypot(x,y)/2},function(x,y){return 1/(1+x*x+y*y)},function(){return 1}];
+var P=D.plot('cv',{x:[-6.4,6.4],y:[-6.4,6.4],ratio:.86,equal:true,pad:[28,8,8,26]}),Q=D.plot('cw',{x:[0,6.2],y:[0,8],ratio:.46,pad:[28,12,12,36]});
+D.buttons('ui',NM,function(k){fi=k;draw()},{pick:0,label:'Function'});
+D.slider('ui',{id:'m',label:'Bound M',min:1,max:6,step:.5,value:M,on:function(v){M=v;draw()}});
+var S=D.slider('ui',{id:'r',label:'Radius R',min:.2,max:6,step:.1,value:R,on:function(v){R=v;draw()}});
+function top(r){var b=-1,at=[0,0],i,t,v;for(i=0;i<360;i++){t=i*Math.PI/180;v=A[fi](r*Math.cos(t),r*Math.sin(t));if(v>b+1e-9){b=v;at=[r*Math.cos(t),r*Math.sin(t)]}}return{v:b,at:at}}
+function brk(){if(fi>2)return null;var a=0,b=20,i,m;for(i=0;i<60;i++){m=(a+b)/2;if(top(m).v>M+1e-12)b=m;else a=m}return b}
+function f(v){return D.fmt(v,2)}
+function draw(){var T=top(R),B=brk(),i,j,s=2,g=P.g,l=[],fail=T.v>M+1e-9,q=Math.SQRT1_2;
+ P.begin();var x0=Math.round(P.X(-6.4)),x1=Math.round(P.X(6.4)),y0=Math.round(P.Y(6.4)),y1=Math.round(P.Y(-6.4));for(i=x0;i<x1;i+=s)for(j=y0;j<y1;j+=s){var z=P.inv(Math.min(x1,i+s/2),Math.min(y1,j+s/2));g.fillStyle=A[fi](z[0],z[1])<=M+1e-9?'#d3e4f8':'#f3d3bf';g.fillRect(i,j,Math.min(s,x1-i),Math.min(s,y1-j))}
+ [-6,-4,-2,0,2,4,6].forEach(function(v){P.text(D.fmt(v),v,-6.4,D.ink2,'center',12,0,11);P.text(v==0?'0':D.fmt(v)+'i',-6.4,v,D.ink2,'right',12,-4,0)});P.line([-6.4,0],[6.4,0],D.gray,1).line([0,-6.4],[0,6.4],D.gray,1);
+ for(i=0;i<=120;i++)l.push([R*Math.cos(i*Math.PI/60),R*Math.sin(i*Math.PI/60)]);P.path(l,D.ink,2.5);if(fi<2)P.dot(T.at[0],T.at[1],D.ink,7,'t');P.dot(R*q,-R*q,'#fff',7,'o',D.ink);
+ Q.begin().axes([0,1,2,3,4,5,6],[0,2,4,6,8],'R','');Q.clip();l=[];for(i=0;i<=124;i++){var v=top(i/20).v;l.push([i/20,Math.min(v,30)])}Q.line([0,M],[6.2,M],D.green,2.5);Q.path(l,D.blue,3.5);if(d0[fi]!==null)Q.line([0,0],[6.2,6.2*d0[fi]],D.ink,2,[6,5]);Q.g.restore();
+ Q.text('M',6.2,M,D.green,'right',13,-4,M>3?12:-11,true);if(T.v<=8)Q.dot(R,T.v,D.ink,7);else Q.dot(R,7.7,D.ink,8,'t');
+ var need=d0[fi]?M/d0[fi]:null;out={fi:fi,M:M,R:R,top:T.v,at:T.at,brk:B,need:need,fail:fail};
+ D.say('v','Largest '+SH[fi]+' on the circle: '+f(T.v));
+ D.say('s',fail?'This is more than M = '+f(M)+', so the promise has failed by this radius.':'This is not more than M = '+f(M)+'. '+(B===null?'The same is true for every R.':'The promise has not failed yet on this circle.'));
+ D.say('w',fi==3?'This function is not constant, and the promise lasts for ever. It is not holomorphic, so Liouville’s theorem says nothing about it.':fi==4?'Here f′ = 0. A constant is the only kind of entire function that can keep such a promise for ever.':'The dashed line is R times |f′(0)| = '+f(d0[fi])+'. Cauchy’s estimate says that the blue curve never lies below it. So the promise cannot last beyond R = '+f(need)+(Math.abs(B-need)<1e-6?', and that is where it breaks.':'. It breaks already at R = '+f(B)+'.'))}
+P.drag({points:function(){return[[R*Math.SQRT1_2,-R*Math.SQRT1_2]]},move:function(i,x,y){R=Math.max(.2,Math.min(6,Math.round(10*Math.hypot(x,y))/10));S.set(R);draw()}});
+window.T={state:function(){return out},pos:function(r){return[P.X(r*Math.SQRT1_2),P.Y(-r*Math.SQRT1_2)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

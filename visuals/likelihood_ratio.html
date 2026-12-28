@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How often does a likelihood ratio mislead?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How often does a likelihood ratio mislead?</h1>
+<p>Ten seeds are planted. Old stock sprouts with chance θ₀ and fresh stock with chance θ₁. Press a count in the first picture to say how many sprouted. The gray band marks every count whose ratio Λ is at least as large as yours. The second picture shows, if the seeds are old, how often Λ reaches each size.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Paired bars for the probability of each count from 0 to 10 under the two chances, with a band over the counts whose ratio is at least the observed one"></canvas><canvas id="cb" aria-label="A falling staircase for the probability that the ratio reaches each size when the seeds are old, below the dashed bound one over that size"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a setting in which the staircase rises above the dashed bound. Then bring θ₀ and θ₁ close together and move them far apart. When can these ten seeds give a large ratio at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=.5,b=.8,k=8,n=10,out,C=[1],i,xs=[];for(i=1;i<=n;i++)C.push(C[i-1]*(n-i+1)/i);for(i=0;i<=n;i++)xs.push(i);
+var P=D.plot('cv',{x:[-.6,10.6],y:[0,.42],ratio:.56,pad:[36,8,28,38]}),Q=D.plot('cb',{x:[-1,3],y:[0,1.05],ratio:.52,pad:[36,22,28,38]});
+D.slider('ui',{id:'k',label:'Sprouted',min:0,max:10,step:1,value:k,on:function(v){k=v;draw()}});var K=D.$('k');
+D.slider('ui',{id:'a',label:'Old θ₀',min:.1,max:.9,step:.1,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'Fresh θ₁',min:.1,max:.9,step:.1,value:b,on:function(v){b=v;draw()}});
+function pr(j,p){return C[j]*Math.pow(p,j)*Math.pow(1-p,n-j)}
+function lam(j){return a===b?1:Math.pow(b/a,j)*Math.pow((1-b)/(1-a),n-j)}
+function up(j,q){return a===b||(b>a?j>=q:j<=q)}
+function tail(q){var s=0;xs.forEach(function(j){if(up(j,q))s+=pr(j,a)});return Math.min(1,s)}
+function sig(v){return v>=1000?Math.round(+v.toPrecision(3)).toLocaleString('en-US'):String(+v.toPrecision(3))}
+function prob(v){return v<.0005?'less than 0.0005':D.fmt(v,3)}
+function draw(){var L=lam(k),t=tail(k),B=Math.min(1,1/L),mean=0,sc;xs.forEach(function(j){mean+=pr(j,a)*lam(j)});
+ P.begin();xs.forEach(function(j){if(up(j,k))P.rect(j-.5,0,j+.5,.42,'#ecebe5')});P.axes([],[0,.1,.2,.3,.4],'number that sprout');
+ xs.forEach(function(j){P.rect(j-.38,0,j-.02,pr(j,a),D.blue);P.rect(j+.02,0,j+.38,pr(j,b),'#fff',D.orange,2);P.text(String(j),j,0,j===k?D.ink:D.ink2,'center',j===k?14:12,0,11,j===k)});
+ P.rect(k-.5,0,k+.5,.42,null,D.ink,1.5);P.text('solid: θ₀ = '+D.fmt(a),-.6,.42,D.blue,'left',12,0,-13,1);P.text('outline: θ₁ = '+D.fmt(b),10.6,.42,D.orange,'right',12,0,-13,1);
+ Q.begin().axes([-1,0,1,2,3],[0,.5,1],'size of the ratio Λ','',function(v){return D.fmt(Math.pow(10,v),1)});
+ Q.text('chance of reaching it at θ₀; dashed: bound 1/Λ',-1,1.05,D.ink2,'left',12,0,-13);
+ var o=xs.map(function(j){return[Math.log10(lam(j)),tail(j)]}).sort(function(u,v){return u[0]-v[0]}),pts=[[-30,1]];
+ o.forEach(function(q,j){pts.push([q[0],pts[pts.length-1][1]]);pts.push([q[0],j<o.length-1?o[j+1][1]:0])});pts.push([30,0]);
+ Q.clip();Q.path(pts,D.blue,3);var c=[[-1,1]];for(i=0;i<=120;i++)c.push([i/40,Math.pow(10,-i/40)]);Q.path(c,D.ink,2,null,[6,5]);Q.g.restore();
+ var lx=Math.log10(L),inside=lx>=-1&&lx<=3;if(inside)Q.dot(lx,t,D.orange,7,'o',true);
+ out={k:k,a:a,b:b,L:L,t:t,B:B,mean:mean};
+ D.say('r',a===b?'The two chances are equal, so every count has ratio 1 and the data cannot tell them apart.':L>=1?k+' of 10 is '+sig(L)+' times as probable at θ₁ = '+D.fmt(b)+' as at θ₀ = '+D.fmt(a)+'.':'Λ is '+(L<.0005?'less than 0.0005':sig(L))+', so '+k+' of 10 is '+sig(1/L)+' times as probable at θ₀ = '+D.fmt(a)+' as at θ₁ = '+D.fmt(b)+'.');
+ D.say('s','If θ₀ is true, a ratio at least this large has probability '+prob(t)+(L>=1?'. The bound 1/Λ allows up to '+prob(B)+'.':'. The bound says nothing here, because 1/Λ is above 1.'));
+ D.say('m','Averaged over all counts at θ₀, the ratio is '+D.fmt(mean,3)+'.');
+ D.say('w',inside?'The marked point is your count.':'Your count lies beyond the '+(lx<0?'left':'right')+' edge of the second picture.')}
+P.drag({press:function(x){k=Math.max(0,Math.min(10,Math.round(x)));K.value=k;K.dispatchEvent(new Event('input',{bubbles:true}))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

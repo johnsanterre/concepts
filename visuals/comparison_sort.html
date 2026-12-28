@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same list, same question, different bills</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Same list, same question, different bills</h1>
+<p>The upper picture is the list to sort, from left to right. Drag a bar to another place. Three methods sort it, and each may ask only one kind of question: which of these two items comes first? The lower picture counts the questions that each method really asks for this list.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The list as bars that can be dragged to a new place"></canvas><canvas id="cw" style="cursor:default" aria-label="The number of comparisons of three sorting methods on this list"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="f" class="k"></p><p id="i"></p><p id="q"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Sort 64 items that are already in order. Which method is best, and which is worst? Then drag one or two bars out of place. Whose bill changes most? Can you find an order that makes merge sort expensive?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var PAGE=[7,3,5,1,6,2,8,4],a=PAGE.slice(),kind=0,seed=1,out,at=null;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.42,pad:[8,8,8,8]}),Q=D.plot('cw',{x:[0,1],y:[0,3],ratio:.36,pad:[78,44,8,8]});
+var A=D.slider('ui',{id:'n',label:'Items n',min:2,max:64,step:1,value:8,on:function(v){make(v,kind||3)}});
+var K=D.buttons('ui',['Example','In order','Reversed','Shuffled'],function(k){if(k==3)seed++;make(k?a.length:8,k)},{pick:0,label:'Order of the list'});
+function make(n,k){kind=k;K.set(k);var i;if(!k)a=PAGE.slice();else{a=[];for(i=1;i<=n;i++)a.push(k==2?n+1-i:i);if(k==3)D.rng(seed*100+n).shuffle(a)}A.set(a.length);draw()}
+function insertion(l){var c=0,s=l.slice(),i,j,t;for(i=1;i<s.length;i++){t=s[i];j=i;while(j>0){c++;if(s[j-1]>t){s[j]=s[j-1];j--}else break}s[j]=t}return{c:c,s:s}}
+function merge(l){if(l.length<2)return{c:0,s:l};var h=l.length>>1,x=merge(l.slice(0,h)),y=merge(l.slice(h)),c=x.c+y.c,s=[],i=0,j=0;while(i<x.s.length&&j<y.s.length){c++;s.push(y.s[j]<x.s[i]?y.s[j++]:x.s[i++])}return{c:c,s:s.concat(x.s.slice(i),y.s.slice(j))}}
+function quick(l){if(l.length<2)return{c:0,s:l};var p=l[0],lo=[],hi=[];l.slice(1).forEach(function(v){(v<p?lo:hi).push(v)});var x=quick(lo),y=quick(hi);return{c:l.length-1+x.c+y.c,s:x.s.concat([p],y.s)}}
+function draw(){var n=a.length,I=insertion(a),M=merge(a),R=quick(a),v=0,i,j,lb=0;for(i=0;i<n;i++)for(j=i+1;j<n;j++)if(a[i]>a[j])v++;for(i=2;i<=n;i++)lb+=Math.log2(i);lb=Math.ceil(lb-1e-9);
+ P.begin();var lab=n<=16;a.forEach(function(t,i){var h=.12+.76*t/n;P.rect((i+.08)/n,0,(i+.92)/n,h,at===i?D.orange:D.blue);if(lab)P.text(String(t),(i+.5)/n,h,D.ink,'center',12,0,-8)});
+ var L=[['Insertion',I.c,D.blue],['Merge',M.c,D.green],['Quicksort',R.c,D.orange]],mx=Math.max(I.c,M.c,R.c);Q.begin();L.forEach(function(e,k){var y=2.5-k;Q.rect(0,y-.3,e[1]/mx,y+.3,e[2]);Q.text(e[0],0,y,D.ink,'right',13,-7);Q.text(String(e[1]),e[1]/mx,y,D.ink,'left',14,6,0,true)});
+ out={a:a.slice(),I:I,M:M,R:R,inv:v,lb:lb};var mn=Math.min(I.c,M.c,R.c),w=L.filter(function(e){return e[1]==mn}).map(function(e){return e[0].toLowerCase()+(e[0]=='Quicksort'?'':' sort')});
+ D.say('f',w.length==3?'All three ask equally many questions here.':'Fewest questions on this list: '+w.join(' and ')+', with '+mn+'.');
+ D.say('i','The list has '+v+(v==1?' pair':' pairs')+' in the wrong order. Insertion sort asks at least one question for each such pair'+(v?'.':', so here it needs only '+I.c+', one for each item after the first.'));
+ D.say('q',n>2&&R.c==n*(n-1)/2?'Quicksort takes the first item as its pivot. In this order every pivot is the smallest or largest of its part, which is its worst case.':'Quicksort takes the first item as its pivot. For '+n+' items its worst case is '+n*(n-1)/2+'.');
+ D.say('l','No comparison sort can promise fewer than '+lb+(lb==1?' question':' questions')+' for every order of '+n+' items. '+(mn<lb?'A method can still be lucky on one order, as here.':'On this list nobody was below that.'))}
+function put(x){var j=Math.max(0,Math.min(a.length-1,Math.floor(x*a.length)));if(j!==at){a.splice(j,0,a.splice(at,1)[0]);at=j;K.set(-1);kind=3}draw()}
+P.drag({points:function(){return[]}});
+var c=P.c,xy=function(e){return P.inv(e.clientX-c.getBoundingClientRect().left,0)[0]};c.addEventListener('pointerdown',function(e){at=Math.max(0,Math.min(a.length-1,Math.floor(xy(e)*a.length)));c.setPointerCapture(e.pointerId);draw()});c.addEventListener('pointermove',function(e){if(at!==null)put(xy(e))});['pointerup','pointercancel'].forEach(function(t){c.addEventListener(t,function(){at=null;draw()})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

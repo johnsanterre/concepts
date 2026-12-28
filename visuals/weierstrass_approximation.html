@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>You draw it, a polynomial follows</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>You draw it, a polynomial follows</h1>
+<p>The dashed line is your function on the interval from 0 to 1. Drag its seven points to any heights. The band around it allows an error of ε. The blue curve is a polynomial of degree n. The lower picture shows the largest error on the interval for every degree up to 120, on a scale where each line is ten times the one below.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A dashed function with seven movable points, a band around it, and a polynomial that also runs a little outside the interval"></canvas><canvas id="c2" aria-label="The largest error of the polynomial against its degree, with a dashed line at the allowed error"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise n until the curve stays inside the band. Then halve ε several times. What happens to the degree that you need? Try to draw a function that no degree can follow. Last, look just outside the interval. Does a better fit inside help there?</p>
+<p>The polynomial agrees with your function at n + 1 places that are crowded toward the two ends. It is a good choice, not the best one, so the best polynomial may need a lower degree. The largest error is measured at 601 evenly spaced places.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y=[3,2,1,0,1,2,3].map(function(v){return v/6}),n=2,e=.05,at=3,N=120,E=[],out;
+var P=D.plot('cv',{x:[-.08,1.08],y:[-.35,1.35],ratio:.72,pad:[34,10,10,36]}),Q=D.plot('c2',{x:[-2,122],y:[-3,0],ratio:.46,pad:[44,10,26,38]});
+var S=D.slider('ui',{id:'n',label:'Degree n',min:0,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'e',label:'Error ε',min:.005,max:.3,step:.005,value:e,show:function(v){return D.fmt(v,3)},on:function(v){e=v;draw()}});
+var A=D.slider('ui',{id:'at',label:'Point',min:1,max:7,step:1,value:at+1,on:function(v){at=v-1;HH.set(Y[at]);draw()}}),HH=D.slider('ui',{id:'y',label:'Its height',min:0,max:1,step:.01,value:Y[at],on:function(v){Y[at]=v;scan();draw()}});
+D.buttons('ui',['Corner','Zigzag'],function(k){Y=[3,2,1,0,1,2,3].map(function(v,i){return k?i%2:v/6});HH.set(Y[at]);scan();draw()});
+function f(x){var i=Math.max(0,Math.min(5,Math.floor(6*x+1e-12)));return Y[i]+(Y[i+1]-Y[i])*(6*x-i)}
+// coefficients in the Chebyshev basis of the polynomial through n + 1 Chebyshev points
+function coef(n){var m=n+1,F=[],c=[],j,k,s;for(j=0;j<m;j++)F.push(f((1+Math.cos(Math.PI*(j+.5)/m))/2));for(k=0;k<m;k++){s=0;for(j=0;j<m;j++)s+=F[j]*Math.cos(Math.PI*k*(j+.5)/m);s*=(k?2:1)/m;c.push(Math.abs(s)<1e-13?0:s)}return c}
+function val(c,x){var t=2*x-1,a=0,b=0,k,z;for(k=c.length-1;k>0;k--){z=2*t*a-b+c[k];b=a;a=z}return t*a-b+c[0]}
+function gap(c){var g=0,x=0,i,d;for(i=0;i<=600;i++){d=Math.abs(val(c,i/600)-f(i/600));if(d>g+1e-12){g=d;x=i/600}}return[g,x]}
+function scan(){E=[];for(var i=0;i<=N;i++)E.push(gap(coef(i))[0])}
+function draw(){var c=coef(n),g=gap(c),i,x,p=[],first=-1,up=[],lo=[];for(i=0;i<=N&&first<0;i++)if(E[i]<e)first=i;
+ P.begin().axes([0,.25,.5,.75,1],[0,.5,1],'x');P.rect(-.08,-.35,0,1.35,'#f1f0ec');P.rect(1,-.35,1.08,1.35,'#f1f0ec');
+ Y.forEach(function(y,i){up.push([i/6,y+e]);lo.unshift([i/6,y-e])});P.path(up.concat(lo),null,0,'rgba(47,125,79,.22)');
+ for(i=-80;i<=1080;i+=1)p.push([i/1000,Math.max(-9,Math.min(9,val(c,i/1000)))]);P.clip();P.path(p,D.blue,2.5);P.g.restore();P.path(Y.map(function(y,i){return[i/6,y]}),D.ink,2,null,[7,5]);
+ var ok=g[0]<e;if(!ok){P.line([g[1],f(g[1])],[g[1],Math.max(-.35,Math.min(1.35,val(c,g[1])))],D.orange,4)}Y.forEach(function(y,i){P.dot(i/6,y,i===at?D.purple:'#fff',i===at?8:6,'o',true)});
+ Q.begin().axes([0,20,40,60,80,100,120],[-3,-2,-1,0],'n','',null,function(v){return D.fmt(Math.pow(10,v),3)});Q.text('largest error',-2,0,D.ink2,'left',12,0,-13);var L=function(v){return Math.max(-3,Math.min(0,Math.log(Math.max(v,1e-9))/Math.LN10))};
+ Q.line([-2,L(e)],[122,L(e)],D.green,2,[7,5]);E.forEach(function(v,i){Q.dot(i,L(v),v<e?D.green:D.orange,v<e?2.5:2.2,v<e?'o':'s')});Q.dot(n,L(g[0]),D.blue,7,'o',true);
+ out={n:n,e:e,Y:Y.slice(),gap:g[0],at:g[1],first:first,fits:ok,out:[val(c,-.08),val(c,1.08)]};
+ D.say('s',ok?'The polynomial of degree '+n+' stays inside the band. Its largest error is '+D.fmt(g[0],4)+', and '+D.fmt(e,3)+' is allowed.':'The polynomial of degree '+n+' leaves the band. Its largest error is '+D.fmt(g[0],4)+', near x = '+D.fmt(g[1])+', and only '+D.fmt(e,3)+' is allowed.');
+ D.say('w',first<0?'No polynomial of this kind up to degree '+N+' fits this band. The theorem says that some polynomial does.':'The first degree of this kind that fits this band is '+first+'.');
+ var o=Math.max(Math.abs(out.out[0]),Math.abs(out.out[1]));D.say('v',o>1000?'Just outside, at x = -0.08 or 1.08, the size of the polynomial is already above 1,000. The promise covers the interval only.':'Just outside, at x = -0.08 and 1.08, the polynomial has the values '+D.fmt(out.out[0])+' and '+D.fmt(out.out[1])+'. The promise covers the interval only.')}
+function pick(x){n=Math.max(0,Math.min(N,Math.round(x)));S.set(n);draw()}
+P.drag({points:function(){return Y.map(function(y,i){return[i/6,y]})},move:function(i,x,y){at=i;Y[i]=Math.round(100*Math.max(0,Math.min(1,y)))/100;A.set(i+1);HH.set(Y[i]);scan();draw()}});
+Q.drag({press:pick});
+window.T={state:function(){return out}};scan();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

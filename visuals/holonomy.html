@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The loop decides the turn</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The loop decides the turn</h1>
+<p>A walker leaves the pole N with a level stick, visits the corners Q and R, and returns. Each side is the straightest path on the globe, and the stick is never turned. The small picture looks down on the pole: gray is the stick that left, orange is the stick that came home. Drag Q or R to change the loop.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A globe with a triangular walk from the pole and a stick carried along it"></canvas></div>
+<div><div style="max-width:190px;margin:0 auto 8px"><canvas id="cm" style="cursor:default" aria-label="The stick at the pole before and after the walk, seen from above"></canvas></div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Turn of the stick after the loop</th><td id="tu"></td></tr><tr><th scope="row">Area of the triangle, as an angle</th><td id="ar"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Start the stick in several directions. What changes, and what does not? Then find two triangles of different shape that turn it by nearly the same angle. What do they share?</p>
+<p>The globe has radius 1, so an area is a number of radians. The table shows it in degrees, and a turn is positive when it is counterclockwise seen from outside.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=Math.PI/180,W=90,D0=90,al=0,go=100,rev=0,VL=50*K,EL=38*K,out,P=D.plot('cv',{x:[-1.16,1.16],y:[-1.12,1.12],ratio:.96,equal:true}),C=D.plot('cm',{x:[-1.25,1.25],y:[-1.25,1.25],ratio:1,equal:true});
+var sW=D.slider('ui',{id:'W',label:'Width at N',min:10,max:170,step:5,value:W,show:dg,on:function(v){W=v;draw()}});
+var sD=D.slider('ui',{id:'D',label:'Q, R from N',min:20,max:90,step:5,value:D0,show:dg,on:function(v){D0=v;draw()}});
+D.slider('ui',{id:'al',label:'Stick starts',min:0,max:345,step:15,value:al,show:dg,on:function(v){al=v;draw()}});
+D.slider('ui',{id:'go',label:'Walked',min:0,max:100,step:1,value:go,show:function(v){return v+'%'},on:function(v){go=v;draw()}});
+D.buttons('ui',['N, Q, R, N','N, R, Q, N'],function(k){rev=k;draw()},{pick:0,label:'Order of the walk'});
+function dg(v){return v+'°'}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function cr(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function comb(a,x,b,y){return a.map(function(v,i){return x*v+y*b[i]})}
+function pt(d,l){return[Math.sin(d*K)*Math.cos(l*K),Math.sin(d*K)*Math.sin(l*K),Math.cos(d*K)]}
+// a side from p to q: its point, its direction and a carried vector after a part f of the way
+function side(p,q){var c=dot(p,q),a=Math.acos(Math.max(-1,Math.min(1,c))),t=comb(q,1/Math.sin(a),p,-c/Math.sin(a)),n=cr(p,t);return{a:a,at:function(f){return comb(p,Math.cos(f*a),t,Math.sin(f*a))},dir:function(f){return comb(t,Math.cos(f*a),p,-Math.sin(f*a))},carry:function(v,f){return comb(this.dir(f),dot(v,t),n,dot(v,n))}}}
+function pr(v){var x=v[0]*Math.cos(VL)+v[1]*Math.sin(VL),y=v[1]*Math.cos(VL)-v[0]*Math.sin(VL);return[y,v[2]*Math.cos(EL)-x*Math.sin(EL),x*Math.cos(EL)+v[2]*Math.sin(EL)]}
+function top(v){return[v[1]*Math.cos(VL)-v[0]*Math.sin(VL),-(v[0]*Math.cos(VL)+v[1]*Math.sin(VL))]}
+function arrow(Q,a,b,col,w,h){var t=Math.atan2(b[1]-a[1],b[0]-a[0]),L=Math.hypot(b[0]-a[0],b[1]-a[1]);h=Math.min(h,L*.6);Q.line(a,b,col,w);[2.6,-2.6].forEach(function(d){Q.line(b,[b[0]+h*Math.cos(t+d),b[1]+h*Math.sin(t+d)],col,w)})}
+function stick(p,v,col,w){var a=pr(p),b=pr(comb(p,1,v,.3));P.g.globalAlpha=a[2]>=-.02?1:.4;arrow(P,a,b,col,w,.08);P.dot(a[0],a[1],col,w+1);P.g.globalAlpha=1}
+function curve(f,col,w,n){for(var i=0;i<n;i++){var a=pr(f(i/n)),b=pr(f((i+1)/n)),k=a[2]+b[2]>=0;if(k||i%2)P.line(a,b,k?col:'#b9c9dc',k?w:1.5)}}
+function draw(){var N=[0,0,1],Q=pt(D0,0),R=pt(D0,W),V=rev?[N,R,Q,N]:[N,Q,R,N],S=[0,1,2].map(function(i){return side(V[i],V[i+1])}),v0=[Math.cos(al*K),Math.sin(al*K),0],vs=[v0],i,j,f,a=[],p,t;
+ for(i=0;i<3;i++)vs.push(S[i].carry(vs[i],1));var vf=vs[3],turn=Math.atan2(v0[0]*vf[1]-v0[1]*vf[0],dot(v0,vf))/K,area=2*Math.atan2(dot(N,cr(Q,R)),1+dot(N,Q)+dot(Q,R)+dot(R,N))/K;
+ P.begin();for(i=0;i<=90;i++)a.push([Math.cos(i*4*K),Math.sin(i*4*K)]);P.path(a,D.line,1.5,'#f7f9fc');
+ // shade the front part of the triangle with thin great-circle strips from N
+ var qr=side(Q,R);P.g.lineCap='round';for(i=0;i<=90;i++){t=side(N,qr.at(i/90));for(j=0;j<14;j++){var u0=pr(t.at(j/14)),u1=pr(t.at((j+1)/14));if(u0[2]+u1[2]>=0)P.line(u0,u1,'#dfeaf8',W/90*3+2.5)}}P.g.lineCap='butt';
+ for(i=0;i<180;i+=45)(function(l){curve(function(f){return pt(360*f,l)},'#d5dde6',1,120)})(i);curve(function(f){return pt(90,360*f)},'#c3ced9',1,120);
+ S.forEach(function(s){curve(function(f){return s.at(f)},D.blue,3,60)});
+ var tot=S[0].a+S[1].a+S[2].a,d=go/100*tot,k=0;while(k<2&&d>S[k].a+1e-12){d-=S[k].a;k++}f=Math.min(1,d/S[k].a);if(go==100){k=2;f=1}
+ for(i=0;i<=k;i++)[0,.5].forEach(function(g){if((i<k||g<f)&&(i||g))stick(S[i].at(g),S[i].carry(vs[i],g),D.gray,1.8)});stick(N,v0,D.ink2,2.4);p=S[k].at(f);var now=S[k].carry(vs[k],f);stick(p,now,D.orange,3.6);
+ [['Q',Q],['R',R]].forEach(function(e){var z=pr(e[1]),b=z[2]>=0;P.dot(z[0],z[1],b?D.blue:'#b9c9dc',7,'s','#fff');P.text(e[0],z[0],z[1],D.ink,'center',14,z[0]<0?-15:15,-10,true)});var z=pr(N);P.text('N',z[0],z[1],D.ink,'center',14,0,-15,true);
+ C.begin();a=[];for(i=0;i<=72;i++)a.push([Math.cos(i*5*K),Math.sin(i*5*K)]);C.path(a,D.line,1.5);a=[];for(i=0;i<=40;i++){t=(al+turn*i/40)*K;var q=top([Math.cos(t),Math.sin(t)]);a.push([.45*q[0],.45*q[1]])}C.path(a,D.green,2.5);t=top(v0);arrow(C,[0,0],t,D.ink2,2.5,.2);t=top(vf);arrow(C,[0,0],t,D.orange,3.5,.2);C.dot(0,0,D.ink,3);
+ var ang=Math.round(Math.acos(Math.max(-1,Math.min(1,dot(now,S[k].dir(f)))))/K*10)/10,n=D.fmt;
+ out={W:W,D:D0,al:al,go:go,rev:rev,turn:turn,area:area,v0:v0,vf:vf,p:p,now:now,ang:ang};D.$('tu').textContent=n(turn,1)+'°';D.$('ar').textContent=n(area,1)+'°';
+ D.say('s','This loop turns every stick by '+n(Math.abs(turn),1)+'° '+(turn>0?'counterclockwise':'clockwise')+', whichever way it pointed at the start.');
+ D.say('u',go==0?'The walker is still at the pole.':go==100?'The walker is home. The turn is as large as the area of the triangle'+(rev?', and walking the other way round reversed it.':'.'):'On this side the stick keeps an angle of '+n(ang,1)+'° with the path. Only the path changes direction at a corner.')}
+P.drag({points:function(){return[pr(pt(D0,0)),pr(pt(D0,W))]},move:function(i,x,y){var b=9e9,v,q,c,d;if(i){for(v=10;v<=170;v+=5){q=pr(pt(D0,v));c=Math.hypot(q[0]-x,q[1]-y);if(c<b){b=c;d=v}}W=d;sW.set(d)}else{for(v=20;v<=90;v+=5){q=pr(pt(v,0));c=Math.hypot(q[0]-x,q[1]-y);if(c<b){b=c;d=v}}D0=d;sD.set(d)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

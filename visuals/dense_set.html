@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Look inside any interval</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Look inside any interval</h1>
+<p>A set is dense if every open interval has a member of it. It is nowhere dense if every open interval has a smaller open interval inside with no member. The upper line shows the set in blue. Drag the black triangle to choose an open interval. The lower line enlarges that interval, and a green bar marks a part with no members, if there is one.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A set on the line from -1 to 2 with a movable interval, and an enlarged view of the interval below"></canvas></div>
+<div><p class="k" style="margin-top:0">The set</p><div id="sets"></div><div id="ui"></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="g"></p><p id="w" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>For the interval from 0 to 1, find a place that proves it is not dense, and another that proves it is not nowhere dense. Then try the same with the other sets. For which sets does your search never succeed, and why is failing to find one not yet a proof?</p>
+<p>The numbers k/2<sup>n</sup> and the fractions have more members than can be drawn. Marks are shorter for larger denominators, and most of them are left out.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// places are whole thousandths, so the ends of the interval are exact
+var c=0,r=100,k=0,out,P=D.plot('cv',{x:[-1,2],y:[0,1],ratio:.72,pad:[16,16,4,4]});
+var B=D.buttons('sets',['1/n','k over 2 to the n','Interval [0, 1]','Fractions in [0, 1]','Integers'],function(j){k=j;draw()},{pick:0});
+var CS=D.slider('ui',{id:'c',label:'Center',min:-1,max:2,step:.01,value:0,on:function(v){c=Math.round(v*1000);draw()}});
+D.slider('ui',{id:'r',label:'Radius',min:.01,max:.5,step:.01,value:.1,on:function(v){r=Math.round(v*1000);draw()}});
+// a member p/q strictly inside (lo, hi), with the smallest q that the set allows; places in thousandths
+function member(lo,hi){var q,p;if(k==0){if(hi<=0||lo>=1000)return null;q=Math.floor(1000/hi)+1;return 1000>lo*q?[1,q]:null}
+ if(k==4){p=Math.floor(lo/1000)+1;return p*1000<hi?[p,1]:null}
+ if(k>1){lo=Math.max(lo,-1e-6);hi=Math.min(hi,1000+1e-6);if(lo>=hi)return null}
+ for(q=1;q<5000;q=k==1?2*q:q+1){p=Math.floor(lo*q/1000)+1;if(p*1000<hi*q)return[p||0,q]}return null}
+// the widest open piece of (lo, hi) with no member, or null when there is none
+function gap(lo,hi){var a=[],n,b=null;if(k==1)return null;if(k==2||k==3){a=[[lo,Math.min(hi,0)],[Math.max(lo,1000),hi]]}else if(k==4){for(n=-3;n<4;n++)a.push([Math.max(lo,n*1000),Math.min(hi,n*1000+1000)])}else{a=[[lo,Math.min(hi,0)],[Math.max(lo,1000),hi]];for(n=1;n<3000;n++)a.push([Math.max(lo,1000/(n+1)),Math.min(hi,1000/n)])}
+ a.forEach(function(g){if(g[1]-g[0]>1e-9&&(!b||g[1]-g[0]>b[1]-b[0]+1e-9))b=g});return b}
+function f3(v){return D.fmt(v/1000,3)}
+function marks(lo,hi,X,y,h,px){// draw the members between lo and hi on a line at height y
+ var g=P.g,n,q,p,u;g.fillStyle=D.blue;function tick(v,t){var a=X(v);if(a>=X(lo)-.01&&a<=X(hi)+.01)g.fillRect(a-1,P.Y(y)-t,2,2*t)}
+ if(k==2){var a=Math.max(lo,0),b=Math.min(hi,1000);if(b>a)g.fillRect(X(a),P.Y(y)-h,X(b)-X(a),2*h)}
+ else if(k==4){for(n=-3;n<4;n++)if(n*1000>=lo&&n*1000<=hi)tick(n*1000,h)}
+ else if(k==0){for(n=1;n<3000;n++){u=1000/n;if(u>=lo&&u<=hi)tick(u,h)}}
+ else{var s=(hi-lo)/1000,l=0;var Q=k==1?[1,2,4,8,16,32,64,128,256,512,1024,2048]:[1,2,4,12,24,120,240,720,1440,2880];for(;l<Q.length&&s*Q[l]<px/5;){q=Q[l];l++;for(p=Math.ceil(lo*q/1000);p*1000<=hi*q;p++){if(k==3&&(p<0||p>q))continue;tick(1000*p/q,Math.max(3,h*Math.pow(.86,l-1)))}}}}
+function draw(){var lo=c-r,hi=c+r,m=member(lo,hi),g=gap(lo,hi),G=P.g;P.begin();var xa=P.X(-1),W=P.X(2)-xa,X1=function(v){return P.X(v/1000)},X2=function(v){return xa+(v-lo)/(hi-lo)*W},L=Math.max(-1000,lo),H=Math.min(2000,hi),y1=.8,y2=.27,h=P.H*.055;
+ G.fillStyle='#f1efe8';G.beginPath();G.moveTo(X1(L),P.Y(y1-.09));G.lineTo(X1(H),P.Y(y1-.09));G.lineTo(xa+W,P.Y(y2+.12));G.lineTo(xa,P.Y(y2+.12));G.fill();
+ G.fillRect(X1(L),P.Y(y1+.09),X1(H)-X1(L),P.H*.18);G.fillRect(xa,P.Y(y2+.12),W,P.H*.24);
+ P.line([-1,y1],[2,y1],D.line,1.5).line([-1,y2],[2,y2],D.line,1.5);
+ marks(-1000,2000,X1,y1,h,W);marks(lo+.001,hi-.001,X2,y2,h*1.2,W);
+ if(g){G.fillStyle=D.green;G.fillRect(X2(g[0]),P.Y(y2-.09),Math.max(3,X2(g[1])-X2(g[0])),7)}
+ [-1,0,1,2].forEach(function(v){P.text(String(v),v,y1+.13,D.ink2,'center',12)});
+ P.dot(Math.max(-1,Math.min(2,c/1000)),.665,D.ink,9,'t');
+ P.text(f3(lo),-1,.1,D.ink2,'left',12,-6);P.text(f3(c),.5,.1,D.ink2,'center',12);P.text(f3(hi),2,.1,D.ink2,'right',12,6);
+ P.text('The interval, enlarged',.5,.03,D.ink2,'center',12);
+ out={k:k,lo:lo,hi:hi,m:m,g:g};var I='The open interval from '+f3(lo)+' to '+f3(hi);
+ D.say('s',m?I+' has a member, for example '+(m[1]==1?m[0]:m[0]+'/'+m[1])+'.':I+' has no member at all.');
+ var whole=g&&g[0]<=lo+1e-9&&g[1]>=hi-1e-9;
+ function e(v,o){if(k==0&&v>0&&v<1000&&v!=lo&&v!=hi)return'1/'+Math.round(1000/v);return f3(v)}
+ D.say('g',!m?'So every smaller interval inside it has none either.':g?'The part between '+e(g[0])+' and '+e(g[1])+' has no member.':'Every smaller open interval inside it has a member too.');
+ D.say('w',!m?'This one interval proves that the set is not dense.':!g?'This one interval proves that the set is not nowhere dense.':'This interval settles nothing by itself. Both definitions ask about every interval.')}
+P.drag({points:function(){return[[c/1000,.665]]},move:function(i,x){c=Math.round(x*100)*10;CS.set(c/1000);draw()},press:function(x,y){if(y>.6){c=Math.max(-1000,Math.min(2000,Math.round(x*100)*10));CS.set(c/1000);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

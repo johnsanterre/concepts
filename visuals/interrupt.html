@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Look again and again, or wait for the bell</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Look again and again, or wait for the bell</h1>
+<p>A processor can poll a device, which means looking at a fixed pace, or let the device interrupt it once per event. The lines show the share of the processor that each method costs. Drag the vertical line to change how often events come.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Processor share of polling and of interrupts against events per second, both on scales where each step is a factor of ten"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="u"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with a keyboard at 10 events per second and move to a network card at 500,000. Where does the better method change? Then allow a longer delay before an event is noticed. Which way does the crossing move, and why?</p>
+<p>Each step on both scales is a factor of ten. Assumed costs: 1 microsecond for one look, and the chosen cost for one interrupt from start to finish. Events are evenly spaced, one look can find several, and the work of handling an event is left out.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var e=1,c=5,out,dr=[.01,.02,.05,.1,.2,.5,1,2,5,10],di=3;
+var P=D.plot('cv',{x:[0,6],y:[-4,3.5],ratio:.88,pad:[58,14,10,62]});
+function snap(v){v=Math.max(0,Math.min(6,v));var r=Math.pow(10,v),m=Math.pow(10,Math.floor(v+1e-9)),k=Math.round(r/m*10)/10;return Math.round(k*m)}
+var A=D.slider('ui',{id:'e',label:'Events / s',min:0,max:6,step:.05,value:e,show:function(v){var r=snap(v);return r>=1e6?'1M':r>=1e4?Math.round(r/1000)+'k':D.fmt(r,0)},on:function(v){e=v;draw()}});
+D.slider('ui',{id:'d',label:'Delay, ms',min:0,max:9,step:1,value:di,show:function(v){return String(dr[v])},on:function(v){di=v;draw()}});
+D.slider('ui',{id:'c',label:'Interrupt, µs',min:1,max:20,step:1,value:c,on:function(v){c=v;draw()}});
+function lg(v){return Math.log(v)/Math.LN10}function pc(v){return v>=1?D.fmt(v,1)+'%':String(+v.toPrecision(2))+'%'}
+function draw(){var r=snap(e),L=Math.round(1000/dr[di]),pol=L*1/1e6*100,int=r*c/1e6*100,x=lg(r),cross=L/c,g=P.g;
+ P.begin();P.rect(0,2,6,3.5,'#f1efe8');P.axes([0,1,2,3,4,5,6],[-4,-3,-2,-1,0,1,2],'events per second',null,function(v){return v<3?String(Math.pow(10,v)):v==6?'1M':Math.pow(10,v-3)+'k'},function(v){return +Math.pow(10,v).toPrecision(1)+'%'});
+ P.text('more than the whole processor',0,2.8,D.ink2,'left',12,8,0);P.line([0,2],[6,2],D.gray,1.5);
+ P.line([x,-4],[x,Math.max(2,lg(int))],D.line,2);P.line([0,lg(pol)],[6,lg(pol)],D.blue,3);P.clip();P.line([0,lg(c/1e4)],[6,lg(c*100)],D.orange,3,[9,5]);g.restore();
+ P.dot(x,lg(pol),D.blue,7,'s');P.dot(x,lg(int),D.orange,7);P.dot(x,-3.75,D.ink,9,'t');
+ function key(a,col,t,dash,sh){var y=P.H-11;g.strokeStyle=col;g.lineWidth=3;g.setLineDash(dash);g.beginPath();g.moveTo(a,y);g.lineTo(a+28,y);g.stroke();g.setLineDash([]);g.fillStyle=col;g.beginPath();if(sh)g.rect(a+9,y-5,10,10);else g.arc(a+14,y,5.5,0,7);g.fill();g.font='13px system-ui,sans-serif';g.fillStyle=D.ink;g.textAlign='left';g.textBaseline='middle';g.fillText(t,a+35,y)}key(P.ox,D.blue,'polling',[],1);key(P.ox+105,D.orange,'interrupts',[9,5],0);
+ var same=Math.abs(pol-int)<1e-9*pol,find=Math.min(r,L);out={r:r,L:L,c:c,poll:pol,int:int,cross:cross,empty:L-find,better:same?'same':pol<int?'poll':'int'};
+ D.say('s',same?'Both methods cost '+pc(pol)+' of the processor.':'Interrupts cost '+pc(int)+' and polling costs '+pc(pol)+' of the processor. '+(pol<int?'Polling':'The interrupt')+' is cheaper here.');
+ D.say('u','To notice an event within '+dr[di]+' ms, polling looks '+D.fmt(L,0)+' times per second. '+(L>r?D.fmt(L-r,0)+' of those looks find nothing.':'Every look finds something.'));
+ D.say('w',(int>100?'Interrupts now need more than one processor has, so events would be lost. ':int==100?'Interrupts now take the whole processor, and no program can run. ':'')+'The two cost the same at '+D.fmt(cross,1)+' events per second.')}
+P.drag({points:function(){var x=lg(snap(e));return[[x,-3.75],[x,lg(out.poll)],[x,lg(out.int)]]},move:function(i,x){A.set(x);e=A.get();draw()},press:function(x){A.set(x);e=A.get();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

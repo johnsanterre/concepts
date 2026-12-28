@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>An average, not a best fit</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>An average, not a best fit</h1>
+<p>A machine sorts parcels right or wrong. The curve is the probability of the outcomes so far for each chance θ of a right one. The flexible model says only that θ lies somewhere between two ends, all values equally likely beforehand. Its marginal likelihood is the average height of the curve between those ends. Drag the triangles to move them.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The likelihood curve over theta from 0 to 1, with the prior range filled up to the average height and a dashed line for the fixed model"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="o"></p><p id="r"></p><p id="g"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the first outcomes and find a prior range that makes the flexible model beat the fixed one. Then go back to the range from 0 to 1 and add outcomes. What kind of record makes the wide range pay off?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y=[1,1,0],lo=0,hi=1,out,busy=0;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.8,pad:[50,14,46,54]});
+var A=D.slider('ui',{id:'lo',label:'Lower end',min:0,max:1,step:.05,value:lo,on:function(v){lo=v;if(hi<lo){hi=lo;B.set(hi)}draw()}});
+var B=D.slider('ui',{id:'hi',label:'Upper end',min:0,max:1,step:.05,value:hi,on:function(v){hi=v;if(lo>hi){lo=hi;A.set(lo)}draw()}});
+var N=D.buttons('ui',['Add a right','Add a wrong','Remove the last'],function(k){if(k==2){if(Y.length>1)Y.pop()}else if(Y.length<8)Y.push(k?0:1);draw()});
+function lik(t,n){var p=1,i;for(i=0;i<n;i++)p*=Y[i]?t:1-t;return p}
+// the average over the prior range, by Simpson's rule with 400 steps
+function avg(n){if(hi-lo<1e-9)return lik(lo,n);var s=0,i,m=400;for(i=0;i<=m;i++)s+=(i==0||i==m?1:i%2?4:2)*lik(lo+(hi-lo)*i/m,n);return s/(3*m)}
+function sig(v){return v===0?'0':v<1e-6?'less than 0.000001':String(+v.toPrecision(3))}
+function draw(){var n=Y.length,s=Y.reduce(function(a,b){return a+b},0),m=avg(n),fx=Math.pow(.5,n),th=s/n,mx=lik(th,n),i,f=[],a;
+ for(i=1;i<=n;i++){a=avg(i-1);f.push(a>0?avg(i)/a:0)}
+ var top=mx*1.12,e=Math.pow(10,Math.floor(Math.log10(top/3))),st=[1,2,5,10].map(function(k){return k*e}).filter(function(v){return top/v<=6})[0],ys=[];for(i=0;i*st<=top;i++)ys.push(i*st);P.o.y=[0,top];
+ P.begin().axes([0,.25,.5,.75,1],ys,'','',null,function(v){return String(+v.toPrecision(2))});P.text('chance θ of a right parcel',1,0,D.ink2,'right',12,0,42);
+ P.text('green: average over the prior range',0,top,D.green,'left',12,0,-32,1);P.text('dashed: θ fixed at 0.5; dot: best θ',0,top,D.ink2,'left',12,0,-14);
+ P.rect(lo,0,hi,m,'rgba(47,125,79,.22)');P.fn(function(t){return lik(t,n)},D.blue,3);P.line([0,fx],[1,fx],D.ink,2,[6,5]);P.line([lo,m],[hi,m],D.green,4);P.line([lo,0],[lo,m],D.green,2).line([hi,0],[hi,m],D.green,2);
+ P.dot(th,mx,D.orange,7,'o',true);[lo,hi].forEach(function(v){var x=P.X(v),y=P.Y(0)+27,g=P.g;g.fillStyle=D.green;g.beginPath();g.moveTo(x,y-9);g.lineTo(x+9,y+7);g.lineTo(x-9,y+7);g.closePath();g.fill()});
+ N.el[0].disabled=N.el[1].disabled=n>=8;N.el[2].disabled=n<=1;
+ out={y:Y.slice(),lo:lo,hi:hi,m:m,fx:fx,mx:mx,th:th,f:f};var R=m/fx;
+ D.say('o','Outcomes: '+Y.map(function(v){return v?'right':'wrong'}).join(', ')+'.');
+ D.say('r',(hi-lo<1e-9?'The range has closed to the single value '+D.fmt(lo)+', and the marginal likelihood is the height there, ':'The average over the range from '+D.fmt(lo)+' to '+D.fmt(hi)+' is ')+sig(m)+'. The largest height is '+sig(mx)+', chosen after seeing the data.');
+ D.say('g','Forecasts of each outcome in turn: '+f.map(function(v){return D.fmt(v,3)}).join(' × ')+'. Their product is the same '+sig(f.reduce(function(a,b){return a*b},1))+'.');
+ D.say('w','The fixed model gave '+sig(fx)+'. '+(m===0?'The flexible model ruled out what happened.':Math.abs(R-1)<.005?'The two models predicted about equally well.':R>1?'The flexible model predicted better, by a factor of '+sig(R)+'.':'The fixed model predicted better, by a factor of '+(1/R>=1e6?'more than a million':sig(1/R))+'.'))}
+P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(Math.abs(y-P.Y(0)-27)>22)return;var a=Math.abs(x-P.X(lo)),b=Math.abs(x-P.X(hi));if(Math.min(a,b)>26)return;busy=a<b||(a===b&&(lo>=1||x<P.X(lo)))?1:2;P.c.setPointerCapture(e.pointerId)});
+P.c.addEventListener('pointermove',function(e){if(!busy)return;var v=P.inv(e.clientX-P.c.getBoundingClientRect().left,0)[0];v=Math.round(Math.max(0,Math.min(1,v))*20)/20;if(busy===1)lo=Math.min(v,hi);else hi=Math.max(v,lo);A.set(lo);B.set(hi);draw()});
+['pointerup','pointercancel'].forEach(function(n){P.c.addEventListener(n,function(){busy=0})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

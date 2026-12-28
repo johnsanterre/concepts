@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Eight requests, shared among threads</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Eight requests, shared among threads</h1>
+<p>Each request takes 105 ms: first some computing, then a wait for a remote service. A thread takes the next request when it has finished the last. Computing needs a core, and waiting does not. Each row is one thread.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A time chart with one row per thread, showing when each thread computes, waits for the service, or stands in line for a core"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="u"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set one thread, then go up to eight and watch the finish. Then raise the computing to 105 ms, so that nothing is left to wait for. What did the eight threads gain on one core? What do they need now?</p>
+<p>The times are assumed. A thread keeps its core until its computing part is done, and the cost of switching is ignored.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=8,L=105,n=4,m=1,c=5,out;
+var P=D.plot('cv',{x:[0,840],y:[0,9],ratio:.84,pad:[30,14,8,60]});
+D.slider('ui',{id:'n',label:'Threads',min:1,max:8,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'m',label:'Cores',min:1,max:4,step:1,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'c',label:'Compute ms',min:5,max:105,step:5,value:c,on:function(v){c=v;draw()}});
+function low(a){var k=0;a.forEach(function(v,i){if(v<a[k])k=i});return k}
+function run(n,m){var th=[],co=[],J=[],i,t,k,b,e=0;for(i=0;i<n;i++)th.push(0);for(i=0;i<m;i++)co.push(0);
+ for(i=0;i<N;i++){t=low(th);k=low(co);b=Math.max(th[t],co[k]);J.push({t:t,from:th[t],b:b,c:b+c,e:b+L});co[k]=b+c;th[t]=b+L;e=Math.max(e,b+L)}return{J:J,end:e}}
+function draw(){var R=run(n,m),i,g=P.g;P.begin().axes([0,210,420,630,840],[],'time in ms');
+ for(i=0;i<n;i++)P.text(String(i+1),0,7.5-i,D.ink2,'right',12,-8,0);
+ R.J.forEach(function(j){var y=7.5-j.t,w=Math.max(2,(j.c-j.b)*P.sx),x=P.X(j.b);if(j.b>j.from)P.line([j.from,y],[j.b,y],D.gray,2,[3,3]);if(j.e>j.c)P.rect(j.c,y-.24,j.e,y+.24,'#cfe0f5',D.blue,1);g.fillStyle=D.orange;g.fillRect(x,P.Y(y+.36),w,.72*P.sy);g.strokeStyle='#fff';g.lineWidth=1;g.strokeRect(x,P.Y(y+.36),w,.72*P.sy)});
+ P.line([R.end,0],[R.end,8.1],D.ink,2,[6,4]);P.text('all done, '+R.end+' ms',R.end,8.5,D.ink,R.end>420?'right':'left',13,R.end>420?4:-4,0,true);
+ var x=P.ox,y=P.H-8;function key(col,s,b){g.fillStyle=col;g.fillRect(x,y-5,12,10);if(b){g.strokeStyle=b;g.lineWidth=1;g.strokeRect(x,y-5,12,10)}g.font='12px system-ui,sans-serif';g.fillStyle=D.ink2;g.textAlign='left';g.textBaseline='middle';g.fillText(s,x+16,y);x+=g.measureText(s).width+28}
+ key(D.orange,'computes');key('#cfe0f5','waits',D.blue);g.setLineDash([3,3]);g.strokeStyle=D.gray;g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+14,y);g.stroke();g.setLineDash([]);x+=3;g.fillStyle=D.ink2;g.fillText('in line for a core',x+15,y);
+ var f=840/R.end,busy=N*c/(m*R.end),a=n<8?R.end-run(n+1,m).end:0,b=R.end-run(n,m+1).end;
+ out={n:n,m:m,c:c,end:R.end,J:R.J,busy:busy,moreThread:a,moreCore:b};
+ D.say('s','The last request finishes at '+R.end+' ms. '+(R.end==840?(n==1?'One thread alone always needs 840 ms.':'That is no faster than one thread.'):'That is '+D.fmt(f,1)+' times as fast as one thread.'));
+ D.say('u',(m==1?'The core computes':'The '+m+' cores together compute')+' for '+D.pct(busy)+' of the time until then.');
+ D.say('w',(n==8?'A ninth thread would have no request to take.':a>0?'One more thread would save '+a+' ms.':a<0?'One more thread would cost '+-a+' ms.':'One more thread would save nothing.')+' '+(b>0?'One more core would save '+b+' ms.':b<0?'One more core would cost '+-b+' ms.':'One more core would save nothing.')+(n<7?' Eight threads on '+(m==1?'this one core':'these '+m+' cores')+' would finish at '+run(8,m).end+' ms.':''))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

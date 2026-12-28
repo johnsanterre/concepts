@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Build the number 3 out of sets</title><link rel="stylesheet" href="demo.css"><style>button:disabled{color:#8a887f;background:#f4f3ef;cursor:default}</style></head><body><main>
+<h1>Build the number 3 out of sets</h1>
+<p>Every set here is a box, and its members are the boxes directly inside it. The empty box is 0. Each number is the set of all smaller numbers, and 0, 1 and 2 are on the shelf already. Choose a move, and the picture shows the set that it makes. Tap a set on the shelf to use it as a. The set that was a then becomes b.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two sets a and b drawn as nested boxes, the set that the chosen move makes from them, and a shelf of the sets built so far"></canvas></div>
+<div><div id="ui"><label class="pick"><span>Set a</span><select id="a" style="width:100%;min-width:0"></select></label><label class="pick" style="margin:8px 0 10px"><span>Set b</span><select id="b" style="width:100%;min-width:0"></select></label></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="g"></p></div></div></div>
+<p class="try"><b>Try this</b>Get 3 onto the shelf. Can you do it with the pair move alone? Then compare the pair of 2 with itself to the number 3. Which one forgets the members of 2?</p>
+<p>A pair exists by the axiom of pairing, a union by the axiom of union, and all subsets of a by the power set axiom. Cut keeps the members of a that are also in b, and it is one use of separation.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a set is the sorted list of its members, and its key is the text of that list, so sets with the same members have the same key
+var KEEP=8,LONG=22,memo={},out,taps=[],op=0,shelf,a,b,O={x:[0,1],y:[0,1],ratio:1,pad:[0,0,0,0]},P=D.plot('cv',O);
+function mk(m){var u={},l;m.forEach(function(x){u[x.k]=x});l=Object.keys(u).map(function(k){return u[k]}).sort(function(p,q){return p.k.length-q.k.length||(p.k<q.k?-1:1)});var k='['+l.map(function(x){return x.k}).join('')+']';return memo[k]||(memo[k]={k:k,m:l})}
+var N=[mk([])];while(N.length<6)N.push(mk(N));
+function name(s){var i=N.indexOf(s);return i>=0?String(i):'{'+s.m.map(name).join(', ')+'}'}
+function subsets(s){return s.m.reduce(function(r,x){return r.concat(r.map(function(q){return q.concat([x])}))},[[]]).map(mk)}
+function make(){var A=shelf[a],B=shelf[b];return op===0?mk([A,B]):op===1?mk([].concat.apply([],A.m.map(function(x){return x.m}))):op===2?(A.m.length<4?mk(subsets(A)):null):mk(A.m.filter(function(x){return B.m.indexOf(x)>=0}))}
+function pick(id,on){var e=D.$(id);e.addEventListener('input',function(){on(+e.value);draw()});return e}
+var Sa=pick('a',function(v){a=v}),Sb=pick('b',function(v){b=v});
+D.buttons('ui',['Pair','Union','Power set','Cut'],function(k){op=k;draw()},{pick:0,label:'Move'});
+var K=D.buttons('ui',['Put the result on the shelf','Start again'],function(k){if(k)reset();else{var r=make();if(r&&shelf.indexOf(r)<0&&shelf.length<KEEP)shelf.push(r)}lists();draw()}).el[0];
+function reset(){shelf=[N[0],N[1],N[2]];a=b=2}
+function lists(){[Sa,Sb].forEach(function(e){e.innerHTML='';shelf.forEach(function(s,i){var o=document.createElement('option');o.value=i;o.textContent=name(s);e.appendChild(o)})})}
+// nested boxes: the size of a box comes from the boxes inside it
+var U=13,G=4;function size(s){if(s.w)return s;var w=G,h=0;s.m.forEach(function(x){size(x);w+=x.w+G;h=Math.max(h,x.h)});s.w=s.m.length?w:U;s.h=s.m.length?h+2*G:U;return s}
+var C=['#2a78d6','#c2571a','#2f7d4f','#783ca0'];
+function box(s,x,y,z,d){var g=P.g;g.fillStyle=d%2?'#fff':'#f1f5fb';g.strokeStyle=C[d%4];g.lineWidth=d?1.2:2.2;g.fillRect(x,y,s.w*z,s.h*z);g.strokeRect(x,y,s.w*z,s.h*z);var q=x+G*z;s.m.forEach(function(c){box(c,q,y+(s.h-c.h)*z/2,z,d+1);q+=(c.w+G)*z})}
+function fit(s,x,y,w,h,big){size(s);var z=Math.min(big,w/s.w,h/s.h);box(s,x+(w-s.w*z)/2,y+(h-s.h*z)/2,z,0)}
+function txt(t,x,y,c,al,z,bold){var g=P.g;g.font=(bold?'650 ':'')+(z||13)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=c;g.textAlign=al||'left';g.textBaseline='middle';g.fillText(t,x,y)}
+var F=['{a, b}','the members of the members of a','all subsets of a','the members of a that are in b'];
+function draw(){var W=Math.max(120,P.c.clientWidth),R=make(),rows=Math.ceil(shelf.length/2),top=92,mid=152,H=top+mid+26+rows*44+4,g=P.g,A=shelf[a],B=shelf[b],m=10,half=(W-3*m)/2,solo=op===1||op===2;
+ Sa.value=a;Sb.value=b;O.x=[0,W];O.y=[0,H];O.ratio=H/W;P.begin();taps=[];
+ txt('a = '+name(A),m,14,D.ink,'left',13,1);fit(A,m,26,half,54,2);
+ g.globalAlpha=solo?.25:1;txt('b = '+name(B),2*m+half,14,D.ink,'left',13,1);fit(B,2*m+half,26,half,54,2);g.globalAlpha=1;
+ g.fillStyle='#f6f5f1';g.fillRect(0,top,W,mid);txt('Result: '+F[op],m,top+15,D.ink2);
+ var nm=R?name(R):'';if(R){fit(R,m,top+30,W-2*m,82,2.6);txt(nm.length>44?R.m.length+' members':nm,W/2,top+mid-19,D.ink,'center',15,1)}else txt('too many members to draw',W/2,top+mid/2,D.ink2,'center',14);
+ txt('Shelf',m,top+mid+14,D.ink2);
+ shelf.forEach(function(s,i){var x=m+(i%2)*(half+m),y=top+mid+26+44*Math.floor(i/2),hit=s===R;g.beginPath();g.roundRect(x,y,half,38,8);g.fillStyle='#fff';g.fill();g.strokeStyle=hit?D.orange:D.line;g.lineWidth=hit?2.5:1.2;g.stroke();txt(name(s),x+half/2,y+19,D.ink,'center',13);taps.push([x,y,half,38])});
+ var n=R?R.m.length:0,on=R?shelf.indexOf(R)>=0:false,c=n+(n===1?' member':' members'),big=R&&nm.length>LONG,three=shelf.indexOf(N[3])>=0,na=A.m.length;
+ K.disabled=!R||on||big||shelf.length>=KEEP;
+ D.say('s',[a===b?'The pair of a set with itself has 1 member, however many members the set has.':'The pair has '+c+', a and b themselves. A pair never has more than two members.',
+  na?'The union opens the '+(na===1?'one box':na+' boxes')+' inside a and pours '+(na===1?'its':'their')+' members into one set. It has '+c+'.':'There are no boxes inside a to open, so the union is empty.',
+  na<4?'The set a has '+na+(na===1?' member':' members')+', so it has '+(1<<na)+(na?' subsets':' subset, the empty set itself')+'. The result has '+c+'.':'The set a has '+na+' members, so it has '+Math.pow(2,na)+' subsets.',
+  'The result has '+c+' out of the '+na+' in a. A cut can leave members out, but it never adds any.'][op]);
+ D.say('w',!R?'The power set axiom still says that this set exists.':on?'It has exactly the same members as the set '+nm+' on the shelf, so it is that set and not a second copy.':big?'It is a new set, but its name is too long for the shelf here.':shelf.length>=KEEP?'It is a new set, but the shelf is full.':'It is a new set, not yet on the shelf.');
+ D.say('g',three?'The number 3 is on the shelf.':R===N[3]?'This is the number 3.':'The number 3 is not on the shelf yet.');
+ out={shelf:shelf.map(name),a:a,b:b,op:op,name:R?nm:null,n:R?n:null,key:R?R.k:null,on:on,disabled:K.disabled,taps:taps}}
+P.c.addEventListener('click',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;taps.some(function(t,i){if(x>=t[0]&&x<=t[0]+t[2]&&y>=t[1]&&y<=t[1]+t[3]){b=a;a=i;draw();return true}})});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};reset();lists();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

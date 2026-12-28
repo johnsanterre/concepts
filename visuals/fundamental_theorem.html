@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The meter and the gauge</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The meter and the gauge</h1>
+<p>Above is a rate f, as a flow meter would read it. Below is a level G with G′ = f, as a gauge would read it. The shaded area above and the thick step below are measured between the same two places, a and b. Drag a or b in either picture, or use the sliders. The last slider changes where the gauge started.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The rate, with the area between a and b shaded"></canvas><canvas id="c2" aria-label="The level, with its rise between a and b marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Area under f, a to b</th><td id="ar"></td></tr><tr><th scope="row">G(b)</th><td id="gb"></td></tr><tr><th scope="row">G(a)</th><td id="ga"></td></tr><tr><th scope="row">G(b) − G(a)</th><td id="d"></td></tr><tr><th scope="row">Rise divided by b − a</th><td id="q"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Change the start level. Which rows of the table move, and why does the rise stay? Then bring b close to a. Which height of the upper curve does the last row approach?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=[{f:function(x){return Math.sqrt(x)},G:function(x){return 2/3*Math.pow(x,1.5)},n:'√x'},{f:function(x){return 2-x},G:function(x){return 2*x-x*x/2},n:'2 − x'}],k=0,a=1,b=4,C=1,out;
+var P=D.plot('cv',{x:[0,5],y:[-3.2,3.2],ratio:.52,pad:[34,28,22,24]}),Q=D.plot('c2',{x:[0,5],y:[-6,11],ratio:.62,pad:[34,28,22,34]});
+D.buttons('ui',['Rate √t','Rate 2 − t'],function(i){k=i;draw()},{pick:0,label:'The rate'});
+var SA=D.slider('ui',{id:'a',label:'Place a',min:0,max:5,step:.05,value:a,on:function(v){a=v;draw()}}),SB=D.slider('ui',{id:'b',label:'Place b',min:0,max:5,step:.05,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'c',label:'Start level',min:-3,max:3,step:.1,value:C,on:function(v){C=v;draw()}});
+function G(x){return L[k].G(x)+C}
+// the area, by adding 4000 thin strips; the gauge is not used
+function area(p,q){var f=L[k].f,n=4000,h=(q-p)/n,s=0,i;for(i=0;i<n;i++)s+=f(p+(i+.5)*h);return s*h}
+function draw(){var f=L[k].f,lo=Math.min(a,b),hi=Math.max(a,b),i,x,back=b<a,same=Math.abs(b-a)<1e-9,ar=same?0:area(a,b),r=G(b)-G(a),pos=[[lo,0]],neg=[[lo,0]],fl=1e9,fh=-1e9;
+ for(i=0;i<=200;i++){x=lo+(hi-lo)*i/200;var y=f(x);pos.push([x,Math.max(0,y)]);neg.push([x,Math.min(0,y)]);fl=Math.min(fl,y);fh=Math.max(fh,y)}pos.push([hi,0]);neg.push([hi,0]);
+ P.begin().axes([0,1,2,3,4,5],[-2,0,2]);P.text('rate f(t) = '+(k?'2 − t':'√t'),0,3.2,D.ink2,'left',12,2,-11);if(!same){P.path(pos,null,0,'rgba(42,120,214,.32)');P.path(neg,null,0,'rgba(194,87,26,.35)')}P.line([0,0],[5,0],D.ink,1.2).fn(f,D.ink,2.5);
+ P.line([a,-2.75],[a,f(a)],D.ink2,1.5,[4,4]).line([b,-2.75],[b,f(b)],D.ink2,1.5,[4,4]);P.dot(a,f(a),D.blue,5).dot(b,f(b),D.green,5,'s');P.dot(a,-2.75,D.blue,8,'o');P.dot(b,-2.75,D.green,8,'s');
+ var close=Math.abs(P.X(a)-P.X(b))<32,m=a<=b?1:-1;P.text('a',a,-2.75,D.ink,m>0?'right':'left',14,-13*m,0,true).text('b',b,-2.75,D.ink,m>0?'left':'right',14,13*m,0,true);
+ Q.begin().axes([0,1,2,3,4,5],[-5,0,5,10],'t');Q.text('level G(t)',0,11,D.ink2,'left',12,2,-11);Q.fn(G,D.ink,2.5);Q.line([a,G(a)],[b,G(a)],D.ink2,1.5,[4,4]);Q.line([b,G(a)],[b,G(b)],r<0?D.orange:D.blue,6);Q.dot(a,G(a),D.blue,8,'o');Q.dot(b,G(b),D.green,8,'s');Q.dot(0,G(0),D.ink,5,'t');
+ out={k:k,a:a,b:b,C:C,area:ar,Ga:G(a),Gb:G(b),rise:r,avg:same?null:r/(b-a),lo:fl,hi:fh};
+ function t(i,v){D.$(i).textContent=D.fmt(v,3)}t('ar',ar);t('gb',G(b));t('ga',G(a));t('d',r);if(same)D.$('q').textContent='0 / 0';else t('q',r/(b-a));
+ D.say('s',same?'At a = b there is no area and no rise, and the quotient has no value. Its limit as b moves to a is f(a) = '+D.fmt(f(a),3)+'.':'The rise over the width is the average rate. It lies between the least rate, '+D.fmt(fl,3)+', and the greatest rate, '+D.fmt(fh,3)+', on this stretch.');
+ D.say('w',same?'':back?'Here b is to the left of a, so area and rise are both counted with the opposite sign.':fl<-1e-9&&fh>1e-9?'Orange area counts as negative, because the level falls there.':fh<=1e-9?'The rate is not positive on this stretch, so the area counts as negative and the level falls.':'')}
+function mv(i,x){x=Math.round(Math.max(0,Math.min(5,x))*20)/20;if(i%2){b=x;SB.set(x)}else{a=x;SA.set(x)}draw()}
+P.drag({points:function(){return[[a,-2.75],[b,-2.75],[a,L[k].f(a)],[b,L[k].f(b)]]},move:mv});Q.drag({points:function(){return[[a,G(a)],[b,G(b)]]},move:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

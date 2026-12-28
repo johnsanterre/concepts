@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>More symmetries, a smaller field</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>More symmetries, a smaller field</h1>
+<p>L is the field made from α = ³√2 and ω, a cube root of 1 that is not real. It has six symmetries. The symmetry σ sends α to ωα and keeps ω, and τ keeps α and sends ω to ω². Choose a group H of symmetries with the buttons, or press a box in either diagram. The marked field holds exactly the numbers that all of H leaves in place.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two diagrams of six boxes each. One shows the subgroups by size and the other shows the fields by degree. The chosen subgroup and its fixed field are marked."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="d"></p><p id="n"></p><table><tr><th scope="col" style="text-align:left">Number</th><th scope="col">α</th><th scope="col">ωα</th><th scope="col">ω²α</th><th scope="col">ω</th></tr><tr><th scope="row" style="text-align:left">Under H</th><td id="f0"></td><td id="f1"></td><td id="f2"></td><td id="f3"></td></tr></table></div></div></div>
+<p class="try"><b>Try this</b>Start with the identity and add symmetries one at a time. What is the largest number of steps in which H can grow before it holds all six? Which boxes on the left are normal, and what do their fields have in common?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a symmetry is [s,t]: it sends α to ω^s α and ω to ω^t. A number ω^i α^j is kept as [i,j].
+var E=[0,1],SG=[1,1],TA=[0,2],nm={'0,1':'e','1,1':'σ','2,1':'σ²','0,2':'τ','1,2':'στ','2,2':'σ²τ'},ord=['0,1','1,1','2,1','0,2','1,2','2,2'];
+function mul(g,h){return[(g[1]*h[0]+g[0])%3,g[1]*h[1]%3]}
+function act(g,m){return[(g[1]*m[0]+g[0]*m[1])%3,m[1]]}
+function close(H){var S={},go=true;H.concat([E]).forEach(function(g){S[g]=g});while(go){go=false;Object.keys(S).forEach(function(a){Object.keys(S).forEach(function(b){var c=mul(S[a],S[b]);if(!S[c]){S[c]=c;go=true}})})}return ord.filter(function(k){return S[k]}).map(function(k){return S[k]})}
+function inv(g){return ord.map(function(k){return k.split(',').map(Number)}).filter(function(h){return String(mul(g,h))=='0,1'})[0]}
+function id(H){return H.map(String).join(';')}
+function fixes(H,m){return H.every(function(g){return String(act(g,m))==String(m)})}
+var W=[[0,1],[1,1],[2,1],[1,0]],WN=['ℚ(α)','ℚ(ωα)','ℚ(ω²α)','ℚ(ω)'];
+function field(H){var f=W.map(function(m){return fixes(H,m)}),n=f.filter(Boolean).length;return n==4?'L':n==0?'ℚ':WN[f.indexOf(true)]}
+// the trace of g on the basis ω^i α^j with i = 0, 1 and j = 0, 1, 2; the average trace over H is the dimension of the fixed field
+function trace(g){var t=0,i,j;for(i=0;i<2;i++)for(j=0;j<3;j++){var k=act(g,[i,j])[0];t+=k==2?-1:k==i?1:0}return t}
+function dim(H){return Math.round(H.reduce(function(a,g){return a+trace(g)},0)/H.length)}
+function setName(H){return H.length==6?'G':'{'+H.map(function(g){return nm[g]}).join(', ')+'}'}
+// boxes: group and column of its box
+var B=[[close([]),1.05],[close([SG]),0],[close([TA]),1],[close([mul(SG,TA)]),2],[close([mul(mul(SG,SG),TA)]),3],[close([SG,TA]),1.5]];
+var H=B[2][0],prev=null,out,hit=[],o={x:[0,1],y:[0,1],ratio:.8},P=D.plot('cv',o);
+function go(K){if(id(K)!=id(H)){prev=H;H=K}draw()}
+D.buttons('ui',['Add σ','Add τ','Add στ','Add σ²τ','Only the identity'],function(k){go(k==4?close([]):close(H.concat([[SG,TA,mul(SG,TA),mul(mul(SG,SG),TA)][k]])))});
+function box(x,y,w,h,t,on,col,fs){var g=P.g;g.fillStyle=on?col:'#fff';g.strokeStyle=on?col:D.line;g.lineWidth=1.5;g.fillRect(x-w/2,y-h/2,w,h);g.strokeRect(x-w/2,y-h/2,w,h);g.font=(on?'650 ':'')+fs+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=on?'#fff':D.ink;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y+1)}
+function panel(x0,y0,w,h,isF){var g=P.g,col=isF?D.orange:D.blue,ax=30,cw=(w-ax-6)/4,top=y0+62,bot=y0+h-24;
+ function Y(v){return bot-(bot-top)*Math.log(v)/Math.log(6)}function X(c){return x0+ax+cw*(c+.5)}
+ g.font='650 13px system-ui,-apple-system,"Segoe UI",sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;g.fillText(isF?'Fields':'Groups of symmetries',x0+8,y0+16);g.font='12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink2;g.fillText(isF?'height: degree over ℚ':'height: size',x0+8,y0+33);
+ [1,2,3,6].forEach(function(v){g.strokeStyle=D.grid;g.lineWidth=1;g.beginPath();g.moveTo(x0+ax-6,Y(v));g.lineTo(x0+w-6,Y(v));g.stroke();g.fillStyle=D.ink2;g.textAlign='center';g.font='12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillText(v,x0+14,Y(v))});
+ var q=B.map(function(b){return[X(b[1]),Y(isF?dim(b[0]):b[0].length)]});
+ g.strokeStyle=D.gray;g.lineWidth=1.3;[1,2,3,4].forEach(function(i){[0,5].forEach(function(j){g.beginPath();g.moveTo(q[i][0],q[i][1]);g.lineTo(q[j][0],q[j][1]);g.stroke()})});
+ B.forEach(function(b,i){var t=isF?field(b[0]):i==0?'{e}':setName(b[0]).replace(/, /g,','),bw=i==0||i==5?40:cw-5;box(q[i][0],q[i][1],bw,28,t,id(b[0])==id(H),col,12);hit.push([q[i][0],q[i][1],bw/2+3,18,i,isF])})}
+function draw(){var nar=P.c.clientWidth<420;o.ratio=nar?1.5:.8;P.begin();hit=[];if(nar){panel(0,0,P.W,P.H/2,false);panel(0,P.H/2,P.W,P.H/2,true)}else{panel(0,0,P.W/2,P.H,false);panel(P.W/2,0,P.W/2,P.H,true)}
+ var F=field(H),n=H.length,d=dim(H),K=close(H.map(function(g){return mul(mul(SG,g),inv(SG))})),K2=close(H.map(function(g){return mul(mul(TA,g),inv(TA))})),norm=id(K)==id(H)&&id(K2)==id(H);
+ D.say('s','H = '+setName(H)+' has size '+n+'. It fixes '+F+', which has degree 6 ÷ '+n+' = '+d+' over ℚ.');
+ var pd=prev&&dim(prev);D.say('d',!prev?'A larger H has more demands, so fewer numbers satisfy them all.':prev.length==n?'In the last step H changed but kept its size, and the degree of the field stayed the same.':'In the last step H went from size '+prev.length+' to '+n+', and the field went from degree '+pd+' to '+d+'.');
+ D.say('n',norm?'H is normal, so '+F+' is a Galois extension of ℚ, with '+d+(d==1?' symmetry':' symmetries')+'.':'H is not normal. The symmetry σ carries '+F+' to the different field '+field(K)+', so '+F+' is not a Galois extension of ℚ.');
+ var fx=W.map(function(m){return fixes(H,m)});fx.forEach(function(v,i){D.$('f'+i).textContent=v?'stays':'moves'});
+ out={H:H.map(function(g){return nm[g]}),n:n,d:d,F:F,normal:norm,image:field(K),fx:fx,hit:hit.map(function(h){return h.slice()}),all:B.map(function(b){return[b[0],field(b[0]),dim(b[0])]})}}
+P.drag({press:function(x,y){var a=P.X(x),b=P.Y(y),h=hit.filter(function(q){return Math.abs(q[0]-a)<=q[2]&&Math.abs(q[1]-b)<=q[3]})[0];if(h)go(B[h[4]][0])}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

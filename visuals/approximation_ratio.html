@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to break the guarantee</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to break the guarantee</h1>
+<p>Jobs arrive in the order 1, 2, 3 and so on. List scheduling gives each job to the machine with the least work so far. Drag the top of a bar to change the length of that job. The lower picture shows the schedule of the rule and, below it, the best one, found by trying every assignment.</p>
+<div class="wrap"><div><canvas id="jobs" aria-label="Bars for the job lengths in the order of arrival, with tops that can be dragged"></canvas><canvas id="cv" style="cursor:default" aria-label="Two schedules drawn as rows of jobs, one made by the rule and one the best possible, with the proven limits marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="l"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a list on which ALG/OPT is larger than it is at the start. Then keep the same lengths but change their order. Which place in the list should the longest job have, and which place is worst?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=[1,1,2],m=2,out,S=[],C=['#cfe2f8','#f6d9c8','#cfe6d7','#e2d3ec','#e6e4dc','#f3e6b8'];
+var J=D.plot('jobs',{x:[.4,6.6],y:[0,8.6],ratio:.42,pad:[34,8,8,24]}),O={x:[0,10],y:[0,10],ratio:.6,pad:[12,12,4,24]},P=D.plot('cv',O);
+D.buttons('ui',['2 machines','3 machines'],function(k){m=k+2;draw()},{pick:0,label:'Number of machines'});
+var nb=D.buttons('ui',['Add a job','Remove the last job'],function(k){if(k){if(p.length>1)p.pop()}else if(p.length<6)p.push(1);draw()});
+for(var i=0;i<6;i++)(function(i){S.push(D.slider('ui',{id:'p'+(i+1),label:'Length '+(i+1),min:1,max:8,step:1,value:p[i]||1,on:function(v){p[i]=v;draw()}}))})(i);
+function list(){var L=Array(m).fill(0),a=[];p.forEach(function(x){var k=0;L.forEach(function(v,i){if(v<L[k])k=i});a.push(k);L[k]+=x});return{a:a,z:Math.max.apply(null,L)}}
+function best(){var z=1e9,b=null,n=Math.pow(m,p.length);for(var c=0;c<n;c++){var L=Array(m).fill(0),a=[],r=c;p.forEach(function(x){a.push(r%m);L[r%m]+=x;r=Math.floor(r/m)});var t=Math.max.apply(null,L);if(t<z){z=t;b=a}}return{a:b,z:z}}
+function frac(a,b){var g=function(x,y){return y?g(y,x%y):x},d=g(a,b);return b/d==1?String(a/d):a/d+'/'+b/d}
+function sched(R,top){var e=Array(m).fill(0);p.forEach(function(x,j){var k=R.a[j],y=top-k-1;P.rect(e[k],y+.08,e[k]+x,y+.92,C[j],D.ink2,1);P.text(j+1,e[k],y+.5,D.ink,'center',13,Math.min(11,x*P.sx/2),0);e[k]+=x})}
+function draw(){var A=list(),B=best(),sum=p.reduce(function(a,x){return a+x},0),mx=Math.max.apply(null,p),L=Math.max(sum/m,mx),r=(2*m-1)/m,k,g=[];
+ S.forEach(function(s,i){s.label.style.display=i<p.length?'':'none';if(i<p.length)s.set(p[i])});nb.el[0].disabled=p.length>5;nb.el[1].disabled=p.length<2;
+ J.begin().axes([],[0,2,4,6,8],'','length');p.forEach(function(x,j){J.rect(j+.68,0,j+1.32,x,C[j],D.ink2,1);J.line([j+.68,x],[j+1.32,x],D.ink,4);J.text(j+1,j+1,0,D.ink2,'center',12,0,12)});
+ O.x=[0,Math.max(A.z,r*L)*1.06];O.y=[0,2*m+2.6];P.begin();var st=O.x[1]>24?4:O.x[1]>10?2:1;for(k=0;k<=O.x[1];k+=st)g.push(k);g.forEach(function(v){P.line([v,0],[v,O.y[1]],D.grid,1);P.text(v,v,0,D.ink2,'center',12,0,12)});
+ var h=O.y[1];P.text('The rule: ALG = '+A.z,0,h-.5,D.ink,'left',13,0,0,true);sched(A,h-1);P.text('The best: OPT = '+B.z,0,m+.7,D.ink,'left',13,0,0,true);sched(B,m+.2);
+ P.line([L,0],[L,h-1],D.blue,2.5);P.line([r*L,0],[r*L,h-1],D.orange,2.5,[6,4]);
+ var ex=A.z*m==(2*m-1)*B.z;
+ D.say('s','Blue line: L = '+D.fmt(L)+', the larger of the average load '+D.fmt(sum/m)+' and the longest job '+mx+'. No schedule finishes before L.');
+ D.say('l','Dashed orange line: '+frac(2*m-1,m)+' times L, which is '+D.fmt(r*L)+'. The rule never finishes later than this. The proof does not need OPT.');
+ D.say('q','On this list ALG/OPT = '+(A.z==B.z?'1, so the rule found a best schedule.':frac(A.z,B.z)+'. ')+(A.z==B.z?' The approximation ratio is about the worst list, not this one.':ex?'This is the worst that can happen with '+m+' machines.':'The guarantee for every list is '+frac(2*m-1,m)+'.'));
+ out={p:p,m:m,A:A.z,B:B.z,L:L,r:r,ex:ex}}
+J.drag({points:function(){return p.map(function(x,j){return[j+1,x]})},move:function(i,x,y){p[i]=Math.max(1,Math.min(8,Math.round(y)));draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

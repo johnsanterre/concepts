@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What the arithmetic allows, and what the group does</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What the arithmetic allows, and what the group does</h1>
+<p>In the upper picture each row is a Sylow subgroup for the prime p, and each column is an element that lies in at least one of them. A filled cell means that the element is in the subgroup, and the black column is the identity. The lower picture uses only the size of the group. A number of subgroups is allowed when it has both marks, and the ring shows the number that this group really has.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Rows for the Sylow subgroups and columns for their elements, with an arrow from the chosen subgroup to its conjugate"></canvas><canvas id="nu" style="cursor:default" aria-label="The whole numbers up to m, marked when they divide m and when they leave remainder 1 after division by p"></canvas></div>
+<div><div id="ui"></div><div id="pr" class="row" role="group" aria-label="Prime p"></div><div id="sl"></div><div class="say" aria-live="polite"><p id="c"></p><p id="s"></p><p id="o"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the two groups with 12 elements at p = 3. The arithmetic is the same for both. What is different? Then take any group with several rows, choose a row P, and use g to send it to every other row.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function mul(a,b){return b.map(function(i){return a[i]})}
+function rot(n){var a=[];for(var i=0;i<n;i++)a.push((i+1)%n);return a}
+function cyc(p){var s='',seen=[];p.forEach(function(x,i){if(seen[i]||p[i]==i)return;var c=[],j=i;while(!seen[j]){seen[j]=1;c.push(j+1);j=p[j]}s+='('+c.join(' ')+')'});return s||'identity'}
+function turn(p){var n=p.length;return(p[1]-p[0]+n)%n==1?(p[0]?'turn by '+p[0]:'identity'):'flip '+p[0]}
+var DEF=[{b:'12: even permutations of 4',g:[[1,2,0,3],[0,2,3,1]],l:cyc},{b:'12: turns only',g:[rot(12)],l:turn},{b:'24: permutations of 4',g:[[1,0,2,3],rot(4)],l:cyc},{b:'15: turns only',g:[rot(15)],l:turn},{b:'20: turns and flips of a decagon',g:[rot(10),[0,9,8,7,6,5,4,3,2,1]],l:turn},{b:'60: even permutations of 5',g:[[1,2,0,3,4],rot(5)],l:cyc}];
+function build(d){var e=d.g[0].map(function(x,i){return i}),L=[e],ix={};ix[e.join()]=0;for(var i=0;i<L.length;i++)d.g.forEach(function(g){var q=mul(g,L[i]),k=q.join();if(!(k in ix)){ix[k]=1;L.push(q)}});
+ var tx={};L.forEach(function(p){tx[p.join()]=d.l(p)});L.sort(function(a,b){var A=a.filter(function(x,i){return x!==i}).length,B=b.filter(function(x,i){return x!==i}).length;return A-B||(tx[a.join()].length-tx[b.join()].length)||(a.join()<b.join()?-1:1)});if(d.l==turn)L.sort(function(a,b){var f=function(p){return(/flip/.test(turn(p))?100:0)+p[0]};return f(a)-f(b)});
+ L.forEach(function(p,i){ix[p.join()]=i});var T=L.map(function(a){return L.map(function(b){return ix[mul(a,b).join()]})}),inv=T.map(function(r){return r.indexOf(0)}),N=L.length,pr=[];for(i=2;i<=N;i++)if(N%i==0&&pr.every(function(q){return i%q}))pr.push(i);return{d:d,N:N,T:T,inv:inv,pr:pr,lab:L.map(d.l),S:{}}}
+function clos(G,gs){var K=[0],M={0:1};for(var i=0;i<K.length;i++)gs.forEach(function(s){var y=G.T[s][K[i]];if(!M[y]){M[y]=1;K.push(y)}});return K.sort(function(a,b){return a-b})}
+function conj(G,g,H){return H.map(function(x){return G.T[G.T[g][x]][G.inv[g]]}).sort(function(a,b){return a-b})}
+function sylow(G,p){if(G.S[p])return G.S[p];var q=1;while(G.N%(q*p)==0)q*=p;var H=[0],x,K,z;function pw(n){while(n%p==0)n/=p;return n==1}while(H.length<q)for(x=1;x<G.N;x++){if(H.indexOf(x)>=0)continue;K=clos(G,H.concat(x));if(pw(K.length)){H=K;break}}
+ var R=[H],keys=[H.join()],to=[],j;for(x=0;x<G.N;x++){K=conj(G,x,H);if(keys.indexOf(K.join())<0){keys.push(K.join());R.push(K)}}
+ for(j=0;j<R.length;j++){to.push([]);for(x=0;x<G.N;x++)to[j].push(keys.indexOf(conj(G,x,R[j]).join()))}
+ var U=[];for(x=0;x<G.N;x++)if(R.some(function(r){return r.indexOf(x)>=0}))U.push(x);function bits(x){return R.map(function(r){return r.indexOf(x)>=0?1:0}).join('')}U.sort(function(a,b){return a==0?-1:b==0?1:bits(a)<bits(b)?1:bits(a)>bits(b)?-1:a-b});
+ var lo=1e9,hi=0;R.forEach(function(a,i){R.forEach(function(b,k){if(k<=i)return;var n=a.filter(function(x){return b.indexOf(x)>=0}).length;lo=Math.min(lo,n);hi=Math.max(hi,n)})});
+ return G.S[p]={q:q,m:G.N/q,R:R,to:to,U:U,lo:lo,hi:hi}}
+var cache=[],G,p,Y,row=0,g=1,gi=0,out,SG,SP;
+var A=D.plot('cv',{x:[0,1],y:[0,1],ratio:.56,pad:[34,44,8,8]}),B=D.plot('nu',{x:[.5,4.5],y:[0,3],ratio:.25,pad:[86,12,4,4]});
+D.buttons('ui',DEF.map(function(d){return d.b}),function(k){pick(k);draw()},{pick:0,label:'Group'});
+SP=D.slider('sl',{id:'P',label:'Start row P',min:1,max:2,step:1,value:1,on:function(v){row=v-1;draw()}});
+SG=D.slider('sl',{id:'g',label:'Element g',min:0,max:1,step:1,value:0,show:function(v){return G?G.lab[v]:''},on:function(v){g=v;draw()}});SG.label.style.gridTemplateColumns=SP.label.style.gridTemplateColumns='5.6em 1fr 6em';
+function pick(k){gi=k;G=cache[k]||(cache[k]=build(DEF[k]));var h=D.$('pr');h.textContent='';G.pr.forEach(function(q){var b=document.createElement('button');b.type='button';b.textContent='p = '+q;b.onclick=function(){prime(q);draw()};h.appendChild(b)});prime(k==0||k==1||k==4||k==5?G.pr[k==4?0:1]:G.pr[0])}
+function prime(q){p=q;Y=sylow(G,p);row=0;SP.el.max=Math.max(1,Y.R.length);SP.el.disabled=Y.R.length==1;SP.set(1);g=Math.max(1,Y.to[0].findIndex(function(x){return x>0}));SG.el.max=G.N-1;SG.set(g);[].forEach.call(D.$('pr').children,function(b,i){b.setAttribute('aria-pressed',String(G.pr[i]==p))})}
+function geo(){var n=Y.R.length,s=Math.max(n,4);return{n:n,h:1/s,t:1-(1-n/s)/2}}
+function draw(){var c=A.begin().g,z=geo(),w=1/Y.U.length,to=Y.to[row][g];
+ Y.R.forEach(function(R,j){var y=z.t-j*z.h;Y.U.forEach(function(x,i){var on=R.indexOf(x)>=0;A.rect(i*w+1/A.sx,y-2/A.sy,(i+1)*w-1/A.sx,y-z.h+2/A.sy,on?(x==0?D.ink:j==row?D.orange:j==to?D.purple:'#8fb8e8'):'#f3f2ed')});A.text(String(j+1),0,y-z.h/2,j==row?D.orange:j==to?D.purple:D.ink2,'right',13,-10,0,j==row||j==to)});
+ // the arrow on the right runs from row P to its conjugate
+ var X=A.X(1)+8,y0=A.Y(z.t-(row+.5)*z.h),y1=A.Y(z.t-(to+.5)*z.h);c.strokeStyle=c.fillStyle=D.ink;c.lineWidth=2;c.beginPath();if(row==to){c.arc(X+11,y0,8,Math.PI*.85,Math.PI*2.75);c.stroke();}else{c.moveTo(X,y0);c.bezierCurveTo(X+26,y0,X+26,y1,X+7,y1);c.stroke()}c.beginPath();if(row==to){c.moveTo(X-1,y0-1);c.lineTo(X+9,y0-1);c.lineTo(X+3,y0+7)}else{c.moveTo(X-1,y1);c.lineTo(X+8,y1-5);c.lineTo(X+8,y1+5)}c.fill();
+ var m=Y.m,n=Y.R.length,can=[],i,d,r;B.o.x=[.5,Math.max(m,4)+.5];B.begin();var sh={},gap=B.sx<22?2:1;function want(i){for(var k in sh)if(Math.abs(k-i)<gap)return;sh[i]=1}for(i=1;i<=m;i++)if(m%i==0&&i%p==1)want(i);want(m);for(i=1;i<=m;i++)want(i);for(i=1;i<=m;i++){d=m%i==0;r=i%p==1;if(d&&r){can.push(i);B.rect(i-.5,0,i+.5,3,'#e6f1e9')}if(sh[i])B.text(String(i),i,2.5,d&&r?D.ink:D.gray,'center',12,0,0,d&&r);if(d)B.dot(i,1.5,D.orange,5,'s');if(r)B.dot(i,.5,D.blue,5)}
+ B.text('Number',.5,2.5,D.ink2,'right',12,-8);B.text('Divides '+m,.5,1.5,D.orange,'right',12,-8);B.text('Remainder 1',.5,.5,D.blue,'right',12,-8);B.g.strokeStyle=D.ink;B.g.lineWidth=2;B.g.beginPath();B.g.arc(B.X(n),B.Y(2.5),Math.min(11,B.sy*.48),0,7);B.g.stroke();
+ var st=Y.to[row].filter(function(x){return x==row}).length,one=n==1;
+ D.say('c',G.N+' = '+Y.q+' · '+m+'. The number of subgroups with '+Y.q+' elements must divide '+m+' and leave remainder 1 when divided by '+p+'. '+(can.length==1?'That allows only 1, so the subgroup is normal in every group with '+G.N+' elements.':'That allows '+can.slice(0,-1).join(', ')+' or '+can[can.length-1]+'. This group has '+n+(one?', so the subgroup is normal here.':'.')));
+ D.say('s',(g?'Conjugation by g = '+G.lab[g]:'Conjugation by the identity')+(to==row?' leaves subgroup '+(row+1)+' as it is.':' turns subgroup '+(row+1)+' into subgroup '+(to+1)+'.'));
+ D.say('o',one?'All '+G.N+' elements g leave this one subgroup where it is.':'Of the '+G.N+' elements g, '+st+' leave subgroup '+(row+1)+' as it is, and '+G.N+'\u00a0/\u00a0'+st+'\u00a0=\u00a0'+G.N/st+' is the number of rows.');
+ D.say('w',one?'':Y.hi==1?'Any two rows share only the identity.':Y.lo==Y.hi?'Any two rows share '+Y.lo+' elements, so the rows overlap.':'Two rows share between '+Y.lo+' and '+Y.hi+' elements.');
+ out={N:G.N,p:p,q:Y.q,m:m,n:n,can:can,row:row,to:to,g:G.lab[g],R:Y.R.map(function(R){return R.map(function(x){return G.lab[x]})}),U:Y.U.length,st:st,lo:Y.lo,hi:Y.hi}}
+A.drag({press:function(x,y){var z=geo(),j=Math.floor((z.t-y)/z.h);if(j>=0&&j<z.n){row=j;SP.set(j+1);draw()}}});A.c.style.cursor='pointer';
+window.T={state:function(){return out},xy:function(j){var z=geo();return[A.X(.5),A.Y(z.t-(j+.5)*z.h)]}};pick(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

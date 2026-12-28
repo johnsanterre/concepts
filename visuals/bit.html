@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Why two levels and not ten</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Why two levels and not ten</h1>
+<p>A voltage passes through four devices, and drift pushes it up before each one. A device that knows the legal levels snaps what it receives to the nearest one and sends that on. The gray lines are the legal levels.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Voltage along four devices, restored to a legal level at each device, and the same voltage sent on without restoring"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="u"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With two levels, find the largest drift that is still repaired. Then add levels one at a time. What does each added level cost? What happens to an error after a device has restored the wrong level?</p>
+<p>Simplified: the drift is the same at every device and always upward. A voltage exactly halfway between two levels is read as the lower one.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=2,d=.15,k=0,out;
+var P=D.plot('cv',{x:[-.18,4],y:[-.08,1.2],ratio:.82,pad:[36,16,10,60]});
+D.slider('ui',{id:'L',label:'Levels',min:2,max:10,step:1,value:L,on:function(v){L=v;draw()}});
+D.slider('ui',{id:'d',label:'Drift, volts',min:0,max:.6,step:.01,value:d,on:function(v){d=v;draw()}});
+var K=D.slider('ui',{id:'k',label:'Send level',min:0,max:9,step:1,value:k,on:function(v){k=v;draw()}});
+function read(v){return Math.max(0,Math.min(L-1,Math.ceil(v*(L-1)-.5-1e-9)))}
+function draw(){k=Math.min(k,L-1);K.el.max=L-1;K.set(k);var g=P.g,q=[k],got=[],i,v0=k/(L-1),end=v0+4*d,gap=1/(L-1);for(i=0;i<4;i++){got.push(q[i]/(L-1)+d);q.push(read(got[i]))}
+ var bad=q.findIndex(function(x){return x!==k});P.o.y=[-.08,Math.max(1.2,end+.12)];P.begin();var ys=end>2.2?[0,1,2,3]:[0,.5,1,1.5,2];P.axes([0,1,2,3,4],ys.filter(function(y){return y<P.o.y[1]}),'device');P.text('volts',-.18,P.o.y[1],D.ink2,'left',12,6,8);
+ for(i=0;i<L;i++)P.line([0,i/(L-1)],[4,i/(L-1)],D.gray,1.2);
+ P.line([0,v0],[4,end],D.purple,2.5,[7,5]);P.dot(4,end,D.purple,6,'s');
+ for(i=0;i<4;i++){var a=q[i]/(L-1),b=q[i+1]/(L-1);P.line([i,a],[i+1,got[i]],D.blue,3);P.line([i+1,got[i]],[i+1,b],D.orange,3);}
+ for(i=0;i<5;i++)P.dot(i,q[i]/(L-1),q[i]===k?D.blue:D.orange,6,q[i]===k?'o':'t');
+ function key(x,c,t,ds){var y=P.H-11;g.strokeStyle=c;g.lineWidth=3;g.setLineDash(ds);g.beginPath();g.moveTo(x,y);g.lineTo(x+20,y);g.stroke();g.setLineDash([]);g.font='12px system-ui,sans-serif';g.fillStyle=D.ink2;g.textAlign='left';g.textBaseline='middle';g.fillText(t,x+25,y);return x+g.measureText(t).width+38}
+ var x=key(12,D.blue,'drifting',[]);x=key(x,D.orange,'snapped',[]);key(x,D.purple,'never restored',[6,4]);
+ var ok=d<=gap/2+1e-9;out={L:L,d:d,k:k,q:q,end:end,gap:gap,first:bad,ok:ok};
+ D.say('s',bad<0?'Level '+k+' was sent, and level '+k+' arrives. '+(d?'All four devices repaired the drift.':'There was no drift to repair.'):'Level '+k+' was sent, but level '+q[4]+' arrives. Device '+bad+' made the first mistake, and the wrong level it sent on was perfectly clean.');
+ if(bad<0&&!ok)D.say('s','Level '+k+' was sent, and level '+k+' arrives, but only because no level lies above it.');
+ D.say('u','The levels lie '+D.fmt(gap,3)+(L==2?' volt':' volts')+' apart, so a drift of up to '+D.fmt(gap/2,3)+' volts is repaired. This drift is '+D.fmt(d,2)+'.');
+ D.say('w','Sent on without restoring, the voltage would end at '+D.fmt(end,2)+' instead of '+D.fmt(v0,2)+'.'+(d?' Every drift would add to the last.':''))}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

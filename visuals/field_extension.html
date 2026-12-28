@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What does the second number add?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What does the second number add?</h1>
+<p>Start with the rational numbers ℚ, add a first number α, and then add a second number β. Each cell is a product of a power of α and a power of β. A blue cell is new. A gray, crossed cell is a rational multiple of a blue one, so it adds nothing. The blue cells form a basis, and their count is the degree over ℚ. Press a cell to read about it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of products of powers of the first and second number, with new products in blue and repeated ones gray and crossed"></canvas></div>
+<div><p style="margin:0 0 4px">First number α</p><div id="ua"></div><p style="margin:0 0 4px">Second number β</p><div id="ub"></div><div id="uc"></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="m"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two different numbers whose own degrees are 4 and 2 but which together give degree 4. Then find a pair that gives 12. What does swapping the order change, and what does it leave alone?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a number 2^(a/12) 3^(b/12) is kept as the pair of whole numbers [a,b]
+var N=[['√2',6,0],['√8',18,0],['√3',0,6],['³√2',4,0],['³√4',8,0],['⁴√2',3,0]],A=0,B=1,sel=[0,1],out,cells,rows,cols;
+function md(x){return((x%12)+12)%12}
+function pw(k,j){return[N[k][1]*j,N[k][2]*j]}
+function key(v){return md(v[0])+','+md(v[1])}
+function own(k){for(var j=1;;j++)if(key(pw(k,j))=='0,0')return j}
+function gcd(a,b){return b?gcd(b,a%b):a}
+var UP={3:'³√',4:'⁴√',2:'√',6:'⁶√',12:'¹²√'};
+function rat(a,b){var n=Math.pow(2,Math.max(a,0))*Math.pow(3,Math.max(b,0)),d=Math.pow(2,Math.max(-a,0))*Math.pow(3,Math.max(-b,0));return d==1?''+n:n+'/'+d}
+function show(v){var a=md(v[0]),b=md(v[1]),c=rat((v[0]-a)/12,(v[1]-b)/12),g=gcd(gcd(a,b),12);if(!a&&!b)return c;return(c=='1'?'':c)+UP[12/g]+Math.pow(2,a/g)*Math.pow(3,b/g)}
+var SUP=['','','²','³','⁴','⁵'];
+function power(s,j){return j==0?'1':s+SUP[j]}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.86});
+var names=N.map(function(n){return n[0]});
+var RA=D.buttons('ua',names,function(k){A=k;sel=[0,0];draw()},{pick:A,label:'First number'});
+var RB=D.buttons('ub',names,function(k){B=k;sel=[0,Math.min(1,own(k)-1)];draw()},{pick:B,label:'Second number'});
+D.buttons('uc',['Swap the order','Next cell'],function(k){if(k==0){var q=A;A=B;B=q;RA.set(A);RB.set(B);sel=[0,1]}else{sel[1]++;if(sel[1]>=cols){sel[1]=0;sel[0]=(sel[0]+1)%rows}}draw()});
+function calc(){rows=own(A);cols=own(B);cells=[];var seen={},i,j;for(j=0;j<cols;j++)for(i=0;i<rows;i++){var a=pw(A,i),b=pw(B,j),v=[a[0]+b[0],a[1]+b[1]],k=key(v),c={i:i,j:j,v:v,txt:show(v),neu:!(k in seen)};if(c.neu)seen[k]=c;else c.like=seen[k];cells.push(c)}}
+var L=.13,T=.86,gx,gy;
+function draw(){calc();var i,j,bl=cells.filter(function(c){return c.neu}).length,step=bl/rows;gx=(1-L-.01)/cols;gy=(T-.01)/rows;P.begin();var small=P.W<400;
+ P.text('Powers of β →',L,.965,D.orange,'left',13,4,0,true);P.text('α ↓',.065,.9,D.blue,'center',13,0,0,true);
+ for(j=0;j<cols;j++)P.text(power('β',j),L+gx*(j+.5),.9,D.ink,'center',14);
+ for(i=0;i<rows;i++)P.text(power('α',i),.065,T-gy*(i+.5),D.ink,'center',14);
+ cells.forEach(function(c){var x=L+gx*c.j,y=T-gy*c.i,p=.006;P.rect(x+p,y-p,x+gx-p,y-gy+p,c.neu?'#dbe9fa':'#f1f0eb',c.neu?D.blue:D.line,1.5);
+  if(!c.neu){P.line([x+gx-p-.045,y-p],[x+gx-p,y-p-.05],D.gray,1.5);P.line([x+gx-p,y-p],[x+gx-p-.045,y-p-.05],D.gray,1.5)}
+  P.text(c.txt,x+gx/2,y-gy/2,c.neu?D.ink:D.ink2,'center',small?14:17,0,0,c.neu)});
+ var q=cells.filter(function(c){return c.i==sel[0]&&c.j==sel[1]})[0],x=L+gx*q.j,y=T-gy*q.i;P.rect(x+.006,y-.006,x+gx-.006,y-gy+.006,null,D.ink,3);
+ var a=N[A][0],b=N[B][0],K='ℚ('+a+')',bs=show(pw(B,step));
+ D.say('s',step==1?'Over ℚ alone, '+b+' has degree '+cols+'. Over '+K+' it has degree 1, because '+b+' is already in '+K+'.':step<cols?'Over ℚ alone, '+b+' has degree '+cols+'. Over '+K+' its degree drops to '+step+', because β'+SUP[step]+' = '+bs+' is already there.':'Over ℚ alone, '+b+' has degree '+cols+'. Over '+K+' it still has degree '+cols+', so nothing is repeated.');
+ D.say('t','Tower law: ['+'ℚ('+a+', '+b+') : ℚ] = '+step+' × '+rows+' = '+bl+'.'+(bl<rows*cols?' Multiplying the two degrees over ℚ would give '+rows*cols+', which is too many.':''));
+ D.say('m','Minimal polynomial of β over ℚ(α): x'+SUP[step]+' − '+bs+'.');
+ var nm='The outlined cell, '+(q.i||q.j?(q.i?power('α',q.i):'')+(q.j?power('β',q.j):'')+' = ':'')+q.txt;
+ if(q.neu)D.say('c',nm+', is new. It is not a rational multiple of any other blue cell.');else D.say('c',nm+', is '+rat((q.v[0]-q.like.v[0])/12,(q.v[1]-q.like.v[1])/12)+' times the blue cell '+q.like.txt+'.');
+ out={A:A,B:B,rows:rows,cols:cols,step:step,deg:bl,sel:sel.slice(),box:[L,T,gx,gy],cells:cells.map(function(c){return{i:c.i,j:c.j,neu:c.neu,txt:c.txt,like:c.like?[c.like.i,c.like.j]:null}})}}
+P.drag({press:function(x,y){var j=Math.floor((x-L)/gx),i=Math.floor((T-y)/gy);if(i>=0&&j>=0&&i<rows&&j<cols){sel=[i,j];draw()}}});
+P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

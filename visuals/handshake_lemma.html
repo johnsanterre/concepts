@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every edge is counted twice</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every edge is counted twice</h1>
+<p>The drawing starts as butane: 4 carbon atoms, 10 hydrogen atoms, and a numbered edge for every bond. Below, each vertex has a column with one tile for every edge end it holds, so the height of the column is its degree. Click a vertex and then another one to add an edge, or click the same vertex twice to add a loop. Click an edge number to follow that edge.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph with fourteen vertices and numbered edges, one of them highlighted"></canvas><canvas id="ch" aria-label="Columns of numbered tiles, one column for each vertex and one tile for each edge end"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Can you add or remove edges so that the columns add up to an odd number? What does a loop do to its column? Then switch to arrows and count the two kinds of tiles separately.</p>
+<p>After a change the drawing need not be a possible molecule. The rule is about any graph. To keep the columns short, no vertex here can hold more than 6 edge ends.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[],N=[],i,E,cur=2,arrows=0,pick=null,note='',out;
+for(i=0;i<4;i++){V.push([i+1,0]);N.push('C'+(i+1))}V.push([0,0]);for(i=0;i<4;i++)V.push([i+1,1]);V.push([5,0]);for(i=3;i>=0;i--)V.push([i+1,-1]);for(i=1;i<=10;i++)N.push('H'+i);
+function start(){E=[[0,1],[1,2],[2,3],[0,4],[0,5],[1,6],[2,7],[3,8],[3,9],[3,10],[2,11],[1,12],[0,13]];cur=1;pick=null}
+start();
+var P=D.plot('cv',{x:[-.45,5.45],y:[-1.5,1.5],ratio:.53,equal:true,pad:[4,4,4,4]}),C=D.plot('ch',{x:[0,14],y:[0,6],ratio:.5,equal:true,pad:[6,6,6,22]});
+D.buttons('ui',['Edges','Arrows'],function(k){arrows=k;T.disabled=!k;T.style.opacity=k?1:.35;draw()},{pick:0,label:'Kind of graph'});
+var K=D.slider('ui',{id:'e',label:'Follow edge',min:1,max:13,step:1,value:2,on:function(v){cur=v-1;note='';draw()}});
+var B=D.buttons('ui',['Remove it','Turn it around'],function(k){if(!E.length)return;if(k){E[cur].reverse();note=''}else{E.splice(cur,1);cur=Math.max(0,Math.min(cur,E.length-1));note=''}sync();draw()}),T=B.el[1];T.disabled=true;T.style.opacity=.35;
+function sel(id,label,v){var l=document.createElement('label'),s=document.createElement('span'),e=document.createElement('select');l.className='pick';s.textContent=label;e.id=id;N.forEach(function(n,i){var o=document.createElement('option');o.value=i;o.textContent=n;e.appendChild(o)});e.value=v;l.appendChild(s);l.appendChild(e);D.$('ui').appendChild(l);return e}
+var F=sel('from','From',0),G=sel('to','To',3);
+D.buttons('ui',['Add an edge','Start again'],function(k){if(k){start();note='';sync();draw()}else add(+F.value,+G.value)});
+function sync(){K.el.max=Math.max(1,E.length);K.set(cur+1)}
+function deg(v){var s=0;E.forEach(function(e){s+=(e[0]===v)+(e[1]===v)});return s}
+function add(a,b){pick=null;if(a===b?deg(a)>4:deg(a)>5||deg(b)>5)note='That edge would give a vertex more than 6 edge ends, so it was not added.';else{E.push([a,b]);cur=E.length-1;note=''}sync();draw()}
+// where edge j runs: a list of points, and the middle as the place of its number
+function route(j){var a=E[j][0],b=E[j][1],c=0,i,pts=[],p,q,t;for(i=0;i<j;i++)if(E[i][0]===a&&E[i][1]===b||E[i][0]===b&&E[i][1]===a)c++;
+ if(a===b){t=Math.PI/4+Math.PI/2*c;p=[V[a][0]+.33*Math.cos(t),V[a][1]+.33*Math.sin(t)];for(i=0;i<=30;i++)pts.push([p[0]+.2*Math.cos(t+Math.PI+i*Math.PI/15),p[1]+.2*Math.sin(t+Math.PI+i*Math.PI/15)]);return{pts:pts,at:pts[15]}}
+
+ p=V[Math.min(a,b)];q=V[Math.max(a,b)];var dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),far=L>=2,o=far?.72+.42*c:(c%2?1:-1)*Math.ceil(c/2)*.5;for(i=0;i<=30;i++){t=i/30;pts.push([p[0]+dx*t-dy/L*o*2*t*(1-t),p[1]+dy*t+dx/L*o*2*t*(1-t)])}if(a>b)pts.reverse();return{pts:pts,at:pts[15],free:far||c>0}}
+// bent edges put their number where it is farthest from the other numbers and from the vertices
+function routes(){var R=E.map(function(_,j){var r=route(j);r.j=j;return r}),done=R.filter(function(r){return!r.free}).map(function(r){return r.at});R.forEach(function(r){if(!r.free)return;var best=-1;r.pts.forEach(function(q,i){if(i<4||i>26)return;var m=9;done.forEach(function(a){m=Math.min(m,Math.hypot(a[0]-q[0],a[1]-q[1]))});V.forEach(function(a){m=Math.min(m,Math.hypot(a[0]-q[0],a[1]-q[1])-.12)});if(m>best+1e-9){best=m;r.at=q}});done.push(r.at)});return R}
+function arrow(r,col){var i=30,z=V[E[r.j][1]],k,a,b,g=P.g,R=P.r+1;while(i>1&&Math.hypot(P.X(r.pts[i][0])-P.X(z[0]),P.Y(r.pts[i][1])-P.Y(z[1]))<R)i--;a=r.pts[i];b=r.pts[i-1];k=Math.atan2(P.Y(a[1])-P.Y(b[1]),P.X(a[0])-P.X(b[0]));g.save();g.translate(P.X(a[0]),P.Y(a[1]));g.rotate(k);g.beginPath();g.moveTo(3,0);g.lineTo(-7,5);g.lineTo(-7,-5);g.closePath();g.fillStyle=col;g.fill();g.restore()}
+function draw(){var d=V.map(function(_,v){return deg(v)}),sum=0,wide=P.c.clientWidth>400,R=routes(),tiles=[],fs=wide?12:10;P.r=wide?16:12;d.forEach(function(x){sum+=x});
+ P.begin();R.forEach(function(r,j){P.path(r.pts,j===cur?D.orange:D.gray,j===cur?4:1.8)});if(arrows)R.forEach(function(r,j){arrow(r,j===cur?D.orange:D.ink2)});
+ R.forEach(function(r,j){P.dot(r.at[0],r.at[1],'#fff',wide?9:7.5);P.text(String(j+1),r.at[0],r.at[1],j===cur?D.orange:D.ink2,'center',fs,0,0,j===cur)});
+ V.forEach(function(p,v){var on=E.length&&(E[cur][0]===v||E[cur][1]===v);P.dot(p[0],p[1],v<4?'#d9d8d0':'#fff',P.r,v<4?'s':'o',pick===v?D.blue:on?D.orange:D.gray);P.text(N[v],p[0],p[1],D.ink,'center',wide?12:10)});
+ C.begin();C.line([0,0],[14,0],D.line,1.5);V.forEach(function(_,v){var h=0;function tile(j,isIn){var hot=j===cur,y=h++;tiles.push([v,j,isIn]);C.rect(v+.07,y+.07,v+.93,y+.93,hot?D.orange:arrows&&!isIn?'#cfe0f6':'#fff',hot?D.orange:arrows?(isIn?D.gray:D.blue):D.gray,1.2);C.text(String(j+1),v+.5,y+.5,hot?'#fff':D.ink,'center',fs,0,0,hot);if(arrows&&isIn&&hot)C.rect(v+.15,y+.15,v+.85,y+.85,null,'#fff',1.5)}
+  if(arrows){E.forEach(function(e,j){if(e[0]===v)tile(j,0)});E.forEach(function(e,j){if(e[1]===v)tile(j,1)})}else E.forEach(function(e,j){if(e[0]===v)tile(j,0);if(e[1]===v)tile(j,1)});C.text(N[v],v+.5,0,D.ink2,'center',wide?12:10,0,12)});
+ var m=E.length,e=E[cur],dout=0,din=0;tiles.forEach(function(t){t[2]?din++:dout++});out={E:E.map(function(x){return x.slice()}),d:d,sum:sum,m:m,cur:cur,arrows:arrows,tiles:tiles,dout:dout,din:din};
+ D.say('s',arrows?'Tiles where an arrow leaves: '+dout+'. Tiles where an arrow arrives: '+din+'. Each kind alone gives the number of arrows, '+m+'.':'The degrees add up to '+sum+', which is 2 \u00d7 '+m+'. There '+(m===1?'is 1 edge.':'are '+m+' edges.'));
+ D.say('w',!m?'There is no edge, so every column is empty.':e[0]===e[1]?(arrows?'Arrow ':'Edge ')+(cur+1)+' is a loop at '+N[e[0]]+'. Both of its ends are there, so it adds 2 to that column.':arrows?'Arrow '+(cur+1)+' leaves '+N[e[0]]+' and arrives at '+N[e[1]]+', so it has one tile of each kind.':'Edge '+(cur+1)+' joins '+N[e[0]]+' and '+N[e[1]]+', so its number stands on one tile in each of these two columns.');
+ D.say('q',note||(pick!=null?N[pick]+' is chosen. Click a second vertex to add an edge, or '+N[pick]+' again to add a loop.':arrows?'Blue tiles are leaving ends and white tiles are arriving ends. On the followed arrow, the arriving tile has a white frame.':''))}
+P.drag({press:function(x,y){var b=.27,v=-1,j=-1,q;V.forEach(function(p,i){q=Math.hypot(p[0]-x,p[1]-y);if(q<b){b=q;v=i}});b=.2;routes().forEach(function(z,i){var a=z.at;q=Math.hypot(a[0]-x,a[1]-y);if(q<b){b=q;j=i;v=-1}});note='';if(j>=0){cur=j;pick=null;sync()}else if(v>=0){if(pick==null)pick=v;else{add(pick,v);return}}else pick=null;draw()}});P.c.style.cursor='pointer';C.c.style.cursor='default';
+window.T={state:function(){return out},at:function(v){return[P.X(V[v][0]),P.Y(V[v][1])]},num:function(j){var a=routes()[j].at;return[P.X(a[0]),P.Y(a[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

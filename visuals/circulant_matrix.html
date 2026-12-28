@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A ring keeps its waves</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A ring keeps its waves</h1>
+<p>Eight sensors sit on a ring. Drag the bars to change the first column c. The rest of the matrix C follows from it. The blue circles are a wave x, and the orange squares are Cx. At the start, C replaces each reading by half of itself plus a quarter of each neighbor.</p>
+<div class="wrap"><div><canvas id="cc" aria-label="Eight movable bars, the entries of the first column"></canvas><canvas id="cv" aria-label="A wave on eight places and the result of multiplying it by the matrix"></canvas></div>
+<div><canvas id="cm" aria-label="The eight by eight matrix, blue for positive and orange for negative entries"></canvas><div id="ui" style="margin-top:10px"></div><div class="say" aria-live="polite"><p id="a"></p><p id="s" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Press Random column a few times. What about the output never changes on the ring? Then cut the ring, which sets the corner entries to 0, and look again. Can you find a column for which the cut does no harm?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=8,c=[.5,.25,0,0,0,0,0,.25],k=1,cut=0,seed=1,out,pi=Math.PI;
+var B=D.plot('cc',{x:[-.6,7.6],y:[-1.15,1.15],ratio:.4,pad:[34,10,8,36]}),W=D.plot('cv',{x:[-.4,7.4],y:[-2.6,2.6],ratio:.58,pad:[34,10,8,36]}),M=D.plot('cm',{x:[0,8],y:[0,8],ratio:.66,equal:true,pad:[6,6,6,6]});
+D.slider('ui',{id:'k',label:'Wave k',min:0,max:4,step:1,value:k,on:function(v){k=v;draw()}});
+var Z=D.buttons('ui',['Ring','Cut the ring'],function(i){cut=i;draw()},{pick:0,label:'Ring or line'});
+D.buttons('ui',['Smoothing','Neighbor difference','Random column'],function(i){if(i==0)c=[.5,.25,0,0,0,0,0,.25];else if(i==1)c=[1,-.5,0,0,0,0,0,-.5];else{var r=D.rng(++seed);c=c.map(function(){return(r.i(9)-4)/8})}draw()});
+function num(v,d){return D.fmt(v,d==null?3:d).replace('-','\u2212')}
+function ent(i,j){var d=((i-j)%n+n)%n,s=d>4?d-n:d;return cut&&i-j!==s?0:c[d]}
+function draw(){var i,j,x=[],y=[],C=[];for(j=0;j<n;j++)x.push(Math.cos(2*pi*k*j/n));for(i=0;i<n;i++){C.push([]);var s=0;for(j=0;j<n;j++){C[i].push(ent(i,j));s+=ent(i,j)*x[j]}y.push(s)}
+ // the part of the output that is a wave of the same k
+ var a=0,b=0,w=k==0||k==4?1/n:2/n;for(j=0;j<n;j++){a+=w*y[j]*Math.cos(2*pi*k*j/n);b+=w*y[j]*Math.sin(2*pi*k*j/n)}if(k==0||k==4)b=0;
+ var fit=x.map(function(v,j){return a*Math.cos(2*pi*k*j/n)+b*Math.sin(2*pi*k*j/n)}),miss=Math.max.apply(null,y.map(function(v,j){return Math.abs(v-fit[j])})),same=miss<1e-9,size=Math.hypot(a,b);
+ var re=0,im=0;for(j=0;j<n;j++){re+=c[j]*Math.cos(2*pi*j*k/n);im-=c[j]*Math.sin(2*pi*j*k/n)}
+ B.begin().axes([0,1,2,3,4,5,6,7],[-1,-.5,0,.5,1],'first column, c\u2080 to c\u2087');B.line([-.6,0],[7.6,0],D.ink2,1.5);c.forEach(function(v,j){B.rect(j-.3,0,j+.3,v,v>=0?D.blue:D.orange);B.dot(j,v,D.ink,5)});
+ M.begin();for(i=0;i<n;i++)for(j=0;j<n;j++){var v=C[i][j],t=Math.min(1,Math.abs(v))*.85+(v?.1:0),d=((i-j)%n+n)%n,gone=cut&&i-j!==(d>4?d-n:d);M.rect(j,8-i,j+1,7-i,v>0?'rgba(42,120,214,'+t+')':v<0?'rgba(194,87,26,'+t+')':gone?'#ecebe4':'#fff','#d8d6cc',1);if(gone)M.line([j+.35,7.35-i],[j+.65,7.65-i],D.gray,1.2)}
+ M.rect(0,0,1,8,null,D.ink,2.5);
+ var top=Math.max(1.25,Math.max.apply(null,y.map(Math.abs))*1.1);W.o.y=[-top,top];var step=top>3.2?2:top>1.6?1:.5,ys=[];for(i=-Math.floor(top/step);i*step<=top;i++)ys.push(i*step);
+ W.begin().axes([0,1,2,3,4,5,6,7],ys,'place on the ring');W.line([-.4,0],[7.4,0],D.line,1.5);function curve(p,q){var o=[];for(var u=0;u<=140;u++){var z=7*u/140;o.push([z,p*Math.cos(2*pi*k*z/n)+q*Math.sin(2*pi*k*z/n)])}return o}
+ if(k<4){W.path(curve(1,0),'rgba(42,120,214,.45)',1.5);if(same)W.path(curve(a,b),'rgba(194,87,26,.55)',1.5)}else{W.path(x.map(function(v,j){return[j,v]}),'rgba(42,120,214,.45)',1.5)}
+ if(!same||k==4)W.path(y.map(function(v,j){return[j,v]}),'rgba(194,87,26,.55)',1.5,null,same?[]:[5,4]);
+ x.forEach(function(v,j){W.dot(j,v,D.blue,6)});y.forEach(function(v,j){W.dot(j,v,D.orange,5.5,'s')});
+ out={c:c.slice(),k:k,cut:cut,C:C,x:x,y:y,same:same,size:size,re:re,im:im,miss:miss};
+ var real=Math.abs(im)<1e-9;
+ D.say('a',(cut?'On the full ring, the':'The')+' eigenvalue for wave '+k+' is '+(real?num(re):num(re)+(im<0?' \u2212 ':' + ')+num(Math.abs(im))+'i, of size '+num(Math.hypot(re,im)))+'.');
+ var z0=y.every(function(v){return Math.abs(v)<1e-9});
+ D.say('s',z0?'The wave is erased: every entry of the output is 0.':
+ !cut?(real?'The output is the same wave multiplied by '+num(re)+'.':'The output is still wave '+k+', with '+num(size)+' times the height, and it is moved along the ring.'):
+ same?'The ring is cut, and for this column and this wave the output is still wave '+k+'.':'The ring is cut, and the output is no longer wave '+k+'. The places near the ends have lost neighbors.')}
+B.drag({points:function(){return c.map(function(v,j){return[j,v]})},move:function(j,x,y){c[j]=Math.max(-1,Math.min(1,Math.round(y*20)/20));draw()},press:function(x,y){var j=Math.round(x);if(j>=0&&j<8){c[j]=Math.max(-1,Math.min(1,Math.round(y*20)/20));draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

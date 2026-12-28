@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which numbers add?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which numbers add?</h1>
+<p>Each message is corrupted with chance p, independently of the others. The number corrupted among n messages is a sum of n independent copies of one law. If a number adds over independent copies, its value for the sum lies on a straight line through 0. The dashed lines show that. The markers show the true values for the sum. Drag the black triangle to choose n.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Central moment of the sum against the number of copies, with a dashed straight line"></canvas><canvas id="cu" aria-label="Cumulant of the sum against the number of copies, with a dashed straight line"></canvas></div>
+<div><p style="margin:0 0 6px;color:var(--ink)">Order</p><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col" id="h0"></th><th scope="col">Added up</th><th scope="col">The sum has</th></tr></thead><tbody><tr><th scope="row"><span style="color:#c2571a">&#9632;</span> Central moment</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row"><span style="color:#2a78d6">&#9679;</span> Cumulant</th><td id="c1"></td><td id="c2"></td></tr></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Go through the orders 2 to 6. At which order do the squares leave their line, and do the circles ever leave theirs? Then, at order 5, find the p that brings the squares back to the line. Why does the same p not work at order 4?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=20,n=8,p=.25,r=4,out,mu,ka,NM={2:'second',3:'third',4:'fourth',5:'fifth',6:'sixth'};
+var P=D.plot('cv',{x:[0,N+.6],y:[0,1],ratio:.47,pad:[46,12,12,20]}),Q=D.plot('cu',{x:[0,N+.6],y:[0,1],ratio:.5,pad:[46,12,12,38]});
+D.buttons('ui',['2','3','4','5','6'],function(k){r=k+2;draw()},{pick:2,label:'Order'});
+var S=D.slider('ui',{id:'n',label:'Copies n',min:1,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'p',label:'Chance p',min:.05,max:.95,step:.05,value:p,on:function(v){p=v;calc();draw()}});
+function C(a,b){var v=1,i;for(i=1;i<=b;i++)v=v*(a-b+i)/i;return v}
+// the law of each sum is built by adding one message at a time; its central moments and cumulants are then computed from that law
+function calc(){var q=[1],t,i,j,k;mu=[];ka=[];for(t=0;t<=N;t++){var m=0,M=[],K=[0,0];for(i=0;i<=t;i++)m+=i*q[i];for(k=0;k<=6;k++){M[k]=0;for(i=0;i<=t;i++)M[k]+=q[i]*Math.pow(i-m,k)}
+  for(k=2;k<=6;k++){K[k]=M[k];for(j=2;j<k;j++)K[k]-=C(k-1,j-1)*K[j]*M[k-j]}mu.push(M);ka.push(K);
+  var u=[];for(i=0;i<=t+1;i++)u.push((q[i]||0)*(1-p)+(i?q[i-1]*p:0));q=u}}
+function f(v){return D.fmt(v,4).replace('-','\u2212')}
+function g(v){return f(v)+(Math.abs(+v.toFixed(4)-v)>1e-9?' (rounded)':'')}
+function step(h){var s=Math.pow(10,Math.floor(Math.log10(h)));return h/s>5?5*s:h/s>2?2*s:s}
+function panel(R,T,sh,col,name,xn){var one=T[1][r],v=T.map(function(a){return a[r]}),lo=Math.min(0,Math.min.apply(null,v),one*N),hi=Math.max(0,Math.max.apply(null,v),one*N),w=Math.max(hi-lo,.02);if(w==.02){lo=-.01;hi=.01}
+ R.o.y=[lo-(xn?.24:.07)*w,hi+.2*w];var st=step(w*.75),ys=[],y;for(y=Math.ceil(lo/st-1e-9)*st;y<=hi+1e-9;y+=st)ys.push(y);
+ R.begin().axes([0,5,10,15,20],ys,xn,'',null,f);R.line([0,0],[N+.6,0],D.line,1.5);R.line([n,R.o.y[0]],[n,R.o.y[1]-20/R.sy],D.ink,1);
+ R.line([0,0],[N,one*N],col,2,[6,5]);if(Math.abs(v[n]-one*n)>.02*w)R.line([n,one*n],[n,v[n]],col,5);
+ v.forEach(function(a,i){if(i)R.dot(i,a,col,i==n?6.5:3.5,sh,i==n)});R.text(name,0,R.o.y[1],col,'left',13,8,9,1)}
+function draw(){var a=n*mu[1][r],b=mu[n][r],c=n*ka[1][r],d=ka[n][r],w=NM[r],same=Math.abs(a-b)<1e-9;out={n:n,p:p,r:r,add:a,mom:b,cadd:c,cum:d,mu:mu[n],ka:ka[n]};
+ panel(P,mu,'s',D.orange,'Central moment, order '+r,'');panel(Q,ka,'o',D.blue,'Cumulant, order '+r,'copies n');Q.dot(n,Q.o.y[0]+8/Q.sy,D.ink,9,'t');
+ D.say('h0','Order '+r);D.say('a1',f(a));D.say('a2',f(b));D.say('c1',f(c));D.say('c2',f(d));
+ D.say('s',n==1?'With one copy there is nothing to add yet.':r<4?'The '+w+' central moment adds: '+n+' copies of '+g(mu[1][r])+' make '+f(b)+'.':same?'The '+w+' central moment adds here only because the law is symmetric, so that it is 0 for one copy and for every sum.':n+' copies of the '+w+' central moment add up to '+f(a)+', but the sum has '+f(b)+'. The rest comes from products of moments of lower order.');
+ D.say('w',r<4?'At this order the cumulant and the central moment are the same number.':'The '+w+' cumulant is the central moment with those products taken out. '+(n==1?'For one copy it is '+f(c)+'.':'It adds exactly: '+n+' copies of '+g(ka[1][r])+' make '+f(d)+'.'))}
+function mv(x){n=Math.max(1,Math.min(N,Math.round(x)));S.set(n);draw()}
+Q.drag({points:function(){return[[n,Q.o.y[0]+8/Q.sy],[n,ka[n][r]]]},move:function(i,x){mv(x)},press:mv});P.drag({points:function(){return[[n,mu[n][r]]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};calc();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

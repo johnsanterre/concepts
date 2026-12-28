@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Many equations become two</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Many equations become two</h1>
+<p>A line y = c + dt should fit the readings in the small picture. Each reading asks for one equation in c and d, drawn as a thin gray line in the large picture. The two normal equations are the thick lines. The black dot is your choice of c and d. Drag it, and change the number of readings.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The plane of c and d with one gray line for each reading, two thick lines for the normal equations, and a movable dot"></canvas></div>
+<div><canvas id="c2" aria-label="The readings, the chosen line and the error of each reading"></canvas><div id="ui" style="margin-top:10px"></div></div></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="col">Normal equation</th><th scope="col">Left side now</th><th scope="col">Right side</th></tr><tr><th scope="row" id="e1" style="color:#2a78d6"></th><td id="l1"></td><td id="r1"></td></tr><tr><th scope="row" id="e2" style="color:#c2571a"></th><td id="l2"></td><td id="r2"></td></tr></table><p id="q" style="margin-top:8px"></p></div>
+<p class="try"><b>Try this</b>Move the dot to the crossing of the thick lines. Both equations hold there, so why are the errors not zero? For which numbers of readings are they zero? Then take all the readings at one time. What happens to the crossing, and what stays the same at every best choice?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var TT=[-1,0,1,2,.5,-.5,1.5,2,0,-1],YY=[0,1,3,4,2.5,1,2.5,5,2,-.5],n=4,one=0,c=3,d=0,out;
+var P=D.plot('cv',{x:[-1,4],y:[-1,4],ratio:1.02,equal:true,pad:[30,12,26,34]}),Q=D.plot('c2',{x:[-1.4,2.4],y:[-1.5,6],ratio:.62,pad:[28,10,10,34]});
+D.slider('ui',{id:'n',label:'Readings',min:1,max:10,step:1,value:n,on:function(v){n=v;draw()}});
+var C=D.slider('ui',{id:'c',label:'Height c',min:-1,max:4,step:.1,value:c,on:function(v){c=v;draw()}}),G=D.slider('ui',{id:'d',label:'Slope d',min:-1,max:4,step:.1,value:d,on:function(v){d=v;draw()}});
+D.buttons('ui',['Different times','All at time 1'],function(k){one=k;draw()},{pick:0,label:'Times of the readings'});
+D.buttons('ui',['Go to a best choice'],function(){var b=best(sums());put(b[0],b[1])});
+function times(){return TT.slice(0,n).map(function(t){return one?1:t})}
+function sums(){var S={n:n,t:0,tt:0,y:0,ty:0};times().forEach(function(t,i){S.t+=t;S.tt+=t*t;S.y+=YY[i];S.ty+=t*YY[i]});S.det=S.n*S.tt-S.t*S.t;return S}
+// the solution of the two equations; when they are one equation, the solution nearest to the dot
+function best(S){if(S.det>1e-9)return[(S.y*S.tt-S.t*S.ty)/S.det,(S.n*S.ty-S.t*S.y)/S.det];var m=S.t/n,h=S.y/n,k=(h-c-m*d)/(1+m*m);return[c+k,d+k*m]}
+function put(a,b){c=a;d=b;C.set(a);G.set(b);draw()}
+function L(a,b,r,col,w,dash){var x=P.o.x,y=P.o.y;/* a c + b d = r */if(Math.abs(b)>1e-9)P.line([x[0]-1,(r-a*(x[0]-1))/b],[x[1]+1,(r-a*(x[1]+1))/b],col,w,dash);else if(Math.abs(a)>1e-9)P.line([r/a,y[0]],[r/a,y[1]],col,w,dash)}
+function eq(a,b){var s='';if(a)s=(a===1?'':a===-1?'\u2212':a<0?'\u2212'+D.fmt(-a):D.fmt(a))+'c';if(b||!s){var m=Math.abs(b);s+=(s?(b<0?' \u2212 ':' + '):(b<0?'\u2212':''))+(m===1?'':D.fmt(m))+'d'}return s}
+function num(v){return D.fmt(v,2).replace('-','\u2212')}
+function draw(){var S=sums(),T=times(),B=best(S),e=T.map(function(t,i){return YY[i]-c-d*t}),g1=0,g2=0,q=0,m=0;
+ e.forEach(function(v,i){g1+=v;g2+=v*T[i];q+=v*v;m+=Math.pow(YY[i]-B[0]-B[1]*T[i],2)});var h1=Math.abs(g1)<1e-9,h2=Math.abs(g2)<1e-9,same=S.det<1e-9,exact=m<1e-9;
+ P.begin().axes([-1,0,1,2,3,4],[-1,0,1,2,3,4],'height c');P.text('slope d',-1,4,D.ink2,'left',12,-22,-14);P.clip();T.forEach(function(t,i){L(1,t,YY[i],D.gray,1.3)});L(S.n,S.t,S.y,D.blue,4);L(S.t,S.tt,S.ty,D.orange,4,[9,9]);P.g.restore();P.dot(c,d,D.ink,8,'o','#fff');
+ Q.begin().axes([-1,0,1,2],[0,2,4,6],'time t','y');Q.clip();T.forEach(function(t,i){Q.line([t,YY[i]],[t,c+d*t],D.purple,2,[4,3])});Q.fn(function(t){return c+d*t},D.ink,2.5);Q.g.restore();T.forEach(function(t,i){Q.dot(t,YY[i],D.green,5.5,'s')});
+ out={n:n,one:one,c:c,d:d,S:S,g1:g1,g2:g2,q:q,m:m,same:same,exact:exact,best:B};
+ D.$('e1').textContent=eq(S.n,S.t)+' (solid)';D.$('e2').textContent=eq(S.t,S.tt)+' (dashed)';D.$('l1').textContent=num(S.n*c+S.t*d);D.$('l2').textContent=num(S.t*c+S.tt*d);D.$('r1').textContent=num(S.y);D.$('r2').textContent=num(S.ty);
+ var a='the errors add to 0',b='the errors multiplied by their times add to 0';
+ D.say('s',h1&&h2?'Both normal equations hold: '+a+', and '+b+'. '+(exact?(n===1?'Here the one error is itself zero.':'Here every error is itself zero.'):'The errors themselves are not all zero, and no other choice makes the sum of their squares smaller.'):h1?'The solid equation holds, so '+a+'. The dashed one does not hold yet.':h2?'The dashed equation holds, so '+b+'. The solid one does not hold yet.':'Neither normal equation holds at this choice, so a better line exists.');
+ var g=n===1?'One reading asks for one equation':n+' readings ask for '+n+' equations';
+ D.say('w',g+(exact?(n===1?', and a whole line of choices satisfies it.':', and one choice satisfies them all.'):', and no choice satisfies them all.')+(same?' The two normal equations are the same line here, so every point on it is a best choice.':' The two normal equations cross at exactly one point.'));
+ D.say('q','Sum of squared errors now: '+num(q)+'. Smallest possible: '+num(m)+'.')}
+function move(x,y){var a=Math.round(x*20)/20,b=Math.round(y*20)/20,B=best(sums());if(Math.hypot(P.X(x)-P.X(B[0]),P.Y(y)-P.Y(B[1]))<7){a=B[0];b=B[1]}put(a,b)}
+P.drag({points:function(){return[[c,d]]},move:function(i,x,y){move(x,y)},press:function(x,y){move(Math.max(-1,Math.min(4,x)),Math.max(-1,Math.min(4,y)))}});
+window.T={state:function(){return out},px:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

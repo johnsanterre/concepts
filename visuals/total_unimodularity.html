@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When every corner is whole</title><link rel="stylesheet" href="demo.css"><style>#mx{display:grid;grid-template-columns:auto auto auto auto auto;gap:6px 8px;align-items:center;justify-content:start;margin:0 0 10px}#mx label{display:block;min-height:0}#mx select{min-width:3.6em}</style></head><body><main>
+<h1>When every corner is whole</h1>
+<p>Two limits, together with x &ge; 0 and y &ge; 0, leave the blue region of plans. A linear program always has a best plan at a corner, if it has a best plan at all. Blue circles are corners with whole coordinates, and orange squares are corners with a fraction. Change the entries of the matrix, and drag a dark triangle to move its limit.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The region allowed by two limits, with its corners marked as whole or fractional, on a grid of whole points"></canvas></div>
+<div><div id="mx"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="d"></p><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>The first matrix holds only 1 and -1. Change one entry so that every corner is whole, wherever you put the two limits. Then choose a matrix with an entry of 2 and look for right-hand sides that still give whole corners. Does one lucky case make the matrix safe?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[[1,1],[1,-1]],b=[4,1],R=8,out,i,j,sel=[],O={x:[-.6,8],y:[-.6,8],ratio:1,equal:true,pad:[26,8,8,26]},P=D.plot('cv',O);
+for(i=0;i<2;i++){for(j=0;j<2;j++){(function(i,j){var l=document.createElement('label'),s=document.createElement('select');s.id='a'+i+j;s.setAttribute('aria-label','Row '+(i+1)+', column '+(j+1));[-2,-1,0,1,2].forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o)});s.value=A[i][j];s.onchange=function(){A[i][j]=+s.value;draw()};l.appendChild(s);D.$('mx').appendChild(l);var t=document.createElement('span');t.textContent=j?'y \u2264 b'+(i+1):'x +';D.$('mx').appendChild(t)})(i,j)}var e=document.createElement('span');e.id='bv'+i;D.$('mx').appendChild(e)}
+var S=[0,1].map(function(i){return D.slider('ui',{id:'b'+(i+1),label:'Limit b'+(i+1),min:-4,max:6,step:1,value:b[i],on:function(v){b[i]=v;draw()}})});
+function rows(A,b){return[[A[0][0],A[0][1],b[0]],[A[1][0],A[1][1],b[1]],[-1,0,0],[0,-1,0]]}
+function corners(A,b){var L=rows(A,b),V=[],p,q;for(p=0;p<4;p++)for(q=p+1;q<4;q++){var u=L[p],w=L[q],d=u[0]*w[1]-u[1]*w[0];if(!d)continue;var x=(u[2]*w[1]-u[1]*w[2])/d,y=(u[0]*w[2]-u[2]*w[0])/d;if(L.every(function(l){return l[0]*x+l[1]*y<=l[2]+1e-9})&&!V.some(function(c){return Math.hypot(c[0]-x,c[1]-y)<1e-9}))V.push([x+0||0,y+0||0])}return V}
+function whole(c){return Math.abs(c[0]-Math.round(c[0]))<1e-9&&Math.abs(c[1]-Math.round(c[1]))<1e-9}
+function clip(poly,l){var r=[],i;for(i=0;i<poly.length;i++){var p=poly[i],q=poly[(i+1)%poly.length],f=l[2]-l[0]*p[0]-l[1]*p[1],g=l[2]-l[0]*q[0]-l[1]*q[1];if(f>=0)r.push(p);if(f*g<0){var t=f/(f-g);r.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])])}}return r}
+function witness(){for(var s=0;s<=6;s++)for(var p=-4;p<=6;p++)for(var q=-4;q<=6;q++)if(Math.max(Math.abs(p),Math.abs(q))==s&&corners(A,[p,q]).some(function(c){return!whole(c)}))return[p,q];return null}
+function handle(i){var a=A[i],n=a[0]*a[0]+a[1]*a[1];if(!n)return null;var m=R*.45,t=(b[i]-a[0]*m-a[1]*m)/n,x=m+t*a[0],y=m+t*a[1];
+ // keep the handle inside the picture by sliding it along its line
+ var k,best=null;for(k=-60;k<=60;k++){var X=x-a[1]*k*R/60,Y=y+a[0]*k*R/60;if(X>=.1*R&&X<=.93*R&&Y>=.1*R&&Y<=.93*R&&(best==null||Math.abs(k)<Math.abs(best[2])))best=[X,Y,k]}return best}
+function num(v){return D.fmt(v,2)}
+function draw(){var V=corners(A,b),mx=5;V.forEach(function(c){mx=Math.max(mx,c[0],c[1])});R=Math.ceil(mx+1.2);if(R%2)R++;O.x=[-.08*R,R];O.y=[-.08*R,R];
+ var det=A[0][0]*A[1][1]-A[0][1]*A[1][0],bad=[];A.forEach(function(r){r.forEach(function(e){if(Math.abs(e)>1)bad.push(e)})});var tu=!bad.length&&Math.abs(det)<2,frac=V.filter(function(c){return!whole(c)}),W=tu?null:witness();
+ for(i=0;i<2;i++)D.$('bv'+i).textContent='= '+b[i];
+ P.begin();var st=R>9?2:1,g=[],k;for(k=0;k<=R;k+=st)g.push(k);
+ var poly=[[0,0],[R,0],[R,R],[0,R]];rows(A,b).slice(0,2).forEach(function(l){poly=clip(poly,l)});if(poly.length>2)P.path(poly,null,0,'rgba(42,120,214,.17)');
+ for(i=0;i<=R;i++)for(j=0;j<=R;j++)P.dot(i,j,D.line,R>12?1.5:2.2);
+ P.line([0,0],[R,0],D.ink2,1.5).line([0,0],[0,R],D.ink2,1.5);g.forEach(function(v){P.text(v,v,0,D.ink2,'center',12,0,14);if(v)P.text(v,0,v,D.ink2,'right',12,-11,0)});
+ P.clip();[0,1].forEach(function(i){var a=A[i],n=Math.hypot(a[0],a[1]);if(!n)return;var x=a[0]*b[i]/n/n,y=a[1]*b[i]/n/n,z=3*R;P.line([x-a[1]*z,y+a[0]*z],[x+a[1]*z,y-a[0]*z],D.ink,1.8,i?[7,4]:[])});P.g.restore();
+ [0,1].forEach(function(i){var h=handle(i);if(h){P.dot(h[0],h[1],D.ink,10,'t');P.text(i+1,h[0],h[1],'#fff','center',11,0,2,true)}});
+ V.forEach(function(c){whole(c)?P.dot(c[0],c[1],D.blue,6.5):P.dot(c[0],c[1],D.orange,7,'s')});
+ D.say('d','The determinant is '+det+'. '+(tu?'Every entry and the determinant are 0, 1 or -1, so the matrix is totally unimodular.':'The matrix is not totally unimodular, because '+(bad.length?'the entry '+bad[0]+' is itself a square submatrix.':'this is not 0, 1 or -1.')));
+ D.say('s',!V.length?'No plan satisfies these limits, so there is no corner.':frac.length?'The corner ('+num(frac[0][0])+', '+num(frac[0][1])+') is not whole.':(V.length==1?'The only corner is whole.':'All '+V.length+' corners are whole.'));
+ D.say('t',tu?'This holds for every pair of whole limits.':frac.length?'':W?'This depends on the limits. With b1 = '+W[0]+' and b2 = '+W[1]+' a corner has a fraction.':'');
+ out={A:A,b:b,det:det,tu:tu,V:V,frac:frac.length,W:W,R:R,h:[handle(0),handle(1)]}}
+P.drag({points:function(){return[0,1].map(function(i){return handle(i)||[1e6,1e6]})},move:function(i,x,y){b[i]=Math.max(-4,Math.min(6,Math.round(A[i][0]*x+A[i][1]*y)));S[i].set(b[i]);draw()}});
+window.T={state:function(){return out},corners:corners};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

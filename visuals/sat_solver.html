@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Guess, follow, learn</title><link rel="stylesheet" href="demo.css"><style>button:disabled,select:disabled{opacity:.4;cursor:default}select{min-width:64px;padding:0 8px}</style></head><body><main>
+<h1>Guess, follow, learn</h1>
+<p>Every row is a clause, and at least one of its literals must be true. Press an open literal to guess that it is true, or use the buttons. The solver then fills in everything that is forced. Solid green literals are true, and dashed orange ones are false.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="The clauses as rows of literals, marked true, false or open, with learned clauses added below"></canvas></div>
+<div><div id="fm"></div><div class="row"><select id="v" aria-label="A letter to guess"></select><button type="button" id="gt">Guess true</button><button type="button" id="gf">Guess false</button></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><div id="t"></div><p id="l" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Guess a true, and then learn from the dead end. Which guess had no part in it? Start again and guess a true, but take back only the last guess. Then guess b true. What happens? In the third formula, guess a, x and b true. Which guess is kept after learning?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a letter is a character; '-a' is its negation
+var FS=[{v:'abcdex',c:['-a b','-b c','-b -c','a d','x e']},{v:'pqr',c:['p q','p -q','-p r','-p -r']},{v:'abcdx',c:['-a -b c','-c d','-a -c -d','b x']}],F,C,base,tr,lev,conf,learned,out,rows,note;
+var P=D.plot('cv',{x:[0,8],y:[0,1],ratio:.6});
+var FB=D.buttons('fm',['First formula','Second formula','Third formula'],function(k){load(k);draw()},{pick:0,label:'Formula'});
+var U=D.buttons('ui',['Learn and jump back','Take back the last guess','Start again'],function(k){if(k==0)learn();else if(k==1)undo(lev-1),note='',prop();else load(FB.k);draw()});
+function neg(l){return l[0]=='-'?l[1]:'-'+l}function nm(l){return l[0]=='-'?'\u00ac'+l[1]:l}function val(l){for(var i=0;i<tr.length;i++){if(tr[i].l==l)return 1;if(tr[i].l==neg(l))return-1}return 0}
+function load(k){F=FS[k];C=F.c.map(function(s){return s.split(' ')});base=C.length;tr=[];lev=0;conf=-1;note='';learned=[];if(k==0)guess('x')}
+function prop(){conf=-1;for(;;){var i,go=false;for(i=0;i<C.length;i++)if(C[i].every(function(l){return val(l)<0})){conf=i;return}for(i=0;i<C.length&&!go;i++){if(C[i].some(function(l){return val(l)>0}))continue;var o=C[i].filter(function(l){return!val(l)});if(o.length==1){tr.push({l:o[0],g:lev,r:i});go=true}}if(!go)return}}
+function guess(l){if(conf>=0||val(l))return;lev++;note='';tr.push({l:l,g:lev,r:-1});prop()}
+function undo(k){tr=tr.filter(function(t){return t.g<=k});lev=k}
+function at(l){return tr.filter(function(t){return t.l==neg(l)})[0]}
+// go back from the conflict, replacing the latest forced letter by its cause, until one literal of the present guess is left
+function learn(){if(conf<0||!lev)return;var c=C[conf].slice(),how=[],i=tr.length-1,from=conf,old=lev;for(;;){var now=c.filter(function(l){return at(l).g==lev});if(now.length<2)break;while(c.indexOf(neg(tr[i].l))<0)i--;var t=tr[i],r=C[t.r];how.push('clause '+(t.r+1)+' on '+t.l.slice(-1));c=c.filter(function(l){return l!=neg(t.l)});r.forEach(function(l){if(l!=t.l&&c.indexOf(l)<0)c.push(l)})}
+ var back=0;c.forEach(function(l){var g=at(l).g;if(g<lev)back=Math.max(back,g)});C.push(c);learned.push(c);var n=C.length;undo(back);
+ note='Clause '+n+' is new: '+c.map(nm).join(' or ')+'. It comes from clause '+(from+1)+(how.length?', combined with '+how.join(' and '):'')+'. '+(back?'Guess'+(back>1?'es 1 to '+back+' were':' 1 was')+' kept, and '+(old-back)+(old-back==1?' guess was':' guesses were')+' undone.':(old==1?'The guess was undone.':(old==2?'Both':'All '+old)+' guesses were undone.'))+' ';prop()}
+function sols(cl){var n=F.v.length,k=0,m;for(m=0;m<1<<n;m++)if(cl.every(function(c){return c.some(function(l){return(m>>F.v.indexOf(l.slice(-1))&1)==(l[0]!='-')})}))k++;return k}
+function word(l){return l.slice(-1)+(l[0]=='-'?' false':' true')}
+function draw(){var W=Math.max(120,P.c.clientWidth),i;rows=Math.max(base+2,C.length);P.o.ratio=(rows*44+12)/W;P.o.y=[-rows-.14,.14];P.begin();var k=P.sx,small=W<400;
+ C.forEach(function(c,i){var y=-i-.5,st=c.map(val),sat=st.indexOf(1)>=0,why=tr.filter(function(t){return t.r==i})[0];if(i==conf)P.rect(.06,y-.47,7.94,y+.47,'#fbe9df');P.text((i+1)+(i>=base?' new':''),.2,y,i>=base?D.purple:D.ink2,'left',small?12:14,0,1,i>=base);
+  c.forEach(function(l,j){var x=1.85+1.42*j,v=st[j],h=.5,g=P.g;if(j)P.text('or',x-.71,y,D.ink2,'center',small?11:13,0,1);P.rect(x-h,y-.36,x+h,y+.36,v>0?D.green:'#fff');g.setLineDash(v<0?[4,3]:[]);P.rect(x-h,y-.36,x+h,y+.36,null,v>0?D.green:v<0?D.orange:D.ink,v<0?2:1.5);g.setLineDash([]);P.text(nm(l),x,y,v>0?'#fff':v<0?D.orange:D.ink,'center',16,0,1,true)});
+  P.text(i==conf?'all false':why?'forced '+nm(why.l):sat?'true':'open',7.85,y,i==conf?D.orange:D.ink2,'right',small?12:14,0,1,i==conf)});
+ for(i=C.length;i<base+2;i++)P.text(i==C.length?'Room for learned clauses':'',.2,-i-.5,D.gray,'left',13,0,1);
+ var free=F.v.split('').filter(function(v){return!val(v)}),all=C.every(function(c){return c.some(function(l){return val(l)>0})}),S=D.$('v'),old=S.value;S.textContent='';free.forEach(function(v){var o=document.createElement('option');o.value=o.textContent=v;S.appendChild(o)});if(!free.length){var o=document.createElement('option');o.textContent='all set';S.appendChild(o)}if(free.indexOf(old)>=0)S.value=old;
+ S.disabled=D.$('gt').disabled=D.$('gf').disabled=conf>=0||!free.length;U.el[0].disabled=conf<0||!lev;U.el[1].disabled=!lev;
+ D.say('s',conf>=0?(lev?'Dead end. All literals of clause '+(conf+1)+' are false, so these guesses cannot be completed.':'Clause '+(conf+1)+' is false and no guess is standing. The formula cannot be satisfied.'):all?'Every clause is true, so the formula can be satisfied.'+(free.length?' Letters without a value may be either.':''):'No clause forces anything more. Make a guess.');
+ var h=[];for(i=0;i<=lev;i++){var T=tr.filter(function(t){return t.g==i}),f=T.filter(function(t){return t.r>=0}).map(function(t){return'clause '+(t.r+1)+' forces '+word(t.l)}).join(', ');if(i||T.length)h.push(i?'Guess '+i+' is '+word(T[0].l)+(f?'. Then '+f+'.':', which forces nothing.'):'Without any guess, '+f+'.')}
+ D.$('t').textContent='';h.forEach(function(x){var p=document.createElement('p');p.textContent=x;D.$('t').appendChild(p)});
+ var a=sols(C.slice(0,base)),b=sols(C);D.say('l',learned.length?note+(a?'The first '+base+' clauses have '+a+' solutions, and adding what was learned leaves '+b+'.':'The first '+base+' clauses have no solutions, so nothing was lost.'):'');
+ out={k:FB.k,C:C.map(function(c){return c.slice()}),base:base,tr:tr.map(function(t){return{l:t.l,g:t.g,r:t.r}}),lev:lev,conf:conf,all:all,a:a,b:b,free:free}}
+D.$('gt').onclick=function(){guess(D.$('v').value);draw()};D.$('gf').onclick=function(){guess('-'+D.$('v').value);draw()};
+P.drag({press:function(x,y){var i=Math.floor(-y),c=C[i];if(c)c.forEach(function(l,j){if(Math.abs(x-1.85-1.42*j)<.6&&!val(l))guess(l)});draw()}});
+window.T={state:function(){return out}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

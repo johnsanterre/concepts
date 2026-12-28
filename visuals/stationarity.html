@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the date matter?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the date matter?</h1>
+<p>The thin lines are all the paths a mechanism can produce, and the black line is the one path that happened. A bigger dot marks a more likely value. Drag the triangle to choose a date t. The lower picture shows, for every date, the mean over all paths and the covariance with the value h steps later.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="All possible paths of the chosen mechanism over 13 dates, one of them in black, with a movable date"></canvas><canvas id="cm" aria-label="The mean and the covariance at gap h for each date from 0 to 8"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="a"></p><p id="s" class="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with two random coins, then fix the coins. The black path is the same in both. What changed, and why is one mechanism stationary and the other not? For the random walk, find what stays constant and what does not.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=0,t=2,h=2,pick=0,seed=1,rng=D.rng(5),T=12,L=8,out,C4=[1,0,-1,0],S4=[0,1,0,-1];
+function make(p,f){var o=[];for(var i=0;i<=T;i++)o.push(f(i)+0);return{p:p,x:o}}
+function two(a,b,p){return make(p,function(i){return a*C4[i%4]+b*S4[i%4]})}
+var walk=[];for(var q=0;q<4096;q++)(function(q){var s=0;walk.push(make(1/4096,function(i){if(i)s+=q>>(i-1)&1?1:-1;return s}))})(q);
+var Ms=[{n:'Two random coins',d:'X at date t is A cos(\u03c0t/2) + B sin(\u03c0t/2), where A and B are fair coins worth 1 or \u22121.',w:[two(1,1,.25),two(1,-1,.25),two(-1,1,.25),two(-1,-1,.25)]},
+{n:'Coins fixed',d:'The same formula, but with A = 1 and B = 1 always. Only one path is possible.',w:[two(1,1,1)]},
+{n:'One coin forever',d:'One coin A, worth 1 or \u22121, is tossed once, and X equals A at every date.',w:[make(.5,function(){return 1}),make(.5,function(){return -1})]},
+{n:'Lopsided draw',d:'Z is 2 with probability 1/5 and \u22120.5 with probability 4/5. It is drawn once, and its sign flips at every date.',w:[make(.2,function(i){return i%2?-2:2}),make(.8,function(i){return i%2?.5:-.5})]},
+{n:'Random walk',d:'The series starts at 0 and moves up or down by 1 at each step, with equal chances.',w:walk}];
+// exact facts, by summing over every path
+Ms.forEach(function(M){M.mean=[];M.cov=[];var i,g;for(i=0;i<=T;i++)M.mean.push(M.w.reduce(function(a,o){return a+o.p*o.x[i]},0));for(g=0;g<=4;g++){M.cov.push([]);for(i=0;i<=L;i++)M.cov[g].push(M.w.reduce(function(a,o){return a+o.p*(o.x[i]-M.mean[i])*(o.x[i+g]-M.mean[i+g])},0))}
+ M.flatMean=M.mean.every(function(v){return Math.abs(v-M.mean[0])<1e-9});M.flatCov=M.cov.every(function(r){return r.every(function(v){return Math.abs(v-r[0])<1e-9})});
+ function law(s){var o={};M.w.forEach(function(e){var k=e.x.slice(s,s+5).join();o[k]=(o[k]||0)+e.p});return Object.keys(o).sort().map(function(k){return k+':'+o[k].toFixed(9)}).join('|')}
+ M.strict=true;for(i=1;i<=L;i++)if(law(i)!==law(0))M.strict=false;
+ M.dots=[];for(i=0;i<=T;i++){var o={};M.w.forEach(function(e){o[e.x[i]]=(o[e.x[i]]||0)+e.p});M.dots.push(o)}
+ M.seg={};M.w.forEach(function(e){for(var i=0;i<T;i++)M.seg[[i,e.x[i],e.x[i+1]]]=1});M.lim=M.w===walk?13:2.6});
+var P=D.plot('cv',{x:[-.5,12.5],y:[-3,3],ratio:.56,pad:[34,10,8,36]}),R=D.plot('cm',{x:[-.5,12.5],y:[-2,2],ratio:.46,pad:[34,10,8,36]});
+D.buttons('ui',Ms.map(function(m){return m.n}),function(k){K=k;pick=0;draw()},{pick:0,label:'Mechanism'});
+D.buttons('ui',['Draw another path'],function(){var M=Ms[K],u=rng(),i=0;while(i<M.w.length-1&&u>=M.w[i].p){u-=M.w[i].p;i++}pick=i;draw()});
+var A=D.slider('ui',{id:'t',label:'Date t',min:0,max:L,step:1,value:t,on:function(v){t=v;draw()}});D.slider('ui',{id:'h',label:'Gap h',min:0,max:4,step:1,value:h,on:function(v){h=v;draw()}});
+function num(v){return D.fmt(v,3).replace('-','\u2212')}
+function draw(){var M=Ms[K],lim=M.lim,big=lim>5,i;P.o.y=[-lim*1.18,lim];
+ P.begin().axes([0,2,4,6,8,10,12],big?[-12,-8,-4,0,4,8,12]:[-2,-1,0,1,2],'date');P.rect(t-.32,-lim*1.18,t+.32,lim,'rgba(42,120,214,.13)');if(h)P.rect(t+h-.32,-lim*1.18,t+h+.32,lim,'rgba(194,87,26,.13)');
+ Object.keys(M.seg).forEach(function(k){k=k.split(',').map(Number);P.line([k[0],k[1]],[k[0]+1,k[2]],big?'#dddbd2':'#b9b7ac',1)});
+ P.path(M.w[pick].x.map(function(v,i){return[i,v]}),D.ink,2.5);
+ M.dots.forEach(function(o,i){Object.keys(o).forEach(function(v){P.dot(i,+v,i==t?D.blue:i==t+h?D.orange:D.gray,Math.max(1,(P.W>400?8:6)*Math.sqrt(o[v])))})});P.dot(t,-lim*1.09,D.ink,8,'t');
+ R.o.y=big?[-1.5,9]:[-1.4,1.4];R.begin().axes([0,2,4,6,8],big?[0,2,4,6,8]:[-1,0,1]);R.text('date t',8.4,R.o.y[0],D.ink2,'right',12,0,25);R.line([-.5,0],[8.5,0],D.line,1.5);
+ R.rect(t-.32,R.o.y[0],t+.32,R.o.y[1],'rgba(42,120,214,.13)');var c=M.cov[h],mm=M.mean.slice(0,L+1);
+ R.path(c.map(function(v,i){return[i,v]}),D.orange,2);R.path(mm.map(function(v,i){return[i,v]}),D.blue,2,null,[6,5]);c.forEach(function(v,i){R.dot(i,v,D.orange,6.5,'s')});mm.forEach(function(v,i){R.dot(i,v,D.blue,4)});
+ var top=R.o.y[1],sp=top-R.o.y[0];R.dot(9.1,top-sp*.2,D.blue,4);R.text('mean',9.4,top-sp*.2,D.ink,'left',12,4,0);R.dot(9.1,top-sp*.36,D.orange,6,'s');R.text(h?'covariance':'variance',9.4,top-sp*.36,D.ink,'left',12,4,0);if(h)R.text('at gap '+h,9.4,top-sp*.49,D.ink,'left',12,4,0);
+ out={K:K,t:t,h:h,mean:M.mean[t],cov:c[t],flatMean:M.flatMean,flatCov:M.flatCov,strict:M.strict,pick:pick};
+ D.say('m',M.d);
+ D.say('a','At date '+t+' the mean is '+num(M.mean[t])+(h?', and the covariance with the value '+h+' step'+(h>1?'s':'')+' later is ':', and the variance is ')+num(c[t])+'.');
+ D.say('s',M.flatMean&&M.flatCov?(M.strict?'Stationary in both senses. The date changes neither the mean, nor any covariance, nor the chances of the values.':'Weakly but not strictly stationary. The mean and the covariances ignore the date, but the possible values do not.'):
+ 'Not stationary. '+(M.flatMean?'The mean stays at '+num(M.mean[0])+', but the variance depends on the date.':'The mean depends on the date.'))}
+function mv(x){t=Math.max(0,Math.min(L,Math.round(x)));A.set(t);draw()}
+P.drag({points:function(){return[[t,-Ms[K].lim*1.09]]},move:function(i,x){mv(x)},press:function(x){mv(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
