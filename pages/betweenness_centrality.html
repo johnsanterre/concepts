@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Betweenness centrality</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Betweenness centrality</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The betweenness of a node adds up, over all pairs of other nodes, the share of shortest paths between them that pass through it, and one search from each node is enough to compute it for a whole network.</strong></p><p>Parcels travel between all pairs of depots, always by a route with the fewest legs. When two routes tie, half of the parcels take each. Which depot handles the most parcels that are only passing through?</p>
+<p>For a finite connected undirected network without weights, let \(\sigma_{st}\) be the number of <a href="shortest_path.html">shortest paths</a> between \(s\) and \(t\), and \(\sigma_{st}(v)\) the number that pass through \(v\). The <strong>betweenness</strong> of \(v\) is</p>
+<div class="math">\[B(v)=\sum_{\{s,t\},\ s,t\ne v}\frac{\sigma_{st}(v)}{\sigma_{st}} .\]</div>
+<p>The page on <a href="node_centrality.html">Node centrality</a> compares this score with other meanings of "important". Here the question is what the sum contains and how to compute it.</p>
+<p><strong>A check on the total.</strong> Suppose that one parcel travels between each pair. Its route from \(s\) to \(t\) has \(d(s,t)-1\) intermediate stops. Adding over the depots or over the parcels gives the same number:</p>
+<div class="math">\[\sum_vB(v)=\sum_{\{s,t\}}\big(d(s,t)-1\big).\]</div>
+<p>So in a network with short distances there is little betweenness to share, and in a network with long distances there is much.</p>
+<p><strong>When it is zero.</strong> \(B(v)=0\) exactly when every two neighbors of \(v\) are linked to each other. If two neighbors are not linked, their distance is 2 and one shortest path between them goes through \(v\). If all are linked, any path through \(v\) can be shortened by skipping \(v\).</p>
+<p><strong>Computing it.</strong> Adding over all pairs for every \(v\) takes on the order of \(n^3\) steps once distances and path counts are known. A better way fixes the start \(s\) and collects all targets at once. Define the <em>dependence</em> \(\delta_s(v)=\sum_{t\ne s,v}\sigma_{st}(v)/\sigma_{st}\). Call \(w\) a successor of \(v\) if \(v\) and \(w\) are linked and \(d(s,w)=d(s,v)+1\). Then for \(v\ne s\)</p>
+<div class="math">\[\delta_s(v)=\sum_{w\text{ successor of }v}\frac{\sigma_{sv}}{\sigma_{sw}}\big(1+\delta_s(w)\big).\]</div>
+<p>Of the traffic that arrives at \(w\), for itself (the 1) and for places beyond it, the share \(\sigma_{sv}/\sigma_{sw}\) comes through \(v\). A <a href="breadth_first_search.html">Breadth-first search</a> from \(s\) gives \(\sigma\) on the way out, and the formula gives \(\delta\) on the way back, from the farthest nodes inward. Then \(B(v)=\frac12\sum_{s\ne v}\delta_s(v)\), since each pair is met from both ends. The work is on the order of \(nm\) for \(n\) nodes and \(m\) links.</p>
+<p>The same sums collected on links instead of nodes give <em>edge betweenness</em>.</p></div><div class="txt"><h4>Example</h4><p>Links: \(12,13,24,34,45\). This is a square with node 5 hanging from node 4.</p>
+<p><strong>Search from 1.</strong> The path counts are \(\sigma=1\) for nodes 2 and 3, and \(\sigma=2\) for nodes 4 and 5.</p>
+<p><strong>On the way back.</strong> \(\delta_1(5)=0\). Then \(\delta_1(4)=\frac22(1+0)=1\). Then \(\delta_1(2)=\delta_1(3)=\frac12(1+1)=1\).</p>
+<p><strong>All pairs.</strong> Node 4 lies between 5 and each of 1, 2, 3, which gives 3, and on one of the two paths from 2 to 3, which gives \(\frac12\). So \(B(4)=3.5\). In the same way \(B(1)=0.5\), \(B(2)=B(3)=1\) and \(B(5)=0\).</p>
+<p><strong>Check the total.</strong> The sum is 6. The distances exceed 1 for the pairs \(14,25,35,23\) (distance 2) and \(15\) (distance 3), and \(4\cdot1+2=6\).</p><h4>Where it goes wrong</h4><p><strong>Trusting small differences.</strong> One added link can redirect many shortest paths. If links were recorded with errors, repeat the computation on perturbed copies and see which rankings remain.</p>
+<p><strong>Taking the score as traffic.</strong> The sum gives every pair one parcel and forbids every route that is one step longer. Real flows have unequal demand and avoid crowded routes.</p>
+<p><strong>Mixing conventions.</strong> Some programs count ordered pairs, include the end nodes, or divide by \(\binom{n-1}2\).</p><h4>Try it</h4><p>Find the betweenness of a node in a ring of 7 nodes and in a ring of 6 nodes. Use the total and the symmetry.</p><details><summary>Show the solution</summary><p>By symmetry all nodes of a ring have the same score.</p>
+<ul><li><strong>Seven nodes.</strong> There are 7 pairs at each distance 1, 2, 3. The total is \(7\cdot1+7\cdot2=21\), so each node has \(B=3\).</li><li><strong>Six nodes.</strong> There are 6 pairs at distance 1, 6 at distance 2 and 3 at distance 3. The total is \(6\cdot1+3\cdot2=12\), so \(B=2\). The opposite pairs have two shortest paths each, and the total handles this without extra work.</li></ul></details><h4>Check</h4><div class="q"><p>A person in a connected network has 40 friends, and all 40 know each other. What is this person's betweenness?</p><button type="button" data-ok=1>Zero</button><p class="why" role="status" hidden>Right. Any shortest path between others can step directly from one friend to the next, so none needs this person.</p><button type="button">High, because the degree is high</button><p class="why" role="status" hidden>Not this one. Degree counts links. A path uses a node only when it shortens the way.</p><button type="button">It depends on the rest of the network</button><p class="why" role="status" hidden>Not this one. A path through this person enters from one friend and leaves to another, and those two are linked, whatever lies beyond.</p><button type="button">\(\binom{40}2=780\)</button><p class="why" role="status" hidden>Not this one. This would be the score of the center of a star with 40 leaves, where no two leaves are linked.</p></div><h4>How it connects</h4><ul><li><a href="node_centrality.html">Node centrality</a>: It places betweenness beside degree, closeness and eigenvector scores, which can rank the same nodes differently.</li><li><a href="dynamic_programming.html">Dynamic programming</a>: The backward pass reuses each \(\delta_s(w)\) for all nodes nearer to \(s\), instead of listing paths, whose number can grow exponentially.</li><li><a href="shortest_path_tree.html">Shortest path tree</a>: If every shortest path from \(s\) is unique, the successors form a tree, and \(\delta_s(v)\) is the number of nodes below \(v\) in it.</li><li><a href="community_detection.html">Community detection</a>: Links between dense groups carry many shortest paths, so removing the link with the highest edge betweenness, again and again, separates groups.</li><li><a href="cascading_failure.html">Cascading failure</a>: Models of overload often take betweenness as the load of a node, and a removal then changes the load of nodes far away.</li><li><a href="backprop.html">Backpropagation</a>: Both compute the effect on many quantities by one pass outward and one pass back, with local factors multiplied along links.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from itertools import combinations
+from collections import deque
+def search(G,s):
+    d={s:0}; sig={s:1}; order=[]; q=deque([s])
+    while q:
+        v=q.popleft(); order.append(v)
+        for w in G[v]:
+            if w not in d: d[w]=d[v]+1; sig[w]=0; q.append(w)
+            if d[w]==d[v]+1: sig[w]+=sig[v]
+    return d,sig,order
+def back(G,s):
+    d,sig,order=search(G,s); D={v:F(0) for v in G}
+    for w in reversed(order):
+        for v in G[w]:
+            if d[v]==d[w]-1: D[v]+=F(sig[v],sig[w])*(1+D[w])
+    return D
+def fast(G):
+    D={s:back(G,s) for s in G}; return {v:sum(D[s][v] for s in G if s!=v)/2 for v in G}
+def slow(G):
+    I={s:search(G,s) for s in G}; B={}
+    for v in G:
+        B[v]=sum((F(I[s][1][v]*I[v][1][t],I[s][1][t]) for s,t in combinations([u for u in G if u!=v],2) if I[s][0][v]+I[v][0][t]==I[s][0][t]),F(0))
+    return B
+def graph(E):
+    G={}
+    for a,b in E: G.setdefault(a,set()).add(b); G.setdefault(b,set()).add(a)
+    return G
+def total(G): return sum(search(G,s)[0][t]-1 for s,t in combinations(G,2))
+g=graph([(1,2),(1,3),(2,4),(3,4),(4,5)]); D=back(g,1)
+assert (D[5],D[4],D[2],D[3])==(0,1,1,1) and search(g,1)[1]=={1:1,2:1,3:1,4:2,5:2}
+assert fast(g)=={1:F(1,2),2:1,3:1,4:F(7,2),5:0} and total(g)==6
+for n,b in ((7,3),(6,2)): assert set(fast(graph([(i,(i+1)%n) for i in range(n)])).values())=={b}
+P=list(combinations(range(5),2)); seen=0
+for m in range(1&lt;&lt;len(P)):          # every connected graph on five named nodes
+    G=graph([p for i,p in enumerate(P) if m&gt;&gt;i&amp;1])
+    if len(G)&lt;5 or len(search(G,0)[0])&lt;5: continue
+    B=fast(G); seen+=1; assert B==slow(G) and sum(B.values())==total(G)
+    assert all((B[v]==0)==all(b in G[a] for a,b in combinations(G[v],2)) for v in G)
+assert seen==728
+star=graph([(0,i) for i in range(1,41)]); assert fast(star)[0]==780
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="breadth_first_search.html">Breadth-first search</a>, <a href="graph_distance.html">Distance and diameter in graphs</a>, <a href="node_centrality.html">Node centrality</a></p><p><b>Inside.</b> <a href="node_centrality.html">Node centrality</a></p><p><b>Also connected.</b> <a href="cascading_failure.html">Cascading failure</a>, <a href="community_detection.html">Community detection</a>, <a href="dynamic_programming.html">Dynamic programming</a>, <a href="shortest_path.html">Shortest path</a>, <a href="shortest_path_tree.html">Shortest path tree</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
