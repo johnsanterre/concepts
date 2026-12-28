@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The height that pays for the expensive step</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The height that pays for the expensive step</h1>
+<p>A growable array doubles its block when the block is full. Writing an item costs 1 and copying an item costs 1. The potential is &Phi; = a &middot; size &minus; capacity, and the amortized cost of an addition is its real cost plus the change in &Phi;. Choose a with the slider. Drag the triangle, or click either picture, to choose an addition.</p>
+<div class="wrap"><div><canvas id="cc" aria-label="The real cost of each of 20 additions as a bar and its amortized cost as a square"></canvas><canvas id="cv" aria-label="The potential after each addition as a line with a point for each addition, a zero line and a movable triangle that chooses an addition"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>With a = 2, which additions make &Phi; fall, and how does the fall compare with their real cost? Lower a until &Phi; dips below zero inside the picture. Then find the smallest a on the slider for which it does not, and read the last sentence. Why is a potential that works for 20 additions not enough?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a10=20,n=5,N=20,out,MN='\u2212',FONT='12px system-ui,-apple-system,"Segoe UI",sans-serif';
+var PC=D.plot('cc',{x:[-.2,20.8],y:[0,20],ratio:.4,pad:[32,8,6,8]}),P=D.plot('cv',{x:[-.2,20.8],y:[0,1],ratio:.52,pad:[32,8,22,40]});
+D.slider('ui',{id:'a',label:'Factor a',min:0,max:3,step:.1,value:a10/10,on:function(v){a10=Math.round(v*10);draw()}});
+var S=D.slider('ui',{id:'n',label:'Addition n',min:1,max:N,step:1,value:n,on:function(v){n=v;draw()}});
+function f(v){return v<0?MN+D.fmt(-v,1):D.fmt(v,1)}function par(v){return v<0?'('+f(v)+')':f(v)}
+// run the array: real cost of each addition, and ten times the potential as a whole number so that the sign is exact
+function sim(steps){var size=0,cap=0,c=[],p=[0],k;while(size<steps){k=1;if(size===cap){k+=size;cap=Math.max(1,2*cap)}size++;c.push(k);p.push(a10*size-10*cap)}return{c:c,p:p}}
+function draw(){var R=sim(N),c=R.c,phi=R.p.map(function(v){return v/10}),hat=c.map(function(v,i){return v+(R.p[i+1]-R.p[i])/10}),i,lo=0,hi=0,sc=0,sh=0,neg=[],later=null,st,span,a=a10/10;
+ for(i=1;i<=N;i++){lo=Math.min(lo,phi[i]);hi=Math.max(hi,phi[i]);if(R.p[i]<0)neg.push(i)}for(i=0;i<n;i++){sc+=c[i];sh+=hat[i]}
+ if(!neg.length&&a10<20){var m=1;while(a10*(m+1)-20*m>=0)m*=2;later={at:m+1,phi:(a10*(m+1)-20*m)/10}}
+ // costs
+ PC.begin().axes(null,[0,5,10,15]);for(i=1;i<=N;i++){var on=i<=n,ci=c[i-1],hi2=hat[i-1];PC.rect(i-.36,0,i+.36,ci,on?'#b9b8b0':'#ecebe6',i===n?D.ink:null,2);if(Math.abs(hi2-ci)>1e-9)PC.line([i,ci],[i,hi2],hi2>ci?(on?D.green:'rgba(47,125,79,.3)'):(on?D.orange:'rgba(194,87,26,.35)'),2.5);PC.dot(i,hi2,on?D.blue:'rgba(42,120,214,.3)',P.W<420?3.4:4.5,'s');if(ci>=5)PC.text(''+ci,i,ci,on?D.ink:D.gray,'center',12,0,-9)}
+ var g=PC.g,x0=PC.X(.5);g.font=FONT;g.textBaseline='middle';g.textAlign='left';g.fillStyle='#b9b8b0';g.fillRect(x0,7,10,11);g.fillStyle=D.ink2;g.fillText('real cost',x0+16,13);g.fillStyle=D.blue;g.fillRect(x0+1,25,8,8);g.fillStyle=D.ink2;g.fillText('amortized cost',x0+16,29);
+ // potential
+ span=hi-lo||1;st=[1,2,4,8,16].filter(function(s){return span/s<=5})[0]||16;P.o.y=[lo-span*.1,hi+span*.12];P.begin();var ys=[];for(i=Math.ceil(lo/st)*st;i<=hi+1e-9;i+=st)ys.push(i);P.axes(null,ys,null,null,null,f);[1,5,10,15,20].forEach(function(v){P.line([v,P.o.y[0]],[v,P.o.y[1]],D.grid,1);P.text(''+v,v,P.o.y[0],D.ink2,'center',12,0,29)});
+ if(lo<0)P.rect(-.2,P.o.y[0],20.8,0,'rgba(194,87,26,.1)');P.line([-.2,0],[20.8,0],D.ink2,1.5);P.line([n,P.o.y[0]],[n,P.o.y[1]],D.line,1.5);
+ P.path(phi.slice(n).map(function(v,k){return[n+k,v]}),'rgba(120,60,160,.3)',2);P.path(phi.slice(0,n+1).map(function(v,k){return[k,v]}),D.purple,2.5);
+ for(i=0;i<=N;i++){if(phi[i]<0)P.dot(i,phi[i],i<=n?D.orange:'rgba(194,87,26,.4)',4,'x');else P.dot(i,phi[i],i<=n?D.purple:'rgba(120,60,160,.35)',P.W<420?3:3.6,'o')}
+ g=P.g;g.strokeStyle=D.ink;g.lineWidth=2.2;g.beginPath();g.arc(P.X(n),P.Y(phi[n]),8,0,7);g.stroke();P.dot(n,P.o.y[0]-10/P.sy,D.ink,8,'t');
+ g.font=FONT;g.textBaseline='middle';g.textAlign='left';g.fillStyle=D.ink2;g.fillText('\u03a6 = '+f(a)+' \u00b7 size '+MN+' capacity, after each addition',P.X(-.2)+2,11);
+ var ci=c[n-1],p0=phi[n-1],p1=phi[n],h=hat[n-1],safe=a10>=20;
+ D.say('s','Addition '+n+' really costs '+ci+': 1 write and '+(ci===1?'no copy':(ci-1)+(ci===2?' copy':' copies'))+'. \u03a6 '+(p1>p0?'rises':p1<p0?'falls':'stays')+' from '+f(p0)+' to '+f(p1)+', so its amortized cost is '+ci+' + '+par(p1)+' '+MN+' '+par(p0)+' = '+f(h)+'.');
+ D.say('t','The first '+n+(n===1?' addition really costs ':' additions really cost ')+sc+'. The amortized costs add to '+f(sh)+', and '+f(sh)+' '+MN+' '+par(p1)+' = '+sc+', because \u03a6 went from 0 to '+f(p1)+'.'+(R.p[n]<0?' Here the real total is the larger one.':''));
+ D.say('b',safe?'This \u03a6 is never below 0, however long the array grows, because the block is always at least half full. So the amortized total is never less than the real total, and '+f(1+a)+' per addition is a true bound.'+(a10>20?' It is weaker than the bound 3 that a = 2 gives.':''):neg.length?'This \u03a6 is below 0 after addition '+neg[0]+(neg.length>1?', and after '+neg.length+' of the 20 additions in all':'')+'. There the real total is larger than the amortized total, so '+f(1+a)+' per addition is not a true bound.':'In these 20 additions this \u03a6 is never below 0. But just after the move at addition '+later.at+' it is '+f(later.phi)+', so '+f(1+a)+' per addition is not a true bound for every n.');
+ out={a:a,n:n,c:c,phi:phi,hat:hat,sumc:sc,sumh:sh,neg:neg,later:later,safe:safe}}
+function go(x){n=Math.max(1,Math.min(N,Math.round(x)));S.set(n);draw()}
+P.drag({points:function(){return[[n,P.o.y[0]-10/P.sy]]},move:function(i,x){go(x)},press:go});PC.drag({press:go});
+window.T={state:function(){return out},at:function(x){return[P.X(x),P.Y((P.o.y[0]+P.o.y[1])/2)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

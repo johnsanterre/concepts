@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same bits, six readings</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Same bits, six readings</h1>
+<p>Here are sixteen switches inside a computer, in two groups of eight called bytes. The bits do not say what they mean. The table reads the same bits by five rules. The two boxes under the bits show a sixth: each byte as a gray dot in a photograph, where 0 is black and 255 is white. Click a bit to flip it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixteen bits in two bytes, each byte with its number and a box filled with the gray level of that number"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table style="width:100%;margin-bottom:10px"><tr><th scope="row" style="text-align:left">Each byte as a number</th><td id="t1"></td></tr><tr><th scope="row" style="text-align:left">Text, one byte for each character</th><td id="t2"></td></tr><tr><th scope="row" style="text-align:left">Text, UTF-8</th><td id="t3"></td></tr><tr><th scope="row" style="text-align:left">One number, first byte high</th><td id="t4"></td></tr><tr><th scope="row" style="text-align:left">One number, first byte low</th><td id="t5"></td></tr></table><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the bytes of Hi and find the one bit that turns H into h. How far does that flip move each of the two large numbers? Then load the bytes of é. What would a reader with the wrong text rule show? Find two bytes that UTF-8 refuses to read at all, and two that give the same large number in both byte orders.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var b=[72,105],last=null,out,O={x:[-.8,16.4],y:[-3.95,1.8],ratio:.36,equal:true},P=D.plot('cv',O);
+function show(c){return c==32?'[space]':c==160?'[no-break space]':c==173?'[soft hyphen]':c<32||(c>=127&&c<160)?'[control '+c+']':c>=768&&c<880?'[combining mark '+c+']':String.fromCodePoint(c)}
+// UTF-8 by its rule: a byte below 128 is one character; a byte from 194 to 223 begins a character of two bytes and needs a byte from 128 to 191 after it
+function utf8(B){var i=0,cps=[],c;while(i<B.length){c=B[i];if(c<128){cps.push(c);i++}
+ else if(c<192)return{ok:false,why:'byte '+c+' can only continue a character, and none has begun'};
+ else if(c<194||c>244)return{ok:false,why:'byte '+c+' is never used'};
+ else if(c<224){if(i+1>=B.length)return{ok:false,why:'byte '+c+' begins a character of two bytes, and the bytes end there'};if(B[i+1]<128||B[i+1]>191)return{ok:false,why:'byte '+c+' must be followed by a byte from 128 to 191'};cps.push((c&31)<<6|B[i+1]&63);i+=2}
+ else return{ok:false,why:'byte '+c+' begins a character of '+(c<240?'three':'four')+' bytes, and only two are here'}}return{ok:true,cps:cps}}
+var A=[0,1].map(function(k){return D.slider('ui',{id:'b'+k,label:k?'2nd byte':'1st byte',min:0,max:255,step:1,value:b[k],show:function(v){return D.fmt(v,0)},on:function(v){b[k]=v;last=null;draw()}})});
+D.buttons('ui',['Bytes of Hi','Bytes of é'],function(k){b=k?[195,169]:[72,105];last=null;A[0].set(b[0]);A[1].set(b[1]);draw()});
+function bx(k,j){return k*8.6+j}
+function draw(){var k,j,g=P.g;P.begin();for(k=0;k<2;k++){P.text(k?'second byte':'first byte',bx(k,3.5),1.3,D.ink2,'center',12);
+  for(j=0;j<8;j++){var on=b[k]>>(7-j)&1,x=bx(k,j);P.rect(x-.46,.46,x+.46,-.46,on?D.ink:'#fff',D.ink2,1);P.text(on,x,0,on?'#fff':D.ink,'center',Math.max(12,Math.min(17,P.sx*.6)),0,1,true);if(last&&last.k==k&&last.j==j)P.rect(x-.56,.56,x+.56,-.56,null,D.orange,3)}
+  P.text('= '+b[k],bx(k,3.5),-1.3,D.ink,'center',15,0,0,true);P.rect(bx(k,0)-.46,-2.1,bx(k,7)+.46,-3.7,'rgb('+b[k]+','+b[k]+','+b[k]+')',D.ink2,1)}
+ var U=utf8(b),lat=show(b[0])+show(b[1]),big=b[0]*256+b[1],lit=b[1]*256+b[0],ut=U.ok?U.cps.map(show).join(''):'not valid';
+ D.say('t1',b[0]+' and '+b[1]);D.say('t2',lat);D.say('t3',ut);D.say('t4',D.fmt(big,0));D.say('t5',D.fmt(lit,0));
+ if(last){var w=128>>last.j,was=b[last.k]^w;D.say('s','You flipped the bit worth '+w+' in the '+(last.k?'second':'first')+' byte. The byte went from '+was+' to '+b[last.k]+', and its character from '+show(was)+' to '+show(b[last.k])+'. The number with the first byte high moved by '+D.fmt(last.k?w:w*256,0)+', and the one with the first byte low by '+D.fmt(last.k?w*256:w,0)+'.')}
+ else D.say('s','These 16 bits are the same in every row of the table. Only the rule for reading them differs.');
+ D.say('w',!U.ok?'UTF-8 has no reading for these bytes: '+U.why+'. The rule with one byte for each character reads '+lat+'.':U.cps.length==1?'UTF-8 reads the two bytes together as one character, '+show(U.cps[0])+', which has the number '+U.cps[0]+'. The rule with one byte for each character reads two characters, '+lat+'.':'Both bytes are below 128, and there the two text rules agree.');
+ D.say('n',b[0]==b[1]?'The two bytes are equal, so the byte order makes no difference here.':'A reader with the wrong byte order would be off by '+D.fmt(Math.abs(big-lit),0)+'.');
+ out={b:b.slice(),bits:b.map(function(v){return(256+v).toString(2).slice(1)}).join(''),big:big,lit:lit,lat:String.fromCharCode(b[0],b[1]),ok:U.ok,utf:U.ok?String.fromCodePoint.apply(null,U.cps):null,last:last,px:[0,1].map(function(k){return[0,1,2,3,4,5,6,7].map(function(j){return P.X(bx(k,j))})}),py:P.Y(0)}}
+P.drag({press:function(x,y){for(var k=0;k<2;k++){var j=Math.round(x-k*8.6);if(j>=0&&j<8&&Math.abs(x-k*8.6-j)<.5&&y>-.9){b[k]^=128>>j;last={k:k,j:j};A[k].set(b[k]);draw();return}}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

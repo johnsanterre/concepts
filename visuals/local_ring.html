@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can two non-units add up to 1?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Can two non-units add up to 1?</h1>
+<p>The dots are the elements of the ring of remainders modulo n. Round blue dots are units and orange squares are non-units. The black chord joins the chosen a to 1 &minus; a. An orange chord joins every pair a, 1 &minus; a in which neither is a unit. A ring is local exactly when no such pair exists. Drag a around the circle, then change n.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The remainders modulo n on a circle, units as round dots and non-units as squares, with a chord from the chosen a to 1 minus a and a chord for every pair of non-units that adds up to 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Go through n from 2 to 30 and write down each n with no orange chord. What do these numbers have in common? Then pick an n with orange chords and find a chord whose two ends are multiples of different primes. Can one proper ideal hold both ends?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=9,a=3,out,R=1.78;
+function gcd(x,y){while(y){var t=x%y;x=y;y=t}return x}
+function unit(k){return gcd(k,n)==1}
+function inv(k){for(var j=1;j<n;j++)if(k*j%n==1)return j;return n==1?0:null}
+function pos(k,r){var t=2*Math.PI*k/n;return[r*Math.sin(t),r*Math.cos(t)]}
+var P=D.plot('cv',{x:[-R,R],y:[-1.5,1.5],ratio:.845,equal:true,focus:true});
+D.slider('ui',{id:'n',label:'Modulus n',min:2,max:30,step:1,value:n,on:function(v){n=v;if(a>n-1)a=n-1;A.el.max=n-1;A.set(a);draw()}});
+var A=D.slider('ui',{id:'a',label:'Element a',min:0,max:n-1,step:1,value:a,on:function(v){a=Math.min(n-1,v);draw()}});
+function nearest(x,y){var t=Math.atan2(x,y);if(t<0)t+=2*Math.PI;return Math.round(t*n/(2*Math.PI))%n}
+function list(v){return v.join(', ')}
+function draw(){var b=((1-a)%n+n)%n,k,U=[],N=[],fails=0,primes=[],m=n,p;
+ for(p=2;p<=m;p++)if(m%p==0){primes.push(p);while(m%p==0)m/=p}
+ for(k=0;k<n;k++){(unit(k)?U:N).push(k);if(!unit(k)&&!unit(((1-k)%n+n)%n))fails++}
+ P.begin();
+ for(k=0;k<n;k++){var j=((1-k)%n+n)%n;if(k<j&&!unit(k)&&!unit(j))P.line(pos(k,1),pos(j,1),D.orange,2)}
+ if(a!=b)P.line(pos(a,1),pos(b,1),D.ink,2.5,unit(a)||unit(b)?[6,4]:null);
+ for(k=0;k<n;k++){var q=pos(k,1),sel=k==a||k==b,t=pos(k,1.21);P.dot(q[0],q[1],unit(k)?D.blue:D.orange,sel?8:6,unit(k)?'o':'s',sel);P.text(String(k),t[0],t[1],sel?D.ink:D.ink2,'center',12,0,0,sel)}
+ function tag(k,txt){var q=pos(k,1.21),th=2*Math.PI*k/n;P.text(txt,q[0],q[1],D.ink,'center',13,Math.sin(th)*(12+4*txt.length),-Math.cos(th)*19,true)}
+ if(a==b)tag(a,'a = 1 \u2212 a');else{tag(a,'a');tag(b,'1 \u2212 a')}
+ P.dot(-R+.12,1.37,D.blue,6,'o');P.text('unit',-R+.24,1.37,D.ink2,'left',12);P.dot(R-.12,1.37,D.orange,6,'s');P.text('not a unit',R-.24,1.37,D.ink2,'right',12);
+ var ua=unit(a),ub=unit(b),Z='Z/'+n,why=function(k){return k+' \u00b7 '+inv(k)+' = 1'},s;
+ if(a==b)s='Here a = '+a+' is equal to 1 \u2212 a, and it is a unit, since '+why(a)+' in '+Z+'.';
+ else if(ua&&ub)s='Here a = '+a+' and 1 \u2212 a = '+b+' are both units, since '+why(a)+' and '+why(b)+' in '+Z+'.';
+ else if(ua)s='Here a = '+a+' is a unit, since '+why(a)+' in '+Z+', and 1 \u2212 a = '+b+' is not a unit.';
+ else if(ub)s='Here a = '+a+' is not a unit, and 1 \u2212 a = '+b+' is a unit, since '+why(b)+' in '+Z+'.';
+ else s='Here a = '+a+' and 1 \u2212 a = '+b+' are both non-units, and they add up to 1, which is a unit. So the non-units of '+Z+' are not closed under addition, and they are not an ideal.';
+ D.say('s',s);
+ var loc=fails==0,w;
+ if(loc&&primes[0]==n)w=Z+' is local, and it is a field. Its only non-unit is 0, so the one maximal ideal is (0).';
+ else if(loc)w='No pair a, 1 \u2212 a consists of two non-units, so '+Z+' is local. Its non-units are exactly the multiples of '+primes[0]+'. They form the one maximal ideal ('+primes[0]+'), and the residue field is Z/'+primes[0]+'.';
+ else w=(fails/2==1?'There is 1 pair':'There are '+fails/2+' pairs')+' a, 1 \u2212 a of two non-units, so '+Z+' is not local. It has '+primes.length+' maximal ideals: '+primes.map(function(p){return'('+p+')'}).join(', ')+'.';
+ D.say('w',w);D.say('l','Non-units: '+list(N)+'.');
+ out={n:n,a:a,b:b,U:U,N:N,fails:fails,local:loc,primes:primes,ua:ua,ub:ub,ia:inv(a),ib:inv(b)}}
+P.drag({points:function(){return[pos(a,1)]},move:function(i,x,y){a=nearest(x,y);A.set(a);draw()},press:function(x,y){a=nearest(x,y);A.set(a);draw()}});
+window.T={state:function(){return out},px:function(k){var q=pos(k,1);return[P.X(q[0]),P.Y(q[1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

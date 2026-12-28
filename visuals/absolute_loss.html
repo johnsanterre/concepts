@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Count the bars that grow and the bars that shrink</title><link rel="stylesheet" href="demo.css">
+<style>.sw{display:inline-block;vertical-align:middle;margin-right:7px}.sw.c{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid #0b0b0b}.sw.m{width:14px;font-weight:650;color:#2f7d4f;text-align:center}.sw.b{width:14px;height:6px;background:#783ca0;border-radius:3px}.say th{text-align:left;font-weight:400}</style></head><body><main>
+<h1>Count the bars that grow and the bars that shrink</h1>
+<p>An ambulance service had five response times, the squares, in minutes. It quotes one number c, the black line. Each bar is one miss, and its length is written beside the square. A filled bar belongs to a time at or below c and grows when c rises. An outlined bar belongs to a time above c and shrinks. Drag the triangle to move c, and drag a square to change a time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five response times on a line of minutes, each joined to the quote c by a bar, with marks for the mean and for the quotes with the smallest total"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Quote</th><th scope="col">Total miss</th></tr><tr><th scope="row"><span class="sw c"></span>Your quote c</th><td id="q0"></td><td id="t0"></td></tr><tr><th scope="row"><span class="sw m">&times;</span>Mean</th><td id="q1"></td><td id="t1"></td></tr><tr><th scope="row"><span class="sw b"></span>Smallest total</th><td id="q2"></td><td id="t2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the longest time farther out and back toward the others. Which mark follows it, and when does the purple mark move at last? Explain it from the two counts. Then use four times and find every quote with the smallest total.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y0=[12,15,16,20,57],Y=Y0.slice(),n=5,c=24,out,XM=80;
+var P=D.plot('cv',{x:[-7,XM+7],y:[0,7],ratio:.7,pad:[8,8,8,36],focus:true});
+function row(i){return 5.1-i}
+var C=D.slider('ui',{id:'c',label:'Quote c',min:0,max:XM,step:.5,value:c,on:function(v){c=v;draw()}});
+var Y5=D.slider('ui',{id:'y5',label:'Fifth time',min:0,max:XM,step:1,value:Y[4],on:function(v){Y[4]=v;draw()}});
+var NB=D.buttons('ui',['Five times','Four times'],function(k){n=5-k;draw()},{pick:0,label:'How many times'});
+D.buttons('ui',['Reset'],function(){Y=Y0.slice();c=24;n=5;NB.set(0);C.set(c);Y5.set(Y[4]);draw()});
+function tot(v,q){var s=0;v.forEach(function(y){s+=Math.abs(y-q)});return s}
+function list(a){return a.map(function(v){return D.fmt(v,1)}).join(', ')}
+function draw(){var y=Y.slice(0,n),s=y.slice().sort(function(a,b){return a-b}),lo=s[Math.floor((n-1)/2)],hi=s[Math.ceil((n-1)/2)],mean=0,i,le=0,gt=0,lt=0,ge=0,miss=[];
+ y.forEach(function(v){mean+=v/n;if(v<=c)le++;else gt++;if(v<c)lt++;else ge++;miss.push(Math.abs(v-c))});
+ var T=tot(y,c),up=le-gt,down=ge-lt;Y5.el.disabled=n<5;
+ P.begin().axes([0,20,40,60,80],[],'minutes');
+ for(i=0;i<n;i++){var r=row(i),below=y[i]<=c;P.line([0,r],[XM,r],D.grid,1);if(y[i]!=c)P.rect(c,r-.2,y[i],r+.2,below?'rgba(194,87,26,.8)':'rgba(42,120,214,.12)',below?null:D.blue,2)}
+ P.line([c,.5],[c,6.8],D.ink,2.5);
+ for(i=0;i<n;i++){var r2=row(i),b2=y[i]<=c&&y[i]!=c;P.dot(y[i],r2,D.ink2,6,'s');P.text(D.fmt(miss[i],1),y[i],r2,D.ink,b2?'right':'left',12,b2?-11:11,0)}
+ P.dot(mean,6.45,D.green,6,'x');if(hi>lo)P.line([lo,5.9],[hi,5.9],D.purple,6);P.dot(lo,5.9,D.purple,5,'o');if(hi>lo)P.dot(hi,5.9,D.purple,5,'o');
+ P.dot(c,.27,D.ink,9,'t');
+ var f=function(v){return D.fmt(v,1)},best=tot(y,lo),m=function(k){return k==1?'1 bar':k+' bars'};
+ D.say('q0',f(c));D.say('t0',f(T));D.say('q1',f(mean));D.say('t1',f(tot(y,mean)));D.say('q2',lo==hi?f(lo):f(lo)+' to '+f(hi));D.say('t2',f(best));
+ D.say('s','For c = '+f(c)+' the misses are '+list(miss)+', with total '+f(T)+' and average '+D.fmt(T/n,2)+'.');
+ D.say('w',up<0?'Raising c would shorten '+m(gt)+' and lengthen '+(le?m(le):'none')+', so the total would fall by '+(-up)+' for each minute. A higher quote is better.':
+  down<0?'Lowering c would shorten '+m(lt)+' and lengthen '+(ge?m(ge):'none')+', so the total would fall by '+(-down)+' for each minute. A lower quote is better.':
+  lo==hi?'Moving c either way would lengthen more bars than it would shorten. No other quote does as well, and only the order of the times decided this.':
+  'From '+f(lo)+' to '+f(hi)+' a move of c lengthens as many bars as it shortens. Every quote in that range has the same total, and none is better.');
+ out={c:c,n:n,Y:y,miss:miss,total:T,mean:mean,meanTotal:tot(y,mean),lo:lo,hi:hi,best:best,up:up,down:down,le:le,gt:gt}}
+function pts(){var a=[[c,.27]];for(var i=0;i<n;i++)a.push([Y[i],row(i)]);return a}
+function q(v,st){return Math.max(0,Math.min(XM,Math.round(v/st)*st))}
+P.drag({points:pts,move:function(i,x){if(i==0){c=q(x,.5);C.set(c)}else{Y[i-1]=q(x,1);if(i==5)Y5.set(Y[4])}draw()},press:function(x){c=q(x,.5);C.set(c);draw()}});
+window.T={state:function(){return out},px:function(x,y){return[P.X(x),P.Y(y)]},row:row};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

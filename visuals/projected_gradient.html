@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Step out, come back</title><link rel="stylesheet" href="demo.css"><style>th[scope=row]{text-align:left;font-weight:400}table{width:100%;margin-bottom:8px}label{grid-template-columns:6.4em 1fr 2.6em}</style></head><body><main>
+<h1>Step out, come back</h1>
+<p>The ovals are level lines of f(x, y) = (x&sup2; + 4y&sup2;)/2. The gray side of the fence, where x + y is below 5, is forbidden. From the blue point, the orange arrow is the plain gradient step, and the dashed line brings it back to the nearest allowed point. The open square is the best allowed point. The gray cross is the lowest point of f, joined to its own nearest allowed point. Drag the black triangle to move the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Level lines of a bowl, a fence that cuts off its lowest point, and the path of gradient steps that leave the allowed side and are brought back to it"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Point after k steps</th><td id="pt"></td></tr><tr><th scope="row">f there (best allowed: 10)</th><td id="fv"></td></tr><tr><th scope="row">Size of the gradient</th><td id="gn"></td></tr><tr><th scope="row">Size of the gradient mapping G</th><td id="Gn"></td></tr><tr><th scope="row">Distance to (4, 1)</th><td id="ds"></td></tr><tr><th scope="row">Guaranteed to be at most</th><td id="bd"></td></tr></table><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Start at the best point and change the step size. Does the answer of the stopping test depend on it? Then start at (0, 5) and find the first step after which the point beats a single projection of the gray cross. Which step size brings the distance down fastest?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x0=[5,0],eta=.25,k=0,B=5,out,KM=12,STARTS=[[5,0],[0,5],[7,3],[4,1]],VX=[-.8,7.8],VY=[-1.4,5.8];
+function f(p){return(p[0]*p[0]+4*p[1]*p[1])/2}function grad(p){return[p[0],4*p[1]]}
+// nearest point with x + y >= 5: add half of the shortfall to each coordinate
+function proj(z){var s=Math.max(0,B-z[0]-z[1])/2;return[z[0]+s,z[1]+s]}
+function plain(p,e){var g=grad(p);return[p[0]-e*g[0],p[1]-e*g[1]]}
+function len(a,b){return Math.hypot(a[0]-(b?b[0]:0),a[1]-(b?b[1]:0))}
+var P=D.plot('cv',{x:VX,y:VY,ratio:.84,equal:true,pad:[26,6,6,22]}),g=P.g;
+D.slider('ui',{id:'k',label:'Steps taken',min:0,max:KM,step:1,value:k,show:function(v){return String(v)},on:function(v){k=v;draw()}});
+D.slider('ui',{id:'eta',label:'Step size \u03b7',min:.05,max:.5,step:.05,value:eta,on:function(v){eta=v;draw()}});
+D.buttons('ui',STARTS.map(function(s){return'Start at ('+s[0]+', '+s[1]+')'}),function(i){x0=STARTS[i].slice();draw()});
+function arrow(a,b,col,w){var ax=P.X(a[0]),ay=P.Y(a[1]),bx=P.X(b[0]),by=P.Y(b[1]),d=Math.hypot(bx-ax,by-ay),ux,uy,h;if(d<3)return;ux=(bx-ax)/d;uy=(by-ay)/d;h=Math.min(9,d*.5);
+ g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(ax,ay);g.lineTo(bx-ux*h*.8,by-uy*h*.8);g.stroke();g.beginPath();g.moveTo(bx,by);g.lineTo(bx-ux*h-uy*h*.5,by-uy*h+ux*h*.5);g.lineTo(bx-ux*h+uy*h*.5,by-uy*h-ux*h*.5);g.closePath();g.fill()}
+function pt(p){return'('+D.fmt(p[0],3)+', '+D.fmt(p[1],3)+')'}
+function draw(){var X=[x0.slice()],Z=[],i,c,t,e,star=[4*B/5,B/5],q=Math.max(Math.abs(1-eta),Math.abs(1-4*eta));
+ for(i=0;i<=k;i++){Z.push(plain(X[i],eta));X.push(proj(Z[i]))}// X[k] is the point, Z[k] its plain step, X[k+1] the next point
+ var x=X[k],z=Z[k],nx=X[k+1],gr=grad(x),G=[(x[0]-nx[0])/eta,(x[1]-nx[1])/eta],short=B-z[0]-z[1],once=proj([0,0]);
+ P.begin().axes([0,2,4,6,8],[0,2,4,6]);P.clip();
+ [1,2.5,5,10,16,24,34,46,60].forEach(function(c){e=[];for(i=0;i<=120;i++){t=i*Math.PI/60;e.push([Math.sqrt(2*c)*Math.cos(t),Math.sqrt(2*c)/2*Math.sin(t)])}P.path(e,c===10?D.gray:'#dcdad2',c===10?1.6:1.1)});
+ P.path([[VX[0],B-VX[0]],[B-VY[0],VY[0]],[VX[0],VY[0]]],null,1,'rgba(138,136,127,.2)');P.line([VX[0],B-VX[0]],[B-VY[0],VY[0]],D.ink,2);
+ P.line([0,0],once,D.gray,1.5,[2,4]);P.dot(0,0,D.gray,5,'x');P.dot(once[0],once[1],'#fff',5,'o',D.gray);
+ g.globalAlpha=.4;for(i=0;i<k;i++){arrow(X[i],Z[i],D.orange,1.5);P.line(Z[i],X[i+1],D.green,1.5,[5,4])}g.globalAlpha=1;
+ if(k)P.path(X.slice(0,k+1),D.blue,1.5);for(i=0;i<k;i++)P.dot(X[i][0],X[i][1],D.blue,3);
+ P.dot(star[0],star[1],'rgba(255,255,255,0)',9,'s',D.ink);arrow(x,z,D.orange,2.5);P.line(z,nx,D.green,2.5,[6,4]);P.dot(nx[0],nx[1],'#fff',4.5,'o',D.blue);P.dot(x[0],x[1],D.blue,6,'o',true);P.g.restore();
+ P.dot(x0[0],x0[1]-17/P.sy,D.ink,8,'t');
+ var d0=len(x0,star),d=len(x,star),bound=Math.pow(q,k)*d0,fo=f(once),fx=f(x),gm=len(G);
+ out={x0:x0.slice(),eta:eta,k:k,X:X,Z:Z,x:x,z:z,next:nx,grad:gr,G:G,Gn:gm,gn:len(gr),f:fx,d:d,d0:d0,q:q,bound:bound,short:short,once:once,fonce:fo,star:star};
+ D.$('pt').textContent=pt(x);D.$('fv').textContent=D.fmt(fx,3);D.$('gn').textContent=D.fmt(len(gr),3);D.$('Gn').textContent=D.fmt(gm,3);D.$('ds').textContent=D.fmt(d,3);D.$('bd').textContent=D.fmt(bound,3);
+ D.say('s','From '+pt(x)+' the plain step goes to '+pt(z)+'. '+(short>1e-9?'There x + y is '+D.fmt(short,3)+' short of 5, so half of that is added to each coordinate, which gives '+pt(nx)+'.':'That is on the allowed side, so nothing has to be brought back.'));
+ D.say('w',gm<.005?(len(gr)<.005?'Both the gradient and the gradient mapping are 0 to two decimals.':'The step is brought back to where it began, so the gradient mapping is 0 to two decimals and the point has stopped. The gradient is not 0: it has size '+D.fmt(len(gr))+' and points straight at the fence.'):'The gradient mapping has size '+D.fmt(gm)+', so the point still moves. Each step is guaranteed to multiply the distance to (4, 1) by at most '+D.fmt(q)+' at this step size.');
+ D.say('u','A single projection of the gray cross lands at '+pt(once)+', where f is '+D.fmt(fo,3)+'. '+(Math.abs(fx-fo)<5e-4?'The blue point has the same value.':fx<fo?'The blue point is already better than that.':'The blue point is still worse than that.'))}
+function go(x,y){x0=proj([Math.max(-.5,Math.min(8,Math.round(x*20)/20)),Math.max(-1.2,Math.min(5.8,Math.round(y*20)/20))]);draw()}
+P.drag({points:function(){return[[x0[0],x0[1]-17/P.sy]]},move:function(i,x,y){go(x,y+17/P.sy)},press:function(x,y){go(x,y)}});
+window.T={state:function(){return out},at:function(x,y){return[P.X(x),P.Y(y)]},sy:function(){return P.sy}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

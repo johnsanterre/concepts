@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The straight line that is not straight</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The straight line that is not straight</h1>
+<p>This flat map shows the whole unit sphere, with longitude across and latitude up. The round point is u and the square point is v. The blue curve is the great circle through them, and its thick part is the short arc. The dashed orange route is straight on this map: latitude and longitude change evenly along it. The blue triangle is halfway along the arc, and the orange cross is the average of the two latitudes and longitudes. Drag u or v.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map of the sphere by longitude and latitude, with two places, the great circle through them and the route that is straight on the map"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">u &middot; v</th><td id="t1"></td></tr><tr><th scope="row">Short arc, arccos(u &middot; v)</th><td id="t2"></td></tr><tr><th scope="row">Route straight on the map</th><td id="t3"></td></tr><tr><th scope="row">Normal of the plane</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find two kinds of position in which the dashed route and the thick arc are the same. Put both places at latitude 60 degrees north and far apart in longitude. Which way does the short arc bend, and why? Then make the places opposite and see what happens to the plane.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=Math.PI/180,A=[0,0],B=[Math.asin(.8)/R,90],out,SL=[];
+function vec(p){var a=p[0]*R,b=p[1]*R;return[Math.cos(a)*Math.cos(b),Math.cos(a)*Math.sin(b),Math.sin(a)]}
+function ll(q){return[Math.asin(Math.max(-1,Math.min(1,q[2])))/R,Math.atan2(q[1],q[0])/R]}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function len(a){return Math.sqrt(dot(a,a))}function unit(a){var l=len(a);return[a[0]/l,a[1]/l,a[2]/l]}
+function ang(a,b){return Math.atan2(len(cross(a,b)),dot(a,b))}function wrap(x){return x-360*Math.floor((x+180)/360)}
+function name(p){var a=D.fmt(Math.abs(p[0]),1),b=D.fmt(Math.abs(p[1]),1);return a+'\u00b0'+(a=='0'?'':p[0]<0?' S':' N')+', '+b+'\u00b0'+(b=='0'||b=='180'?'':p[1]<0?' W':' E')}
+var P=D.plot('cv',{x:[-180,180],y:[-90,90],ratio:.58,pad:[36,12,10,24]});
+function mk(id,label,p,j,lo,hi){SL.push([D.slider('ui',{id:id,label:label,min:lo,max:hi,step:1,value:Math.round(p[j]),on:function(x){p[j]=x;draw()}}),p,j]);SL[SL.length-1][0].label.style.gridTemplateColumns='5.6em 1fr 3.9em'}
+mk('ulat','u latitude',A,0,-85,85);mk('ulon','u longitude',A,1,-180,180);mk('vlat','v latitude',B,0,-85,85);mk('vlon','v longitude',B,1,-180,180);
+function route(pts,col,w,dash){var run=[],i;for(i=0;i<pts.length;i++){if(i&&Math.abs(pts[i][0]-pts[i-1][0])>180){P.path(run,col,w,null,dash);run=[]}run.push(pts[i])}P.path(run,col,w,null,dash)}
+function circle(e1,e2,t0,t1,k){var a=[],i,q,t;for(i=0;i<=k;i++){t=t0+(t1-t0)*i/k;q=ll([e1[0]*Math.cos(t)+e2[0]*Math.sin(t),e1[1]*Math.cos(t)+e2[1]*Math.sin(t),e1[2]*Math.cos(t)+e2[2]*Math.sin(t)]);a.push([q[1],q[0]])}return a}
+function flat(s){return[A[0]+s*(B[0]-A[0]),wrap(A[1]+s*wrap(B[1]-A[1]))]}
+function draw(){var u=vec(A),v=vec(B),c=cross(u,v),cn=len(c),dt=dot(u,v),d=Math.atan2(cn,dt),kind=cn>1e-9?'ok':dt>0?'same':'opp',f=D.fmt,i,n=null,m=null,off=null,top=null,Lm=0,av=flat(.5),prev=u,q,e2;
+ for(i=1;i<=2000;i++){q=vec(flat(i/2000));Lm+=ang(prev,q);prev=q}
+ P.begin();[-120,-60,0,60,120].forEach(function(t){P.line([t,-90],[t,90],D.grid,1);P.text(t+'\u00b0',t,-90,D.ink2,'center',12,0,10)});[-90,-45,0,45,90].forEach(function(t){P.line([-180,t],[180,t],t?D.grid:D.line,1);P.text(t+'\u00b0',-180,t,D.ink2,'right',12,-5,0)});P.rect(-180,-90,180,90,null,D.line,1);
+ P.clip();
+ if(kind=='ok'){n=unit(c);e2=cross(n,u);m=ll(unit([u[0]+v[0],u[1]+v[1],u[2]+v[2]]));off=Math.asin(Math.min(1,Math.abs(dot(n,vec(av)))));top=Math.acos(Math.min(1,Math.abs(n[2])))/R;route(circle(u,e2,0,2*Math.PI,720),D.blue,1.5);route(circle(u,e2,0,d,240),D.blue,5)}
+ else if(kind=='opp'){var w0=unit(cross(u,Math.abs(u[2])<.9?[0,0,1]:[1,0,0])),w1=cross(u,w0);for(i=0;i<6;i++)route(circle(u,[w0[0]*Math.cos(i*Math.PI/6)+w1[0]*Math.sin(i*Math.PI/6),w0[1]*Math.cos(i*Math.PI/6)+w1[1]*Math.sin(i*Math.PI/6),w0[2]*Math.cos(i*Math.PI/6)+w1[2]*Math.sin(i*Math.PI/6)],0,2*Math.PI,720),D.blue,1.5)}
+ var fl=[];for(i=0;i<=200;i++){q=flat(i/200);fl.push([q[1],q[0]])}route(fl,D.orange,2.5,[7,5]);
+ if(m)P.dot(m[1],m[0],D.blue,7,'t',true);if(kind!='same')P.dot(av[1],av[0],D.orange,6,'x');P.g.restore();P.dot(A[1],A[0],D.ink,7,'o','#fff');P.dot(B[1],B[0],D.ink,7,'s','#fff');
+ SL.forEach(function(z){var t=f(z[1][z[2]],2)+'\u00b0',o=z[0].label.querySelector('output');if(o.textContent!==t)o.textContent=t;z[0].el.setAttribute('aria-valuetext',t)});
+ var same=Lm-d<1e-7;out={A:A.slice(),B:B.slice(),dot:dt,d:d,kind:kind,n:n,m:m,avg:av,off:off,top:top,Lmap:Lm,same:same};
+ D.$('t1').textContent=f(dt,3);D.$('t2').textContent=f(d,3)+' ('+f(d/R,1)+'\u00b0)';D.$('t3').textContent=f(Lm,3);D.$('t4').textContent=n?'('+f(n[0])+', '+f(n[1])+', '+f(n[2])+')':'not determined';
+ D.say('s',kind=='same'?'The two places are the same, so the distance is 0. Every great circle through the place contains both, and no single one is picked out.':kind=='opp'?'The two places are opposite. Every great circle through one passes through the other, so no single plane is picked out, and each of these routes has length \u03c0. Six of them are drawn.':
+  'The short arc of the great circle has length '+f(d,3)+', the angle between u and v. '+(same?'The route that is straight on this map is the same arc here.':'The route that is straight on this map has length '+f(Lm,3)+', which is '+((Lm/d-1)<.0005?'less than 0.1%':D.pct(Lm/d-1,1))+' longer.'));
+ D.say('w',kind!='ok'?'The route that is straight on the map has length '+f(Lm,3)+'.':'The great circle is cut from the sphere by the plane through the center with normal ('+f(n[0])+', '+f(n[1])+', '+f(n[2])+'), the direction of u \u00d7 v. '+(top<.05?'That plane is the plane of the equator.':top>89.95?'That plane contains both poles, so the circle is made of two meridians.':'The circle climbs to latitude '+f(top,1)+'\u00b0 on each side of the equator.'));
+ D.say('u',kind!='ok'?'A halfway point is not determined here.':'Halfway along the arc is '+name(m)+'. The average of the coordinates is '+name(av)+', which '+(off<5e-4?'lies on the great circle here.':'is '+f(off,3)+' ('+f(off/R,1)+'\u00b0) away from the great circle.'))}
+function mv(i,x,y){var p=i?B:A;p[0]=Math.max(-85,Math.min(85,Math.round(y)));p[1]=Math.max(-180,Math.min(180,Math.round(x)));SL.forEach(function(z){z[0].set(Math.round(z[1][z[2]]))});draw()}
+P.drag({points:function(){return[[A[1],A[0]],[B[1],B[0]]]},move:mv});
+window.T={state:function(){return out},px:function(lat,lon){return[P.X(lon),P.Y(lat)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

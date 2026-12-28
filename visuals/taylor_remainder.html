@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Hunt for the point c</title><link rel="stylesheet" href="demo.css">
+<style>.lab{margin:8px 0 4px;color:var(--ink);font-size:14px}#ui label{grid-template-columns:4.4em 1fr 4.6em}th:first-child{text-align:left;font-weight:400}td,th{padding:4px 6px}table{font-size:14.5px}.sq{display:inline-block;width:10px;height:10px;background:#c2571a;margin-right:4px}</style></head><body><main>
+<h1>Hunt for the point c</h1>
+<p>The orange curve is the Taylor polynomial T<sub>n</sub> of the black function at the blue point a. The lower picture is drawn for the x you choose. For every c between a and x, the blue curve there shows what the remainder formula would give: the next Taylor term with its derivative taken at c. The green dashed line is the true error f(x) &minus; T<sub>n</sub>(x). Drag the triangle to move x, and drag the ring to try a point c.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The function, its Taylor polynomial at a, and the place x where the two are compared"></canvas>
+<p class="lab" id="cap"></p>
+<canvas id="rc" aria-label="The value of the remainder formula for every c between a and x, with the true error as a dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row" id="h0"></th><td id="t0"></td></tr><tr><th scope="row">True error</th><td id="t1"></td></tr><tr><th scope="row" id="h2"></th><td id="t2"></td></tr><tr><th scope="row">Formula with c at a</th><td id="t3"></td></tr><tr><th scope="row">Formula with c at x</th><td id="t4"></td></tr><tr><th scope="row"><span class="sq"></span>The c that fits</th><td id="t5"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the ring until the formula gives the true error. Then move x and raise the degree. Does the square ever leave the stretch between a and x, or sit on one of its ends? Without looking at the square, how could you have known the sign of the error? Last, choose the second function and move x across 0. What does the formula promise there, and what is the true error?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function fact(k){var r=1;for(;k>1;k--)r*=k;return r}
+// each function gives its derivatives of every order: d(k,t). At the corner of |x| they do not exist.
+var F=[{name:'ln(1 + x) at a = 0',fx:'ln(1 + x)',a:0,lo:-.6,hi:1.2,step:.05,x0:.2,win:[-.7,1.3,-1.3,1.1],xt:[-.5,0,.5,1],yt:[-1,-.5,0,.5,1],corner:null,at:function(x){return'ln '+fx(1+x,2)},d:function(k,t){return k?(k%2?1:-1)*fact(k-1)/Math.pow(1+t,k):Math.log(1+t)}},
+ {name:'|x| at a = \u22121',fx:'|x|',a:-1,lo:-1,hi:1.5,step:.05,x0:1,win:[-1.6,1.6,-1.7,1.9],xt:[-1,0,1],yt:[-1,0,1],corner:0,at:function(x){return'|'+fx(x,2)+'|'},d:function(k,t){return k==0?Math.abs(t):t==0?NaN:k==1?(t>0?1:-1):0}}];
+var fi=0,n=3,x=.2,u=.5,out;
+function Tn(f,n,x){var s=0,k;for(k=0;k<=n;k++)s+=f.d(k,f.a)/fact(k)*Math.pow(x-f.a,k);return s}
+function R(f,n,x,c){return f.d(n+1,c)/fact(n+1)*Math.pow(x-f.a,n+1)}
+function num(v){if(!isFinite(v))return'not defined';if(Math.abs(v)<5e-13)return'0';var sg=v<0?'\u2212':'',a=Math.abs(v),k=Math.floor(Math.log(a)/Math.LN10+1e-12);if(a>=1e-6)return sg+a.toFixed(Math.max(0,Math.min(9,2-k))).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');return sg+(a/Math.pow(10,k)).toFixed(2)+' \u00d7 10'+sup(k)}
+function sup(k){return String(k).replace(/-/g,'\u207b').replace(/\d/g,function(d){return'\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'[d]})}
+function fx(v,d){return D.fmt(v,d).replace('-','\u2212')}
+var P=D.plot('cv',{x:[-.7,1.3],y:[-1.3,1.1],ratio:.58,pad:[34,8,8,36]}),Q=D.plot('rc',{x:[0,.2],y:[-1,1],ratio:.52,pad:[46,12,10,36]});
+D.buttons('ui',[F[0].name,F[1].name],function(k){fi=k;x=F[k].x0;u=k?.25:.5;n=k?1:3;NS.set(n);XS.el.min=F[k].lo;XS.el.max=F[k].hi;XS.set(x);draw()},{pick:0,label:'Function'});
+var NS=D.slider('ui',{id:'n',label:'Degree n',min:0,max:6,step:1,value:n,on:function(v){n=v;draw()}});
+var XS=D.slider('ui',{id:'x',label:'Place x',min:F[0].lo,max:F[0].hi,step:.05,value:x,show:function(v){return fx(v,2)},on:function(v){x=v;draw()}});
+var CS=D.slider('ui',{id:'u',label:'Point c',min:.01,max:.99,step:.01,value:u,show:function(v){return fx(F[fi].a+v*(x-F[fi].a),4)},on:function(v){u=v;draw()}});
+function draw(){var f=F[fi],a=f.a,same=Math.abs(x-a)<1e-9,c=a+u*(x-a),E=f.d(0,x)-Tn(f,n,x),w=f.win,i,t;CS.set(u);
+ P.o.x=[w[0],w[1]];P.o.y=[w[2],w[3]];P.begin().axes(f.xt,f.yt,'x');P.rect(Math.min(a,x),w[2],Math.max(a,x),w[2]+(w[3]-w[2])*.03,'rgba(42,120,214,.3)');
+ P.fn(function(t){return Tn(f,n,t)},D.orange,3);P.fn(function(t){return f.d(0,t)},D.ink,2.5);
+ P.clip();P.line([x,w[2]],[x,w[3]],D.line,1,[3,3]);P.line([x,Tn(f,n,x)],[x,f.d(0,x)],D.green,5);P.g.restore();P.dot(a,f.d(0,a),D.blue,6);P.dot(x,w[2]+(w[3]-w[2])*.035,D.ink,9,'t');
+ // the formula for every c between a and x
+ var lo=Math.min(a,x),hi=Math.max(a,x),M=240,pts=[],vals=[],roots=[],all=false,corner=f.corner!=null&&f.corner>lo&&f.corner<hi,Rc=R(f,n,x,c),Ra=same?0:R(f,n,x,a),Rx=same?0:R(f,n,x,x),mn=Math.min(0,E),mx=Math.max(0,E);
+ if(!same){for(i=0;i<=M;i++){t=lo+(hi-lo)*i/M;var v=R(f,n,x,t);pts.push([t,v]);if(isFinite(v)){vals.push(v);mn=Math.min(mn,v);mx=Math.max(mx,v)}}
+  // the c that fits: look for a change of sign of formula minus error inside each smooth piece, then halve the stretch
+  var scale=Math.max(Math.abs(mn),Math.abs(mx),1e-300),g=function(t){return R(f,n,x,t)-E};all=vals.every(function(v){return Math.abs(v-E)<=1e-9*scale});
+  if(!all)for(i=1;i<=M;i++){var p=pts[i-1],q=pts[i];if(!isFinite(p[1])||!isFinite(q[1]))continue;if(corner&&p[0]<f.corner&&q[0]>f.corner)continue;var gp=p[1]-E,gq=q[1]-E;if(gp==0&&p[0]>lo){roots.push(p[0]);continue}if(gp*gq<0){var l=p[0],r=q[0],k;for(k=0;k<60;k++){var m=(l+r)/2;if(g(l)*g(m)<=0)r=m;else l=m}roots.push((l+r)/2)}}}
+ var span=mx-mn||1,kk=Math.floor(Math.log(Math.max(Math.abs(mn),Math.abs(mx))||1)/Math.LN10+1e-12),U=Math.pow(10,kk),raw=span/5/U,st=[.1,.2,.25,.5,1,2,2.5,5,10].filter(function(v){return v>=raw-1e-9})[0]*U,ys=[],y0;if(mx==mn){mn=-1;mx=1;span=2;kk=0;U=1;st=.5}
+ for(y0=Math.ceil((mn-span*.12)/st-1e-9)*st;y0<=mx+span*.12+1e-12*U;y0+=st)ys.push(Math.abs(y0)<1e-9*U?0:y0);
+ Q.o.x=same?[a-.1,a+.1]:[lo,hi];Q.o.y=[mn-span*.14,mx+span*.14];Q.begin().axes(same?[a]:[lo,(lo+hi)/2,hi],ys,'c',null,function(v){return fx(v,3)},function(v){return fx(v/U,2)});
+ if(!same){Q.rect(lo,Math.min.apply(null,vals),hi,Math.max.apply(null,vals),'rgba(42,120,214,.1)');Q.line([lo,E],[hi,E],D.green,2.5,[8,5]);
+  var seg=[];pts.forEach(function(p){if(isFinite(p[1]))seg.push(p);else{if(seg.length)Q.path(seg,D.blue,3);seg=[]}});if(seg.length)Q.path(seg,D.blue,3);
+  if(corner){var e=(hi-lo)*1e-9;[f.corner-e,f.corner+e].forEach(function(t){Q.dot(f.corner,R(f,n,x,t),'#fff',4.5,'o',D.blue)})}
+  roots.forEach(function(r){Q.dot(r,E,D.orange,6,'s')});Q.line([c,Q.o.y[0]],[c,Rc],D.line,1,[3,3]);if(isFinite(Rc))Q.dot(c,Rc,'#fff',8,'o',D.ink)}
+ out={fi:fi,n:n,x:x,a:a,u:u,c:c,fx:f.d(0,x),T:Tn(f,n,x),E:E,Rc:Rc,Ra:Ra,Rx:Rx,roots:roots,all:all,corner:corner,same:same,lo:vals.length?Math.min.apply(null,vals):0,hi:vals.length?Math.max.apply(null,vals):0,unit:kk};
+ D.$('cap').innerHTML='The formula f<sup>('+(n+1)+')</sup>(c) (x \u2212 a)<sup>'+(n+1)+'</sup> / '+(n+1)+'! for each c between a and x. '+(kk?'The numbers at the left are in units of 10'+sup(kk)+'.':'');
+ D.$('h0').innerHTML='T<sub>'+n+'</sub>('+fx(x,2)+') and '+f.at(x);D.say('t0',fx(out.T,7)+' and '+fx(out.fx,7));D.say('t1',num(E));D.$('h2').textContent='Formula with c = '+fx(c,4);D.say('t2',same?'0':num(Rc));D.say('t3',same?'0':num(Ra));D.say('t4',same?'0':num(Rx));
+ D.say('t5',same?'none needed':all?'every c':roots.length?roots.map(function(r){return fx(r,4)}).join(', '):'none');
+ var s,wt,ab=Math.abs;
+ if(same){s='At x = a the polynomial is exact. The theorem is about an x different from a.';wt='Move x away from a.'}
+ else if(all){s='Here the formula gives the true error, '+num(E)+', for every c between a and x.';wt='The function has all its derivatives between a and x, so the theorem applies, and its promise is kept by every point.'}
+ else if(roots.length){var d=ab(Rc)-ab(E);s='The formula gives the true error exactly at c = '+fx(roots[0],4)+', the square. The theorem says that such a point lies strictly between a and x. With your c the formula gives '+num(Rc)+', '+(ab(Rc-E)<=.005*ab(E)?'which is the true error to within half a percent.':d>0?'which is too large in size.':'which is too small in size.');
+  var both=out.lo>0?'positive, so the polynomial is too low':out.hi<0?'negative, so the polynomial is too high':'';wt='Nobody has to find c. Every c between a and x gives a value from '+num(out.lo)+' to '+num(out.hi)+', so the true error is trapped there. '+(both?'All of these are '+both+'.':'The range contains 0, so the sign of the error is not known in advance.')}
+ else{s='No c between a and x makes the formula give the true error, '+num(E)+'. The corner at 0 lies between a and x, and '+f.fx+' has no derivative there.';wt='The theorem needs '+(n+1)+(n?' derivatives':' derivative')+' at every point between a and x, so it promises nothing here. Trusting the formula anyway would give '+(out.lo==out.hi?num(out.lo):'only '+num(out.lo)+' or '+num(out.hi))+'.'}
+ D.say('s',s);D.say('w',wt)}
+function setX(v){var f=F[fi];x=Math.max(f.lo,Math.min(f.hi,Math.round(v/f.step)*f.step));x=Math.round(x*100)/100;XS.set(x);draw()}
+P.drag({points:function(){return[[x,P.o.y[0]+(P.o.y[1]-P.o.y[0])*.035]]},move:function(i,v){setX(v)},press:function(v){setX(v)}});
+Q.drag({points:function(){return out.same?[]:[[out.c,isFinite(out.Rc)?out.Rc:0]]},move:function(i,v){var f=F[fi];if(out.same)return;u=Math.max(.01,Math.min(.99,Math.round((v-f.a)/(x-f.a)*100)/100));draw()}});
+window.T={state:function(){return out},qx:function(c,v){return[Q.X(c),Q.Y(v)]},pxy:function(v){return[P.X(v),P.Y(P.o.y[0]+(P.o.y[1]-P.o.y[0])*.035)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

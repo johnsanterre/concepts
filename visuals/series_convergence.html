@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Do vanishing terms give a finite sum?</title><link rel="stylesheet" href="demo.css"><style>.say td:first-child,.say th:first-child{text-align:left}</style></head><body><main>
+<h1>Do vanishing terms give a finite sum?</h1>
+<p>The series is 1 + 1/2<sup>p</sup> + 1/3<sup>p</sup> + 1/4<sup>p</sup> and so on, and its terms tend to 0 for every p on the slider. The upper picture shows the running total after 1, 2, 4, 8 and more terms, up to about a million. The lower picture cuts the series after its first term into blocks, each twice as long as the last: one term, then two, then four, then eight. Each bar is the total of one block. Move p, and drag the triangle to stop after n terms.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The running total of the series after n terms, with n doubling from 1 to about a million, and a movable stopping place"></canvas><canvas id="cb" aria-label="One bar for the total of each block of terms, each block twice as long as the one before, with a dashed line to compare"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Terms so far, n</th><td id="n"></td></tr><tr><th scope="row">The last term</th><td id="a"></td></tr><tr><th scope="row">Running total</th><td id="t"></td></tr><tr><th scope="row">The last block added</th><td id="b"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the upper picture at p = 1 and at p = 1.1. Could you tell from the totals alone which series has a finite sum? Now compare the bars. At which p do the bars stop shrinking?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=1,k=20,K=20,out,C={},sup={'-':'⁻',0:'⁰',1:'¹',2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸',9:'⁹'};
+var pad=[44,16,26,38],P=D.plot('cv',{x:[-.6,20.6],y:[0,16],ratio:.56,pad:pad}),Q=D.plot('cb',{x:[-.6,20.6],y:[0,1],ratio:.42,pad:pad});
+D.slider('ui',{id:'p',label:'Power p',min:.8,max:2,step:.05,value:p,on:function(v){p=v;draw()}});
+var SK=D.slider('ui',{id:'k',label:'Doublings',min:0,max:K,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['p = 1','p = 1.1','p = 2'],function(i){p=[1,1.1,2][i];D.$('p').value=p;D.$('p').dispatchEvent(new Event('input',{bubbles:true}))});
+// every term up to 2^20 is added, the small ones first within a block
+function calc(p){var key=p.toFixed(2);if(C[key])return C[key];var b=[],s=[1],j,n,t,N=Math.pow(2,K);for(j=0;j<K;j++){t=0;for(n=Math.pow(2,j+1);n>Math.pow(2,j);n--)t+=Math.pow(n,-p);b.push(t);s.push(s[j]+t)}
+ // for p above 1, what the terms after N still add: the area under the curve with two corrections
+ var z=p>1?s[K]+Math.pow(N,1-p)/(p-1)-Math.pow(N,-p)/2+p*Math.pow(N,-p-1)/12:null;return C[key]={b:b,s:s,z:z}}
+function nice(top,m){var st=[.1,.2,.5,1,2,5,10,20,50,100],i,a=[];for(i=0;i<st.length-1&&top/st[i]>m;i++);var n=Math.ceil(top/st[i]-1e-9);for(var j=0;j<=n;j++)a.push(Math.round(j*st[i]*10)/10);return a}
+function sci(v){if(v>=.001)return D.fmt(v,4);var e=v.toExponential(2).split('e');return e[0]+' × 10'+String(+e[1]).split('').map(function(c){return sup[c]}).join('')}
+function draw(){var c=calc(p),r=Math.pow(2,1-p),n=Math.pow(2,k),ys,i,pts=[],conv=p>1,top=conv?Math.max(c.z,c.s[K]):c.s[K];
+ ys=nice(top*1.04,6);P.o.y=[0,ys[ys.length-1]];var lab=function(v){return v<20?D.fmt(Math.pow(2,v),0):''},nar=P.c.clientWidth<420;P.o.ratio=nar?.7:.56;Q.o.ratio=nar?.55:.42;var xs=nar?[0,10,20]:[0,5,10,15,20];
+ P.begin().axes(xs,ys,'n terms','',lab).text('running total after n terms'+(conv?'; dashed: the sum':''),-.6,P.o.y[1],D.ink2,'left',12,0,-13);
+ P.text('1,048,576',20.6,0,D.ink2,'right',12,0,10);P.line([k,0],[k,P.o.y[1]],D.line,1.5);if(conv)P.line([-.6,c.z],[20.6,c.z],D.green,2,[6,5]);for(i=0;i<=K;i++)pts.push([i,c.s[i]]);P.path(pts,D.blue,2);pts.forEach(function(q){P.dot(q[0],q[1],D.blue,3)});P.dot(k,c.s[k],D.orange,6,'o',true);P.dot(k,P.o.y[1]*.035,D.ink,9,'t');
+ var bt=Math.max(conv?1:.5,Math.max.apply(null,c.b));ys=nice(bt*1.04,5);Q.o.y=[0,ys[ys.length-1]];
+ Q.begin().axes(xs,ys,'n terms','',lab).text('block totals; dashed: '+(conv?'their bounds':'1/2'),-.6,Q.o.y[1],D.ink2,'left',12,0,-13);
+ Q.text('1,048,576',20.6,0,D.ink2,'right',12,0,10);for(i=0;i<K;i++)Q.rect(i+.14,0,i+.86,c.b[i],i==k-1?D.orange:D.blue,i==k-1?D.ink:null,2);
+ if(conv){pts=[];for(i=0;i<K;i++){pts.push([i,Math.pow(r,i)]);pts.push([i+1,Math.pow(r,i)])}Q.path(pts,D.ink,1.5,null,[5,4])}else Q.line([-.6,.5],[20.6,.5],D.ink,1.5,[5,4]);
+ var lo=Math.min.apply(null,c.b),bound=conv?1+1/(1-r):null,gap=conv?c.z-c.s[k]:null,N=D.fmt(n,0)+(k?' terms':' term');
+ out={p:p,k:k,n:n,s:c.s[k],b:c.b.slice(),last:Math.pow(n,-p),z:c.z,r:r,bound:bound,gap:gap,lo:lo};
+ D.say('n',D.fmt(n,0));D.say('a',sci(Math.pow(n,-p)));D.say('t',D.fmt(c.s[k],3));D.say('b',k?D.fmt(c.b[k-1],3)+' from '+D.fmt(n/2,0)+(k>1?' terms':' term'):'none yet');
+ D.say('s',conv?'Every bar stays under the dashed steps, and each step is r = '+D.fmt(r,3)+' times the one before. Steps that shrink in a fixed ratio have a finite total. So the series converges, and its running totals never pass 1 + 1/(1 − r) = '+D.fmt(bound,bound<10?2:1)+'.':'Every bar reaches the dashed line at 1/2'+(p<1?', and the bars grow':', however small the terms inside it')+'. The blocks never end, so the running totals pass every bound. The series diverges, although its terms tend to 0.');
+ D.say('w',conv?'After '+N+' the total is '+D.fmt(c.s[k],3)+'. '+(gap<.0005?'That is within 0.001 of the sum, about '+D.fmt(c.z,3)+'.':'That is still '+D.fmt(gap,3)+' short of the sum, about '+D.fmt(c.z,3)+'.'):'After '+N+' the total is only '+D.fmt(c.s[k],3)+(k?', and the last term is '+sci(Math.pow(n,-p)):'')+'. A list of totals cannot show that they have no bound. The bars can.')}
+function gk(x){k=Math.max(0,Math.min(K,Math.round(x)));SK.set(k);draw()}
+P.drag({points:function(){return[[k,P.o.y[1]*.035]]},move:function(i,x){gk(x)},press:gk});Q.drag({press:function(x){gk(Math.floor(x)+1)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

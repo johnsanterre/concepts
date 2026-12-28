@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same commands, same order, same balance</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Same commands, same order, same balance</h1>
+<p>Three copies of an account, P, Q and R, each start at 100. Two commands, "add 50" and "double", are sent to all three, and the network delivers them to each copy in its own order. A blue box is a command that the copy has applied, and an orange frame is one that it keeps aside. Click a row to deliver its next message, and choose whether the commands carry agreed slot numbers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three rows, one for each copy, with its two messages in the order of arrival and the balances it has passed through"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Without an agreed order, find every way of delivering messages in which no two copies contradict each other yet. What do those ways have in common? Then choose a log and try to make two copies disagree. Which copy keeps a message aside, and why does that not count as disagreeing?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NM=['P','Q','R'],CMD=['add 50','double'],OP=[function(b){return b+50},function(b){return 2*b}],ARR=[[0,1],[1,0],[1,0]],ORD=[null,[0,1],[1,0]],mode=0,n=[2,2,2],out,px={};
+// what copy i has done after receiving the first k of its messages
+function run(i,k){var o=ORD[mode],b=100,hist=[100],ap=[],st=['way','way'],held={},next=0,j,c;
+ for(j=0;j<k;j++){c=ARR[i][j];if(!o){b=OP[c](b);hist.push(b);ap.push(c);st[j]='applied'}else{held[o.indexOf(c)]=j;st[j]='aside';while(next in held){c=o[next];b=OP[c](b);hist.push(b);ap.push(c);st[held[next]]='applied';next++}}}
+ return{b:b,hist:hist,ap:ap,st:st}}
+function prefix(a,b){for(var j=0;j<Math.min(a.length,b.length);j++)if(a[j]!=b[j])return false;return true}
+var P=D.plot('cv',{x:[0,100],y:[0,30],ratio:.62});
+D.buttons('ui',['No agreed order','Log: add 50, then double','Log: double, then add 50'],function(k){mode=k;draw()},{pick:0,label:'Agreed order of the commands'});
+var S=NM.map(function(nm,i){return D.slider('ui',{id:'r'+nm.toLowerCase(),label:nm+' received',min:0,max:2,step:1,value:n[i],show:function(v){return v+' of 2'},on:function(v){n[i]=v;draw()}})});
+function box(x0,x1,yc,c,st){var o=ORD[mode],t=(o?(o.indexOf(c)+1)+'. ':'')+CMD[c],g=P.g,a=P.X(x0),b=P.Y(yc+3.2),w=(x1-x0)*P.sx,h=6.4*P.sy;
+ if(st=='applied')P.rect(x0,yc-3.2,x1,yc+3.2,D.blue);else if(st=='aside'){P.rect(x0,yc-3.2,x1,yc+3.2,'#fff',D.orange,3)}else{g.strokeStyle=D.gray;g.lineWidth=1.5;g.setLineDash([5,4]);g.strokeRect(a,b,w,h);g.setLineDash([])}
+ var col=st=='applied'?'#fff':st=='aside'?D.ink:D.ink2;P.text(t,(x0+x1)/2,yc,col,'center',13,0,-8,st!='way').text(st=='applied'?'applied':st=='aside'?'kept aside':'on the way',(x0+x1)/2,yc,col,'center',12,0,9)}
+function draw(){var R=[0,1,2].map(function(i){return run(i,n[i])}),i,j;
+ P.begin();P.text('arrives first',19.5,28.5,D.ink2,'center',12).text('arrives second',45.5,28.5,D.ink2,'center',12).text('balances so far',79,28.5,D.ink2,'center',12);px.row=[];
+ R.forEach(function(r,i){var yc=22.5-9*i;px.row.push([P.X(45),P.Y(yc)]);if(i)P.line([0,yc+4.5],[100,yc+4.5],D.grid,1);P.text(NM[i],3.5,yc,D.ink,'center',16,0,0,true);box(8,31,yc,ARR[i][0],r.st[0]);box(34,57,yc,ARR[i][1],r.st[1]);
+  r.hist.forEach(function(v,j){var x=65+14*j,last=j==r.hist.length-1;if(j){P.line([x-9.4,yc],[x-5.8,yc],D.gray,1.5);P.path([[x-6.9,yc+.8],[x-5.8,yc],[x-6.9,yc-.8]],D.gray,1.5)}P.text(String(v),x,yc,last?D.ink:D.gray,'center',last?15:13,0,0,last)})});
+ S.forEach(function(s,i){s.set(n[i])});
+ D.say('s','P holds '+R[0].b+', Q holds '+R[1].b+' and R holds '+R[2].b+'.');
+ var bad=null,w,all=n[0]+n[1]+n[2]==6,as=[];for(i=0;i<3&&!bad;i++)for(j=i+1;j<3&&!bad;j++)if(!prefix(R[i].ap,R[j].ap))bad=[i,j];
+ R.forEach(function(r,i){r.st.forEach(function(s,j){if(s=='aside')as.push(NM[i]+' keeps slot '+(ORD[mode].indexOf(ARR[i][j])+1)+' aside until slot 1 arrives')})});
+ if(bad){i=bad[0];j=bad[1];w=NM[i]+' applied "'+CMD[R[i].ap[0]]+'" first and '+NM[j]+' applied "'+CMD[R[j].ap[0]]+'" first, so they are on different histories'+(R[i].ap.length==2&&R[j].ap.length==2?', although both have applied both commands':'')+'. Nothing in the service will notice or repair this.'}
+ else if(!mode)w=n[0]+n[1]+n[2]==0?'Nothing has arrived yet, so the copies are still equal. Each will apply a command the moment it arrives.':'So far no two copies contradict each other, but each applies a command the moment it arrives, so that is luck.';
+ else{var h=run(0,2).hist.join(', ');w=all?'All three copies applied the commands in slot order and passed through the same balances, '+h+'.':'Every copy is at some point of the one history '+h+'. A copy that shows an earlier balance is behind, not different.';if(as.length)w+=' '+as.join('. ')+'.'}
+ D.say('w',w);out={mode:mode,n:n.slice(),bal:R.map(function(r){return r.b}),hist:R.map(function(r){return r.hist}),st:R.map(function(r){return r.st}),bad:!!bad}}
+P.drag({press:function(x,y){var i=y>18?0:y>9?1:2;if(y<27){n[i]=(n[i]+1)%3;draw()}}});
+window.T={state:function(){return out},px:function(){return px}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

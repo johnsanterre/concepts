@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What crosses a place when the cloud settles</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What crosses a place when the cloud settles</h1>
+<p>Each particle follows dX = &minus;X dt + &radic;2 dW: a pull toward 0, plus noise. The upper picture shows the density of the whole cloud now (solid), at the start (dotted) and at rest (dashed). The lower picture shows the flux, the rate at which probability crosses each place, counted positive to the right. The blue line with the round point is the part carried by the drift, the dashed orange line with the square is the part due to the noise, and the thick black line with the triangle is their sum J. Drag the triangle on the upper axis to choose the place x.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The density of the cloud now, at the start and at rest, with the place x marked and the share to its right shaded"></canvas><canvas id="cf" aria-label="The flux at every place: the part carried by the drift, the part due to the noise, and their sum"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Density p at x</th><td id="vp"></td></tr><tr><th scope="row">Drift part, b p</th><td id="vd"></td></tr><tr><th scope="row">Noise part, &minus;p&prime;</th><td id="vq"></td></tr><tr><th scope="row">Flux J, their sum</th><td id="vj"></td></tr><tr><th scope="row">Share to the right of x</th><td id="vt"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>The start has variance 4. Find the time at which the variance is 2.10. Which way does probability cross x = 1.5 then, and which part is stronger? Now let the cloud come to rest. Is anything still crossing x = 1.5? Last, give the start a mean and look for a place where the noise works with the drift and not against it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var t=.5,s0=4,m0=0,x=1.5,out,SC={};
+function mean(t){return m0*Math.exp(-t)}function vari(t){return 1+(s0-1)*Math.exp(-2*t)}
+function dens(x,m,s){return Math.exp(-(x-m)*(x-m)/(2*s))/Math.sqrt(2*Math.PI*s)}
+// flux J = b p - p' with b = -x and half sigma squared = 1; for a normal density p' = -(x - m) p / s
+function parts(x,m,s){var p=dens(x,m,s),d=-x*p,q=(x-m)/s*p;return{p:p,d:d,q:q,J:p*((x-m)/s-x)}}
+function erfc(z){var a=Math.abs(z),k=1/(1+.3275911*a),e=(((((1.061405429*k-1.453152027)*k)+1.421413741)*k-.284496736)*k+.254829592)*k*Math.exp(-a*a);return z>=0?e:2-e}
+function scale(){var key=s0+'|'+m0,M=0,i,j,f;if(SC[key])return SC[key];for(i=0;i<=20;i++)for(j=-100;j<=100;j++){f=parts(j/20,mean(i/5),vari(i/5));M=Math.max(M,Math.abs(f.d),Math.abs(f.q),Math.abs(f.J))}M*=1.08;return SC[key]=M<=.15?.15:M<=.3?.3:M<=.6?.6:1.2}
+var P=D.plot('cv',{x:[-5,5],y:[0,.62],ratio:.5,pad:[38,10,10,26]}),Q=D.plot('cf',{x:[-5,5],y:[-.3,.3],ratio:.5,pad:[38,10,10,26]});
+D.slider('ui',{id:'t',label:'Time t',min:0,max:4,step:.05,value:t,on:function(v){t=v;draw()}});
+D.slider('ui',{id:'s0',label:'Start variance',min:.5,max:4,step:.25,value:s0,on:function(v){s0=v;draw()}});
+D.slider('ui',{id:'m0',label:'Start mean',min:-1.5,max:1.5,step:.25,value:m0,on:function(v){m0=v;draw()}});
+var SXc=D.slider('ui',{id:'x',label:'Place x',min:-4.5,max:4.5,step:.1,value:x,on:function(v){x=v;draw()}});
+[].forEach.call(document.querySelectorAll('#ui label'),function(l){l.style.gridTemplateColumns='6.8em 1fr 2.6em'});
+function f3(v){return D.fmt(v,3).replace('-','\u2212')}
+function draw(){var m=mean(t),s=vari(t),F=parts(x,m,s),sc=scale(),i,a=[],maxJ=0,v;
+ P.begin().axes([-4,-2,0,2,4],[0,.2,.4,.6],null,'density');P.clip();for(i=0;i<=100;i++){v=x+(5-x)*i/100;a.push([v,dens(v,m,s)])}a.push([5,0],[x,0]);P.path(a,null,0,'rgba(42,120,214,.2)');
+ P.line([x,0],[x,.62],D.line,1.5);P.fn(function(u){return dens(u,m0,s0)},D.gray,1.5,[2,4]);P.fn(function(u){return dens(u,0,1)},D.ink2,1.8,[7,5]);P.fn(function(u){return dens(u,m,s)},D.blue,3);P.g.restore();P.dot(x,.022,D.ink,8,'t');
+ Q.o.y=[-sc,sc];Q.begin().axes([-4,-2,0,2,4],[-sc,-sc/2,0,sc/2,sc],null,'flux');Q.clip();Q.line([x,-sc],[x,sc],D.line,1.5);Q.line([-5,0],[5,0],D.line,1);
+ Q.fn(function(u){return parts(u,m,s).d},D.blue,2);Q.fn(function(u){return parts(u,m,s).q},D.orange,2,[6,4]);Q.fn(function(u){return parts(u,m,s).J},D.ink,3.2);Q.g.restore();
+ Q.dot(x,F.d,D.blue,5.5).dot(x,F.q,D.orange,5.5,'s').dot(x,F.J,D.ink,7,'t');
+ for(i=-500;i<=500;i++)maxJ=Math.max(maxJ,Math.abs(parts(i/100,m,s).J));
+ var tail=.5*erfc((x-m)/Math.sqrt(2*s));D.$('vp').textContent=f3(F.p);D.$('vd').textContent=f3(F.d);D.$('vq').textContent=f3(F.q);D.$('vj').textContent=f3(F.J);D.$('vt').textContent=f3(tail);
+ function side(v){return v>0?'to the right':'to the left'}var z=5e-4,dz=Math.abs(F.d)<z,qz=Math.abs(F.q)<z,jz=Math.abs(F.J)<z;
+ var first=dz?'the drift carries almost nothing':'the drift carries probability '+side(F.d),second=qz?(dz?' and the noise sends almost nothing either way':', and the noise sends almost nothing either way'):dz?', but the noise sends probability '+side(F.q):F.d*F.q<0?', but the noise sends it '+side(F.q):' and the noise sends it '+side(F.q)+' too';
+ D.say('s','At x = '+f3(x)+' '+first+second+'. '+(jz?(dz&&qz?'The share to the right of x is not changing.':'The two parts cancel, so the share to the right of x is not changing.'):'The flux is '+f3(F.J)+', so the share to the right of x is '+(F.J>0?'growing':'shrinking')+' at that rate.'));
+ var mv=[];if(Math.abs(s-1)>1e-9)mv.push(s>1?'narrowing':'spreading');if(Math.abs(m)>1e-9)mv.push('moving toward 0');
+ D.say('w','The cloud now has mean '+f3(m)+' and variance '+s.toFixed(2)+'. '+(maxJ==0?'It is at rest. The flux is 0 at every place, although the drift and the noise each still move probability: they cancel everywhere.':maxJ<.002?'It is almost at rest: the flux is below 0.002 at every place, and it is still '+mv.join(' and ')+'.':'It is still '+mv.join(' and ')+', and the largest flux anywhere is '+f3(maxJ)+'.'));
+ out={t:t,s0:s0,m0:m0,x:x,m:m,s:s,p:F.p,d:F.d,q:F.q,J:F.J,tail:tail,maxJ:maxJ,sc:sc,pix:[P.X(x),P.Y(.022),P.sx]}}
+function put(v){x=Math.max(-4.5,Math.min(4.5,Math.round(v*10)/10));SXc.set(x);draw()}
+[P,Q].forEach(function(G){G.drag({points:function(){return G===P?[[x,.022]]:[]},move:function(i,a){put(a)},press:function(a){put(a)}})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

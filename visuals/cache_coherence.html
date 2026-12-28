@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Who holds the latest value of X?</title><link rel="stylesheet" href="demo.css"><style>#t td,#t th,thead th{padding:4px 6px;font-size:13px}</style></head><body><main>
+<h1>Who holds the latest value of X?</h1>
+<p>Two cores each keep their own copy of the address X, and memory keeps a third. Both cores have just read 7. Let a core read or write. Every write stores a new number, one more than the last, so the latest value is easy to spot. The picture marks each copy as latest or old. Then switch the rules off and run the same steps again: each cache now uses its own copy and tells nobody.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The caches of core A and core B and the memory, joined by a channel, each with its value of X marked as latest or old"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><thead><tr><th scope="col">Step</th><th scope="col">Request</th><th scope="col">A</th><th scope="col">B</th><th scope="col">Memory</th></tr></thead><tbody id="t"></tbody></table><p id="v" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>With the rules on, find a moment when memory holds an old value. Why can no core read that old value? Then let core A write three times in a row and count the requests. Last, switch the rules off and find the shortest run of steps after which the two cores disagree.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['A','B'],START=[{c:0,w:0},{c:1,w:0}],ops=START.slice(),rules=1,out;
+var P=D.plot('cv',{x:[0,10],y:[0,8],ratio:.8});
+D.buttons('ui',['A reads','A writes','B reads','B writes'],function(k){ops.push({c:k>>1,w:k&1});draw()},{label:'Next step'});
+D.buttons('ui',['With the rules','Without the rules'],function(k){rules=1-k;draw()},{pick:0,label:'Rules'});
+D.buttons('ui',['Undo','Start again'],function(k){if(k)ops=START.slice();else ops.pop();draw()});
+// rules on: three states for each copy, as on the page. rules off: a cache has a copy (C) or not (I), reads its own copy if it has one, and keeps its writes to itself.
+function run(on){var st=['I','I'],v=[null,null],mem=7,bus=0,latest=7,bad=0,R=[];ops.forEach(function(o,n){var c=o.c,d=1-c,req='none',ret=null,how,sup=null,val=null,was=st[d];
+ if(on){if(!o.w){if(st[c]=='I'){bus++;if(st[d]=='M'){mem=v[d];st[d]='S';req='read, '+N[d]+' supplies '+mem;how='peer';sup=d}else{req='read';how='mem';sup=2}st[c]='S';v[c]=mem}else how='own';ret=v[c]}
+  else{if(st[c]!='M'){bus++;req='invalidate others';how=st[d]=='M'?'takeM':st[d]=='S'?'takeS':'take0';if(st[d]=='M')mem=v[d];if(st[d]!='I')sup=d;st[d]='I';v[d]=null;st[c]='M'}else how='private';val=v[c]=++latest}}
+ else{if(!o.w){if(st[c]=='I'){bus++;req='read';how='mem';sup=2;st[c]='C';v[c]=mem}else how='own';ret=v[c]}else{how='quiet';st[c]='C';val=v[c]=++latest}}
+ var old=ret!=null&&ret!=latest;if(old)bad++;R.push({n:n+1,c:c,w:o.w,req:req,how:how,sup:sup,val:val,ret:ret,old:old,was:was,st:st.slice(),v:v.slice(),mem:mem,bus:bus,latest:latest,bad:bad})});
+ return{R:R,st:st,v:v,mem:mem,bus:bus,latest:latest,bad:bad}}
+function tell(r,on){var a='Core '+N[r.c],b='core '+N[1-r.c],B='Core '+N[1-r.c],h=r.how,p='Step '+r.n+'. ';
+ if(on){if(h=='own')return p+a+' reads and gets '+r.ret+' from its own copy. Nothing goes on the channel.';
+  if(h=='peer')return p+a+' reads. Its copy is invalid, so it asks on the channel. '+B+' held the line in M, so it supplies '+r.ret+', brings memory up to date and drops to S.';
+  if(h=='mem')return p+a+' reads. Its copy is invalid, so it asks on the channel, and memory supplies '+r.ret+'.';
+  if(h=='private')return p+a+' writes '+r.val+'. It already holds the line in M, so the write is private and nothing goes on the channel.';
+  return p+a+' writes '+r.val+'. It does not hold the line in M, so it asks first. '+(h=='takeM'?B+' saves its value '+r.mem+' to memory, and its copy is invalidated before the write takes effect.':h=='takeS'?'The copy of '+b+' is invalidated before the write takes effect.':B+' has no usable copy to give up.')}
+ if(h=='quiet')return p+a+' writes '+r.val+' into its own cache and tells nobody.';
+ return p+(h=='own'?a+' reads '+r.ret+' from its own cache and looks no further.':a+' has no copy, so it fetches '+r.ret+' from memory.')+(r.old?' The latest value written is '+r.latest+', so it has read an old value.':'')}
+function cell(st,v){return st=='I'?(rules?'I':'no copy'):(rules?st+', ':'')+v}
+function draw(){var A=[run(0),run(1)],a=A[rules],r=a.R[a.R.length-1],g=P.g,c;
+ P.begin();
+ var use=[0,0,0];if(r&&r.req!='none'){use[r.c]=1;if(r.sup!=null)use[r.sup]=1}
+ P.line([.3,3.5],[9.7,3.5],r&&r.req!='none'?D.blue:D.line,5);P.text('channel',.3,3.05,D.ink2,'left',12);
+ [2.4,7.6].forEach(function(x,i){P.line([x,4.7],[x,3.5],use[i]?D.blue:D.line,use[i]?4:2)});P.line([5,2.6],[5,3.5],use[2]?D.blue:D.line,use[2]?4:2);
+ P.text(r?(r.req=='none'?'nothing on the channel':N[r.c]+' asks: '+r.req):'nothing on the channel',5,4.1,D.ink,'center',12.5);
+ function val(x,y,v){P.text('X = '+v,x,y,D.ink,'left',15,0,0,1);var ok=v==a.latest,px=P.X(x)+g.measureText('X = '+v).width+15,q=P.inv(px,0)[0];if(ok)P.dot(q,y,D.green,4.5,'o');else P.dot(q,y,D.orange,4.5,'x');P.text(ok?'latest':'old',q,y,ok?D.green:D.orange,'left',12.5,9,0,1)}
+ for(c=0;c<2;c++){var x0=c?5.5:.3,act=r&&r.c==c,s=a.st[c];P.rect(x0,4.7,x0+4.2,7.7,'#fff',act?D.ink:D.line,act?2.5:1.5);P.text('Cache of core '+N[c],x0+.25,7.2,D.ink,'left',13,0,0,1);
+  if(s=='M')P.dot(x0+.5,6.3,D.orange,6,'s');else if(s=='I')P.dot(x0+.5,6.3,D.gray,5,'x');else P.dot(x0+.5,6.3,rules?D.blue:D.ink2,6,'o');
+  P.text(s=='M'?'M, may write':s=='S'?'S, may read':s=='C'?'its own copy':rules?'I, not usable':'no copy',x0+.5,6.3,D.ink,'left',12.5,13,0);
+  if(s!='I')val(x0+.25,5.4,a.v[c])}
+ P.rect(2.9,.5,7.1,2.6,'#fff',D.line,1.5);P.text('Memory',3.15,2.1,D.ink,'left',13,0,0,1);val(3.15,1.25,a.mem);
+ out={rules:rules,n:ops.length,ops:ops.map(function(o){return[o.c,o.w]}),R:a.R,st:a.st.slice(),v:a.v.slice(),mem:a.mem,bus:a.bus,latest:a.latest,bad:a.bad,other:{bus:A[1-rules].bus,bad:A[1-rules].bad}};
+ D.say('s',r?tell(r,rules):'Nothing has happened yet. No cache has a copy, and memory holds 7.');
+ var w,has=[0,1].filter(function(i){return a.st[i]!='I'}),stale=has.filter(function(i){return a.v[i]!=a.latest}),m=a.st.indexOf('M');
+ if(rules)w=(has.length?'Every copy that a core may use holds '+a.latest+', the latest value.':'No cache has a usable copy.')+(a.mem!=a.latest?' Memory still holds '+a.mem+'. That is allowed, because core '+N[m]+' holds the line in M and must supply the value when asked.':' Memory holds '+(has.length?'it too.':a.latest+', the latest value.'));
+ else w=stale.length?'The machine has two opinions about X. Core A holds '+a.v[0]+' and core B holds '+a.v[1]+', and the latest value written is '+a.latest+'.':a.mem!=a.latest&&has.length<2?'No copy in a cache is old yet. But memory holds '+a.mem+' and the latest value is '+a.latest+', so core '+N[a.st.indexOf('I')]+' would fetch an old value.':has.length?'Nothing has gone wrong yet. Every copy holds '+a.latest+'.':'No cache has a copy yet.';
+ D.say('w',w);
+ D.$('t').innerHTML=a.R.slice(-6).map(function(q,j,L){return'<tr'+(j==L.length-1?' style="background:#e8eef6"':'')+'><th scope="row" style="white-space:nowrap">'+q.n+'. '+N[q.c]+(q.w?' writes':' reads')+'</th><td>'+q.req+'</td><td style="white-space:nowrap">'+cell(q.st[0],q.v[0])+'</td><td style="white-space:nowrap">'+cell(q.st[1],q.v[1])+'</td><td>'+q.mem+'</td></tr>'}).join('');
+ function cnt(k,one,many){return k+' '+(k==1?one:many)}var o=out.other;
+ D.say('v','So far '+cnt(a.bus,'request has','requests have')+' gone on the channel in '+cnt(ops.length,'step','steps')+', and '+cnt(a.bad,'read has','reads have')+' returned an old value. '+(rules?'Without':'With')+' the rules, the same steps would give '+cnt(o.bus,'request','requests')+' and '+cnt(o.bad,'old read','old reads')+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

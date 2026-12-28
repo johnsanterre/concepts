@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Change one crossing, or cut it</title><link rel="stylesheet" href="demo.css">
+<style>.lab{margin:8px 0 4px;color:var(--ink);font-size:14px}.lab span{white-space:nowrap;margin-right:12px}.sw{display:inline-block;width:11px;height:11px;margin:0 5px 0 0;vertical-align:-1px}.sw.b{background:#2a78d6}.sw.o{border:2px solid #c2571a}#ui label{grid-template-columns:5.2em 1fr 5.4em}th:first-child,td{text-align:left}sup{font-size:.72em;line-height:0}.poly{font-variant-numeric:tabular-nums}#rt{margin:4px 0 8px}</style></head><body><main>
+<h1>Change one crossing, or cut it</h1>
+<p>The strands run from left to right and close up over the top, in the direction of the arrows. Each crossing can be positive, negative or cut. A cut joins the strands so that the directions still agree. The Jones polynomial V of the drawing is computed afresh after every change. Click a crossing, or press its button, to move it to the next of its three forms.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A closed braid whose crossings can be positive, negative or cut, with each loop in its own color"></canvas>
+<p class="lab"><span><span class="sw b"></span>coefficients of V, by power of t</span> <span><span class="sw o"></span>the same for the mirror image</span></p>
+<canvas id="bars" style="cursor:default" aria-label="Bars for the coefficients of the Jones polynomial at each power of t, with outlined bars for the mirror image"></canvas></div>
+<div><div id="pre"></div><p class="lab">The crossings, from left to right</p><div id="ui"></div>
+<div class="say" aria-live="polite"><p id="v" class="poly"></p><p id="mv" class="poly"></p><p id="s"></p>
+<p id="rh" style="margin-bottom:2px"></p><table id="rt"><tr><th scope="row">positive, L<sub>+</sub></th><td id="vp" class="poly"></td></tr><tr><th scope="row">negative, L<sub>&minus;</sub></th><td id="vm" class="poly"></td></tr><tr><th scope="row">cut, L<sub>0</sub></th><td id="vz" class="poly"></td></tr></table><p id="r" class="poly"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the trefoil. Change one crossing, and then cut it instead. Which two drawings does the rule use to give the trefoil its value? Then take the figure-eight drawing and change crossings until the bars lie on one side only. Which knot have you made? Can any drawing here have V = 1 without being one loop?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a drawing is a closed braid: n strands and a list of slots. Slot j holds a crossing of the strands g[j] and g[j]+1 (counted from the bottom), in the form f[j]: 1 positive, -1 negative, 0 cut.
+var PRE=[{n:2,g:[0,0,0],f:[1,1,1]},{n:3,g:[0,1,0,1],f:[1,-1,1,-1]},{n:2,g:[0,0,0,0,0],f:[1,1,1,1,1]}],cur=0,n,g,f,sel=0,out;
+function add(P,Q,c){var R={},k;for(k in P)R[k]=P[k];for(k in Q){R[k]=(R[k]||0)+c*Q[k];if(!R[k])delete R[k]}return R}
+function shift(P,d){var R={},k;for(k in P)R[+k+d]=P[k];return R}
+function same(P,Q){return Object.keys(add(P,Q,-1)).length==0}
+function flipT(P){var R={},k;for(k in P)R[-k]=P[k];return R}
+// the bracket by all ways of opening the crossings, then the factor for the twists. Keys are powers of t counted in halves.
+function jones(n,g,f){var N=g.length,live=[],j,q,s,tot={},wr=0;for(j=0;j<N;j++)if(f[j]){live.push(j);wr+=f[j]}
+ for(s=0;s<(1<<live.length);s++){var p=[],a=0,loops=0,c,i,k,x;for(x=0;x<N*n;x++)p.push(x);
+  var find=function(x){while(p[x]!=x)x=p[x];return x},join=function(x,y){p[find(x)]=find(y)};
+  for(j=0;j<N;j++){k=(j+1)%N;i=g[j];c=f[j]?(s>>live.indexOf(j))&1:0;if(f[j])a+=f[j]*(1-2*c);for(q=0;q<n;q++)if(!c||(q!=i&&q!=i+1))join(j*n+q,k*n+q);if(c){join(j*n+i,j*n+i+1);join(k*n+i,k*n+i+1)}}
+  for(x=0;x<N*n;x++)if(find(x)==x)loops++;var Pq={};Pq[a]=1;for(i=1;i<loops;i++)Pq=add(shift(Pq,2),shift(Pq,-2),1),Pq=add({},Pq,-1);tot=add(tot,Pq,1)}
+ var V={},e;for(e in tot){k=-(e-3*wr)/2;V[k]=tot[e]*(wr%2?-1:1)}return V}
+// the loops of the drawing itself: follow each strand through the slots and around the closure
+function comps(n,g,f){var N=g.length,id=[],j,q,c=0,pos;for(j=0;j<N;j++)id.push([]);for(q=0;q<n;q++){if(id[0][q]!=null)continue;pos=q;do{for(j=0;j<N;j++){id[j][pos]=c;if(f[j]&&pos==g[j])pos++;else if(f[j]&&pos==g[j]+1)pos--}}while(pos!=q);c++}return{id:id,count:c}}
+function sup(h){return h%2?(h<0?'\u2212':'')+Math.abs(h)+'/2':(h<0?'\u2212':'')+Math.abs(h/2)}
+function html(P){var ks=Object.keys(P).map(Number).sort(function(a,b){return a-b}),s='';if(!ks.length)return'0';ks.forEach(function(h,i){var c=P[h],a=Math.abs(c),m=h==0?String(a):(a==1?'':a)+'t'+(h==2?'':'<sup>'+sup(h)+'</sup>');s+=(i?(c<0?' \u2212 ':' + '):(c<0?'\u2212':''))+m});return s}
+function put(id,h){if(D.$(id).innerHTML!==h)D.$(id).innerHTML=h}
+var P=D.plot('cv',{x:[-1.3,4.3],y:[-1.2,2.7],equal:true,ratio:.62}),Q=D.plot('bars',{x:[-8,8],y:[-2.7,2.7],ratio:.36,pad:[30,8,8,26]});
+var PB=D.buttons('pre',['Trefoil','Figure-eight','Five crossings'],function(k){load(k);draw()},{pick:0,label:'Starting drawing'});
+var CB=D.buttons('ui',['1','2','3','4','5'],function(k){turn(k)},{label:'Crossings'});
+var SL=D.slider('ui',{id:'k',label:'Rule at',min:1,max:3,step:1,value:1,show:function(v){return'crossing '+v},on:function(v){sel=v-1;draw()}});
+function load(k){cur=k;n=PRE[k].n;g=PRE[k].g.slice();f=PRE[k].f.slice();sel=0;SL.el.max=g.length;SL.set(1);CB.el.forEach(function(b,j){b.style.display=j<g.length?'':'none'})}
+function turn(j){f[j]=f[j]==1?-1:f[j]==-1?0:1;sel=j;SL.set(j+1);draw()}
+var COL=[D.ink,D.blue,D.orange],NAME={'1':'positive','-1':'negative','0':'cut'};
+function draw(){var N=g.length,C=comps(n,g,f),G,j,q,i,V=jones(n,g,f),MV=flipT(V),top=n-1;
+ P.o.x=[-.55-.36*n,N+.55+.36*n];P.o.y=[-1.05,top+.6+.36*n];G=P.begin().g;G.lineCap='round';G.lineJoin='round';
+ P.rect(sel,-.38,sel+1,top+.38,'#f3f1e6');
+ // closure: the strand at height q leaves on the right, passes over the top and comes back on the left
+ for(q=0;q<n;q++){var d=.4+.36*(top-q),yT=top+.45+.36*(top-q),r=Math.min(14,.2*P.sx);G.strokeStyle=COL[C.id[0][q]];G.lineWidth=4;G.beginPath();G.moveTo(P.X(N),P.Y(q));G.arcTo(P.X(N+d),P.Y(q),P.X(N+d),P.Y(yT),r);G.arcTo(P.X(N+d),P.Y(yT),P.X(-d),P.Y(yT),r);G.arcTo(P.X(-d),P.Y(yT),P.X(-d),P.Y(q),r);G.arcTo(P.X(-d),P.Y(q),P.X(0),P.Y(q),r);G.lineTo(P.X(0),P.Y(q));G.stroke();
+  var ax=P.X(N/2),ay=P.Y(yT);G.fillStyle=COL[C.id[0][q]];G.beginPath();G.moveTo(ax-9,ay);G.lineTo(ax+5,ay-7);G.lineTo(ax+5,ay+7);G.closePath();G.fill()}
+ function curve(x0,y0,x1,y1,col,w){G.strokeStyle=col;G.lineWidth=w;G.beginPath();G.moveTo(P.X(x0),P.Y(y0));G.bezierCurveTo(P.X(x0+.5),P.Y(y0),P.X(x1-.5),P.Y(y1),P.X(x1),P.Y(y1));G.stroke()}
+ function bend(x0,y,dip,col){G.strokeStyle=col;G.lineWidth=4;G.beginPath();G.moveTo(P.X(x0),P.Y(y));G.bezierCurveTo(P.X(x0+.25),P.Y(y),P.X(x0+.25),P.Y(y+dip),P.X(x0+.5),P.Y(y+dip));G.bezierCurveTo(P.X(x0+.75),P.Y(y+dip),P.X(x0+.75),P.Y(y),P.X(x0+1),P.Y(y));G.stroke()}
+ var signs=[];for(j=0;j<N;j++){i=g[j];for(q=0;q<n;q++)if(q!=i&&q!=i+1)P.line([j,q],[j+1,q],COL[C.id[j][q]],4);
+  if(!f[j]){bend(j,i,.36,COL[C.id[j][i]]);bend(j,i+1,-.36,COL[C.id[j][i+1]]);signs.push(0)}
+  else{// both strands head right. With the falling strand on top the crossing is positive: over direction (1,-1), under direction (1,1), and the turn from over to under is counterclockwise.
+   var fallOver=f[j]==1,ov=fallOver?[1,-1]:[1,1],un=fallOver?[1,1]:[1,-1];signs.push(ov[0]*un[1]-ov[1]*un[0]>0?1:-1);
+   var cf=COL[C.id[j][i+1]],cr=COL[C.id[j][i]];
+   if(fallOver){curve(j,i,j+1,i+1,cr,4);halo(j,i+1,i,j==sel);curve(j,i+1,j+1,i,cf,4)}else{curve(j,i+1,j+1,i,cf,4);halo(j,i,i+1,j==sel);curve(j,i,j+1,i+1,cr,4)}}
+  P.text((j+1)+': '+(f[j]==1?'+':f[j]==-1?'\u2212':'cut'),j+.5,-.38,D.ink,'center',13,0,14,j==sel)}
+ function halo(j,y0,y1,on){G.save();G.beginPath();G.rect(P.X(j+.2),P.Y(Math.max(y0,y1)),.6*P.sx,P.sy);G.clip();curve(j,y0,j+1,y1,on?'#f3f1e6':'#fff',12);G.restore()}
+ // bars
+ Q.begin();[-2,-1,1,2].forEach(function(v){Q.line([-8,v],[8,v],D.grid,1)});[-2,-1,0,1,2].forEach(function(v){Q.text(D.fmt(v,0).replace('-','\u2212'),-8,v,D.ink2,'right',12,-5,0)});
+ var SUP='\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078';for(i=-8;i<=8;i+=2)Q.text('t'+(i<0?'\u207b':'')+SUP[Math.abs(i)],i,-2.7,D.ink2,'center',14.5,0,13);
+ var h;for(h in MV)Q.rect(h/2-.21,0,h/2+.21,MV[h],null,D.orange,2);for(h in V)Q.rect(h/2-.13,0,h/2+.13,V[h],D.blue);Q.line([-8,0],[8,0],D.gray,1);
+ // the rule at the chosen crossing
+ var fp=f.slice(),fm=f.slice(),fz=f.slice();fp[sel]=1;fm[sel]=-1;fz[sel]=0;var Vp=jones(n,g,fp),Vm=jones(n,g,fm),Vz=jones(n,g,fz),lhs=add(shift(Vp,-2),shift(Vm,2),-1),rhs=add(shift(Vz,1),shift(Vz,-1),-1),ok=same(lhs,rhs),sym=same(V,MV),one=same(V,{0:1}),half=Object.keys(V).every(function(k){return k%2!=0});
+ out={n:n,g:g.slice(),f:f.slice(),sel:sel,loops:C.count,V:V,mirror:MV,sym:sym,one:one,half:half,signs:signs,rule:{plus:Vp,minus:Vm,zero:Vz,lhs:lhs,rhs:rhs,ok:ok}};
+ CB.el.forEach(function(b,j){if(j<N){b.textContent=(j+1)+': '+NAME[f[j]];b.setAttribute('aria-pressed',String(j==sel))}});
+ put('v','V = '+html(V));put('mv','Mirror image: V = '+html(MV));
+ var what=C.count==1?'is one loop, a knot':'has '+C.count+' loops',s='The drawing '+what+'. ';
+ if(C.count==1&&one)s+='V = 1 is the value of the plain ring. With so few crossings, that means the loop can be pulled into a ring.';
+ else if(sym)s+='V stays the same when t is replaced by 1/t, so it cannot tell this '+(C.count==1?'knot':'link')+' from its mirror image. That alone does not prove that the two are equal.';
+ else s+='V and the mirror value differ, so this '+(C.count==1?'knot':'link, with its directions,')+' cannot be turned into its mirror image.';
+ if(C.count%2==0)s+=' The number of loops is even, and every power of t is a half.';D.say('s',s);
+ put('rh','The rule at crossing '+(sel+1)+', which is '+NAME[f[sel]]+' in the drawing, uses these three values of V:');put('vp',html(Vp));put('vm',html(Vm));put('vz',html(Vz));
+ put('r','t<sup>\u22121</sup>V(L<sub>+</sub>) \u2212 tV(L<sub>\u2212</sub>) = '+html(lhs)+'<br>(t<sup>1/2</sup> \u2212 t<sup>\u22121/2</sup>)V(L<sub>0</sub>) = '+html(rhs)+'<br>'+(ok?'The two sides agree.':'The two sides do not agree.'))}
+P.drag({points:function(){return g.map(function(i,j){return[j+.5,i+.5]})},move:function(){},done:function(j){turn(j)}});
+window.T={state:function(){return out},jones:jones,comps:function(n,g,f){return comps(n,g,f).count},px:function(j){return[P.X(j+.5),P.Y(g[j]+.5)]}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

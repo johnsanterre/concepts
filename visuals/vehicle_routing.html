@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Join the trips yourself</title><link rel="stylesheet" href="demo.css"><style>td,th{text-align:left}svg{vertical-align:middle}</style></head><body><main>
+<h1>Join the trips yourself</h1>
+<p>A van leaves the depot, the square, and serves four customers. The number in brackets is how much each one needs. Distances are counted along the grid, across plus up or down, and the straight lines only show which stops follow each other. Press two customers, or a pair below, to join their trips or to separate them again.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Map with a depot and four customers, and one line style for each route of the current plan"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><table><thead><tr><th></th><th scope="col">Route</th><th scope="col">Load</th><th scope="col">Length</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Run the savings method for a van that holds 10, then start again and beat it by hand. Which tempting join do you have to refuse? Then look for a van size at which the savings method cannot be beaten.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Pt=[[0,0],[4,-4],[-2,-3],[5,4],[6,-2]],q=[0,4,5,5,5],Q=10,L={},sel=0,msg='Each customer has a trip of its own. Join two trips to save distance.',out,COL=[D.blue,D.orange,D.green,D.purple],DASH=[[],[9,5],[2,5],[12,4,2,4]];
+function d(i,j){return Math.abs(Pt[i][0]-Pt[j][0])+Math.abs(Pt[i][1]-Pt[j][1])}
+function sv(i,j){return d(0,i)+d(0,j)-d(i,j)}
+var PR=[];for(var i=1;i<=4;i++)for(var j=i+1;j<=4;j++)PR.push([i,j]);PR.sort(function(a,b){return sv(b[0],b[1])-sv(a[0],a[1])});
+function key(i,j){return Math.min(i,j)+'-'+Math.max(i,j)}
+function routes(L){var adj=[[],[],[],[],[]],seen={},R=[],c,k;for(k in L){var e=k.split('-');adj[+e[0]].push(+e[1]);adj[+e[1]].push(+e[0])}
+ for(c=1;c<=4;c++)if(!seen[c]&&adj[c].length<2){var r=[c],p=0,at=c;seen[c]=1;for(;;){var nx=adj[at].filter(function(v){return v!=p})[0];if(!nx||seen[nx])break;r.push(nx);seen[nx]=1;p=at;at=nx}R.push(r)}return R}
+function load(r){return r.reduce(function(s,c){return s+q[c]},0)}
+function len(r){var s=d(0,r[0]),i;for(i=1;i<r.length;i++)s+=d(r[i-1],r[i]);return s+d(r[r.length-1],0)}
+function total(L){return routes(L).reduce(function(s,r){return s+len(r)},0)}
+// may the trips that end at i and j be joined by a link from i to j?
+function canJoin(L,i,j,Q){var R=routes(L),a=R.filter(function(r){return r.indexOf(i)>=0})[0],b=R.filter(function(r){return r.indexOf(j)>=0})[0],mid=function(r,c){return r[0]!=c&&r[r.length-1]!=c};
+ if(a==b)return i+' and '+j+' are already on one route.';if(mid(a,i)||mid(b,j)){var c=mid(a,i)?i:j;return'Customer '+c+' is in the middle of its route. Trips can be joined only at stops next to the depot.'}
+ if(load(a)+load(b)>Q)return'Joining '+i+' and '+j+' would make a load of '+(load(a)+load(b))+', and the van holds '+Q+'.';return''}
+function savings(Q){var L={},J=[];PR.forEach(function(p){if(sv(p[0],p[1])>0&&!canJoin(L,p[0],p[1],Q)){L[key(p[0],p[1])]=1;J.push(p)}});return{L:L,J:J,total:total(L)}}
+// every plan is a set of links: try all 64 sets and keep the allowed ones
+function best(Q){var b=9e9,m,k;for(m=0;m<64;m++){var L={},n=0;for(k=0;k<6;k++)if(m>>k&1){L[key(PR[k][0],PR[k][1])]=1;n++}var R=routes(L),cnt=0;R.forEach(function(r){cnt+=r.length});if(cnt<4||R.length!=4-n||R.some(function(r){return load(r)>Q}))continue;b=Math.min(b,total(L))}return b}
+var P=D.plot('cv',{x:[-3.7,8.3],y:[-5.6,5.4],ratio:.92,equal:true});
+D.slider('ui',{id:'q',label:'Van holds',min:10,max:19,step:1,value:Q,on:function(v){Q=v;if(routes(L).some(function(r){return load(r)>Q})){L={};msg='A route no longer fits in a van that holds '+Q+', so the plan starts again with separate trips.'}else msg='The van now holds '+Q+'. The plan still fits.';sel=0;draw()}});
+var BP=D.buttons('ui',PR.map(function(p){return p[0]+' and '+p[1]+', saves '+sv(p[0],p[1])}),function(k){toggle(PR[k][0],PR[k][1])},{label:'Pairs of customers'});
+D.buttons('ui',['Savings method','Separate trips'],function(k){sel=0;if(k){L={};msg='Each customer has a trip of its own. Join two trips to save distance.'}else{var S=savings(Q);L=S.L;msg='The savings method went through the pairs from the largest saving down and joined '+(S.J.length?S.J.map(function(p){return p[0]+' and '+p[1]}).join(', then '):'nothing')+'.'}draw()});
+function toggle(i,j){var k=key(i,j);if(L[k]){delete L[k];msg='Separated '+Math.min(i,j)+' and '+Math.max(i,j)+' again, which gives back '+sv(i,j)+'.'}else{var why=canJoin(L,i,j,Q);if(why)msg='Not joined. '+why;else{L[k]=1;msg='Joined '+Math.min(i,j)+' and '+Math.max(i,j)+', which saves '+sv(i,j)+'.'}}sel=0;draw()}
+function draw(){var R=routes(L),T=0,B=best(Q),S=savings(Q),saved=0,k,h='',g;for(k in L){var e=k.split('-');saved+=sv(+e[0],+e[1])}
+ P.begin();for(g=-3;g<=8;g++)P.line([g,-5.6],[g,5.4],g?D.grid:D.line,1);for(g=-5;g<=5;g++)P.line([-3.7,g],[8.3,g],g?D.grid:D.line,1);
+ R.forEach(function(r,n){var pts=[Pt[0]].concat(r.map(function(c){return Pt[c]}));if(r.length>1)pts.push(Pt[0]);P.path(pts,COL[n],3.5,null,DASH[n]);T+=len(r);
+  h+='<tr><td><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="'+COL[n]+'" stroke-width="3.5" stroke-dasharray="'+DASH[n].join(' ')+'"/></svg></td><td>0, '+r.join(', ')+', 0</td><td>'+load(r)+'</td><td>'+len(r)+'</td></tr>'});
+ P.dot(0,0,D.ink,8,'s');P.text('depot',0,0,D.ink2,'right',12,-10,-15);
+ var lab=[0,['center',0,21],['center',0,21],['center',0,-21],['left',14,0]];for(k=1;k<=4;k++){P.dot(Pt[k][0],Pt[k][1],sel==k?'#fff':D.ink,7,'o',sel==k?D.ink:null);P.text(k+' ('+q[k]+')',Pt[k][0],Pt[k][1],D.ink,lab[k][0],13,lab[k][1],lab[k][2],true)}
+ if(D.$('tb').innerHTML!==h)D.$('tb').innerHTML=h;BP.el.forEach(function(b,k){b.setAttribute('aria-pressed',String(!!L[key(PR[k][0],PR[k][1])]))});
+ out={Q:Q,links:Object.keys(L).sort(),routes:R,loads:R.map(load),lens:R.map(len),total:T,saved:saved,best:B,cw:S.total,cwJoins:S.J,sel:sel,msg:msg};
+ D.say('m',msg+(sel?' Customer '+sel+' is chosen. Press another customer.':''));
+ D.say('s','The plan has '+R.length+(R.length==1?' route':' routes')+' and total length '+T+'. That is 60 for the four separate trips, less '+saved+' saved by the joins.');
+ D.say('w',T==B?'No allowed plan is shorter when the van holds '+Q+'.':'A plan of length '+B+' exists when the van holds '+Q+', so this one is '+(T-B)+' too long.')}
+P.drag({press:function(x,y){var k,b=0,bd=1.3;for(k=1;k<=4;k++){var e=Math.hypot(Pt[k][0]-x,Pt[k][1]-y);if(e<bd){bd=e;b=k}}if(!b)return;if(!sel){sel=b;draw()}else if(sel==b){sel=0;draw()}else toggle(sel,b)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

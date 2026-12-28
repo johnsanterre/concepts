@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fit the slope, skip the constant</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Fit the slope, skip the constant</h1>
+<p>The orange points are the data. The blue line in the lower picture is the score of a normal model, s(x) = -(x - &mu;)/v. Score matching judges the line by J, which is half the mean square of its heights at the data plus its slope. The upper picture shows the bell that belongs to the line, drawn with peak 1 because its constant is never computed. Drag the square to move the crossing &mu;, the blue triangle to change the steepness, and the ringed point to move one data point.</p>
+<div class="wrap"><div><canvas id="ct" aria-label="The bell that belongs to the line, with peak height 1, and the three data points on the axis"></canvas><canvas id="cv" aria-label="The score line of the model, with a stick at each data point showing the height of the line there"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Half the mean square of the heights</th><td id="t1"></td></tr><tr><th scope="row">Slope of the line</th><td id="t2"></td></tr><tr><th scope="row">J, their sum</th><td id="t3"></td></tr><tr><th scope="row">Smallest J for these points</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Bring J down as far as you can by hand before you press the button. Why does J not keep falling when the line gets steeper? Then pull the ringed point away from the others. Which way does the best line turn, and what does the bell do?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[1,2,6],mu=2,v=2,out,x0=-1.5,x1=9.5;
+var T1=D.plot('ct',{x:[x0,x1],y:[-.14,1.12],ratio:.34,pad:[40,10,22,22]}),P=D.plot('cv',{x:[x0,x1],y:[-3,3],ratio:.56,pad:[40,10,22,24]});
+var SM=D.slider('ui',{id:'mu',label:'Crossing \u03bc',min:0,max:6,step:.01,value:mu,on:function(x){mu=x;draw()}});
+var SV=D.slider('ui',{id:'v',label:'Spread v',min:1,max:12,step:.01,value:v,on:function(x){v=x;draw()}});
+var SX=D.slider('ui',{id:'x3',label:'Third point',min:3.5,max:8,step:.1,value:X[2],show:function(x){return D.fmt(x,1)},on:function(x){X[2]=x;draw()}});
+D.buttons('ui',['Best line for these points'],function(){var b=best();mu=b.m;v=b.v;SM.set(mu);SV.set(v);draw()});
+function msd(m){var a=0;X.forEach(function(x){a+=(x-m)*(x-m)/3});return a}
+function best(){var m=(X[0]+X[1]+X[2])/3,q=msd(m);return{m:m,v:q,J:-1/(2*q)}}
+function sc(x){return-(x-mu)/v}
+function draw(){var h=X.map(sc),cost=0,b=best(),f=D.fmt,J,i,xs=[0,2,4,6,8];h.forEach(function(y){cost+=y*y/6});J=cost-1/v;
+ T1.begin();xs.forEach(function(t){T1.line([t,0],[t,1.12],D.grid,1);T1.text(String(t),t,-.14,D.ink2,'center',12,0,10)});[0,1].forEach(function(t){T1.line([x0,t],[x1,t],t?D.grid:D.line,1);T1.text(String(t),x0,t,D.ink2,'right',12,-5,0)});T1.line([x0,-.14],[x0,1.12],D.line,1);T1.text('the bell without its constant, peak 1',x0,1.12,D.ink2,'left',12,0,-12);
+ var pts=[];for(i=0;i<=220;i++){var x=x0+(x1-x0)*i/220;pts.push([x,Math.exp(-(x-mu)*(x-mu)/(2*v))])}T1.path(pts,D.blue,2.5);X.forEach(function(x,k){T1.line([x,0],[x,Math.exp(-(x-mu)*(x-mu)/(2*v))],D.orange,1.5,[3,3]);T1.dot(x,0,D.orange,k==2?7:5.5,'o',k==2)});
+ P.begin();xs.forEach(function(t){P.line([t,-3],[t,3],D.grid,1);P.text(String(t),t,-3,D.ink2,'center',12,0,10)});[-2,0,2].forEach(function(t){P.line([x0,t],[x1,t],t?D.grid:D.line,1);P.text(String(t),x0,t,D.ink2,'right',12,-5,0)});P.line([x0,-3],[x0,3],D.line,1);P.text('the score s(x), and its height at each data point',x0,3,D.ink2,'left',12,0,-12);
+ P.clip();X.forEach(function(x,k){P.line([x,0],[x,h[k]],D.orange,4)});P.line([x0,sc(x0)],[x1,sc(x1)],D.blue,2.5);P.g.restore();P.dot(mu,0,D.blue,7,'s',true);P.dot(mu+2.5,-2.5/v,D.blue,8,'t',true);
+ out={X:X.slice(),mu:mu,v:v,h:h,cost:cost,slope:-1/v,J:J,best:b};D.$('t1').textContent=f(cost,3);D.$('t2').textContent=f(-1/v,3);D.$('t3').textContent=f(J,3);D.$('t4').textContent=f(b.J,3);
+ D.say('s','At the points '+f(X[0],1)+', '+f(X[1],1)+' and '+f(X[2],1)+' the line has heights '+f(h[0])+', '+f(h[1])+' and '+f(h[2])+'. Half the mean of their squares is '+f(cost,3)+', and the slope adds '+f(-1/v,3)+'.');
+ var at=Math.abs(mu-b.m)<1e-9&&Math.abs(v-b.v)<1e-9,q=msd(mu),t;
+ if(at)t='No other line has a smaller J. The crossing is the mean of the points, '+f(b.m)+', and v is their mean square deviation, '+f(b.v)+'. Maximum likelihood gives the same two answers.';
+ else{t='This J is '+f(J-b.J,3)+' above the smallest possible.';if(Math.abs(mu-b.m)>.004)t+=' Moving the crossing to the '+(mu<b.m?'right':'left')+' would lower it.';if(v<q-.004)t+=' With this crossing, a flatter line would lower it: the heights at the points cost more than the slope pays.';else if(v>q+.004)t+=' With this crossing, a steeper line would lower it: the slope would pay more than the heights cost.';else if(Math.abs(mu-b.m)<=.004)t+=' It is the best line to within the step of the sliders.'}D.say('w',t);
+ D.say('u','Every number here came from the line and the points. The area under the bell was never needed.')}
+function r2(x,d){var p=Math.pow(10,d);return Math.round(x*p)/p}
+P.drag({points:function(){return[[mu,0],[mu+2.5,-2.5/v]]},move:function(i,x,y){if(i==0){mu=Math.max(0,Math.min(6,r2(x,2)));SM.set(mu)}else{v=y>=-2.5/12?12:Math.max(1,Math.min(12,r2(-2.5/y,2)));SV.set(v)}draw()}});
+T1.drag({points:function(){return[[X[2],0]]},move:function(i,x){X[2]=Math.max(3.5,Math.min(8,r2(x,1)));SX.set(X[2]);draw()}});
+window.T={state:function(){return out},at:function(i){return i==2?[T1.X(X[2]),T1.Y(0)]:i==0?[P.X(mu),P.Y(0)]:[P.X(mu+2.5),P.Y(-2.5/v)]},px:function(i,x,y){var Q=i==2?T1:P;return[Q.X(x),Q.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

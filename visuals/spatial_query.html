@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Nine cells first, distances second</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Nine cells first, distances second</h1>
+<p>Which points of the map lie within distance r of the place q? The map is cut into square cells of side r, and a table lists the points of each cell. The query reads only the cell of q and the 8 cells around it, the shaded block, and computes a distance only for the points found there. A blue square is within r of q. A blue cross was in the block but is too far. A gray dot was never looked at. Drag the orange ring to move q.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A map with a grid of cells of side r, the query point q with a circle of radius r, the block of nine cells around q shaded, and the points marked as within r, as looked at but too far, or as skipped"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Try to place q so that a gray dot lies inside the circle, and explain why you fail. With sixty stations, find the r for which about half of the distances are computed. Find a place where a cross is more than 2r away from q. Why can no cross be more than 3r away?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=[4.2,4],r=2.5,set=0,out,five=[['A',1,1],['B',4,6],['C',6.5,4.5],['D',7.4,7.4],['E',9,1]],sixty=[],g0=D.rng(11),i;
+for(i=0;i<60;i++)sixty.push(['',Math.round(2+96*g0())/10,Math.round(2+96*g0())/10]);
+var P=D.plot('cv',{x:[0,10],y:[0,10],ratio:1,equal:true,pad:[34,14,12,34]});
+var Sx=D.slider('ui',{id:'x',label:'q across',min:0,max:10,step:.1,value:q[0],show:function(v){return D.fmt(v,1)},on:function(v){q=[v,q[1]];draw()}});
+var Sy=D.slider('ui',{id:'y',label:'q up',min:0,max:10,step:.1,value:q[1],show:function(v){return D.fmt(v,1)},on:function(v){q=[q[0],v];draw()}});
+D.slider('ui',{id:'r',label:'Distance r',min:1,max:5,step:.5,value:r,show:function(v){return D.fmt(v,1)},on:function(v){r=v;draw()}});
+D.buttons('ui',['Five shelters','Sixty stations'],function(k){set=k;draw()},{pick:0,label:'Points on the map'});
+function cell(x,y){return[Math.floor(x/r),Math.floor(y/r)]}
+function draw(){var pts=set?sixty:five,one=set?'station':'shelter',n=pts.length,table={},cq=cell(q[0],q[1]),cand=[],ans=[],rej=[],skip=[],dx,dy,k,g,nearSkip=null,far=0,xs=[],v;
+ // the index: one list of points for each cell that is not empty
+ pts.forEach(function(p,i){var c=cell(p[1],p[2]).join();(table[c]=table[c]||[]).push(i)});
+ // the query: read nine cells, then test the distance of what they hold
+ var seen={};for(dx=-1;dx<=1;dx++)for(dy=-1;dy<=1;dy++)(table[(cq[0]+dx)+','+(cq[1]+dy)]||[]).forEach(function(i){seen[i]=1;var d=Math.hypot(pts[i][1]-q[0],pts[i][2]-q[1]);cand.push({i:i,d:d});(d<=r?ans:rej).push(i);far=Math.max(far,d)});
+ pts.forEach(function(p,i){if(!seen[i]){var d=Math.hypot(p[1]-q[0],p[2]-q[1]);skip.push(i);if(!nearSkip||d<nearSkip.d)nearSkip={i:i,d:d}}});
+ for(v=0;v<=10+1e-9;v+=r)xs.push(v);
+ P.begin();g=P.g;P.clip();P.rect((cq[0]-1)*r,(cq[1]-1)*r,(cq[0]+2)*r,(cq[1]+2)*r,'rgba(42,120,214,.13)');P.rect(cq[0]*r,cq[1]*r,(cq[0]+1)*r,(cq[1]+1)*r,'rgba(42,120,214,.13)');g.restore();
+ P.axes(xs,xs,'','',function(v){return D.fmt(v,1)},function(v){return D.fmt(v,1)});xs.forEach(function(v){P.line([v,0],[v,10],D.line,1).line([0,v],[10,v],D.line,1)});P.rect(0,0,10,10,null,D.gray,1.5);
+ P.clip();g.beginPath();g.arc(P.X(q[0]),P.Y(q[1]),r*P.sx,0,7);g.strokeStyle=D.orange;g.lineWidth=2;g.setLineDash([6,5]);g.stroke();g.setLineDash([]);g.restore();
+ pts.forEach(function(p,i){if(!seen[i])P.dot(p[1],p[2],D.gray,set?3.5:4.5);else if(ans.indexOf(i)>=0)P.dot(p[1],p[2],D.blue,set?5:6.5,'s');else P.dot(p[1],p[2],D.blue,set?5:6.5,'x');
+  if(p[0]){g.font='650 13px system-ui,-apple-system,"Segoe UI",sans-serif';var w=g.measureText(p[0]).width,L=p[1]>9.2?-1:1;g.fillStyle='#fff';g.fillRect(P.X(p[1])+(L>0?9:-13-w),P.Y(p[2])-21,w+4,16);P.text(p[0],p[1],p[2],D.ink,L>0?'left':'right',13,L*11,-13,true)}});
+ g.beginPath();g.arc(P.X(q[0]),P.Y(q[1]),9,0,7);g.strokeStyle=D.orange;g.lineWidth=3;g.stroke();P.dot(q[0],q[1],D.orange,2.5);
+ function nm(L){return L.map(function(i){return pts[i][0]})}function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}function pl(k){return k+' '+one+(k==1?'':'s')}
+ out={q:q.slice(),r:r,n:n,cell:cq,pts:pts.map(function(p){return[p[1],p[2]]}),cand:cand.map(function(c){return c.i}),dist:cand.map(function(c){return c.d}),ans:ans.slice(),skip:skip,nearSkip:nearSkip,far:far};
+ D.say('s','q = ('+D.fmt(q[0],1)+', '+D.fmt(q[1],1)+') is in cell ('+cq[0]+', '+cq[1]+'). That cell and the 8 around it hold '+(cand.length==n?'all '+n+' '+one+'s, so every distance is computed and the grid saves nothing here.':cand.length+' of the '+n+' '+one+'s, so '+(cand.length==1?'1 distance is':cand.length+' distances are')+' computed and '+(skip.length==1?'1 '+one+' is':skip.length+' '+one+'s are')+' skipped without any arithmetic.'));
+ D.say('w',!cand.length?'With nothing in the block, the answer is empty: no '+one+' is within '+D.fmt(r,1)+' of q.':
+  (ans.length?(ans.length==cand.length?(cand.length==1?'It is':'All of them are'):ans.length+' of the '+cand.length+(ans.length==1?' is':' are'))+' within '+D.fmt(r,1)+' of q'+(set?'':': '+list(nm(ans)))+'.':'None of the '+cand.length+' is within '+D.fmt(r,1)+' of q.')+
+  (rej.length?' '+(set?(rej.length==1?'One':rej.length):list(nm(rej)))+' passed the filter and failed the exact test, the farthest at distance '+D.fmt(far,2)+'.':' Nothing that passed the filter failed the exact test.'));
+ D.say('c',nearSkip?'The nearest skipped '+one+(set?'':', '+pts[nearSkip.i][0]+',')+' is at distance '+D.fmt(nearSkip.d,2)+', which is more than r. A point within r of q differs from q by at most r in each direction, so its cell is the cell of q or a neighbor.':'')}
+function at(X,Y){q=[Math.round(10*X)/10,Math.round(10*Y)/10];Sx.set(q[0]);Sy.set(q[1]);draw()}
+P.drag({points:function(){return[q]},move:function(i,X,Y){at(X,Y)},press:at});
+window.T={state:function(){return out},px:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

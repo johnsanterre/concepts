@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Give the channel now</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:default}button:disabled{color:#b3b1a8;background:#f3f2ee;cursor:default}</style></head><body><main>
+<h1>Give the channel now</h1>
+<p>Transmitters are switched on one at a time. A line joins two that disturb each other, and those two need different channels. You are the online algorithm: give each transmitter a channel when it arrives. You cannot change it later. The lower picture is the plan of someone who knew all of these transmitters before choosing.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Above, the transmitters with the channels you gave them. Below, the same transmitters with the fewest channels, planned with all of them known"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Play against the opponent several times and try to finish with two channels. Which of your answers does the opponent wait for before it decides what to send? Then choose a known list and finish with two. What did you have this time that you did not have before?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var LIST={1:{order:['a','b','x'],E:[['a','x'],['b','x']],pos:{a:[.9,2.2],b:[4.1,2.2],x:[2.5,1.05]}},2:{order:['a','b','x','y'],E:[['a','x'],['x','y'],['y','b']],pos:{a:[.9,2.2],b:[4.1,2.2],x:[1.9,1.05],y:[3.1,1.05]}}};
+var mode=0,plan=null,ch={},i=0,done=false,out,cols=[D.blue,D.orange,D.green],UP=3.5;
+var P=D.plot('cv',{x:[0,5],y:[0,7],ratio:.95,pad:[4,4,4,4]});
+D.buttons('ui',['Opponent answers your moves','Known list: x disturbs a and b','Known list: chain a, x, y, b'],function(k){mode=k;reset();draw()},{pick:0,label:'Who decides what comes next'});
+var CB=D.buttons('ui',['Channel 1','Channel 2','Channel 3'],function(k){give(k+1)},{label:'Channel for the transmitter that has just been switched on'}).el;
+D.buttons('ui',['Start again'],function(){reset();draw()});
+function reset(){ch={};i=0;done=false;plan=mode?mode:null}
+function order(){return plan?LIST[plan].order:['a','b']}
+function E(){return plan?LIST[plan].E:[]}
+function allowed(v){var bad={};E().forEach(function(e){if(e[0]==v&&ch[e[1]])bad[ch[e[1]]]=1;if(e[1]==v&&ch[e[0]])bad[ch[e[0]]]=1});return[1,2,3].filter(function(c){return!bad[c]})}
+function give(c){if(done)return;var v=order()[i];if(allowed(v).indexOf(c)<0)return;ch[v]=c;if(mode==0&&v=='b')plan=ch.a!=ch.b?1:2;i++;if(i>=order().length)done=true;draw()}
+// fewest channels for a set of transmitters, by trying every assignment
+function best(V,Ed){for(var k=1;k<=4;k++){for(var t=0,T=Math.pow(k,V.length);t<T;t++){var m={},x=t;V.forEach(function(v){m[v]=x%k+1;x=Math.floor(x/k)});if(Ed.every(function(e){return m[e[0]]!=m[e[1]]}))return{k:k,m:m}}}}
+function ring(x,y,r,col,w,dash){var g=P.g;g.beginPath();g.arc(P.X(x),P.Y(y),r,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function list(a){return a.length==1?'Only channel '+a[0]+' is open to it.':a.length==2?'Channels '+a[0]+' and '+a[1]+' are open to it.':'Every channel is open to it.'}
+function draw(){var ord=order(),on=done?ord:ord.slice(0,i+1),pend=done?null:ord[i],pos=LIST[plan||1].pos,Eon=E().filter(function(e){return on.indexOf(e[0])>=0&&on.indexOf(e[1])>=0}),used=0,seen={},v,opt=best(on,Eon),al=pend?allowed(pend):[];
+ for(v in ch)if(!seen[ch[v]]){seen[ch[v]]=1;used++}
+ P.begin();var r=Math.min(22,P.W/16);P.line([0,UP],[5,UP],D.grid,1.5);
+ function name(v,up){var p=pos[v];if(v=='a')P.text(v,p[0],p[1]+up,D.ink,'right',15,-r-7,0,true);else if(v=='b')P.text(v,p[0],p[1]+up,D.ink,'left',15,r+7,0,true);else P.text(v,p[0],p[1]+up,D.ink,'center',15,0,r+12,true)}
+ function panel(up,vis,col){E().forEach(function(e){if(vis.indexOf(e[0])<0||vis.indexOf(e[1])<0)return;var f=on.indexOf(e[0])<0||on.indexOf(e[1])<0;P.line([pos[e[0]][0],pos[e[0]][1]+up],[pos[e[1]][0],pos[e[1]][1]+up],f?D.line:D.ink2,f?1.5:2.5,f?[5,5]:null)});
+  vis.forEach(function(v){var p=pos[v],c=col(v);if(c){P.dot(p[0],p[1]+up,cols[c-1],r);P.text(String(c),p[0],p[1]+up,'#fff','center',17,0,1,true)}else if(v==pend){ring(p[0],p[1]+up,r-1.5,D.ink,3);P.text('?',p[0],p[1]+up,D.ink,'center',17,0,1,true)}else ring(p[0],p[1]+up,r-1,D.gray,1.5,[4,4]);name(v,up)})}
+ panel(UP,mode?ord:on,function(v){return ch[v]});panel(0,on,function(v){return opt.m[v]});
+ P.text('Your channels, given on arrival: '+used+' used',0,7,D.ink,'left',13,6,14,true);P.text('Planned with all of these known: '+opt.k+(opt.k==1?' channel':' channels'),0,UP,D.ink,'left',13,6,16,true);
+ CB.forEach(function(b,k){b.disabled=done||al.indexOf(k+1)<0});
+ out={mode:mode,plan:plan,on:on,pend:pend,ch:JSON.parse(JSON.stringify(ch)),edges:Eon,allowed:al,used:used,opt:opt.k,optm:opt.m,done:done};
+ var s,cnt=opt.k==1?'1 channel':opt.k+' channels';
+ if(done)s='The list is finished. You used '+used+(used==1?' channel':' channels')+(used>opt.k?', and '+opt.k+' would have been enough, as the lower picture shows. ':', and no plan uses fewer. ')+(mode==0?'Had you given a and b '+(plan==1?'the same channel':'different channels')+', the opponent would have sent the other list, and you would again have needed 3.':used>opt.k?'Nothing was hidden this time, so start again and plan ahead.':'You could do it because you saw the whole list before you answered.');
+ else if(pend=='a')s='Transmitter a is switched on and needs a channel now, for good. '+(mode?'This time you can see the whole list. The dashed circles come next, in the order '+ord.slice(1).join(', ')+'.':'You do not know what will come next.');
+ else if(pend=='b')s='Transmitter b is switched on. It does not disturb a, so every channel is open to it.';
+ else if(pend=='x')s=(mode?'Now x is switched on. It disturbs '+(plan==1?'a and b. ':'only a. '):'You gave a and b '+(plan==1?'different channels, so the opponent switches on x, which disturbs both. ':'the same channel, so the opponent switches on x, which disturbs only a. '))+list(al);
+ else s='Now y is switched on. It disturbs x and b. '+list(al);
+ D.say('s',s);D.say('w',done?'':'Channels you have used so far: '+used+'. Fewest that would do for the transmitters switched on so far: '+opt.k+'.')}
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

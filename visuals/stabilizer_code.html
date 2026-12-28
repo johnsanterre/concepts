@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which errors do the checks notice?</title><link rel="stylesheet" href="demo.css"><style>#t td,#t th,thead th{padding:4px 6px;font-size:14px}</style></head><body><main>
+<h1>Which errors do the checks notice?</h1>
+<p>The top row is an error E, one Pauli letter for each qubit. Tap a letter to change it. Below are the checks of the code. A framed letter is a place where E and the check both have a letter other than I and the letters differ. An odd number of such places turns the sign of that check to &minus;1. The signs depend on E alone, not on the stored state.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The error as a row of Pauli letters above the checks of the code, with the places that differ framed and the sign of each check at the right"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><thead><tr><th scope="col">Qubits touched</th><th scope="col">Detected</th><th scope="col">No effect</th><th scope="col">Logical</th></tr></thead><tbody id="t"></tbody></table><p id="v" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>With four qubits, find an error on two qubits that leaves both signs at +1. Is it harmless? Then find an error on all four qubits that truly does nothing. With five qubits, put X on one qubit and Z on another. Which single error do the signs point to?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L='IXYZ',CODES=[['XXXX','ZZZZ'],['XZZXI','IXZZX','XIXZZ','ZXIXZ']],START=['XIII','IIIII'],code=0,G=CODES[0],E=START[0].split(''),out,info={},M='\u2212';
+var O={x:[0,8],y:[-4,.5],ratio:.6},P=D.plot('cv',O);
+D.buttons('ui',['Four qubits, two checks','Five qubits, four checks'],function(k){code=k;G=CODES[k];E=START[k].split('');QB.el[4].style.display=k?'':'none';draw()},{pick:0,label:'Code'});
+var QB=D.buttons('ui',['Qubit 1','Qubit 2','Qubit 3','Qubit 4','Qubit 5'],function(i){if(i<E.length)turn(i)},{label:'Change the letter on'});QB.el[4].style.display='none';
+D.buttons('ui',['No error'],function(){E=E.map(function(){return'I'});draw()});
+function turn(i){E[i]=L[(L.indexOf(E[i])+1)%4];draw()}
+function differ(a,b){var c=0,i;for(i=0;i<a.length;i++)if(a[i]!=b[i]&&a[i]!='I'&&b[i]!='I')c++;return c}
+function times(a,b){var s='',i,p,q;for(i=0;i<a.length;i++){p='IXZY'.indexOf(a[i]);q='IXZY'.indexOf(b[i]);s+='IXZY'[p^q]}return s}
+// everything about the code that does not depend on the error: the products of checks, and every error sorted into its kind
+function study(){var n=G[0].length,r=G.length,S={},m,j,all=[],tab=[],d=null,e,a,i;
+ for(m=0;m<1<<r;m++){e='';for(i=0;i<n;i++)e+='I';for(j=0;j<r;j++)if(m>>j&1)e=times(e,G[j]);S[e]=m}
+ for(i=0;i<=n;i++)tab.push([0,0,0]);
+ for(m=0;m<Math.pow(4,n);m++){e='';a=m;for(i=0;i<n;i++){e+=L[a%4];a=Math.floor(a/4)}var k=kind(e,S),w=n-e.split('I').length+1;tab[w][k.kind-1]++;all.push([e,k.syn.join(''),k.kind]);if(k.kind==3&&(d==null||w<d))d=w}
+ return{n:n,r:r,S:S,tab:tab,d:d,all:all}}
+function kind(e,S){var syn=G.map(function(g){return differ(e,g)%2});return{syn:syn,kind:syn.indexOf(1)>=0?1:e in S?2:3}}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){if(info.code!==code){info=study();info.code=code}var n=info.n,r=info.r,e=E.join(''),K=kind(e,info.S),cl=G.map(function(g){return differ(e,g)}),g=P.g,i,j,w=n-e.split('I').length+1,x0=1.7,xd=x0+n+.75,xs=x0+n+1.95,W=x0+n+2.8;
+ O.x=[0,W];O.y=[-r-1.95,.45];O.ratio=(r+2.4)/W;P.begin();
+ function box(x,y,s,fill,col,lw){var u=P.sx*s/2;g.beginPath();g.rect(P.X(x)-u,P.Y(y)-u,2*u,2*u);g.fillStyle=fill;g.fill();g.strokeStyle=col;g.lineWidth=lw;g.stroke()}
+ for(i=0;i<n;i++)P.text(String(i+1),x0+.5+i,0,D.ink2,'center',12);P.text('differ',xd,0,D.ink2,'center',12);P.text('sign',xs,0,D.ink2,'center',12);
+ P.text('error E',.1,-.95,D.ink,'left',12.5,0,0,1);
+ for(i=0;i<n;i++){box(x0+.5+i,-.95,.86,'#fff',D.ink,2);P.text(E[i],x0+.5+i,-.95,E[i]=='I'?D.gray:D.ink,'center',18,0,1,E[i]!='I')}
+ P.line([0,-1.65],[W,-1.65],D.line,1);
+ for(j=0;j<r;j++){var y=-2.35-j;P.text('check '+(j+1),.1,y,D.ink2,'left',12.5);
+  for(i=0;i<n;i++){var c=G[j][i],hit=c!=E[i]&&c!='I'&&E[i]!='I';box(x0+.5+i,y,hit?.8:.86,hit?'#fbe9dc':'#fff',hit?D.orange:D.grid,hit?3:1);P.text(c,x0+.5+i,y,c=='I'?D.gray:D.ink,'center',16,0,1,hit)}
+  P.text(String(cl[j]),xd,y,D.ink,'center',15,0,1,1);
+  var px=P.X(xs),py=P.Y(y),u=Math.min(15,P.sx*.42);g.beginPath();if(K.syn[j])g.rect(px-u,py-u,2*u,2*u);else g.arc(px,py,u,0,7);g.fillStyle=K.syn[j]?D.orange:'#fff';g.fill();g.strokeStyle=K.syn[j]?D.orange:D.green;g.lineWidth=2;g.stroke();P.text(K.syn[j]?M+'1':'+1',xs,y,K.syn[j]?'#fff':D.green,'center',13,0,1,1)}
+ var bad=G.filter(function(q,j){return K.syn[j]}),one=[],q,c;for(q=0;q<n;q++)for(c=1;c<4;c++){var f='';for(i=0;i<n;i++)f+=i==q?L[c]:'I';if(f!=e&&kind(f,info.S).syn.join('')==K.syn.join(''))one.push(L[c]+' on qubit '+(q+1))}
+ var gens=[];if(K.kind==2)G.forEach(function(q,j){if(info.S[e]>>j&1)gens.push(q)});
+ out={code:code,n:n,r:r,k:n-r,d:info.d,E:e,differ:cl,syn:K.syn,kind:K.kind,weight:w,tab:info.tab,same:one,gens:gens};
+ var s;if(K.kind==1)s='E = '+e+' anticommutes with '+list(bad)+', because it differs from '+(bad.length==1?'it':'each of them')+' in an odd number of places. '+(bad.length==1?'That check gives ':'Those checks give ')+M+'1, so the error is detected.';
+ else if(!w)s='There is no error, and every check gives +1.';
+ else if(K.kind==2)s='E = '+e+' commutes with every check, so every sign stays +1. It is itself '+(gens.length==1?'one of the checks':'a product of checks, '+gens.join(' times ')+' up to a phase')+', so it does nothing to the stored state.';
+ else s='E = '+e+' commutes with every check, so every sign stays +1. It is not a product of checks. It changes the stored state and no check notices. This is a logical operator.';
+ D.say('s',s);
+ var sg='('+K.syn.map(function(b){return b?M:'+'}).join(', ')+')';
+ D.say('w',K.kind>1?(w?'The signs '+sg+' are the same as for no error at all.':'Tap a letter in the top row to make an error.'):w==1?(one.length?'The signs '+sg+' also come from '+(one.length==1?one[0]:one.length+' other errors on one qubit')+', so they do not say which qubit was hit.':'No other error on one qubit gives the signs '+sg+', so they name this error and it can be undone.'):one.length?'The signs '+sg+' are also those of '+(one.length==1?one[0]+' alone':one.length+' errors on one qubit')+'. A repair that sees only the signs cannot tell the difference.':'No error on one qubit gives the signs '+sg+'.');
+ D.$('t').innerHTML=info.tab.map(function(a,i){return'<tr'+(i==w?' style="background:#e8eef6"':'')+'><th scope="row">'+i+'</th><td>'+a[0]+'</td><td>'+a[1]+'</td><td>'+a[2]+'</td></tr>'}).join('');
+ D.say('v','The table sorts all '+D.fmt(Math.pow(4,n),0)+' errors. The smallest logical operator touches '+info.d+' qubits, so the distance is '+info.d+'. With '+n+' qubits and '+r+' checks the code stores '+(n-r)+' '+(n-r==1?'qubit':'qubits')+', which is written [['+n+', '+(n-r)+', '+info.d+']].')}
+P.drag({points:function(){return[]},press:function(x,y){var i=Math.floor(x-1.7);if(Math.abs(y+.95)<.6&&i>=0&&i<E.length&&x>=1.7)turn(i)}});
+window.T={state:function(){return out},all:function(){return info.all},px:function(i){var r=P.c.getBoundingClientRect();return[r.left+P.c.clientLeft+P.X(2.2+i),r.top+P.c.clientTop+P.Y(-.95)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

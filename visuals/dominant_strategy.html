@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Better in every column, or only in some?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Better in every column, or only in some?</h1>
+<p>You choose a strategy without knowing which column the others will choose. Each line joins the payoffs of one of your strategies across the columns. A strategy dominates another when its line is never below the other's line in a possible column. The start is a vote on where to eat: you want Thai, each of two friends votes T or P, and Thai wins with two votes of three. Drag a point up or down to change a payoff.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One line for each of your strategies, with a movable point for its payoff in each column of the others' choices"></canvas></div>
+<div><div id="ui"></div><div id="cb"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col" style="text-align:left">Pair</th><th scope="col" style="text-align:left">Compared column by column</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:10px"></p><p id="x"></p></div></div></div>
+<p class="try"><b>Try this</b>In the vote, change one payoff so that T becomes strictly dominant. Could that be a real vote? In the game with three strategies, find the one column that stands between a and dominance, and rule it out. Then make a strategy dominant whose lowest payoff is below another strategy's highest payoff.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var G=[{rows:['T','P'],long:['T: you vote Thai','P: you vote pizza'],cols:['T, T','T, P','P, T','P, P'],ax:'what the other two vote',u:[[1,1,1,0],[1,0,0,0]],top:3},
+ {rows:['a','b','c'],long:['a','b','c'],cols:['s\u2081','s\u2082','s\u2083'],ax:'what the others choose',u:[[6,2,8],[5,1,4],[3,0,9]],top:9}],
+ gi=0,u,poss,sel=0,out,COL=[D.blue,D.orange,D.green],SH=['o','s','t'],OFF,FONT='12px system-ui,-apple-system,"Segoe UI",sans-serif';
+var P=D.plot('cv',{x:[.5,4.5],y:[-.4,3.5],ratio:.72,pad:[30,10,30,42]});
+D.buttons('ui',['The vote','Three strategies'],function(k){load(k);draw()},{pick:0,label:'Game'});
+var SC=D.slider('ui',{id:'cell',label:'Point',min:1,max:8,step:1,value:1,show:function(v){var g=G[gi],C=g.cols.length;return g.rows[Math.floor((v-1)/C)]+' at '+g.cols[(v-1)%C]},on:function(v){sel=v-1;SV.set(u[Math.floor(sel/G[gi].cols.length)][sel%G[gi].cols.length]);draw()}});
+var SV=D.slider('ui',{id:'val',label:'Payoff',min:0,max:3,step:1,value:1,on:function(v){var C=G[gi].cols.length;u[Math.floor(sel/C)][sel%C]=v;draw()}});
+SC.label.style.gridTemplateColumns=SV.label.style.gridTemplateColumns='5.6em 1fr 5em';
+function load(k){gi=k;var g=G[k];OFF=g.rows.length===2?[-.1,.1]:[-.17,0,.17];u=g.u.map(function(r){return r.slice()});poss=g.cols.map(function(){return true});sel=0;P.o.x=[.5,g.cols.length+.5];P.o.y=[-.06*g.top-.25,g.top+.22*g.top+.25];SC.el.max=g.rows.length*g.cols.length;SC.set(1);SV.el.max=g.top;SV.set(u[0][0]);cols()}
+function cols(){var g=G[gi];D.$('cb').innerHTML='';D.buttons('cb',g.cols.map(function(n,j){return n+(poss[j]?': possible':': impossible')}),function(j){if(poss[j]&&poss.filter(Boolean).length<2)return;poss[j]=!poss[j];cols();draw()},{label:'Which columns are possible'})}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function rel(i,j){var g=G[gi],gt=[],lt=[],eq=[];g.cols.forEach(function(n,k){if(!poss[k])return;(u[i][k]>u[j][k]?gt:u[i][k]<u[j][k]?lt:eq).push(n)});return{gt:gt,lt:lt,eq:eq,code:!lt.length&&!eq.length?'S':!gt.length&&!eq.length?'s':!lt.length&&gt.length?'W':!gt.length&&lt.length?'w':!gt.length&&!lt.length?'E':'N'}}
+function draw(){var g=G[gi],R=g.rows.length,C=g.cols.length,i,j,k,rows='',rels=[],strict=-1,weak=-1,why=[],t,np=poss.filter(Boolean).length,x;
+ P.begin();var ys=[];for(i=0;i<=g.top;i+=g.top>4?3:1)ys.push(i);P.axes(null,ys);
+ for(k=0;k<C;k++){if(!poss[k]){P.rect(k+.6,P.o.y[0],k+1.4,P.o.y[1],'#efeee9');P.text(P.W<420?'out':'impossible',k+1,P.o.y[1],D.ink2,'center',12,0,10)}P.text(g.cols[k],k+1,P.o.y[0],poss[k]?D.ink:D.gray,'center',13,0,12)}P.text(g.ax,(C+1)/2,P.o.y[0],D.ink2,'center',12,0,30);
+ for(i=0;i<R;i++){for(k=0;k<C-1;k++)P.line([k+1+OFF[i],u[i][k]],[k+2+OFF[i],u[i][k+1]],COL[i],2.2,poss[k]&&poss[k+1]?null:[3,5])}
+ for(i=0;i<R;i++)for(k=0;k<C;k++){P.dot(k+1+OFF[i],u[i][k],poss[k]?COL[i]:'#fff',P.W<420?6:7,SH[i],poss[k]?null:COL[i]);if(i*C+k===sel){P.g.strokeStyle=D.ink;P.g.lineWidth=2;P.g.beginPath();P.g.arc(P.X(k+1+OFF[i]),P.Y(u[i][k]),12,0,7);P.g.stroke()}}
+ var q=P.g,lx=P.X(.5)+4;q.font=FONT;q.textBaseline='middle';q.textAlign='left';for(i=0;i<R;i++){P.dot(P.inv(lx+5,0)[0],P.inv(0,13)[1],COL[i],5,SH[i]);q.fillStyle=D.ink2;q.fillText(g.long[i],lx+15,13);lx+=q.measureText(g.long[i]).width+34}
+ for(i=0;i<R;i++)for(j=i+1;j<R;j++){var r=rel(i,j),a=g.rows[i],b=g.rows[j];rels.push([i,j,r.code]);
+  t=r.code==='S'?a+' strictly dominates '+b+': larger in every possible column':r.code==='s'?b+' strictly dominates '+a+': larger in every possible column':r.code==='W'?a+' weakly dominates '+b+': larger at '+list(r.gt)+', equal at '+list(r.eq):r.code==='w'?b+' weakly dominates '+a+': larger at '+list(r.lt)+', equal at '+list(r.eq):r.code==='E'?'equal in every possible column':'neither dominates: '+a+' is larger at '+list(r.gt)+', '+b+' is larger at '+list(r.lt);
+  rows+='<tr><th scope="row" style="text-align:left;font-weight:400;white-space:nowrap">'+a+' and '+b+'</th><td style="text-align:left">'+t+'</td></tr>'}
+ if(D.$('tb').innerHTML!==rows)D.$('tb').innerHTML=rows;
+ for(i=0;i<R;i++){var allS=true,allW=true,tie=null,ob=null;for(j=0;j<R;j++){if(j===i)continue;var r2=rel(i,j);if(r2.code!=='S')allS=false;if(r2.code!=='S'&&r2.code!=='W')allW=false;if(r2.eq.length&&!tie)tie=[g.rows[j],r2.eq];if(!ob&&r2.lt.length)ob=g.rows[j]+' pays more at '+r2.lt[0];if(!ob&&r2.code==='E')ob=g.rows[j]+' pays the same in every possible column'}
+  if(allS)strict=i;else if(allW){weak=i;x=tie}why.push(g.rows[i]+' is not, because '+ob)}
+ var d=strict>=0?strict:weak,others=g.rows.filter(function(n,k){return k!==d});
+ D.say('s',strict>=0?g.rows[d]+' is strictly dominant: in every possible column it pays more than '+list(others)+'. It can be chosen without any guess about the others.':weak>=0?g.rows[d]+' is weakly dominant: it is never worse than '+list(others)+' and somewhere better. It is not strictly dominant, because it ties with '+x[0]+' at '+list(x[1])+'.':'No strategy is dominant. '+why.join('. ')+'.');
+ if(d>=0){var lo=9e9,hi=-9e9,hn='';for(k=0;k<C;k++)if(poss[k]){lo=Math.min(lo,u[d][k]);for(j=0;j<R;j++)if(j!==d&&u[j][k]>hi){hi=u[j][k];hn=g.rows[j]}}
+  t=np<2?'Only one column is possible, so there is nothing to guess, and that column cannot be ruled out too.':lo<hi?'The lowest payoff of '+g.rows[d]+' is '+lo+', below the highest payoff of '+hn+', which is '+hi+'. That does not matter, because the comparison is made inside each column.':'Here even the lowest payoff of '+g.rows[d]+', '+lo+', is not below any payoff of the other strategies. Dominance does not ask for that much.'}
+ else t='One possible column in which another strategy pays more is enough to end a dominance, however unlikely that column seems.';
+ D.say('x',t);
+ out={game:gi,rows:g.rows,cols:g.cols,u:u.map(function(r){return r.slice()}),poss:poss.slice(),rels:rels,strict:strict,weak:weak,sel:sel}}
+P.drag({points:function(){var a=[],i,k,C=G[gi].cols.length;for(i=0;i<u.length;i++)for(k=0;k<C;k++)a.push([k+1+OFF[i],u[i][k]]);return a},move:function(i,x,y){var C=G[gi].cols.length;sel=i;u[Math.floor(i/C)][i%C]=Math.max(0,Math.min(G[gi].top,Math.round(y)));SC.set(i+1);SV.set(u[Math.floor(i/C)][i%C]);draw()}});
+window.T={state:function(){return out},at:function(i,k,y){return[P.X(k+1+OFF[i]),P.Y(y)]}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

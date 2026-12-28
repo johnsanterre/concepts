@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every pairing is equally likely, every graph is not</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.4em 1fr 4.8em}canvas{cursor:pointer}</style></head><body><main>
+<h1>Every pairing is equally likely, every graph is not</h1>
+<p>Four vertices a, b, c and d get as many half-edges, called stubs, as their degrees say. The stubs are paired at random, and each pair becomes an edge. The long bar stands for all the pairings, each with the same chance. Pairings that give the same graph are put together in one block: blue for a simple graph, orange for a graph with a loop or a repeated edge. Tap a block to see its graph, or change the degrees.</p>
+<div class="wrap"><div><canvas id="g" aria-label="The graph of the chosen outcome on the vertices a, b, c and d, with loops and repeated edges drawn as curves"></canvas><canvas id="bar" aria-label="A bar that stands for all pairings, cut into one block for each resulting graph"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Find degrees for which there are several blue blocks. What do you notice about their widths? Then find degrees for which a random pairing is more likely than not to be simple. What happens to that chance as you raise the degrees?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var deg=[3,2,2,1],NM=['a','b','c','d'],sel=0,cache={},cur,tally=[0,0],rng=D.rng(5),out,F=D.fmt,SO;
+var POS=[[-1,.62],[1,.62],[1,-.62],[-1,-.62]];
+function fact(n){return n<2?1:n*fact(n-1)}
+// all pairings of the stubs, counted by the multigraph they make. m[4*i+j] is the number of edges between i and j, with i at most j.
+function build(d){var st=[],i,k,map={},cnt=[];for(i=0;i<16;i++)cnt.push(0);d.forEach(function(q,i){for(k=0;k<q;k++)st.push(i)});if(st.length%2)return{odd:true,stubs:st.length,list:[],total:0};
+ (function rec(rem){if(!rem.length){var key=cnt.join('');map[key]=(map[key]||0)+1;return}var f=rem[0],k,j,a;for(k=1;k<rem.length;k++){j=rem[k];a=4*Math.min(f,j)+Math.max(f,j);cnt[a]++;rec(rem.slice(1,k).concat(rem.slice(k+1)));cnt[a]--}})(st);
+ var list=Object.keys(map).map(function(key){var m=key.split('').map(Number),loops=0,rep=0,i,j,cl=[0,0,0,0];for(i=0;i<4;i++){loops+=m[5*i];for(j=i+1;j<4;j++){if(m[4*i+j]>1)rep++;if(m[4*i+j]){cl[i]++;cl[j]++}}}return{key:key,m:m,count:map[key],loops:loops,rep:rep,simple:!loops&&!rep,clean:cl}});
+ list.sort(function(p,q){return q.simple-p.simple||q.count-p.count||(p.key<q.key?-1:1)});var total=0,ns=0,ps=0,eab=0,el=0;list.forEach(function(o){total+=o.count;if(o.simple){ns++;ps+=o.count}eab+=o.count*o.m[1];el+=o.count*o.loops});
+ return{odd:false,stubs:st.length,list:list,total:total,ns:ns,ps:ps,eab:eab/total,el:el/total,per:d.reduce(function(t,q){return t*fact(q)},1)}}
+var G=D.plot('g',{x:[-1.75,1.75],y:[-1.3,1.3],ratio:.66,equal:true,pad:[4,4,4,4]}),B=D.plot('bar',{x:[0,1],y:[0,1],ratio:.2,pad:[8,8,22,20]});
+var SD=deg.map(function(q,i){return D.slider('ui',{id:'d'+i,label:'Degree of '+NM[i],min:0,max:3,step:1,value:q,on:function(v){deg[i]=v;sel=0;tally=[0,0];draw()}})});
+SO=D.slider('ui',{id:'o',label:'Block',min:1,max:1,step:1,value:1,show:function(v){return cur&&cur.list.length?v+' of '+cur.list.length:'none'},on:function(v){if(cur.list.length)sel=Math.max(0,Math.min(cur.list.length-1,v-1));draw()}});
+D.buttons('ui',['Pair the stubs at random'],function(){if(!cur.total)return;var r=Math.floor(rng()*cur.total),k=0;while(r>=cur.list[k].count){r-=cur.list[k].count;k++}sel=k;tally[0]++;if(cur.list[k].simple)tally[1]++;draw()});
+function curve(a,b,bend,col,w){var g=G.g,x0=G.X(a[0]),y0=G.Y(a[1]),x1=G.X(b[0]),y1=G.Y(b[1]),dx=x1-x0,dy=y1-y0,n=Math.hypot(dx,dy);g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo((x0+x1)/2-dy/n*bend,(y0+y1)/2+dx/n*bend,x1,y1);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
+function draw(){var key=deg.join(''),i,j,k,o;cur=cache[key]||(cache[key]=build(deg));if(sel>=cur.list.length)sel=0;SO.el.max=Math.max(1,cur.list.length);SO.set(sel+1);o=cur.list[sel];
+ G.begin();var u=G.sx,g=G.g;
+ if(o)for(i=0;i<4;i++){for(j=i+1;j<4;j++){var m=o.m[4*i+j],bends=m==1?[0]:m==2?[-.22*u,.22*u]:[0,-.34*u,.34*u];for(k=0;k<m;k++)curve(POS[i],POS[j],bends[k],m>1?D.orange:D.ink,m>1?3.2:2.6)}
+  if(o.m[5*i]){var c=POS[i],s=c[0]<0?-1:1,t=c[1]<0?-1:1;g.beginPath();g.arc(G.X(c[0]+s*.3),G.Y(c[1]+t*.24),.3*u,0,7);g.strokeStyle=D.orange;g.lineWidth=3.2;g.setLineDash([7,4]);g.stroke();g.setLineDash([])}}
+ if(cur.odd)for(i=0;i<4;i++)for(k=0;k<deg[i];k++){var ang=(k-(deg[i]-1)/2)*.7+(POS[i][0]<0?0:Math.PI),c2=POS[i];G.line(c2,[c2[0]+.42*Math.cos(ang),c2[1]+.42*Math.sin(ang)],D.gray,3)}
+ for(i=0;i<4;i++){G.dot(POS[i][0],POS[i][1],'#fff',15,'o',D.ink);G.text(NM[i],POS[i][0],POS[i][1],D.ink,'center',15,0,1,true)}
+ B.begin();var x=0,mid=0;if(cur.total){cur.list.forEach(function(q,k){var w=q.count/cur.total;B.rect(x,0,x+w,1,q.simple?D.blue:D.orange,'#fff',w*B.sx>3?1:0);if(k==sel){mid=x+w/2;B.rect(x,0,x+w,1,null,D.ink,3)}x+=w});B.dot(mid,-.2,D.ink,7,'t');B.text('all '+F(cur.total,0)+' pairing'+(cur.total==1?'':'s'),0,1,D.ink2,'left',12,0,-11)}
+ else{B.rect(0,0,1,1,'#f1f0ea',D.line,1);B.text('no pairing exists',0,1,D.ink2,'left',12,0,-11)}
+ out={deg:deg.slice(),odd:cur.odd,stubs:cur.stubs,total:cur.total,K:cur.list.length,sel:sel,list:cur.list.map(function(q){return{m:q.m,count:q.count,simple:q.simple,loops:q.loops,rep:q.rep,clean:q.clean}}),ps:cur.ps,ns:cur.ns,eab:cur.eab,el:cur.el,per:cur.per,tally:tally.slice()};
+ var sum=deg[0]+deg[1]+deg[2]+deg[3];
+ if(cur.odd){D.say('s','The degrees add up to '+sum+', an odd number. Every edge uses two stubs, so one stub would be left over and no pairing exists.');D.say('w','Change one degree by 1 to make the sum even.');D.say('v','');D.say('t','');return}
+ var odds=[];for(i=cur.stubs-1;i>1;i-=2)odds.push(i);
+ D.say('s',!cur.stubs?'There are no stubs, so the only outcome is the graph without edges.':'These degrees give '+cur.stubs+' stubs and '+(odds.length>1?odds.join(' × ')+' = ':'')+F(cur.total,0)+' equally likely pairing'+(cur.total==1?'':'s')+'. They make '+cur.list.length+' different graph'+(cur.list.length==1?'':'s')+', of which '+(cur.ns||'none')+(cur.ns==1?' is':cur.ns?' are':' is')+' simple. A random pairing gives a simple graph with probability '+F(cur.ps,0)+'/'+F(cur.total,0)+' = '+F(cur.ps/cur.total,3)+'.');
+ var fs=deg.filter(function(q){return q>0}).map(function(q){return q+'!'}).join(' × ')||'1';
+ D.say('w',!cur.stubs?'':o.simple?'The graph shown is simple. It comes from '+fs+' = '+cur.per+' pairings'+(cur.ns>1?', and so does each of the other simple graphs. All blue blocks are equally wide.':', the stubs at each vertex in any order.'):'The graph shown has '+(o.loops?o.loops+' loop'+(o.loops==1?'':'s'):'')+(o.loops&&o.rep?' and ':'')+(o.rep?o.rep+' pair'+(o.rep==1?'':'s')+' of vertices joined more than once':'')+'. It comes from '+o.count+' pairing'+(o.count==1?'':'s')+', fewer than the '+cur.per+(cur.ns?' behind each simple graph.':' that a simple graph would have, but no simple graph has these degrees.')+' Deleting loops and merging repeats would leave the degrees '+o.clean.join(', ')+'.');
+ D.say('v',!cur.stubs?'':'Averaged over all pairings, a and b are joined by '+deg[0]+' × '+deg[1]+' / '+(cur.stubs-1)+' = '+F(cur.eab,3)+' edges, and a pairing has '+F(cur.el,3)+' loops.');
+ D.say('t',tally[0]?'Random pairings drawn so far: '+tally[0]+'. Simple: '+tally[1]+'.':'')}
+function pick(x){if(!cur.total)return;var a=0,k;for(k=0;k<cur.list.length;k++){a+=cur.list[k].count/cur.total;if(x<a)break}sel=Math.min(cur.list.length-1,k);draw()}
+B.drag({points:function(){return[]},press:function(x){pick(Math.max(0,Math.min(.999999,x)))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Mix two fair estimators and try to get under the floor</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:7em 1fr 3em}th[scope=row]{text-align:left;font-weight:400}</style></head><body><main>
+<h1>Mix two fair estimators and try to get under the floor</h1>
+<p>Counts of calls in n hours are Poisson with mean &lambda;. The sample mean and the sample variance S&sup2; are both unbiased for &lambda;, and so is every mix T = (1 &minus; w) &times; mean + w &times; S&sup2;. In the upper picture each dot is one simulated sample: its score across and its estimate T up. The lower picture shows the exact variance of T for every w, with the floor 1/I as a dashed line. Drag the triangle to change w.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A cloud of dots, one for each simulated sample, with the score of the sample across and the estimate up, and a straight line through the cloud"></canvas><canvas id="vr" aria-label="The variance of the mixed estimator as a curve over the weight w, a dashed line at the floor, and a movable weight"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">These 400</th></tr><tr><th scope="row">Mean of T</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Variance of T</th><td id="b1"></td><td id="b2"></td></tr><tr><th scope="row">Covariance of T with the score</th><td id="c1"></td><td id="c2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Look for a w that puts the variance under the dashed line. What would the dots in the upper picture have to do for that? Then change n and &lambda;. Does the best w ever move away from 0, and does the covariance with the score ever move away from 1?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var lam=4,n=25,w=1,seed=7,M=400,XB,S2,SC,out;
+var oP={x:[-9,9],y:[0,8],ratio:.68,pad:[40,10,26,38]},oV={x:[-1,1],y:[0,1.6],ratio:.52,pad:[40,10,26,38]},P=D.plot('cv',oP),V=D.plot('vr',oV);
+var W=D.slider('ui',{id:'w',label:'Weight w',min:-1,max:1,step:.05,value:w,on:function(v){w=v;draw()}});
+D.slider('ui',{id:'n',label:'Hours n',min:2,max:50,step:1,value:n,on:function(v){n=v;gen();draw()}});
+D.slider('ui',{id:'lam',label:'Mean \u03bb',min:1,max:8,step:.5,value:lam,on:function(v){lam=v;gen();draw()}});
+D.buttons('ui',['New samples','Sample mean','Sample variance'],function(k){if(k==0){seed++;gen()}else{w=k-1;W.set(w)}draw()});
+function gen(){var r=D.rng(seed),L=Math.exp(-lam),m,i,k,p,x,a,q;XB=[];S2=[];SC=[];for(m=0;m<M;m++){a=0;q=0;x=[];for(i=0;i<n;i++){k=0;p=1;do{k++;p*=r()}while(p>L);x.push(k-1);a+=(k-1)/n}for(i=0;i<n;i++)q+=(x[i]-a)*(x[i]-a)/(n-1);XB.push(a);S2.push(q);SC.push(n*(a-lam)/lam)}}
+function exact(u){return lam/n+u*u*2*lam*lam/(n-1)}
+function ticks(lo,hi){var st=[.1,.2,.5,1,2,5,10,20,50].filter(function(s){return(hi-lo)/s<=6})[0],a=[],v;for(v=Math.ceil(lo/st-1e-9)*st;v<=hi+1e-9;v+=st)a.push(Math.round(v*1e6)/1e6);return a}
+function draw(){var fl=lam/n,vT=exact(w),sx=Math.sqrt(n/lam),sy=Math.sqrt(exact(1)),T=[],i,mt=0,vt=0,ct=0,ms=0;
+ for(i=0;i<M;i++){T.push((1-w)*XB[i]+w*S2[i]);mt+=T[i]/M;ms+=SC[i]/M}for(i=0;i<M;i++){vt+=(T[i]-mt)*(T[i]-mt)/(M-1);ct+=(T[i]-mt)*(SC[i]-ms)/(M-1)}
+ oP.x=[-3.6*sx,3.6*sx];oP.y=[lam-3.8*sy,lam+3.8*sy];P.begin().axes(ticks(oP.x[0],oP.x[1]),ticks(oP.y[0],oP.y[1]),'score of the sample');P.text('estimate T',oP.x[0],oP.y[1],D.ink2,'left',12,-34,-13);
+ P.clip();P.line([oP.x[0],lam+fl*oP.x[0]],[oP.x[1],lam+fl*oP.x[1]],D.green,2.5);for(i=0;i<M;i++)P.dot(SC[i],T[i],'rgba(42,120,214,.5)',2.6);P.g.restore();
+ oV.y=[0,exact(1)*1.08];V.begin().axes([-1,-.5,0,.5,1],ticks(0,oV.y[1]),'weight w');V.text('variance of T',-1,oV.y[1],D.ink2,'left',12,-34,-13);V.line([-1,fl],[1,fl],D.green,2.5,[7,5]);V.fn(exact,D.blue,3);
+ V.line([w,0],[w,vT],D.gray,1.5);V.dot(w,vT,D.blue,6,'o',true);V.dot(w,oV.y[1]*.035,D.ink,9,'t');
+ function t(a,b,d){D.$(a).textContent=D.fmt(b,d==null?3:d)}t('a1',lam);t('a2',mt);t('b1',vT);t('b2',vt);t('c1',1);t('c2',ct);
+ var res=vT-fl,what=w==0?'the sample mean':w==1?'the sample variance':'a mix of the two';
+ D.say('s',w==0?'With w = 0 the estimator is the sample mean. Its variance is '+D.fmt(vT,3)+', exactly the floor \u03bb/n. No unbiased estimator of any kind has less.':'With w = '+D.fmt(w)+' the estimator is '+what+'. It is unbiased, and its variance is '+D.fmt(vT,3)+', which is '+D.fmt(vT/fl,2)+' times the floor of '+D.fmt(fl,3)+'.');
+ D.say('r',w==0?'Every dot lies on the green line, because the sample mean minus \u03bb is a fixed multiple of the score. That is the only way to reach the floor.':'The dots still follow the green line, whose slope is the floor, because the covariance with the score is 1 for every unbiased estimator. Their scatter above and below the line is the extra variance, '+D.fmt(res,3)+'.');
+ out={lam:lam,n:n,w:w,floor:fl,varT:vT,extra:res,sim:{mean:mt,v:vt,cov:ct},M:M,onLine:Math.max.apply(0,T.map(function(v,i){return Math.abs(v-lam-fl*SC[i])}))}}
+function mv(x){w=Math.max(-1,Math.min(1,Math.round(x*20)/20));W.set(w);draw()}
+V.drag({points:function(){return[[w,oV.y[1]*.035]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out},at:function(x){return[V.X(x),V.Y(oV.y[1]*.5)]}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every unbiased slope rule on one map</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Every unbiased slope rule on one map</h1>
+<p>Four observations are taken at x = 0, 1, 2, 3 on a line. A linear rule for the slope is four weights on y₁ to y₄, and it is unbiased when the weights add to 0 and their products with x add to 1. Those rules fill a plane, and the first picture is that plane. The square at the center is least squares, and the triangle is the endpoint slope (y₄ − y₁)/3. Moving right by s adds s·(1, −1, −1, 1)/2 to the weights, and moving up by t adds t·(−1, 3, −3, 1)/√20. Each ring joins rules of equal variance. Drag the round dot.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The plane of unbiased slope rules with rings of equal variance, least squares at the center, the endpoint rule and a movable rule"></canvas><canvas id="cb" aria-label="The four weights of the chosen rule as filled bars beside the least squares weights as outlined bars"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><table><tr><th scope="row">Variance of your rule</th><td id="v1"></td></tr><tr><th scope="row">Variance of least squares</th><td id="v2"></td></tr><tr><th scope="row">Smallest in the plane</th><td id="v3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With equal error variances, look for a rule with a smaller variance than least squares. Why can there be none? Then raise the variance of the fourth error. Which way does the cross move, and what happens to the weight on y₄?</p>
+<p>The errors are taken as uncorrelated with mean zero. Variances are in units of σ², the variance of each of the first three errors.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=[-.3,-.1,.1,.3],q=Math.sqrt(20),d1=[.5,-.5,-.5,.5],d2=[-1/q,3/q,-3/q,1/q],s=0,t=q/30,v=1,out,sub=['₁','₂','₃','₄'];
+var P=D.plot('cv',{x:[-.5,.5],y:[-.5,.5],ratio:.95,equal:true,pad:[40,12,24,38]}),Q=D.plot('cb',{x:[-.6,3.6],y:[-.9,.9],ratio:.42,pad:[40,12,28,30]});
+var S=D.slider('ui',{id:'ps',label:'Right s',min:-.5,max:.5,step:.01,value:s,on:function(x){s=x;draw()}});
+var T=D.slider('ui',{id:'pt',label:'Up t',min:-.5,max:.5,step:.01,value:t,on:function(x){t=x;draw()}});
+D.slider('ui',{id:'v',label:'Var of ε₄',min:1,max:9,step:.5,value:v,on:function(x){v=x;draw()}});
+D.buttons('ui',['Least squares','Endpoint slope','Best for these errors'],function(k){var b=best();s=k==0?0:k==1?0:b.u[0];t=k==0?0:k==1?q/30:b.u[1];S.set(s);T.set(t);draw()});
+function rule(a,b){return L.map(function(x,i){return x+a*d1[i]+b*d2[i]})}
+function vr(c){return c[0]*c[0]+c[1]*c[1]+c[2]*c[2]+v*c[3]*c[3]}
+function vdot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+v*a[3]*b[3]}
+// the lowest point of the variance over the plane: two linear equations in s and t
+function best(){var a=vdot(d1,d1),b=vdot(d1,d2),d=vdot(d2,d2),e=vdot(d1,L),f=vdot(d2,L),det=a*d-b*b,u=v==1?[0,0]:[-(d*e-b*f)/det,-(a*f-b*e)/det];return{u:u,A:[a,b,d],m:vr(rule(u[0],u[1]))}}
+function num(x){return(x<0?'−':'')+D.fmt(Math.abs(x),3)}
+function draw(){var c=rule(s,t),V=vr(c),VL=vr(L),B=best(),k,i,g11=Math.sqrt(B.A[0]),g21=B.A[1]/g11,g22=Math.sqrt(B.A[2]-g21*g21),st=v<1.75?.05:v<4?.1:.2;
+ P.begin().axes([-.4,-.2,0,.2,.4],[-.4,-.2,0,.2,.4],'s').text('t',-.5,.5,D.ink2,'left',12,0,-12).text('rings '+st+' σ² apart',.5,.5,D.ink2,'right',12,0,-12);P.clip();
+ for(k=Math.floor(B.m/st+1e-9)+1;k<60;k++){var r=Math.sqrt(Math.max(0,st*k-B.m)),pts=[];for(i=0;i<=90;i++){var a=2*Math.PI*i/90,z2=r*Math.sin(a)/g22,z1=(r*Math.cos(a)-g21*z2)/g11;pts.push([B.u[0]+z1,B.u[1]+z2])}P.path(pts,D.line,1.2)}
+ P.dot(s,t,'rgba(42,120,214,.35)',13,'o',D.blue);P.dot(0,0,D.ink,5,'s');P.dot(0,q/30,D.orange,6,'t');if(v>1)P.dot(B.u[0],B.u[1],D.green,6,'x');P.g.restore();
+ Q.begin().axes([],[-.5,0,.5]).text('weights; filled: your rule, outline: least squares',-.6,.9,D.ink2,'left',12,0,-13);Q.line([-.6,0],[3.6,0],D.line,1.5);
+ for(i=0;i<4;i++){Q.rect(i-.36,0,i-.03,c[i],D.blue);Q.rect(i+.03,0,i+.36,L[i],null,D.ink,2);Q.text('y'+sub[i],i,-.9,D.ink2,'center',12,0,12)}
+ var atL=Math.abs(s)<1e-9&&Math.abs(t)<1e-9,atB=Math.hypot(s-B.u[0],t-B.u[1])<1e-9,ex=V-VL;
+ out={s:s,t:t,v:v,c:c,V:V,VL:VL,m:B.m,best:B.u,bc:rule(B.u[0],B.u[1])};
+ D.say('r','Your rule: slope = '+c.map(function(x,i){return(i?(x<0?' − ':' + '):(x<0?'−':''))+D.fmt(Math.abs(x),3)+' y'+sub[i]}).join('')+'.');
+ D.say('v1',D.fmt(V,3)+' σ²');D.say('v2',D.fmt(VL,3)+' σ²');D.say('v3',D.fmt(B.m,3)+' σ²');
+ if(v==1){D.say('s',atL?'Your rule is least squares. Every other rule in the plane is farther from the center, and the squared distance from the center is the variance it adds.':'Your rule has '+D.fmt(ex,3)+' σ² more variance than least squares. That is the squared distance from the center, s² + t² = '+D.fmt(s*s+t*t,3)+'.');
+  D.say('w','The four errors have equal variance, so no unbiased linear rule beats least squares. Whatever a rule does differently is added noise.')}
+ else{D.say('s',atB?'Your rule is at the cross. No unbiased linear rule has a smaller variance for these errors.':Math.abs(ex)<1e-9?'Your rule has the same variance as least squares.':ex<0?'Your rule has a smaller variance than least squares, by '+D.fmt(-ex,3)+' σ².':'Your rule has a larger variance than least squares, by '+D.fmt(ex,3)+' σ².');
+  D.say('w','The fourth error has variance '+D.fmt(v,1)+' σ², so the equal-variance assumption fails. Least squares is still unbiased, but the rule at the cross has variance '+D.fmt(B.m,3)+' σ², below the '+D.fmt(VL,3)+' σ² of least squares.')}}
+function go(x,y){s=Math.round(100*Math.max(-.5,Math.min(.5,x)))/100;t=Math.round(100*Math.max(-.5,Math.min(.5,y)))/100;S.set(s);T.set(t);draw()}
+P.drag({points:function(){return[[s,t]]},move:function(i,x,y){go(x,y)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

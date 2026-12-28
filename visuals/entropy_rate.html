@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What memory takes off the price per day</title><link rel="stylesheet" href="demo.css">
+<style>.sw{display:inline-block;width:22px;height:0;vertical-align:middle;margin-right:6px}.sw.d{border-top:2.5px dashed #0b0b0b}.sw.g{border-top:3px solid #2f7d4f}.sw.b{width:11px;height:11px;border-radius:50%;background:#2a78d6;margin:0 11px 0 5px}.sw.o{width:11px;height:11px;background:#c2571a;margin:0 11px 0 5px}.say th{text-align:left;font-weight:400}</style></head><body><main>
+<h1>What memory takes off the price per day</h1>
+<p>In a toy weather model each day is dry or wet, and tomorrow depends only on today. The strip is one sample of 40 days, with wet days filled. The plot shows the entropy per day of a stretch of n days, in bits, and the uncertainty of day n when the days before it are known. It can show the whole axis from 0, or only the part near the two lines. Change the two chances, and drag the ringed dot sideways to choose n.</p>
+<div class="wrap"><div><canvas id="cs" aria-label="A sample of forty days from the weather model, wet days filled and dry days empty"></canvas><canvas id="cv" aria-label="Entropy per day of a stretch of n days and the uncertainty of day n given the days before, against n, with lines at the entropy of one day and at the entropy rate"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="pi"></p><table><tr><th scope="row"><span class="sw d"></span>One day alone, H(X<sub>1</sub>)</th><td id="t1"></td></tr><tr><th scope="row"><span class="sw g"></span>Entropy rate h</th><td id="t2"></td></tr><tr><th scope="row"><span class="sw b"></span>Per day over <span id="nn"></span></th><td id="t3"></td></tr><tr><th scope="row"><span class="sw o"></span><span id="an"></span></th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set both chances to 1 and look at the strip. Why is one day alone worth a whole bit while the rate is 0? Then find settings, other than both at 0.5, where the green line lies on the dashed one. What is true of the two rows of chances there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.25,q=.5,n=10,seed=7,U,out,NMAX=12,L=40,zoom=1,oy={x:[.4,NMAX+.6],y:[0,1.08],ratio:.66,pad:[44,10,24,36],focus:true},cur=0;
+function H2(x){return x<=0||x>=1?0:-x*Math.log2(x)-(1-x)*Math.log2(1-x)}
+var S=D.plot('cs',{x:[0,L],y:[0,1],ratio:.075,pad:[4,4,4,4]}),P=D.plot('cv',oy);
+D.slider('ui',{id:'p',label:'Dry to wet',min:.05,max:1,step:.05,value:p,on:function(v){p=+v.toFixed(2);draw()}});
+D.slider('ui',{id:'q',label:'Wet to dry',min:.05,max:1,step:.05,value:q,on:function(v){q=+v.toFixed(2);draw()}});
+var N=D.slider('ui',{id:'n',label:'Days n',min:1,max:NMAX,step:1,value:n,on:function(v){n=v;draw()}});
+D.buttons('ui',['Zoom on the gap','Whole axis from 0'],function(k){zoom=1-k;draw()},{pick:0,label:'Vertical axis'});D.buttons('ui',['New sample'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed);U=[];for(var i=0;i<L;i++)U.push(r())}
+function draw(){var pd=q/(p+q),pw=p/(p+q),H1=H2(pw),h=pd*H2(p)+pw*H2(q),i,per=[],a=[],seq=[],wet;
+ for(i=1;i<=NMAX;i++){per.push((H1+(i-1)*h)/i);a.push(i==1?H1:h)}
+ wet=U[0]<pw;seq.push(wet);for(i=1;i<L;i++){wet=U[i]<(wet?1-q:p);seq.push(wet)}
+ S.begin();seq.forEach(function(w,i){S.rect(i+.12,.08,i+.88,.92,w?D.blue:'#fff',w?D.blue:D.gray,1.5)});
+ var lo=-.05,hi=1.08,m=Math.max(.012,.12*(H1-h)),st,ys=[],r;if(zoom){lo=Math.max(-.05,Math.floor((h-m)*100+1e-9)/100);hi=Math.min(1.08,Math.ceil((H1+m)*100-1e-9)/100)}
+ r=hi-lo;st=r<=.05?.01:r<=.12?.02:r<=.3?.05:r<=.6?.1:.25;for(i=Math.ceil(lo/st-1e-9);i*st<=hi+1e-9;i++)ys.push(+(i*st).toFixed(2));oy.y=[lo,hi];cur=per[n-1];
+ P.begin().axes([1,2,3,4,5,6,7,8,9,10,11,12],ys,'n');P.text('bits',.4,hi,D.ink2,'left',12,0,-12);
+ P.line([n,lo],[n,hi],D.line,1.5);P.line([.4,H1],[NMAX+.6,H1],D.ink,2,[7,5]);P.line([.4,h],[NMAX+.6,h],D.green,3);
+ for(i=1;i<=NMAX;i++)P.dot(i,a[i-1],D.orange,6.5,'s');for(i=1;i<=NMAX;i++)P.dot(i,per[i-1],D.blue,i==n?6:4.5,'o',i==n);
+ var f=function(v){return D.fmt(v,4)},fb=function(v){return f(v)+(f(v)=='1'?' bit':' bits')},gap=H1-h,ex=per[n-1]-h,days=n==1?'1 day':n+' days';
+ D.say('pi','Row of chances after a dry day: dry '+D.fmt(1-p,2)+', wet '+D.fmt(p,2)+'. After a wet day: dry '+D.fmt(q,2)+', wet '+D.fmt(1-q,2)+'. In the long run '+D.fmt(100*pd,1)+'% of days are dry.');
+ D.say('t1',f(H1));D.say('t2',f(h));D.say('t3',f(per[n-1]));D.say('t4',f(a[n-1]));D.say('nn','n = '+days);D.say('an',n==1?'Day 1, nothing known before':'Day '+n+' given the '+(n==2?'day':(n-1)+' days')+' before');
+ D.say('s','Over n = '+days+' the entropy per day is '+fb(per[n-1])+', '+(ex<5e-5?'equal to the rate h = '+f(h)+' at this precision.':'which is '+f(ex)+' above the rate h = '+f(h)+'. The excess is (H(X\u2081) \u2212 h) / n, so it shrinks like 1 / n.'));
+ D.say('w',gap<1e-9?'The two rows of chances are the same, so today tells nothing about tomorrow. The days are independent, and the rate equals the entropy of one day.':h<1e-9?'Each day is fixed by the day before, so the rate is 0. One day alone is still a fair coin worth 1 bit, because you do not know where the pattern started.':'Knowing yesterday removes '+fb(gap)+' of the uncertainty about today. A code built from the long-run shares alone pays '+fb(H1)+' per day, more than the rate.');
+ out={lo:lo,hi:hi,ys:ys,p:p,q:q,n:n,pd:pd,H1:H1,h:h,per:per,a:a,seq:seq.map(function(w){return w?1:0}),seed:seed}}
+function pick(x){n=Math.max(1,Math.min(NMAX,Math.round(x)));N.set(n);draw()}
+P.drag({points:function(){return[[n,cur]]},move:function(i,x){pick(x)},press:function(x){pick(x)}});
+window.T={state:function(){return out},px:function(k){return[P.X(k),P.Y(oy.y[0]+.3*(oy.y[1]-oy.y[0]))]}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

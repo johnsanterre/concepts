@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The beam keeps what looks best now</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The beam keeps what looks best now</h1>
+<p>A toy model writes two or three tokens. Each mark is a text so far, and its height is its probability, which can only fall. At each step the search scores every extension of the texts it kept and keeps the B best. Filled marks were kept, hollow marks were scored and dropped, and small gray marks were never scored. The thick line is the returned text, and the dashed green line is the highest probability of any full text. Drag a ringed mark to change a late probability.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Texts so far as marks, one column per step, with height as probability; lines join each text to its extensions, and the returned text is a thick line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p><p id="tie"></p></div></div></div>
+<p class="try"><b>Try this</b>In the tree with three tokens, find a beam width that returns a less probable text than width 1 does. Which texts pushed the better one out, and at which step? Then drag a ringed mark upward until the wider beam wins again. In the tree with two tokens, how low can the ringed mark go before width 1 is as good as width 3?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var COL=[D.blue,D.orange,D.purple],SH=['o','s','t'],tr=0,Bw=[1,1],v=[95,40],out,hand=[];
+var O={x:[.62,2.4],y:[0,.6],ratio:.8,pad:[38,10,10,40]},P=D.plot('cv',O);
+// a tree is a list of [token, percent, children]
+function tree(k,q){var h=(100-q)/2,e=[['e',100]],b=[['e',q],['f',h],['g',h]];return k?[['A',50,[['x',38,e],['y',31,e],['z',31,e]]],['B',40,[['x',50,b],['y',50,b]]],['C',10,[['x',100,e]]]]:[['A',50,[['x',36],['y',34],['z',30]]],['B',30,[['x',50],['y',50]]],['C',20,[['x',q],['y',100-q]]]]}
+function build(k,q){var L=[];(function go(c,d,par){c.forEach(function(e,j){L[d]=L[d]||[];var n={name:(par?par.name+' ':'')+e[0],num:(par?par.num:1)*e[1],par:par,fam:par?par.fam:j,d:d,i:L[d].length};L[d].push(n);if(e[2])go(e[2],d+1,n)})})(tree(k,q),0,null);return L}
+function rank(c){return c.slice().sort(function(a,b){return b.num-a.num||a.i-b.i})}
+function beam(L,B){var S=[],K=[],t;for(t=0;t<L.length;t++){S.push(L[t].filter(function(n){return!t||K[t-1].indexOf(n.par)>=0}));K.push(rank(S[t]).slice(0,B))}return{S:S,K:K,ret:K[L.length-1][0]}}
+function pr(n){return n.num/Math.pow(100,n.d+1)}
+var pick=D.buttons('ui',['Two tokens','Three tokens'],function(k){tr=k;sync();draw()},{pick:0,label:'Tree'});
+var A=D.slider('ui',{id:'B',label:'Width B',min:1,max:3,step:1,value:1,show:function(x){return D.fmt(x,0)},on:function(x){Bw[tr]=x;draw()}});
+var V=D.slider('ui',{id:'q',label:'After C',min:50,max:100,step:1,value:95,show:function(x){return D.fmt(x/100,2)},on:function(x){v[tr]=x;draw()}});
+function sync(){A.el.max=tr?6:3;A.set(Bw[tr]);V.el.min=tr?34:50;V.el.step=tr?2:1;V.set(v[tr]);V.label.firstChild.textContent=tr?'After B':'After C'}
+function draw(){var L=build(tr,v[tr]),T=L.length,B=Bw[tr],R=beam(L,B),d=.075,X=function(n){return n.d+1+(n.i-(L[n.d].length-1)/2)*d},t,all=[];
+ L.forEach(function(l){l.forEach(function(n){n.st=R.K[n.d].indexOf(n)>=0?2:R.S[n.d].indexOf(n)>=0?1:0;all.push(n)})});
+ var leaves=L[T-1],best=rank(leaves)[0],path=[],m;for(m=R.ret;m;m=m.par)path.push(m);
+ O.x=[.62,T+(leaves.length-1)*d/2+.14];P.begin();var rr=Math.max(3.2,Math.min(5.5,d*P.sx*.55));
+ L.forEach(function(l,t){var h=(l.length-1)*d/2+.06;P.rect(t+1-h,0,t+1+h,.56,'#f6f5f0');P.text('step '+(t+1),t+1,0,D.ink2,'center',12,0,22)});
+ P.axes(null,[0,.1,.2,.3,.4,.5],null,'probability of the text so far');
+ P.line([T-(leaves.length-1)*d/2-.1,pr(best)],[O.x[1],pr(best)],D.green,1.5,[6,4]);
+ [0,1,2].forEach(function(s){all.forEach(function(n){if(n.par&&n.st==s)P.line([X(n.par),pr(n.par)],[X(n),pr(n)],s?COL[n.fam]:D.line,s==2?1.8:1,s==2?null:[3,3])})});
+ P.path(path.map(function(n){return[X(n),pr(n)]}),D.ink,3.5);
+ hand=all.filter(function(n){return n.name==(tr?'B x e':'C x')||n.name=='B y e'});
+ hand.forEach(function(n){P.g.beginPath();P.g.arc(P.X(X(n)),P.Y(pr(n)),rr+6,0,7);P.g.strokeStyle=D.ink2;P.g.lineWidth=1.5;P.g.stroke()});
+ [0,1,2].forEach(function(s){all.forEach(function(n){if(n.st==s)s==2?P.dot(X(n),pr(n),COL[n.fam],rr,SH[n.fam],n==R.ret):s?P.dot(X(n),pr(n),'#fff',rr*.9,SH[n.fam],COL[n.fam]):P.dot(X(n),pr(n),D.gray,rr*.65,SH[n.fam])})});
+ L[0].forEach(function(n){P.text(n.name,X(L[0][0]),pr(n),D.ink,'right',13,-12,0,true)});
+ // sentences
+ var miss=null;if(R.ret.num<best.num){path=[];for(m=best;m;m=m.par)path.unshift(m);for(t=0;t<T;t++)if(path[t].st<2){miss={name:path[t].name,step:t+1,rank:rank(R.S[t]).indexOf(path[t])+1,of:R.S[t].length};break}}
+ var nar=null,b,r;for(b=1;b<B;b++){r=beam(L,b).ret;if(r.num>R.ret.num&&(!nar||r.num>nar.num))nar={B:b,num:r.num,p:pr(r)}}
+ var tie=0;for(t=0;t<T-1;t++){r=rank(R.S[t]);if(r.length>B&&r[B-1].num==r[B].num&&!tie)tie=t+1}
+ var sc=R.S[T-1].length;
+ D.say('s','With beam width B = '+B+', the search returns the text '+R.ret.name+', with probability '+D.fmt(pr(R.ret),3)+'. It scored '+sc+' of the '+leaves.length+' full texts.');
+ D.say('w',miss?'A more probable text exists: '+best.name+', with probability '+D.fmt(pr(best),3)+'. Its start '+miss.name+' was dropped at step '+miss.step+', where it ranked '+miss.rank+' among '+miss.of+' candidates.':'No full text is more probable than this one.'+(sc==leaves.length?' Nothing was dropped before the last step, so every full text was scored.':' The search did not need to see the others, but it had no way to know that.'));
+ D.say('n',nar?'A narrower beam does better here: width '+nar.B+' returns probability '+D.fmt(nar.p,3)+'.':B>1?'No narrower beam returns a more probable text.':'Width 1 is greedy decoding: one text is kept at each step.');
+ D.say('tie',tie?'At step '+tie+' two candidates tie at the cut, and the one drawn further left is kept.':'');
+ out={tree:tr,B:B,q:v[tr],ret:R.ret.name,p:pr(R.ret),best:best.name,pbest:pr(best),scored:sc,total:leaves.length,kept:R.K.map(function(k){return k.map(function(n){return n.name})}),miss:miss,nar:nar,tie:tie,hx:hand.length?P.X(X(hand[0])):0,hy:hand.length?P.Y(pr(hand[0])):0,y0:P.Y(0),y2:P.Y(.2)}}
+function grab(y){var f=tr?.2:.2,q=100*y/f;q=tr?2*Math.round(q/2):Math.round(q);v[tr]=Math.max(tr?34:50,Math.min(100,q));V.set(v[tr]);draw()}
+P.drag({points:function(){var d=.075,L=build(tr,v[tr]);return hand.map(function(n){return[n.d+1+(n.i-(L[n.d].length-1)/2)*d,pr(n)]})},move:function(i,x,y){grab(y)}});
+window.T={state:function(){return out}};sync();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

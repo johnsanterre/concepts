@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>From tangled relations to separate pieces</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>From tangled relations to separate pieces</h1>
+<p>An abelian group M has three generators x, y, z and two relations. Each row of the table is one relation: its numbers times the generators above them add to 0. Whole-number moves on rows and columns untangle the table, and the generators above the columns change with the column moves. The lower half shows what M turns out to be: a dial with d places for a generator of order d, a line for one that is not restricted, and a single dot for one that is 0. Press a number to choose it, and change it with the slider.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table of two relations in three generators at the chosen move, and below it the three cyclic pieces of the group"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Follow the moves of the example to the end. Then go back to the start and change one number so that a generator disappears from M. Which numbers must you look at to predict that? Find relations whose pieces are ℤ/2 and ℤ/6, and others that give the single piece ℤ/12. Can two relations in three generators ever leave no line?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[[2,4,6],[4,2,6]],PRE=[[[2,4,6],[4,2,6]],[[4,0,0],[0,6,0]],[[2,4,6],[4,8,12]],[[2,4,7],[4,2,6]]],step=0,ent=0,S,out,geo,MIN='\u2212',V3='xyz';
+function clone(M){return M.map(function(r){return r.slice()})}
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t}return a}
+function num(v){return v<0?MIN+(-v):String(v)}
+function expr(r){var s='';r.forEach(function(c,i){if(!c)return;var a=Math.abs(c);s+=(c<0?MIN:s?'+':'')+(a==1?'':a)+V3[i]});return s||'0'}
+// Smith normal form by moves that whole numbers can undo. M holds the relations in the current generators, B the current generators in x, y, z, and U the row moves, so that U A = M B at every step.
+function reduce(A0){var M=clone(A0),B=[[1,0,0],[0,1,0],[0,0,1]],U=[[1,0],[0,1]],L=[],m=2,n=3,t,i,j,q,p,g;
+ function rec(text){L.push({M:clone(M),B:clone(B),U:clone(U),text:text})}
+ function tm(q){return q==1?'':q+' times '}
+ function rowAdd(i,t,q){for(var j=0;j<n;j++)M[i][j]-=q*M[t][j];for(j=0;j<m;j++)U[i][j]-=q*U[t][j];rec((q>0?'Subtract ':'Add ')+tm(Math.abs(q))+'relation '+(t+1)+(q>0?' from':' to')+' relation '+(i+1)+'.')}
+ function colAdd(c,t,q){for(var i=0;i<m;i++)M[i][c]-=q*M[i][t];for(i=0;i<n;i++)B[t][i]+=q*B[c][i];rec((q>0?'Subtract ':'Add ')+tm(Math.abs(q))+'column '+(t+1)+(q>0?' from':' to')+' column '+(c+1)+'. The relations still say the same if generator '+(t+1)+' becomes '+expr(B[t])+'.')}
+ function rowSwap(a,b){var x=M[a];M[a]=M[b];M[b]=x;x=U[a];U[a]=U[b];U[b]=x;rec('Exchange relations '+(a+1)+' and '+(b+1)+'.')}
+ function colSwap(a,b){for(var i=0;i<m;i++){var x=M[i][a];M[i][a]=M[i][b];M[i][b]=x}x=B[a];B[a]=B[b];B[b]=x;rec('Exchange columns '+(a+1)+' and '+(b+1)+', together with their generators.')}
+ rec('These are the relations as given.');
+ for(t=0;t<m;t++){var bi=-1,bj=-1;for(i=t;i<m;i++)for(j=t;j<n;j++)if(M[i][j]&&(bi<0||Math.abs(M[i][j])<Math.abs(M[bi][bj]))){bi=i;bj=j}
+  if(bi<0)break;if(bi!=t)rowSwap(t,bi);if(bj!=t)colSwap(t,bj);
+  for(g=0;g<400;g++){p=M[t][t];for(i=t+1;i<m;i++){q=Math.trunc(M[i][t]/p);if(q)rowAdd(i,t,q)}for(j=t+1;j<n;j++){q=Math.trunc(M[t][j]/p);if(q)colAdd(j,t,q)}
+   var kind=0,at=-1;for(i=t+1;i<m;i++)if(M[i][t]&&(at<0||Math.abs(M[i][t])<Math.abs(kind==1?M[at][t]:M[t][at]))){kind=1;at=i}for(j=t+1;j<n;j++)if(M[t][j]&&(at<0||Math.abs(M[t][j])<Math.abs(kind==1?M[at][t]:M[t][at]))){kind=2;at=j}
+   if(kind==1){rowSwap(t,at);continue}if(kind==2){colSwap(t,at);continue}
+   var bad=-1;for(i=t+1;i<m&&bad<0;i++)for(j=t+1;j<n;j++)if(M[i][j]%p){bad=i;break}
+   if(bad<0)break;for(j=0;j<n;j++)M[t][j]+=M[bad][j];for(j=0;j<m;j++)U[t][j]+=U[bad][j];rec('Add relation '+(bad+1)+' to relation '+(t+1)+', because '+num(p)+' does not divide every number that is left.')}}
+ for(t=0;t<m;t++)if(M[t][t]<0){for(j=0;j<n;j++)M[t][j]=-M[t][j]||0;for(j=0;j<m;j++)U[t][j]=-U[t][j]||0;rec('Multiply relation '+(t+1)+' by '+MIN+'1. It says the same as before.')}
+ return L}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.8});
+D.buttons('ui',['Example','Diagonal 4 and 6','Second is twice the first','One number changed'],function(k){A=clone(PRE[k]);load()},{label:'Relations'});
+var SS=D.slider('ui',{id:'k',label:'Move',min:0,max:5,step:1,value:0,show:function(v){return v+' of '+(S?S.length-1:5)},on:function(v){step=Math.min(v,S.length-1);draw()}});
+var SE=D.slider('ui',{id:'e',label:'Number',min:1,max:6,step:1,value:1,show:function(v){return'relation '+(v<4?1:2)+', '+V3[(v-1)%3]},on:function(v){ent=v-1;SV.set(A[ent<3?0:1][ent%3]);step=0;SS.set(0);draw()}});
+var SV=D.slider('ui',{id:'v',label:'Its value',min:-12,max:12,step:1,value:A[0][0],show:num,on:function(v){A[ent<3?0:1][ent%3]=v;load()}});
+SS.label.style.gridTemplateColumns='5.6em 1fr 4.2em';SE.label.style.gridTemplateColumns='5.6em 1fr 6.4em';
+function load(){S=reduce(A);step=0;SS.el.max=S.length-1;SS.set(0);SV.set(A[ent<3?0:1][ent%3]);draw()}
+function minors(M){return[[0,1],[0,2],[1,2]].map(function(c){return M[0][c[0]]*M[1][c[1]]-M[0][c[1]]*M[1][c[0]]})}
+function draw(){var K=S.length-1,cur=S[step],M=cur.M,fin=S[K],d=[fin.M[0][0],fin.M[1][1],0],g=P.g,i,j,cv=P.c,Wd=Math.max(120,cv.clientWidth),small=Wd<400,Lw=small?64:78,cw=(Wd-Lw-10)/3,bh=small?36:42,y0=38,yP=y0+2*(bh+6)+18,rad=Math.min(cw*.34,48),cy=yP+16+rad;
+ P.o.ratio=(cy+rad+50)/Wd;P.begin();g=P.g;geo={L:Lw,cw:cw,y0:y0,bh:bh};
+ function tx(s,a,b,col,al,size,bold,maxw){var z=size||12;do{g.font=(bold?'650 ':'')+z+'px system-ui,-apple-system,"Segoe UI",sans-serif';z-=.5}while(maxw&&g.measureText(s).width>maxw&&z>7);g.fillStyle=col||D.ink2;g.textAlign=al||'left';g.textBaseline='middle';g.fillText(s,a,b)}
+ tx('generators',Lw-8,20,D.ink2,'right',11,false,Lw-12);for(j=0;j<3;j++)tx(expr(cur.B[j]),Lw+(j+.5)*cw,20,D.ink,'center',14,true,cw-8);
+ for(i=0;i<2;i++){tx('relation '+(i+1),Lw-8,y0+i*(bh+6)+bh/2,D.ink2,'right',12);for(j=0;j<3;j++){var a=Lw+j*cw+3,b=y0+i*(bh+6),sel=step==0&&ent==i*3+j;g.fillStyle=M[i][j]?'#e9f0fa':'#f4f3ef';g.fillRect(a,b,cw-6,bh);g.strokeStyle=sel?D.orange:D.line;g.lineWidth=sel?3:1;g.strokeRect(a+.5,b+.5,cw-7,bh-1);tx(num(M[i][j]),a+(cw-6)/2,b+bh/2,M[i][j]?D.ink:D.gray,'center',17,i==j&&step==K)}}
+ tx('What M is, one piece for each generator at the last move',8,yP,D.ink2,'left',12,false,Wd-16);
+ for(j=0;j<3;j++){var cx=Lw+(j+.5)*cw,k,n=d[j];
+  if(n==0){g.strokeStyle=D.blue;g.lineWidth=2;g.beginPath();g.moveTo(cx-rad,cy);g.lineTo(cx+rad,cy);g.moveTo(cx-rad+7,cy-5);g.lineTo(cx-rad,cy);g.lineTo(cx-rad+7,cy+5);g.moveTo(cx+rad-7,cy-5);g.lineTo(cx+rad,cy);g.lineTo(cx+rad-7,cy+5);g.stroke();for(k=-2;k<=2;k++){g.fillStyle=k?D.blue:D.ink;g.beginPath();g.arc(cx+k*rad*.3,cy,k?3:4.5,0,7);g.fill()}}
+  else if(n==1){g.fillStyle=D.ink;g.beginPath();g.arc(cx,cy,4.5,0,7);g.fill()}
+  else{g.strokeStyle=n>24?D.blue:D.line;g.lineWidth=n>24?3:1.2;g.beginPath();g.arc(cx,cy,rad-4,0,7);g.stroke();if(n<=24)for(k=1;k<n;k++){g.fillStyle=D.blue;g.beginPath();g.arc(cx+(rad-4)*Math.sin(2*Math.PI*k/n),cy-(rad-4)*Math.cos(2*Math.PI*k/n),n>12?2.4:3.2,0,7);g.fill()}g.fillStyle=D.ink;g.beginPath();g.arc(cx,cy-rad+4,4.5,0,7);g.fill()}
+  tx(n==0?'\u2124':n==1?'only 0':'\u2124/'+n,cx,cy+rad+16,D.ink,'center',14,true);tx(expr(fin.B[j]),cx,cy+rad+34,D.ink2,'center',12,false,cw-6)}
+ var r=d.filter(function(v){return v==0}).length,name=['\u2124'+(r>1?(r==2?'\u00b2':'\u00b3'):'')].concat(d.filter(function(v){return v>1}).map(function(v){return'\u2124/'+v})).join(' \u2295 ');
+ var ph=d.map(function(v,j){return expr(fin.B[j])+(v==0?' is not restricted':v==1?' is 0 in M':' has order '+v)});
+ D.say('s',(step==0?'Start. ':'Move '+step+' of '+K+'. ')+cur.text+(step==K?' The table is diagonal, so each relation restricts one generator only.':''));
+ D.say('w','These relations give M \u2245 '+name+'. At the last move, '+ph[0]+', '+ph[1]+' and '+ph[2]+'.');
+ var mn=minors(M),g1=0,g2=0;M.forEach(function(row){row.forEach(function(v){g1=gcd(g1,v)})});mn.forEach(function(v){g2=gcd(g2,v)});
+ D.say('m',g1==0?'All numbers are 0, so nothing is restricted.':'In this table the greatest common divisor of all six numbers is '+g1+'. The three 2 by 2 minors are '+mn.map(num).join(', ')+(g2==0?'. No move changes that divisor or makes a minor different from 0, so the first diagonal number must be '+g1+' and the second must be 0.':', with greatest common divisor '+g2+'. No move changes these two divisors, so the diagonal numbers must be '+g1+' and '+g2+' / '+g1+' = '+g2/g1+'.'));
+ out={A:clone(A),step:step,K:K,M:clone(M),d:d,name:name,g1:g1,g2:g2,minors:mn,ent:ent,steps:S.map(function(q){return{M:q.M,B:q.B,U:q.U,text:q.text}}),geo:geo}}
+P.drag({points:function(){return[]},press:function(a,b){var px=a*P.W,py=(1-b)*P.H,j=Math.floor((px-geo.L)/geo.cw),i=Math.floor((py-geo.y0)/(geo.bh+6));if(i<0||i>1||j<0||j>2||px<geo.L)return;ent=i*3+j;SE.set(ent+1);SV.set(A[i][j]);step=0;SS.set(0);draw()}});
+window.T={state:function(){return out}};S=reduce(A);SS.set(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

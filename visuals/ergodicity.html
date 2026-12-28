@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One robot, twelve rooms</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One robot, twelve rooms</h1>
+<p>A security robot moves around a ring of 12 rooms, always s rooms forward per hour. Square rooms are locked. Filled rooms are the ones that this robot visits. Each bar below is for one start room: it shows the share of hours that a robot from there spends in locked rooms in the long run. The dashed line is the share of locked rooms among all 12. Click a room to lock or unlock it, and click a bar to start there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A ring of twelve rooms with lines along the hourly moves; locked rooms are squares and the rooms that the robot visits are filled"></canvas><canvas id="cv2" aria-label="For each start room, a bar for the long-run share of hours in locked rooms, with a dashed line at the share of locked rooms"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Find every step for which all twelve bars reach the dashed line, whatever rooms you lock. What do those steps have in common? Then take step 3 and lock rooms so that the bars are level anyway. Does that make step 3 ergodic?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=12,s=4,x0=0,lock=[],out,i;function preset(k){for(var i=0;i<M;i++)lock[i]=k?i%2==0:i<3}preset(0);
+var P=D.plot('cv',{x:[-1.47,1.47],y:[-1.47,1.47],ratio:.78,equal:true}),Q=D.plot('cv2',{x:[-.7,11.7],y:[0,1.1],ratio:.4,pad:[38,8,8,30]});
+function pos(k){var a=2*Math.PI*k/M;return[Math.sin(a),Math.cos(a)]}
+function orbit(x){var o=[x],y=(x+s)%M;while(y!=x){o.push(y);y=(y+s)%M}return o}
+function g(a,b){return b?g(b,a%b):a}
+function fr(a,b){var d=g(a,b)||1;return a==0?'0':a==b?'1':a/d+'/'+b/d}
+function list(o){var a=o.slice().sort(function(u,v){return u-v});return a.length==1?''+a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+var S1=D.slider('ui',{id:'step',label:'Step s',min:0,max:11,step:1,value:s,show:function(v){return D.fmt(v,0)},on:function(v){s=v;draw()}});
+var S2=D.slider('ui',{id:'start',label:'Start room',min:0,max:11,step:1,value:x0,show:function(v){return D.fmt(v,0)},on:function(v){x0=v;draw()}});
+var B=D.buttons('ui',['Lock rooms 0, 1, 2','Lock every other room'],function(k){preset(k);draw()},{pick:0,label:'Locked rooms'});
+function draw(){var o=orbit(x0),size=o.length,parts=M/size,erg=size==M,k,nl=0,av=[],cnt=[],G=P.g;for(k=0;k<M;k++){nl+=lock[k]?1:0;var q=orbit(k),c=0;q.forEach(function(r){c+=lock[r]?1:0});cnt.push(c);av.push(c/size)}
+ P.begin();
+ for(k=0;k<M;k++)if(o.indexOf(k)<0&&s)P.line(pos(k),pos((k+s)%M),D.line,1);
+ if(s)o.forEach(function(k){var a=pos(k),b=pos((k+s)%M);P.line(a,b,D.blue,2);if(size>2||k==x0){var t=.6,mx=P.X(a[0]+(b[0]-a[0])*t),my=P.Y(a[1]+(b[1]-a[1])*t),an=Math.atan2(P.Y(b[1])-P.Y(a[1]),P.X(b[0])-P.X(a[0]));G.save();G.translate(mx,my);G.rotate(an);G.beginPath();G.moveTo(6,0);G.lineTo(-5,5);G.lineTo(-5,-5);G.closePath();G.fillStyle=D.blue;G.fill();G.restore()}});
+ var rr=Math.max(8,Math.min(12,P.sx*.09));
+ for(k=0;k<M;k++){var p=pos(k),on=o.indexOf(k)>=0;if(k==x0){G.beginPath();G.arc(P.X(p[0]),P.Y(p[1]),rr+5,0,7);G.strokeStyle=D.ink;G.lineWidth=2;G.stroke()}P.dot(p[0],p[1],on?D.blue:'#fff',rr,lock[k]?'s':'o',on?D.blue:D.gray);P.text(k,p[0]*1.31,p[1]*1.31,D.ink,'center',13,0,0,k==x0)}
+ Q.begin().axes(null,[0,.25,.5,.75,1],null,'share of hours in locked rooms');for(k=0;k<M;k++)Q.text(k,k,0,k==x0?D.ink:D.ink2,'center',12,0,11,k==x0);
+ for(k=0;k<M;k++){var on2=o.indexOf(k)>=0;Q.rect(k-.36,0,k+.36,av[k],on2?D.blue:'#fff',on2?D.blue:D.gray,1.5);if(k==x0)Q.rect(k-.36,0,k+.36,av[k],null,D.ink,2.5)}
+ Q.line([-.7,nl/M],[11.7,nl/M],D.green,2,[6,4]);
+ var same=av.every(function(v){return Math.abs(v-av[0])<1e-12}),oth=-1;for(k=0;k<M&&oth<0;k++)if(cnt[k]!=cnt[x0])oth=k;
+ D.say('s',erg?'With step '+s+', the robot from room '+x0+' visits all 12 rooms, and so does a robot from any other room. No part of the ring keeps to itself, so the system is ergodic for equal weights.':'With step '+s+', the ring splits into '+parts+' closed parts of '+size+(size==1?' room':' rooms')+' each. The robot from room '+x0+' stays in '+(size==1?'room ':'rooms ')+list(o)+' forever, so the system is not ergodic for equal weights.');
+ D.say('w',erg?'Every start has the same long-run share of hours in locked rooms, '+fr(nl,M)+'. That is the share of locked rooms among all 12.':same?'Every start still has the long-run share '+fr(nl,M)+', the share of locked rooms among all 12. That is a coincidence: this choice of locked rooms is spread evenly over the parts.':'From room '+x0+' the long-run share of hours in locked rooms is '+fr(cnt[x0],size)+'. The share of locked rooms among all 12 is '+fr(nl,M)+'. From room '+oth+' the long-run share is '+fr(cnt[oth],size)+'.');
+ D.say('n',erg?'Nothing here is random. The robot repeats one fixed step, and that is enough.':size==1?'Give all the weight to room '+x0+'. For that measure the same step is ergodic.':'Give weight '+fr(1,size)+' to each of rooms '+list(o)+' and none to the others. For that measure the same step is ergodic.');
+ out={s:s,x0:x0,lock:lock.slice(),orbit:o,size:size,parts:parts,erg:erg,av:av,space:nl/M,same:same,oth:oth,rx:lock.map(function(v,k){return P.X(pos(k)[0])}),ry:lock.map(function(v,k){return P.Y(pos(k)[1])}),bx:lock.map(function(v,k){return Q.X(k)}),by:Q.Y(.5)}}
+function nearest(x,y){var b=-1,d=.3,k,p;for(k=0;k<M;k++){p=pos(k);var e=Math.hypot(p[0]-x,p[1]-y);if(e<d){d=e;b=k}}return b}
+P.drag({press:function(x,y){var k=nearest(x,y);if(k>=0){lock[k]=!lock[k];B.set(-1);draw()}}});
+Q.drag({press:function(x){var k=Math.round(x);if(k>=0&&k<M){x0=k;S2.set(k);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A cosine wave seen from the side</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A cosine wave seen from the side</h1>
+<p>The upper curve is the cosine of n times an angle θ, drawn against the angle. The lower curve is the polynomial T<sub>n</sub>, drawn against x and computed from the recurrence alone. Each sloping line joins an angle to its cosine, and the thin ones start at the peaks and troughs of the wave. Drag either ringed dot, or the triangle.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Above, a cosine wave over angles from 180 to 0 degrees. Below, the Chebyshev polynomial over x from minus 1.3 to 1.3. Sloping lines join each angle to its cosine."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="f"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the angle at a steady pace from 0° to 180° and watch the lower dot. Where does it hurry and where does it crawl? Use that to explain why the bumps of the lower curve are narrow near the ends. Then set n = 10 and take x just past 1.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,th=60,x=.5,out,BM=1.2,B0=BM,B1=BM+4,T0=6.8,T1=T0+2.875,o={x:[-1.5,1.36],y:[0,10.4],ratio:1.06},P=D.plot('cv',o),rad=Math.PI/180;
+function cheb(n,x){var a=1,b=x,i,c;if(!n)return 1;for(i=1;i<n;i++){c=2*x*b-a;a=b;b=c}return b}
+function coef(n){var a=[1],b=[0,1],i,c;if(!n)return a;for(i=1;i<n;i++){c=[0].concat(b.map(function(v){return 2*v}));a.forEach(function(v,j){c[j]-=v});a=b;b=c}return b}
+function XT(d){return 1-d/90}function yT(v){return T0+(v+1.15)*1.25}function yB(v){return B0+(v+1.6)*1.25}
+function sub(l,k){return l+'<sub>'+k+'</sub>'}function mn(v,d){return D.fmt(v,d==null?3:d).replace('-','−')}
+function html(id,t){if(D.$(id).innerHTML!==t)D.$(id).innerHTML=t}
+D.slider('ui',{id:'n',label:'Degree n',min:1,max:10,step:1,value:n,on:function(v){n=v;draw()}});
+var ST=D.slider('ui',{id:'th',label:'Angle θ',min:0,max:180,step:1,value:th,show:function(){return th==null?'none':D.fmt(th,1)+'°'},on:function(v){setTh(v)}});
+var SX=D.slider('ui',{id:'x',label:'x',min:-1.3,max:1.3,step:.01,value:x,show:function(){return mn(x)},on:function(v){setX(v)}});
+function sync(){ST.set(th==null?(x>0?0:180):th);SX.set(x)}
+function setTh(d){th=Math.max(0,Math.min(180,d));x=Math.cos(th*rad);if(Math.abs(x)<1e-15)x=0;sync();draw()}
+function setX(v){x=Math.max(-1.3,Math.min(1.3,Math.round(v*100)/100));th=Math.abs(x)<=1?Math.acos(x)/rad:null;sync();draw()}
+function draw(){var g=P.g,i,v,T=cheb(n,x),c=th==null?null:Math.cos(n*th*rad),C=coef(n),off=Math.abs(T)>1.6,zeros=0,mx=0,touch=0,prev=cheb(n,-1),was0=false;
+ for(i=1;i<=4000;i++){v=cheb(n,-1+i/2000);mx=Math.max(mx,Math.abs(v));if(v==0){zeros++;was0=true}else{if(!was0&&prev*v<0)zeros++;was0=false;prev=v}}for(i=0;i<=n;i++)if(Math.abs(Math.abs(cheb(n,Math.cos(i*Math.PI/n)))-1)<1e-9)touch++;
+ P.begin();P.rect(-1,T0,1,T1,null,D.line,1);P.rect(-1.3,B0,1.3,B1,null,D.line,1);P.rect(-1,yB(-1),1,yB(1),'rgba(42,120,214,.08)');
+ [-1,0,1].forEach(function(v){P.line([-1,yT(v)],[1,yT(v)],D.grid,1).text(mn(v),-1.05,yT(v),D.ink2,'right',12);P.line([-1.3,yB(v)],[1.3,yB(v)],D.grid,1).text(mn(v),-1.35,yB(v),D.ink2,'right',12)});
+ [180,135,90,45,0].forEach(function(d){P.line([XT(d),T0],[XT(d),T1],D.grid,1).text((d==180?'θ = ':'')+d+'°',XT(d),T1,D.ink2,'center',12,d==180?-8:0,-11)});
+ [-1,-.5,0,.5,1].forEach(function(v){P.line([v,B0],[v,B1],D.grid,1).text((v==-1?'x = ':'')+mn(v),v,B0,D.ink2,'center',12,v==-1?-8:0,31)});
+ for(i=0;i<=n;i++){var d=180*i/n,e=Math.cos(d*rad);P.line([XT(d),T0],[e,B1],D.gray,1);P.dot(XT(d),yT(Math.cos(n*d*rad)),D.gray,2.5);P.dot(e,yB(cheb(n,e)),D.gray,2.5)}
+ var pts=[];for(i=0;i<=360;i++)pts.push([XT(i/2),yT(Math.cos(n*i/2*rad))]);P.path(pts,D.blue,2.5);
+ g.save();g.beginPath();g.rect(P.X(-1.3),P.Y(B1),2.6*P.sx,4*P.sy);g.clip();pts=[];for(i=0;i<=520;i++){v=-1.3+i/200;pts.push([v,yB(Math.max(-9,Math.min(9,cheb(n,v))))])}P.path(pts,D.ink,2.5);g.restore();
+ var yb=yB(Math.max(-1.6,Math.min(1.6,T)));if(th!=null){P.path([[XT(th),yT(c)],[XT(th),T0],[x,B1],[x,yb]],D.orange,2.5);P.dot(XT(th),yT(c),D.orange,6,'o',D.ink)}else P.line([x,B0],[x,yb],D.orange,2.5);
+ P.dot(x,yb,D.orange,6,off?'t':'o',D.ink);P.dot(x,B0-11/P.sy,D.ink,8,'t');
+ out={n:n,th:th,x:x,T:T,c:c,coef:C,zeros:zeros,touch:touch,maxIn:mx,edge:cheb(n,1.3),off:off};
+ var t='',k;for(k=n;k>=0;k--)if(C[k]){var m=Math.abs(C[k]);t+=(t?(C[k]<0?' − ':' + '):(C[k]<0?'−':''))+(m==1&&k?'':m)+(k?'x'+(k>1?'<sup>'+k+'</sup>':''):'')}
+ html('f','The recurrence gives '+sub('T',n)+'(x) = '+t+'.');
+ html('s',th!=null?'The angle θ = '+D.fmt(th,1)+'° has cosine x = '+mn(x)+'. Multiplying the angle by '+n+' gives '+D.fmt(n*th,1)+'°, whose cosine is '+mn(c)+'. The polynomial, which uses no angle, gives '+sub('T',n)+'('+mn(x)+') = '+mn(T)+(Math.abs(T-c)<1e-9?', the same height.':', which differs.'):
+  'No angle has the cosine '+mn(x)+', so the wave has nothing to say here. The polynomial still has a value, '+sub('T',n)+'('+mn(x)+') = '+mn(T)+', outside the band from −1 to 1.'+(off?' The curve has left the frame.':''));
+ html('w','From x = −1 to 1, '+sub('T',n)+' is never larger than '+mn(mx)+' in size. It reaches 1 or −1 at '+touch+' places and crosses zero '+(zeros==1?'once':zeros+' times')+'. Just outside, at x = 1.3, it is already '+mn(cheb(n,1.3),2)+'.')}
+function H(){var a=[];if(th!=null)a.push({k:'t',p:[XT(th),yT(Math.cos(n*th*rad))]});a.push({k:'x',p:[x,yB(Math.max(-1.6,Math.min(1.6,cheb(n,x))))]});a.push({k:'x',p:[x,B0-11/P.sy]});return a}
+function go(kind,xd){if(kind=='t')setTh(Math.round((1-Math.max(-1,Math.min(1,xd)))*90));else setX(xd)}
+P.drag({points:function(){return H().map(function(h){return h.p})},move:function(i,xd){var h=H();go((h[i]||h[h.length-1]).k,xd)},press:function(xd,yd){go(yd>(B1+T0)/2?'t':'x',xd)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

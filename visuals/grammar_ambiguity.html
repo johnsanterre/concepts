@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One string, several trees</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One string, several trees</h1>
+<p>The bottom row is the string. The picture is one parse tree for it. Each box is a variable of the grammar, with the value of the part of the string below it. Tap a sign in the bottom row to put it at the top of the tree, and tap it again for another tree with the same top. The dark sign is the one at the top now.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A parse tree drawn above the string, with the grammar variable and the value at each branch point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="g" class="k"></p><p id="s"></p><table><thead><tr><th scope="col">Tree</th><th scope="col">Reading</th><th scope="col">Value</th></tr></thead><tbody id="t"></tbody></table><p id="w" style="margin-top:8px"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a string here whose trees all have the same value. Is the first grammar unambiguous for that string? Then take 2 + 3 &times; 4 &minus; 1 and predict, before you press the button, which of its five trees the repaired grammar keeps.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M='\u2212',X='\u00d7',STR=[[9,M,4,M,3],[2,'+',3,X,4],[2,'+',3,'+',4],[9,M,4,M,3,M,1],[2,'+',3,X,4,M,1]],tok=STR[0],mode=0,cur=0,tried=null,out,geo={},F=D.fmt,ORD=['first','second','third','fourth'];
+var O={x:[-.7,4.7],y:[-3.6,.6],ratio:.86},P=D.plot('cv',O);
+D.buttons('ui',STR.map(function(a){return a.join(' ')}),function(i){tok=STR[i];cur=0;tried=null;draw()},{pick:0,label:'String'});
+var GB=D.buttons('ui',['First grammar','Repaired grammar'],function(i){mode=i;tried=null;draw()},{pick:0,label:'Grammar'});
+D.buttons('ui',['Next tree'],function(){if(!mode){cur=(cur+1)%out.N;tried=null}else tried='next';draw()});
+function num(i){return tok[2*i]}function op(k){return tok[2*k+1]}
+function ap(o,a,b){return o=='+'?a+b:o==X?a*b:a-b}
+function br(t){return t.L?'('+t.s+')':t.s}
+function leaf(i){return{i:i,v:num(i),s:String(num(i))}}
+function join(k,L,R){return{k:k,L:L,R:R,v:ap(op(k),L.v,R.v),s:br(L)+' '+op(k)+' '+br(R)}}
+// every tree of E -> E sign E | number over the numbers i..j
+function all(i,j){if(i==j)return[leaf(i)];var a=[],k;for(k=i;k<j;k++)all(i,k).forEach(function(L){all(k+1,j).forEach(function(R){a.push(join(k,L,R))})});return a}
+// the one tree of the repaired rules: E splits at its last + or minus, T at its last times
+function rep(i,j,inT){var k;if(i==j)return leaf(i);if(!inT)for(k=j-1;k>=i;k--)if(op(k)!=X)return join(k,rep(i,k),rep(k+1,j,1));return join(j-1,rep(i,j-1,1),leaf(j))}
+// boxes of the parse tree. A box has a letter, a column, a depth, a value and its children; a child without a letter is a symbol of the string.
+function boxA(t,d){return t.L?{lab:'E',x:2*t.k+1,d:d,v:t.v,kids:[boxA(t.L,d+1),{x:2*t.k+1},boxA(t.R,d+1)]}:{lab:'E',x:2*t.i,d:d,v:t.v,kids:[{x:2*t.i}]}}
+function boxR(i,j,d,lab,mul){var k,v=rep(i,j,lab=='T').v;
+ if(lab=='E'&&mul){for(k=j-1;k>=i;k--)if(op(k)!=X)return{lab:'E',x:2*k+1,d:d,v:v,kids:[boxR(i,k,d+1,'E',1),{x:2*k+1},boxR(k+1,j,d+1,'T',1)]};var c=boxR(i,j,d+1,'T',1);return{lab:'E',x:c.x,d:d,v:v,kids:[c]}}
+ return i==j?{lab:lab,x:2*i,d:d,v:v,kids:[{x:2*i}]}:{lab:lab,x:2*j-1,d:d,v:v,kids:[boxR(i,j-1,d+1,lab,mul),{x:2*j-1},{x:2*j}]}}
+function deep(b){var m=b.d;(b.kids||[]).forEach(function(c){if(c.lab)m=Math.max(m,deep(c))});return m}
+function uniq(a){return a.filter(function(v,i){return a.indexOf(v)==i})}
+function cat(n){var c=1,i;for(i=0;i<n;i++)c=c*2*(2*i+1)/(i+2);return Math.round(c)}
+function rules(m){var ops=[],k,n=(tok.length-1)/2;for(k=0;k<n;k++)ops.push(op(k));ops=uniq(ops);var A=ops.filter(function(o){return o!=X}),mul=ops.indexOf(X)>=0;
+ if(!m)return'E \u2192 '+ops.map(function(o){return'E '+o+' E'}).join(' | ')+' | number';
+ return mul?'E \u2192 '+A.map(function(o){return'E '+o+' T'}).concat('T').join(' | ')+' and T \u2192 T '+X+' number | number':'E \u2192 '+A.map(function(o){return'E '+o+' number'}).join(' | ')+' | number'}
+function draw(){var n=(tok.length+1)/2,S=n-1,T=all(0,n-1),R=rep(0,n-1),ri=T.map(function(t){return t.s}).indexOf(R.s),mul=tok.indexOf(X)>=0,t=mode?R:T[cur],B=mode?boxR(0,n-1,0,'E',mul):boxA(t,0),rows=(mode?deep(B):n-1)+1,g=P.g,i;
+ O.x=[-.7,2*n-2+.7];O.y=[-rows-.55,.6];P.begin();geo={row:rows};
+ function edges(b){b.kids.forEach(function(c){var y=c.lab?-c.d:-rows;g.strokeStyle=D.line;g.lineWidth=1.5;g.beginPath();g.moveTo(P.X(b.x),P.Y(-b.d));g.lineTo(P.X(c.x),P.Y(y));g.stroke();if(c.lab)edges(c)})}
+ function boxes(b){var x=P.X(b.x),y=P.Y(-b.d),e=b.lab=='E';g.beginPath();if(e)g.rect(x-17,y-18,34,36);else g.arc(x,y,19,0,7);g.fillStyle=e?'#e8eef6':'#e6f2ea';g.fill();g.strokeStyle=e?D.blue:D.green;g.lineWidth=1.5;g.stroke();P.text(b.lab,b.x,-b.d,D.ink,'center',14,0,-7,1);P.text(F(b.v,0).replace('-',M),b.x,-b.d,D.ink2,'center',11.5,0,9);b.kids.forEach(function(c){if(c.lab)boxes(c)})}
+ edges(B);boxes(B);
+ for(i=0;i<tok.length;i++){var x=P.X(i),y=P.Y(-rows),top=i%2&&(i-1)/2==t.k;g.beginPath();if(i%2){g.arc(x,y,15,0,7);g.fillStyle=top?D.ink:'#fff';g.fill();g.strokeStyle=D.ink;g.lineWidth=1.5;g.stroke()}else{g.rect(x-13,y-15,26,30);g.fillStyle='#fff';g.fill()}P.text(String(tok[i]),i,-rows,top?'#fff':D.ink,'center',17,0,1,1)}
+ var vals=uniq(T.map(function(q){return q.v})).sort(function(a,b){return a-b}),sg=function(k){return'the '+ORD[k]+' sign, '+op(k)+','},nm=function(v){return F(v,0).replace('-',M)},nb=function(q){return q.replace(/ /g,'\u00a0')};
+ out={tok:tok.slice(),mode:mode,cur:cur,N:T.length,trees:T.map(function(q){return{s:q.s,v:q.v,k:q.k}}),rep:{s:R.s,v:R.v,k:R.k,at:ri},shown:{s:t.s,v:t.v,k:t.k},signs:S,cat:[cat(S),cat(S+1)],rules:rules(mode),rows:rows,tried:tried};
+ D.say('g','Rules: '+rules(mode));
+ D.say('s',mode?'These rules allow exactly one tree for this string. It puts '+sg(t.k)+' at the top and reads '+nb(t.s)+', which is '+nm(t.v)+'.':'Tree '+(cur+1)+' of '+T.length+' puts '+sg(t.k)+' at the top. It reads '+nb(t.s)+', which is '+nm(t.v)+'.');
+ D.$('t').innerHTML=T.map(function(q,j){var on=mode?j==ri:j==cur,off=mode&&j!=ri;return'<tr'+(on?' style="background:#e8eef6"':'')+'><th scope="row">'+(j+1)+'</th><td style="white-space:nowrap'+(off?';color:#8a887f;text-decoration:line-through':'')+'">'+q.s+'</td><td'+(off?' style="color:#8a887f"':'')+'>'+nm(q.v)+'</td></tr>'}).join('');
+ var w;if(!mode)w='The string has '+T.length+' trees under these rules, so the grammar is ambiguous. '+(vals.length==T.length?'Each tree gives a different value: '+vals.map(nm).join(', ')+'.':vals.length==1?'All '+T.length+' trees have the value '+nm(vals[0])+'. That does not help: ambiguity counts trees, and the trees differ.':'They give only '+vals.length+' different values: '+vals.map(nm).join(', ')+'. Two trees that agree in value are still two trees.');
+ else w='The first grammar gave this string '+T.length+' trees. The repaired rules keep tree '+(ri+1)+' and strike out the rest, so the value '+nm(R.v)+' is settled. '+(mul?(op(R.k)==X?'The string has no + or '+M+', so the top is the last '+X+'.':'The top must be the last + or '+M+', and a '+X+' can occur only inside a term T.'):'The top must be the last sign, because only a single number may stand to its right.');
+ D.say('w',w);
+ D.say('v',mode?(tried=='next'?'There is no next tree. The repaired rules give this string one tree only.':tried!=null&&tried!=R.k?'No tree of the repaired rules has '+sg(tried)+' at the top.':tried!=null?'That sign is at the top already, and no other tree has it there.':'Tap another sign to ask for a different top.'):'A string with '+S+' signs has '+cat(S)+' trees under the first grammar. With one more sign it would have '+cat(S+1)+'.')}
+function tap(k){if(mode){tried=k;draw();return}var T=out.trees,a=[],j;for(j=0;j<T.length;j++)if(T[j].k==k)a.push(j);var at=a.indexOf(cur);cur=a[(at+1)%a.length];tried=null;draw()}
+P.drag({points:function(){return[]},press:function(x,y){var k=Math.round((x-1)/2);if(Math.abs(y+geo.row)<.75&&Math.abs(x-(2*k+1))<.8&&k>=0&&k<out.signs)tap(k)}});
+window.T={state:function(){return out},px:function(k){var r=P.c.getBoundingClientRect();return[r.left+P.c.clientLeft+P.X(2*k+1),r.top+P.c.clientTop+P.Y(-geo.row)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

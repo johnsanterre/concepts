@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Thirty random distributions</title><link rel="stylesheet" href="demo.css"><style>.cap{color:var(--ink2);font-size:13px;margin:8px 0 3px}th[scope=row]{text-align:left;font-weight:400}table{width:100%;margin-bottom:8px}th[scope=col]{white-space:nowrap}label{grid-template-columns:6.6em 1fr 2.6em}</style></head><body><main>
+<h1>Thirty random distributions</h1>
+<p>Each staircase is one draw G from a Dirichlet process whose base H is uniform on the interval from 0 to 1. A staircase shows G[0, x], the probability that G gives to values up to x. The dashed line is the same for H. The thick staircase is the first draw, and the dots mark every draw at the cut. Drag the triangle to move the cut, and change &alpha;. Each stick is broken until less than a millionth of it is left.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Thirty staircase curves of cumulative probability around a dashed diagonal, with a movable cut where each curve is marked"></canvas><div class="cap">The thick draw as pieces of the stick: one bar at each value, as tall as its probability.</div><canvas id="sp" aria-label="Bars for the probability that the first draw gives to each of its values"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">These 200</th></tr><tr><th scope="row">Mean of G[0, a]</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">Variance of G[0, a]</th><td id="v1"></td><td id="v2"></td></tr><tr><th scope="row">Two values from one G agree</th><td id="c1"></td><td id="c2"></td></tr></table><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the &alpha; at which two values from the same G are as likely to be equal as different. Then make &alpha; large. What do the staircases turn into, and do they still have jumps? Where must the cut be for the draws to disagree most?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var AL=[.2,.5,1,2,5,10,20,50],ai=3,a=.5,seed=11,M=200,SHOW=30,G=[],out;
+var P=D.plot('cv',{x:[0,1],y:[-.09,1],ratio:.72,pad:[32,10,8,24]}),Q=D.plot('sp',{x:[0,1],y:[0,1],ratio:.21,pad:[32,10,6,6]});
+D.slider('ui',{id:'al',label:'\u03b1',min:0,max:AL.length-1,step:1,value:ai,show:function(v){return D.fmt(AL[v])},on:function(v){ai=v;gen();draw()}});
+var A=D.slider('ui',{id:'a',label:'Cut a',min:0,max:1,step:.05,value:a,on:function(v){a=v;draw()}});
+D.buttons('ui',['New draws of G'],function(){seed++;gen();draw()});
+// stick breaking: V is Beta(1, alpha), the piece is V times what is left, and its place is a draw from H
+function gen(){var r=D.rng(seed*7919+ai),al=AL[ai],m,left,v,x,w;G=[];for(m=0;m<M;m++){x=[];w=[];left=1;while(left>=1e-6&&x.length<5000){v=1-Math.pow(r(),1/al);x.push(r());w.push(v*left);left*=1-v}w[w.length-1]+=left;
+  var o=x.map(function(_,i){return i}).sort(function(p,q){return x[p]-x[q]});G.push({x:o.map(function(i){return x[i]}),w:o.map(function(i){return w[i]})})}}
+function upto(g,a){var s=0,i;for(i=0;i<g.x.length&&g.x[i]<=a;i++)s+=g.w[i];return s}
+function stairs(g){var p=[[0,0]],F=0,i;for(i=0;i<g.x.length;i++){p.push([g.x[i],F]);F+=g.w[i];p.push([g.x[i],F])}p.push([1,F]);return p}
+function draw(){var al=AL[ai],g=G[0],i,ga=G.map(function(g){return upto(g,a)}),mean=0,v=0,agree=0,srt,big,n99=0,c=0;
+ ga.forEach(function(t){mean+=t/M});ga.forEach(function(t){v+=(t-mean)*(t-mean)/M});G.forEach(function(g){var s=0;g.w.forEach(function(t){s+=t*t});agree+=s/M});
+ big=g.w.slice().sort(function(p,q){return q-p});while(c<.99-1e-12&&n99<big.length)c+=big[n99++];srt=ga.slice().sort(function(p,q){return p-q});
+ P.begin().axes([0,.25,.5,.75,1],[0,.25,.5,.75,1]);P.clip();P.line([a,0],[a,1],D.line,1.5);for(i=SHOW-1;i>0;i--)P.path(stairs(G[i]),'rgba(42,120,214,.25)',1.2);P.line([0,0],[1,1],D.ink,2,[7,5]);P.path(stairs(g),D.blue,3);P.g.restore();
+ for(i=SHOW-1;i>=0;i--)P.dot(a,ga[i],D.orange,i?3:5,'o',i?null:true);P.dot(a,-.052,D.ink,9,'t');
+ Q.begin().axes([],[0,.5,1]);[.25,.5,.75,1].forEach(function(t){Q.line([t,0],[t,1],D.grid,1)});Q.line([a,0],[a,1],D.line,1.5);for(i=0;i<g.x.length;i++)if(g.w[i]>.002)Q.line([g.x[i],0],[g.x[i],g.w[i]],D.blue,2);
+ var ex={mean:a,v:a*(1-a)/(al+1),agree:1/(al+1)};
+ out={alpha:al,a:a,exact:ex,mean:mean,v:v,agree:agree,ga:ga,first:ga[0],big:big[0],n99:n99,pieces:g.w.length,lo:srt[Math.floor(.05*M)],hi:srt[Math.ceil(.95*M)-1]};
+ function t(id,x,d){D.$(id).textContent=D.fmt(x,d==null?3:d)}t('m1',ex.mean);t('m2',mean);t('v1',ex.v,4);t('v2',v,4);t('c1',ex.agree,4);t('c2',agree,4);
+ D.say('s','The thick draw puts '+D.pct(big[0])+' of its probability on its largest value, and '+(n99===1?'that one value holds':n99+' values hold')+' 99% of it. Every draw is a staircase, although H rises smoothly.');
+ D.say('w',al<1?'With \u03b1 below 1, two values from the same G are more likely equal than different. A small \u03b1 is not a vague prior. It is a firm opinion that G sits on very few values.':al===1?'With \u03b1 = 1, two values from the same G are exactly as likely to be equal as different.':'With \u03b1 = '+D.fmt(al)+', two values from the same G are equal with chance 1/(\u03b1 + 1) = '+D.fmt(ex.agree,4)+'.'+(ex.agree<.06?' A large \u03b1 is a firm opinion that G stays close to H, but each G still moves only in jumps.':''));
+ D.say('u',a===0?'No draw gives any probability to the single point 0, so the draws agree at this cut.':a===1?'Every draw gives probability 1 to the whole interval, so the draws agree at this cut.':'At the cut, the middle 90% of these draws give G[0, '+D.fmt(a)+'] between '+D.fmt(out.lo)+' and '+D.fmt(out.hi)+'. The mean stays at H[0, '+D.fmt(a)+'] = '+D.fmt(a)+' for every \u03b1.')}
+function go(x){a=Math.max(0,Math.min(1,Math.round(x*20)/20));A.set(a);draw()}
+P.drag({points:function(){return[[a,-.052]]},move:function(i,x){go(x)},press:function(x){go(x)}});
+window.T={state:function(){return out},draw:function(k){return G[k]},at:function(x,y){return[P.X(x),P.Y(y)]}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

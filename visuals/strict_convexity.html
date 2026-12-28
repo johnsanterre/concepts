@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A flat floor or one best place?</title><link rel="stylesheet" href="demo.css"><style>.say td:first-child,.say th:first-child{text-align:left}</style></head><body><main>
+<h1>A flat floor or one best place?</h1>
+<p>Villages lie at kilometers 1 and 4 of a road, shown as squares. A depot at x costs |x − 1|<sup>p</sup> + |x − 4|<sup>p</sup>, the blue curve. At p = 1 this is the sum of the distances, and at p = 2 the sum of their squares. The vertical scale follows p. The dark green bar on the axis marks every place with the lowest cost, and the pale bar the places within 0.05 of it. Drag the round points x and y. The orange line is the chord between them, and the black line is the gap from the chord down to the graph halfway.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The cost curve of a depot, a chord between two movable points with the gap at its midpoint, and bars on the axis for the cheapest places"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Cost at x and at y</th><td id="fx"></td></tr><tr><th scope="row">Chord halfway</th><td id="ch"></td></tr><tr><th scope="row">Graph halfway</th><td id="gr"></td></tr><tr><th scope="row">Gap</th><td id="gp"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>At p = 2, look for two different places whose chord has no gap halfway. Then lower p step by step and watch the bars on the axis. At which p does the dark bar become longer than a point, and which chords lose their gap there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=2,x=1,y=4,out;
+var P=D.plot('cv',{x:[0,5],y:[0,18],ratio:.86,pad:[34,12,12,36]});
+D.slider('ui',{id:'p',label:'Power p',min:1,max:2,step:.05,value:p,on:function(v){p=v;draw()}});
+var SX=D.slider('ui',{id:'x',label:'Place x',min:0,max:5,step:.05,value:x,on:function(v){x=v;draw()}});
+var SY=D.slider('ui',{id:'y',label:'Place y',min:0,max:5,step:.05,value:y,on:function(v){y=v;draw()}});
+D.buttons('ui',['Chord from 1 to 4'],function(){x=1;y=4;SX.set(x);SY.set(y);draw()});
+function f(u){return Math.pow(Math.abs(u-1),p)+Math.pow(Math.abs(u-4),p)}
+// the cheapest places, found by looking at every hundredth of a kilometer
+function floor(){var i,v=[],m=Infinity,r={lo:9,hi:-9,nlo:9,nhi:-9};for(i=0;i<=500;i++){v.push(f(i/100));m=Math.min(m,v[i])}for(i=0;i<=500;i++){if(v[i]<=m+1e-9){r.lo=Math.min(r.lo,i/100);r.hi=Math.max(r.hi,i/100)}if(v[i]<=m+.05+1e-9){r.nlo=Math.min(r.nlo,i/100);r.nhi=Math.max(r.nhi,i/100)}}r.min=m;return r}
+function draw(){var F=floor(),fx=f(x),fy=f(y),m=(x+y)/2,ch=(fx+fy)/2,gr=f(m),gap=ch-gr,same=Math.abs(x-y)<1e-9,flat=gap<1e-9,one=F.hi-F.lo<1e-9;
+ var top=Math.ceil(1.06*f(0)),st=top>12?5:top>7?2:1,ys=[],i;for(i=0;i<=top;i+=st)ys.push(i);P.o.y=[0,top];
+ P.begin().axes([0,1,2,3,4,5],ys,'x, km');var bh=14/P.sy;P.clip();P.rect(F.nlo,0,F.nhi,bh,'rgba(47,125,79,.28)');P.rect(one?F.lo-.03:F.lo,0,one?F.hi+.03:F.hi,bh,D.green);
+ P.fn(f,D.blue,3);if(!same){P.line([x,fx],[y,fy],D.orange,2.5);P.line([m,ch],[m,gr],D.ink,2.5);P.dot(m,ch,D.orange,5,'s');P.dot(m,gr,D.ink,4)}P.dot(x,fx,D.blue,8,'o',true);P.dot(y,fy,D.blue,8,'o',true);P.g.restore();P.dot(1,7/P.sy,D.ink,5,'s');P.dot(4,7/P.sy,D.ink,5,'s');
+ out={p:p,x:x,y:y,fx:fx,fy:fy,mid:m,chord:ch,graph:gr,gap:gap,min:F.min,lo:F.lo,hi:F.hi,nlo:F.nlo,nhi:F.nhi};
+ D.say('fx',D.fmt(fx,3)+' and '+D.fmt(fy,3));D.say('ch',same?'no chord':D.fmt(ch,3));D.say('gr',D.fmt(gr,3));D.say('gp',same?'no chord':D.fmt(gap,3));
+ D.say('s',same?'The two points coincide, so there is no chord. Move one of them.':flat?'The chord from '+D.fmt(x)+' to '+D.fmt(y)+' lies on the graph, and the gap halfway is 0. A strictly convex function allows no such chord.':'Halfway between '+D.fmt(x)+' and '+D.fmt(y)+' the graph is below the chord by '+D.fmt(gap,3)+'.'+(p>1?' With p above 1 that holds for any two different places, so two places can never share the lowest cost.':' This chord passes over a corner of the graph. A chord inside one straight piece has no gap.'));
+ D.say('w',one?'The lowest cost, '+D.fmt(F.min,3)+', is reached at '+D.fmt(F.lo)+' only. Places from '+D.fmt(F.nlo)+' to '+D.fmt(F.nhi)+' come within 0.05 of it.':'The lowest cost, '+D.fmt(F.min,3)+', is reached at every place from '+D.fmt(F.lo)+' to '+D.fmt(F.hi)+'. The floor is flat, so the cost is convex but not strictly convex.')}
+function rd(v){return Math.max(0,Math.min(5,Math.round(v*20)/20))}
+P.drag({points:function(){return[[x,f(x)],[y,f(y)]]},move:function(i,u){if(i==0){x=rd(u);SX.set(x)}else{y=rd(u);SY.set(y)}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

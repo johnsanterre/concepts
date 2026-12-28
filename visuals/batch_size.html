@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sixty-four cases, spent in one step or in many</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Sixty-four cases, spent in one step or in many</h1>
+<p>The model has one parameter with the loss <span style="white-space:nowrap">&frac12;(w &minus; w*)&sup2;.</span> One case gives the slope with noise of variance &sigma;&sup2; = 4, and the expected squared error starts at E = 1. There are 64 cases to spend. The orange squares spend them one per step. The blue circles spend them in batches of b. The dashed curve is the lowest that any choice of rates can reach. The scale of E counts factors of ten. Drag the triangle to read both after any number of cases.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Expected squared error against the number of cases used, for steps of one case and for steps of b cases, with the best possible curve"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="tb"></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the best rate at every step, change b. What stays the same? Now give every batch size the rate 0.2 and see which one ends lowest. Then find a rate at which the largest batch ends lowest. Was either comparison fair? Last, let the rate grow with b, and raise it until the large batches fail. Which batch size fails first, and why that one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S2=4,E0=1,N=64,BS=[1,2,4,8,16,32,64],rule=0,bi=4,eta=.2,c=16,out,rows;
+function rate(b,E){return rule==0?E/(E+S2/b):rule==1?eta:eta*b}
+// one step: E_new = (1 - rate)^2 E + rate^2 sigma^2 / b
+function path(b){var E=E0,a=[E0],k,r,r0;for(k=0;k<N/b;k++){r=rate(b,E);if(!k)r0=r;E=(1-r)*(1-r)*E+r*r*S2/b;a.push(E)}return{b:b,steps:N/b,rate0:r0,E:E,path:a}}
+function fe(v){return v>=1000?'over 1,000':D.fmt(v,3)}
+var LO=Math.log(.03)/Math.LN10,HI=Math.log(2)/Math.LN10,P=D.plot('cv',{x:[0,64],y:[LO,HI],ratio:.8,pad:[40,14,12,40]});
+D.buttons('ui',['Best rate at every step','One rate for every b','Rate grows with b'],function(k){rule=k;SE.el.disabled=k==0;SE.set(eta);draw()},{pick:0,label:'How the rate is set'});
+D.slider('ui',{id:'b',label:'Batch size b',min:0,max:6,step:1,value:bi,show:function(v){return String(BS[v])},on:function(v){bi=v;draw()}});
+var SE=D.slider('ui',{id:'eta',label:'Rate for b = 1',min:.005,max:1,step:.005,value:eta,show:function(v){return rule==0?'best':D.fmt(v,3)},on:function(v){eta=v;draw()}});SE.el.disabled=true;SE.set(eta);
+var SC=D.slider('ui',{id:'c',label:'Cases used',min:0,max:64,step:1,value:c,show:function(v){return D.fmt(v,0)},on:function(v){c=v;draw()}});
+[].forEach.call(document.querySelectorAll('#ui label'),function(l){l.style.gridTemplateColumns='6.4em 1fr 2.8em'});
+function lg(v){return Math.log(Math.max(v,1e-9))/Math.LN10}
+function draw(){rows=BS.map(path);var b=BS[bi],one=rows[0],me=rows[bi],k=Math.floor(c/b),i,a=[];
+ var top=Math.max.apply(null,one.path.concat(me.path));HI=(top<=1.6?Math.log(2):top<=24?Math.log(30):Math.log(1000))/Math.LN10;P.o.y=[LO,HI];
+ P.begin().axes([0,16,32,48,64],[-1,0,1,2].filter(function(v){return v<HI}),'cases used','E',null,function(v){return D.fmt(Math.pow(10,v))});P.clip();P.line([c,LO],[c,HI],D.line,1.5);
+ for(i=0;i<=128;i++)a.push([i/2,lg(1/(1/E0+i/2/S2))]);
+ function dot(u,E,col,r,sh,ring){var v=lg(E);if(v<=HI&&v>=LO)P.dot(u,v,col,r,sh,ring)}
+ P.path(one.path.map(function(E,j){return[j,lg(E)]}),D.orange,1.5);P.path(a,D.ink2,1.8,null,[7,5]);if(b>1)P.path(me.path.map(function(E,j){return[j*b,lg(E)]}),D.blue,2);P.g.restore();
+ one.path.forEach(function(E,j){dot(j,E,D.orange,2.6,'s')});if(b>1)me.path.forEach(function(E,j){dot(j*b,E,D.blue,5)});
+ dot(c,one.path[c],D.orange,4.5,'s',true);if(b>1)dot(k*b,me.path[k],D.blue,6.5,'o',true);P.dot(c,LO+.09,D.ink,8,'t');
+ var h='<tr><th scope="col">b</th><th scope="col">steps</th><th scope="col">first rate</th><th scope="col">E after 64 cases</th></tr>';rows.forEach(function(r,j){h+='<tr'+(j==bi?' style="background:#eceae4;font-weight:650"':'')+'><td>'+r.b+'</td><td>'+r.steps+'</td><td>'+D.fmt(r.rate0,3)+'</td><td>'+fe(r.E)+'</td></tr>'});D.$('tb').innerHTML=h;
+ var x=one.path[c],y=me.path[k],t;
+ if(c==0)t='Before any case is used, the expected squared error is '+fe(E0)+'.';
+ else{t='After '+c+(c==1?' case, one single step leaves E = ':' cases, '+c+' single steps leave E = ')+fe(x)+'.';
+  if(b>1)t+=' '+(k==0?'No batch of '+b+' is finished yet, so there E is still '+fe(y)+'.':(k==1?'One finished batch of '+b+' leaves':k+' finished batches of '+b+' leave')+' E = '+fe(y)+(k*b<c?', and the next batch is not finished.':'.'))+' '+(Math.abs(x-y)<=1e-9*Math.max(x,y)?'The two are level.':x<y?'The single steps are ahead.':'The batches are ahead.')}
+ D.say('s',t);
+ var lo=rows[0],hi=rows[0],best=1/(1/E0+N/S2);rows.forEach(function(r){if(r.E<lo.E)lo=r;if(r.E>hi.E)hi=r});
+ if(hi.E-lo.E<=1e-9*hi.E)t='With the best rate at every step, each case adds 1/\u03c3\u00b2 = '+D.fmt(1/S2)+' to 1/E, however the cases are grouped. All seven batch sizes end at E = '+fe(lo.E)+', on the dashed curve.';
+ else{t=(rule==1?'With the rate '+D.fmt(eta,3)+' for every batch size, ':'With the rate '+D.fmt(eta,3)+' times b, ')+'b = '+lo.b+' ends lowest after 64 cases, at E = '+fe(lo.E)+', and b = '+hi.b+' ends highest, at E = '+fe(hi.E)+'. The dashed curve ends at '+fe(best)+'.';
+  var bad=rows.filter(function(r){return r.rate0>=2});if(bad.length)t+=' From b = '+bad[0].b+' up the rate is 2 or more, and in this model such a step cannot shrink the error.'}
+ D.say('w',t);
+ out={rule:rule,b:b,eta:eta,c:c,k:k,e1:x,eb:y,best:best,rows:rows,lo:lo.b,hi:hi.b,pix:[P.X(c),P.Y(LO+.09),P.sx]}}
+function put(v){c=Math.max(0,Math.min(64,Math.round(v)));SC.set(c);draw()}
+P.drag({points:function(){return[[c,LO+.09]]},move:function(i,a){put(a)},press:function(a){put(a)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

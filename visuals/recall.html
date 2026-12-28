@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The half of the fraction that nobody saw</title><link rel="stylesheet" href="demo.css"><style>.cap{margin:0 0 4px;color:var(--ink);font-weight:650}canvas+.cap{margin-top:10px}</style></head><body><main>
+<h1>The half of the fraction that nobody saw</h1>
+<p>A probe checked 5,080 invented bolts. The top row is the 80 it flagged, which were all taken apart: 60 cracked (orange squares) and 20 sound. The field is the 5,000 bolts it passed. Only the dark ones were taken apart, and an orange square among them is a cracked bolt that the probe missed. Recall is 60 divided by 60 plus all the missed bolts, and most of those are in bolts that nobody opened.</p>
+<div class="wrap"><div><p class="cap">The bolts</p><canvas id="cv" aria-label="A row of 80 flagged bolts and a field of 5,000 passed bolts, with the sampled bolts dark and the cracked ones found in the sample marked"></canvas><p class="cap">Recall: the estimate and its 95% interval</p><canvas id="cw" aria-label="The estimated recall with its interval on a scale from 0 to 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>With 500 bolts taken apart, draw ten new samples and note the estimates. How many different values appear, and what does a sample with no cracked bolt claim? Then open 2,000 bolts. How much of the interval does four times the work remove? Last, set the true misses to 60. Could a sample of 500 tell that from 20?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=5000,TP=60,FL=80,k=500,mt=20,seed=5,show=0,out,perm,ORD,P=D.plot('cv',{x:[-1,101],y:[-1.5,58],ratio:.6}),WO={x:[-.04,1.04],y:[0,4],ratio:.27,pad:[0,0,0,30]},W=D.plot('cw',WO);
+function idx(){var a=[],i;for(i=0;i<N;i++)a.push(i);return a}
+ORD=D.rng(77).shuffle(idx());function deal(){perm=D.rng(seed).shuffle(idx())}
+D.slider('ui',{id:'k',label:'Taken apart',min:100,max:2000,step:100,value:k,show:function(v){return D.fmt(v,0)},on:function(v){k=v;draw()}}).label.style.gridTemplateColumns='5.6em 1fr 3.4em';
+D.slider('ui',{id:'mt',label:'True misses',min:0,max:100,step:5,value:mt,on:function(v){mt=v;draw()}});
+D.buttons('ui',['New sample'],function(){seed++;deal();draw()});
+D.buttons('ui',['Hide the truth','Show the truth'],function(j){show=j;draw()},{pick:0,label:'The cracked bolts that were not found'});
+// chance of at most c successes in n tries with chance p each
+function cdf(c,n,p){if(p<=0)return 1;if(p>=1)return c>=n?1:0;var t=Math.exp(n*Math.log(1-p)),s=t,i;for(i=1;i<=c;i++){t*=(n-i+1)/i*p/(1-p);s+=t}return Math.min(1,s)}
+function nb(v){return D.fmt(v,v<10?1:0)}
+function solve(f){var a=0,b=1,i,m;for(i=0;i<70;i++){m=(a+b)/2;if(f(m))a=m;else b=m}return(a+b)/2}
+// the exact binomial 95% interval for a share, from c found in n
+function ci(c,n){return[c?solve(function(p){return 1-cdf(c-1,n,p)<.025}):0,c<n?solve(function(p){return cdf(c,n,p)>.025}):1]}
+function draw(){var cr={},sm=[],i,c=0,found=[],x,y;for(i=0;i<mt;i++)cr[ORD[i]]=1;sm=perm.slice(0,k);var ins={};sm.forEach(function(j){ins[j]=1;if(cr[j]){c++;found.push(j)}});
+ var u=Math.max(.9,Math.min(1.5,P.c.clientWidth/330));P.begin();
+ for(i=0;i<FL;i++){if(i<TP)P.dot(10.5+i,55.5,D.orange,1.5*u,'s');else P.dot(10.5+i,55.5,D.ink2,1.3*u)}P.line([-1,52.2],[101,52.2],D.grid,1);
+ for(i=0;i<N;i++){if(!ins[i])P.dot(i%100+.5,49.5-Math.floor(i/100),'#d6d5cc',.85*u)}
+ sm.forEach(function(j){if(!cr[j])P.dot(j%100+.5,49.5-Math.floor(j/100),D.ink2,1.3*u)});
+ if(show)for(i=0;i<mt;i++){var j=ORD[i];if(!ins[j])P.dot(j%100+.5,49.5-Math.floor(j/100),D.purple,3*u,'x')}
+ found.forEach(function(j){P.dot(j%100+.5,49.5-Math.floor(j/100),D.orange,3.2*u,'s',D.ink)});
+ var I=ci(c,k),em=N*c/k,mlo=Math.max(c,N*I[0]),mhi=N*I[1],est=TP/(TP+em),rlo=TP/(TP+mhi),rhi=TP/(TP+mlo),tr=TP/(TP+mt),inside=tr>=rlo-1e-12&&tr<=rhi+1e-12;
+ WO.ratio=W.c.clientWidth<400?.42:.27;W.begin();W.axes([0,.25,.5,.75,1],null,'recall');W.line([rlo,2],[rhi,2],D.blue,5);W.line([rlo,1.6],[rlo,2.4],D.blue,2.5);W.line([rhi,1.6],[rhi,2.4],D.blue,2.5);W.dot(est,2,D.blue,6,'o',true);
+ W.text('estimate '+D.fmt(est,2),est,.85,D.ink,est>.8?'right':est<.2?'left':'center',12,est>.8?8:0);
+ if(show){W.line([tr,1.45],[tr,3.2],D.purple,2.5);W.dot(tr,3.2,D.purple,5,'x');W.text('true recall '+D.fmt(tr,2),tr,3.2,D.purple,tr>.6?'right':'left',12,tr>.6?-11:11)}
+ D.say('s','The '+D.fmt(k,0)+' passed bolts that were taken apart held '+(c?c:'no')+' cracked bolt'+(c==1?'':'s')+'. Scaled up to all 5,000, that is an estimate of '+D.fmt(em,1)+' missed bolts, so the estimated recall is 60 / (60 + '+D.fmt(em,1)+') = '+D.fmt(est,2)+'.');
+ D.say('w',c?'This estimate rests on '+c+' bolt'+(c==1?'':'s')+'. A 95% interval for the missed bolts runs from '+nb(mlo)+' to '+nb(mhi)+', so the recall could reasonably be anywhere from '+D.fmt(rlo,2)+' to '+D.fmt(rhi,2)+'.':'A sample without a cracked bolt claims a perfect probe. A 95% interval still allows up to '+nb(mhi)+' missed bolts, which would put the recall as low as '+D.fmt(rlo,2)+'.');
+ D.say('q',show?'In truth '+mt+' cracked bolt'+(mt==1?'':'s')+' passed, so the recall is 60 / '+(TP+mt)+' = '+D.fmt(tr,2)+'. The interval '+(inside?'contains':'misses')+' it. The crosses are cracked bolts that nobody opened.':'The true number of missed bolts is hidden here, as it is on a real bridge. Precision needs no sample: 60 / 80 = 0.75 is exact for this batch.');
+ out={k:k,mt:mt,c:c,em:em,est:est,p:I,mlo:mlo,mhi:mhi,rlo:rlo,rhi:rhi,tr:tr,inside:inside,show:show};T.r={sample:sm,cracked:ORD.slice(0,mt)}}
+var T=window.T={state:function(){return out},raw:function(){return T.r}};deal();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

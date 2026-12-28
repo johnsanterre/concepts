@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Ten vertices, and still no five pairs</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Ten vertices, and still no five pairs</h1>
+<p>The center c is joined to one corner of each of three triangles. Thick blue edges are your matching, and a white circle is a vertex that it leaves uncovered. Black squares are the set U. The shaded groups are what remains connected when U is removed, each marked odd or even by its number of vertices. Press an edge to pair or to undo, and press a vertex to put it in U or take it out.</p>
+<div class="wrap"><div><canvas id="cv" style="cursor:pointer" aria-label="A center joined to three triangles, with the matching as thick edges, the set U as black squares and the remaining groups shaded and marked odd or even"></canvas></div>
+<div><div class="row"><select id="e" aria-label="An edge"></select><button type="button" id="eb">Pair or undo</button></div><div class="row"><select id="m" aria-label="A vertex"></select><button type="button" id="mb">Put in U or take out</button></div><div id="ui"></div><div class="say" aria-live="polite"><p><b id="a"></b></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>The graph is connected, has an even number of vertices, and no vertex is alone. Find a U that explains why five pairs are impossible all the same. Is there a second U that gives the same bound? Then find one that makes the bound worse than the empty set does.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['c','1','2','3','4','5','6','7','8','9'],E=[[0,1],[0,4],[0,7],[1,2],[2,3],[1,3],[4,5],[5,6],[4,6],[7,8],[8,9],[7,9]],M=[[0,1],[2,3],[5,6],[8,9]],U=[],XY=[[0,0]],out,px={},n=10;
+[90,210,330].forEach(function(d){var t=d*Math.PI/180;XY.push([1.15*Math.cos(t),1.15*Math.sin(t)],[2.4*Math.cos(t+.42),2.4*Math.sin(t+.42)],[2.4*Math.cos(t-.42),2.4*Math.sin(t-.42)])});
+function same(a,b){return a[0]==b[0]&&a[1]==b[1]}function has(L,p){return L.some(function(q){return same(p,q)})}
+// the size of a largest matching, by trying each edge in and out
+function nu(L){if(!L.length)return 0;var a=L[0][0],b=L[0][1],R=L.slice(1);return Math.max(nu(R),1+nu(R.filter(function(e){return e[0]!=a&&e[1]!=a&&e[0]!=b&&e[1]!=b})))}
+// the connected groups that remain when the vertices of S are removed
+function groups(S){var seen={},G=[],v,q,c,u;S.forEach(function(s){seen[s]=1});for(v=0;v<n;v++)if(!seen[v]){c=[v];seen[v]=1;q=[v];while(q.length){u=q.pop();E.forEach(function(e){var w=e[0]==u?e[1]:e[1]==u?e[0]:-1;if(w>=0&&!seen[w]){seen[w]=1;c.push(w);q.push(w)}})}G.push(c)}return G}
+function bound(S){return(n+S.length-groups(S).filter(function(c){return c.length%2}).length)/2}
+var NU=nu(E),TB=1e9,k,S,j;for(k=0;k<1024;k++){S=[];for(j=0;j<n;j++)if(k>>j&1)S.push(j);TB=Math.min(TB,bound(S))}
+D.$('e').innerHTML=E.map(function(p,i){return'<option value="'+i+'">'+N[p[0]]+' and '+N[p[1]]+'</option>'}).join('');D.$('m').innerHTML=N.map(function(t,i){return'<option value="'+i+'">'+t+'</option>'}).join('');
+function pair(p){if(has(M,p))M=M.filter(function(q){return!same(p,q)});else{M=M.filter(function(q){return q[0]!=p[0]&&q[1]!=p[0]&&q[0]!=p[1]&&q[1]!=p[1]});M.push(p)}draw()}
+function mark(i){var j=U.indexOf(i);j<0?U.push(i):U.splice(j,1);U.sort(function(a,b){return a-b});draw()}
+D.$('eb').onclick=function(){pair(E[+D.$('e').value])};D.$('mb').onclick=function(){mark(+D.$('m').value)};
+D.buttons('ui',['Clear the matching','Empty U'],function(k){k?U=[]:M=[];draw()});
+var P=D.plot('cv',{x:[-3.7,3.7],y:[-3.05,3.2],equal:true,ratio:.845});
+function sd(q,e){var ax=P.X(XY[e[0]][0]),ay=P.Y(XY[e[0]][1]),dx=P.X(XY[e[1]][0])-ax,dy=P.Y(XY[e[1]][1])-ay,t=Math.max(0,Math.min(1,((q[0]-ax)*dx+(q[1]-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(ax+t*dx-q[0],ay+t*dy-q[1])}
+function tag(c){var x=0,y=0,q,okk=true,far=c[0],r;c.forEach(function(v){x+=XY[v][0]/c.length;y+=XY[v][1]/c.length});q=[P.X(x),P.Y(y)];
+ XY.forEach(function(p){if(Math.hypot(P.X(p[0])-q[0],P.Y(p[1])-q[1])<30)okk=false});E.forEach(function(e){if(sd(q,e)<16)okk=false});if(okk)return q;
+ c.forEach(function(v){if(Math.hypot(XY[v][0],XY[v][1])>Math.hypot(XY[far][0],XY[far][1]))far=v});r=Math.hypot(XY[far][0],XY[far][1]);
+ var ux=r<1e-9?Math.cos(Math.PI/6):XY[far][0]/r,uy=r<1e-9?Math.sin(Math.PI/6):XY[far][1]/r,d=24+16*Math.abs(ux)+7*Math.abs(uy);return[P.X(XY[far][0])+d*ux,P.Y(XY[far][1])-d*uy]}
+function draw(){var G=groups(U),o=G.filter(function(c){return c.length%2}).length,u=U.length,b=(n+u-o)/2,m=M.length,used={},g=P.g,inU={};M.forEach(function(p){used[p[0]]=used[p[1]]=1});U.forEach(function(v){inU[v]=1});
+ P.begin();g.lineCap='round';G.forEach(function(c){var col=c.length%2?'#f6dcc9':'#e1e5ec';E.forEach(function(e){if(c.indexOf(e[0])>=0&&c.indexOf(e[1])>=0)P.line(XY[e[0]],XY[e[1]],col,36)});c.forEach(function(v){P.dot(XY[v][0],XY[v][1],col,20)});[1,4,7].forEach(function(a){if(c.indexOf(a)>=0&&c.indexOf(a+1)>=0&&c.indexOf(a+2)>=0)P.path([XY[a],XY[a+1],XY[a+2]],null,0,col)})});g.lineCap='butt';
+ E.forEach(function(e){if(!has(M,e)){var cut=inU[e[0]]||inU[e[1]];P.line(XY[e[0]],XY[e[1]],cut?D.gray:D.ink2,cut?1.5:2,cut?[5,5]:null)}});M.forEach(function(e){P.line(XY[e[0]],XY[e[1]],D.blue,7)});
+ px.tag=[];G.forEach(function(c){var q=tag(c),odd=c.length%2;px.tag.push(q);g.font='650 12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=odd?'#8f3d0d':D.ink2;g.textAlign='center';g.textBaseline='middle';g.fillText(odd?'odd':'even',q[0],q[1])});
+ N.forEach(function(t,i){var p=XY[i];if(inU[i])P.dot(p[0],p[1],D.ink,13,'s');else P.dot(p[0],p[1],used[i]?D.blue:'#fff',13,'o',used[i]?D.blue:D.ink);P.text(t,p[0],p[1],inU[i]||used[i]?'#fff':D.ink,'center',13,0,1,true)});
+ px.v=XY.map(function(p){return[P.X(p[0]),P.Y(p[1])]});px.e=E.map(function(e){return[(P.X(XY[e[0]][0])+P.X(XY[e[1]][0]))/2,(P.Y(XY[e[0]][1])+P.Y(XY[e[1]][1]))/2]});
+ var pl=function(k,w){return k+' '+w+(k==1?'':'s')},d=o-u,k=G.length,f='('+n+' + '+u+' \u2212 '+o+')/2 = '+b;
+ D.say('a','Matching: '+pl(m,'edge')+'. Bound from U: '+pl(b,'edge')+'.');
+ D.say('s',m==b?'The matching has as many edges as this U allows. So no matching is larger, and no U gives a smaller bound.':(m<NU?'A larger matching exists.':'No larger matching exists, but this U does not prove it.')+(b>TB?' Another U gives a smaller bound.':m<NU?' No U gives a smaller bound than this one.':''));
+ D.say('w',(u?'Removing U = {'+U.map(function(v){return N[v]}).join(', ')+'} leaves ':'U is empty, which leaves ')+(k==0?'nothing':k==1?'1 group, and it is '+(o?'odd':'even'):k+' groups, '+o+' of them odd')+'. '+(d>0?'Each odd group leaves a vertex uncovered or sends one to a partner in U. So at least '+o+' \u2212 '+u+' = '+d+' '+(d==1?'vertex stays':'vertices stay')+' uncovered, and a matching has at most '+f+' edges.':'That shows no shortage, and the bound from this U is only '+f+' edges.'));
+ out={M:M.map(function(e){return e.slice()}),U:U.slice(),m:m,o:o,k:k,b:b,nu:NU,tb:TB,sizes:G.map(function(c){return c.length})}}
+P.drag({press:function(x,y){var q=[P.X(x),P.Y(y)],i,best=13,at=null;for(i=0;i<n;i++)if(Math.hypot(P.X(XY[i][0])-q[0],P.Y(XY[i][1])-q[1])<19)return mark(i);E.forEach(function(e){var d=sd(q,e);if(d<best){best=d;at=e}});if(at)pair(at)}});
+window.T={state:function(){return out},px:function(){return px}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

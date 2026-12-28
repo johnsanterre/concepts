@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where was the bird between two reports?</title><link rel="stylesheet" href="demo.css"><style>.say td:first-child,.say th:first-child{text-align:left}</style></head><body><main>
+<h1>Where was the bird between two reports?</h1>
+<p>A bird reports its place along a coast at 8:00 and at 8:10, the two squares. The thin lines are twenty random paths that agree with what is known, the dashed line is the best guess, and the shaded band holds 95% of such paths at each moment. Drag the triangle to choose a moment, and drag the square at 8:10 to change the second report.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Twenty random paths of position against time, a shaded band around the best guess, two reports as squares and a movable moment"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th id="at" scope="col"></th><th scope="col">Exact</th><th scope="col">These 20</th></tr><tr><th scope="row">Mean, km</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">Variance</th><td id="v1"></td><td id="v2"></td></tr><tr><th scope="row">Standard deviation</th><td id="d1"></td><td id="d2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>With both reports, find the moment at which the position is least certain. Does it move when you move the second report or change the variance per minute? Then use only the 8:00 report and watch the thick path. What single straight correction turns it into the path that meets the second report?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=10,N=40,M=20,x0=2,y=5,s2=.1,t=4,both=true,seed=34,W,out,grab=null;
+var P=D.plot('cv',{x:[-.4,10.4],y:[-1.15,7.7],ratio:.8,pad:[30,8,8,38]});
+function tm(t){var m=Math.floor(t+1e-9),s=Math.round((t-m)*60);return'8:'+(m<10?'0':'')+m+(s?':'+(s<10?'0':'')+s:'')}
+function f(v,d){return D.fmt(v,d==null?2:d).replace('-','\u2212')}
+D.buttons('ui',['Both reports','Only the 8:00 report'],function(k){both=k==0;draw()},{pick:0,label:'What is known'});
+var ST=D.slider('ui',{id:'t',label:'Moment',min:0,max:L,step:.5,value:t,show:tm,on:function(v){t=v;draw()}});
+var SY=D.slider('ui',{id:'y',label:'At 8:10, km',min:0,max:7,step:.1,value:y,on:function(v){y=v;draw()}});
+D.slider('ui',{id:'v',label:'Variance per minute',min:.02,max:.3,step:.02,value:s2,on:function(v){s2=v;draw()}});
+D.buttons('ui',['New paths'],function(){seed++;gen();draw()});
+// W[m][k]: free Brownian motion with variance 1 per minute, at the times kL/N
+function gen(){var r=D.rng(seed),m,k,a;W=[];for(m=0;m<M;m++){a=[0];for(k=1;k<=N;k++)a.push(a[k-1]+Math.sqrt(L/N)*r.n());W.push(a)}}
+function free(m,k){return x0+Math.sqrt(s2)*W[m][k]}
+function bridge(m,k){return x0+k/N*(y-x0)+Math.sqrt(s2)*(W[m][k]-k/N*W[m][N])}
+function mean(u){return both?x0+u/L*(y-x0):x0}
+function vr(u){return both?s2*u*(L-u)/L:s2*u}
+function draw(){var X=both?bridge:free,k,m,kt=Math.round(t*N/L),up=[],dn=[],a;
+ P.begin().axes([0,2,4,6,8,10],[0,2,4,6],'time','km',function(v){return tm(v)});P.clip();
+ for(k=0;k<=N;k++){a=k*L/N;up.push([a,mean(a)+1.96*Math.sqrt(vr(a))]);dn.unshift([a,mean(a)-1.96*Math.sqrt(vr(a))])}P.path(up.concat(dn),null,0,'rgba(42,120,214,.13)');
+ P.line([t,-1.15],[t,7.7],D.line,1.5);
+ for(m=1;m<M;m++){a=[];for(k=0;k<=N;k++)a.push([k*L/N,X(m,k)]);P.path(a,'rgba(42,120,214,.38)',1.1)}
+ P.line([0,mean(0)],[L,mean(L)],D.ink,2,[7,5]);
+ if(both){a=[];for(k=0;k<=N;k++)a.push([k*L/N,free(0,k)]);P.path(a,D.orange,2,null,[5,4])}
+ a=[];for(k=0;k<=N;k++)a.push([k*L/N,X(0,k)]);P.path(a,D.blue,3);P.g.restore();
+ P.dot(0,x0,D.ink,6.5,'s');if(both)P.dot(L,y,D.ink,6.5,'s');else{P.dot(L,y,'#fff',6,'s',D.ink2)}
+ P.dot(t,-.72,D.ink,9,'t');
+ var sm=0,sv=0,lo=1e9,hi=-1e9,p0=[],f0=[];for(m=0;m<M;m++){sm+=X(m,kt)/M;lo=Math.min(lo,X(m,N));hi=Math.max(hi,X(m,N))}for(m=0;m<M;m++)sv+=Math.pow(X(m,kt)-sm,2)/(M-1);for(k=0;k<=N;k++){p0.push(X(0,k));f0.push(free(0,k))}
+ var E={m:mean(t),v:vr(t)},gap=free(0,N)-y;out={both:both,t:t,y:y,s2:s2,E:E,sm:sm,sv:sv,ends:[lo,hi],p0:p0,f0:f0,gap:gap,px:[P.X(t),P.Y(-.72),P.X(L),P.Y(y),P.sx,P.sy]};
+ D.say('at','At '+tm(t));D.say('m1',f(E.m,3));D.say('m2',f(sm,3));D.say('v1',f(E.v,3));D.say('v2',f(sv,3));D.say('d1',f(Math.sqrt(E.v),3));D.say('d2',f(Math.sqrt(sv),3));
+ var pin=t==0||(both&&t==L),pk=Math.sqrt(s2*L/4);
+ D.say('s',pin?'At '+tm(t)+' the position is the report itself, '+f(E.m)+' km.':(both?'With both reports, the best guess at ':'With only the 8:00 report, the best guess at ')+tm(t)+' is '+f(E.m)+' km, and 95% of such paths are within '+f(1.96*Math.sqrt(E.v))+' km of it at that moment.');
+ D.say('w',pin?'A report leaves no uncertainty at its own moment.':!both?'Without the later report the standard deviation keeps growing with time. At 8:10 it is '+f(Math.sqrt(s2*L))+' km.':t<L/2?'The standard deviation is still rising. It is greatest halfway between the reports, at 8:05, where it is '+f(pk)+' km.':t==L/2?'This is the least certain moment, halfway between the reports. Before and after it the standard deviation is smaller.':'The standard deviation is falling again, because the 8:10 report is near. At 8:05 it was '+f(pk)+' km.');
+ var g=f(Math.abs(gap));D.say('q',both?'The dashed orange path is free and ends '+g+' km '+(gap>0?'above':'below')+' the 8:10 report. '+(gap>0?'Taking away':'Adding')+' a straight line that grows from 0 to '+g+' km turns it into the thick path.':'The thick path is free. Nothing ties it to the 8:10 report, and it ends '+g+' km '+(gap>0?'above':'below')+' it.')}
+function mv(i,a,b){if(grab==null)grab=i;if(grab==0){t=Math.max(0,Math.min(L,Math.round(a*2)/2));ST.set(t)}else{y=Math.max(0,Math.min(7,Math.round(b*10)/10));SY.set(y)}draw()}
+P.drag({points:function(){return[[t,-.72],[L,y]]},move:mv,done:function(){grab=null},press:function(a){t=Math.max(0,Math.min(L,Math.round(a*2)/2));ST.set(t);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

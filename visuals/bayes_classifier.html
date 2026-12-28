@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Eight rules for a noisy pump</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.4em 1fr 3em}</style></head><body><main>
+<h1>Eight rules for a noisy pump</h1>
+<p>A technician hears a pump and answers "faulty" or "not faulty". Each bar is the probability of one noise together with one condition of the pump. A rule picks one bar in each pair: the solid bar is where it is right, and the striped bar is where it is wrong. Press a bar to change an answer. The lower picture shows the error of all eight rules, named by their answers for quiet, hum and rattle (N is not faulty, F is faulty).</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three pairs of bars, one pair for each noise, with the probability of that noise together with a working pump and with a faulty pump; the chosen answer is solid and the other is striped"></canvas><canvas id="al" aria-label="The probability of error of each of the eight possible rules, with the chosen rule dark and a dashed line at the smallest error"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>At the starting share, change one answer at a time. Which striped bar changes, and do the other two noises care? Then raise the share of faulty pumps slowly. At what share does the best answer for a hum change, although a faulty pump sounds exactly as it did before? Last, look for the share at which even the best rule is wrong most often.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// Within each class the noises keep these probabilities. They come from the table on the page: 0.50, 0.20, 0.05 out of 0.75 and 0.02, 0.08, 0.15 out of 0.25.
+var NM=['Quiet','Hum','Rattle'],a=[.5/.75,.2/.75,.05/.75],b=[.02/.25,.08/.25,.15/.25],pi=.25,h=[0,0,1],out,E=1e-12;
+var oP={x:[0,1],y:[0,3],ratio:.7,pad:[62,8,6,34]},oA={x:[0,8],y:[0,1.12],ratio:.46,pad:[38,8,6,36]},P=D.plot('cv',oP),A=D.plot('al',oA);
+var S=D.slider('ui',{id:'pi',label:'Faulty share',min:0,max:1,step:.01,value:pi,on:function(v){pi=v;draw()}});
+var B=NM.map(function(n,r){return D.buttons('ui',[n+': not faulty',n+': faulty'],function(k){h[r]=k;draw()},{pick:h[r],label:'Answer for '+n.toLowerCase()})});
+D.buttons('ui',['Use the best rule','Back to the start'],function(k){if(k){pi=.25;S.set(pi);h=[0,0,1]}else h=out.best.slice();sync();draw()});
+function sync(){B.forEach(function(x,r){x.set(h[r])})}
+function joint(){return NM.map(function(n,r){return[(1-pi)*a[r],pi*b[r]]})}
+function name(g){return g.map(function(k){return k?'F':'N'}).join('')}
+function hatch(x0,y0,x1,y1,col){var g=P.g,X0=P.X(x0),X1=P.X(x1),Y0=P.Y(y1),Y1=P.Y(y0),t;if(X1-X0<.5)return;g.save();g.beginPath();g.rect(X0,Y0,X1-X0,Y1-Y0);g.clip();g.fillStyle='#fff';g.fillRect(X0,Y0,X1-X0,Y1-Y0);g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();for(t=X0-(Y1-Y0);t<X1;t+=6){g.moveTo(t,Y1);g.lineTo(t+(Y1-Y0),Y0)}g.stroke();g.restore();g.strokeStyle=col;g.lineWidth=1.5;g.strokeRect(X0,Y0,X1-X0,Y1-Y0)}
+function yb(r,k){return 3-r-(k?.76:.44)}
+function draw(){var J=joint(),err=0,best=[],bestErr=0,ties=[],all=[],i,g,e,r,lose=[];
+ for(r=0;r<3;r++){err+=J[r][1-h[r]];bestErr+=Math.min(J[r][0],J[r][1]);best.push(J[r][1]>J[r][0]+E?1:0);if(Math.abs(J[r][0]-J[r][1])<=E)ties.push(r);if(J[r][h[r]]<J[r][1-h[r]]-E)lose.push(r)}
+ for(i=0;i<8;i++){g=[i>>2&1,i>>1&1,i&1];e=0;for(r=0;r<3;r++)e+=J[r][1-g[r]];all.push(e)}
+ P.begin().axes([],[],'probability of this noise with this condition');[0,.2,.4,.6,.8,1].forEach(function(v){P.line([v,0],[v,-.04],D.line,1).text(D.fmt(v),v,0,D.ink2,'center',12,0,10)});
+ for(r=0;r<3;r++){var post=J[r][0]+J[r][1]>0?J[r][1]/(J[r][0]+J[r][1]):NaN;if(r)P.line([0,3-r],[1,3-r],D.grid,1);
+  P.text(NM[r],0,3-r-.15,D.ink,'left',13,-56,0,true);P.text('P(faulty | '+NM[r].toLowerCase()+') = '+D.fmt(post,3),0,3-r-.15,D.ink2,'left',12,4,0);
+  [0,1].forEach(function(k){var y=yb(r,k),c=k?D.orange:D.blue,v=J[r][k];P.text(k?'faulty':'working',0,y,D.ink2,'right',12,-6,0);
+   if(h[r]==k)P.rect(0,y-.13,v,y+.13,c);else hatch(0,y-.13,v,y+.13,c);P.text(D.fmt(v,3)+(h[r]==k?' right':' wrong'),v,y,h[r]==k?D.ink2:D.ink,'left',12,6,0,h[r]!=k)})}
+ var me=h[0]*4+h[1]*2+h[2];A.begin().axes([],[0,.25,.5,.75,1],'','probability of error');A.line([0,bestErr],[8,bestErr],D.green,2,[6,4]);
+ for(i=0;i<8;i++){A.rect(i+.16,0,i+.84,all[i],i==me?D.ink:D.line);A.text(D.fmt(all[i],2),i+.5,all[i],i==me?D.ink:D.ink2,'center',11,0,-8,i==me);A.text(name([i>>2&1,i>>1&1,i&1]),i+.5,0,i==me?D.ink:D.ink2,'center',12,0,11,i==me);if(i==me)A.text('yours',i+.5,0,D.ink,'center',11,0,27,true)}
+ var ans=h.filter(function(k){return k}).length,said=ans==0?'answers "not faulty" to every noise':ans==3?'answers "faulty" to every noise':'answers "faulty" to '+NM.filter(function(n,r){return h[r]}).join(' and ').toLowerCase()+' only';
+ D.say('s','Your rule '+said+'. It is wrong with probability '+D.fmt(err,3)+', the sum of the three striped bars.');
+ D.say('w',err<=bestErr+E?'None of the eight rules has a smaller error at this share of faulty pumps.'+(ties.length?' At '+ties.map(function(r){return NM[r].toLowerCase()}).join(' and ')+' the two bars are equal, so either answer is best there.':''):'The smallest possible error is '+D.fmt(bestErr,3)+'. Your rule gives the less probable answer at '+lose.map(function(r){return NM[r].toLowerCase()}).join(' and ')+', and that costs '+D.fmt(err-bestErr,3)+'.');
+ D.say('u',pi==0?'No pump is faulty, so the best rule is never wrong.':pi==1?'Every pump is faulty, so the best rule is never wrong.':'The best rule here is '+name(best)+(ties.length?' or its tie':'')+'. It is still wrong for '+D.pct(bestErr,1)+' of pumps, and no rule that hears only the noise can do better.');
+ out={pi:pi,h:h.slice(),J:J,err:err,best:best,bestErr:bestErr,all:all,ties:ties,lose:lose}}
+P.drag({press:function(x,y){var r=Math.floor(3-y),k;if(r<0||r>2)return;k=3-r-y>.6?1:3-r-y>.28?0:-1;if(k<0)return;h[r]=k;sync();draw()}});
+A.drag({press:function(x){var i=Math.floor(x);if(i<0||i>7)return;h=[i>>2&1,i>>1&1,i&1];sync();draw()}});
+window.T={state:function(){return out},bar:function(r,k){return[P.X(.02),P.Y(yb(r,k))]},col:function(i){return[A.X(i+.5),A.Y(.02)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

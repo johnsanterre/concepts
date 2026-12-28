@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How short can the program be?</title><link rel="stylesheet" href="demo.css">
+<style>#bits{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:0 0 10px}#bits button{padding:8px 0;font-variant-numeric:tabular-nums}#bits button:nth-child(7){margin-left:8px}.lab{margin:0 0 4px;color:var(--ink)}#cv{cursor:default}#ui label{grid-template-columns:6.6em 1fr 4em}@media(max-width:640px){#bits{grid-template-columns:repeat(6,minmax(0,1fr))}#bits button:nth-child(7){margin-left:0}}</style></head><body><main>
+<h1>How short can the program be?</h1>
+<p>A small language has three rules. A program that starts with 0 prints the digits after the 0. One that starts with 10 runs the rest and writes the result twice. One that starts with 11 runs the rest and writes the result followed by its opposite, which has every digit flipped. Every program stops, so the shortest program for a string is found by trying all 16,382 bit strings of up to 13 bits. Press the digits of the string x, or drag the ring on the map. The map has one cell for each of the 4,096 strings of 12 digits, and a fair coin makes each cell equally likely.</p>
+<div class="wrap"><div><p class="lab">The string x, 12 digits</p><div id="bits" role="group" aria-label="The twelve digits of the string"></div><div id="pre"></div>
+<canvas id="cv" aria-label="The shortest program for the string, and the steps by which it prints the string"></canvas>
+<div class="say" aria-live="polite"><p id="s"></p><p id="u"></p></div></div>
+<div><canvas id="map" aria-label="A square of 4,096 cells, one for each string, with the strings that have short programs dark, a dashed box for the count of short bit strings, and a ring on the chosen string"></canvas><div id="ui" style="margin-top:8px"></div><div class="say" aria-live="polite"><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a string with an 8-bit program that is neither all one digit nor 01 repeated. Then flip one of its digits. The small language now needs 13 bits. Describe the new string in your own words more briefly than that, and say why a universal language could use your description. Last, set the slider to 11. Why can the dark cells never fill more than half of the square, in any language?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=12,h=n/2,N=1<<n,x='010101010101',m=10,seed=7,out,KK=new Uint8Array(N),PR=new Array(N),i,L;
+function flip(s){return s.replace(/[01]/g,function(c){return c=='0'?'1':'0'})}
+// the interpreter of the small language: null if the bits are not a program
+function run(p){if(!p.length)return null;if(p[0]=='0')return p.slice(1);if(p.length<2)return null;var q=run(p.slice(2));return q==null?null:p[1]=='0'?q+q:q+flip(q)}
+// try every bit string of 1 to n+1 bits, shortest first, and keep the first program that prints each string
+(function(){var k,p,o,v;for(L=1;L<=n+1;L++)for(k=0;k<(1<<L);k++){p=(k+(1<<L)).toString(2).slice(1);o=run(p);if(o!=null&&o.length==n){v=parseInt(o,2);if(!KK[v]){KK[v]=L;PR[v]=p}}}})();
+function parts(p){var a=[];while(p[0]=='1'){a.push(p.slice(0,2));p=p.slice(2)}a.push('0');a.push(p.slice(1));return a}
+var bits=[];for(i=0;i<n;i++)(function(i){var b=document.createElement('button');b.type='button';b.id='b'+i;b.onclick=function(){x=x.slice(0,i)+(x[i]=='0'?'1':'0')+x.slice(i+1);draw()};D.$('bits').appendChild(b);bits.push(b)})(i);
+D.buttons('pre',['01 repeated','All zeros','A hidden rule','Coin tosses'],function(k){if(k==0)x='010101010101';else if(k==1)x='000000000000';else if(k==2)x='011100100011';else{var r=D.rng(seed++);x='';for(var j=0;j<n;j++)x+=r()<.5?'0':'1'}draw()},{label:'Strings to start from'});
+var P=D.plot('cv',{x:[0,13.7],y:[0,5.9],equal:true,ratio:5.9/13.7,pad:[4,4,2,2]});
+var M=D.plot('map',{x:[0,64],y:[0,64],equal:true,ratio:1.1,pad:[24,10,46,26],focus:false});
+D.slider('ui',{id:'m',label:'Shorter than',min:1,max:n+2,step:1,value:m,show:function(v){return v+' bits'},on:function(v){m=v;draw()}});
+var COL={'10':['#d6e6f8',D.blue],'11':['#f6dfd0',D.orange],'0':['#e6e5df',D.ink2]},SAY={'10':'10: the same again','11':'11: then its opposite','0':'0: print these digits'};
+function cells(s,x0,y0,u,digits){for(var j=0;j<s.length;j++){P.rect(x0+j*u,y0,x0+(j+1)*u,y0+u,s[j]=='1'?D.ink:'#fff',D.gray,1);if(digits)P.text(s[j],x0+(j+.5)*u,y0+u/2,s[j]=='1'?'#fff':D.ink,'center',13)}}
+function draw(){var v=parseInt(x,2),K=KK[v],p=PR[v],a=parts(p),g=P.begin().g,j,k,x0=.1,c,st,row=parseInt(x.slice(0,h),2),col=parseInt(x.slice(h),2);
+ bits.forEach(function(b,j){b.textContent=x[j];b.setAttribute('aria-pressed',String(x[j]=='1'));b.setAttribute('aria-label','Digit '+(j+1)+' is '+x[j]+'. Press to flip it.')});
+ // the program, one cell per bit, grouped by rule
+ P.text('Shortest program in the small language: '+K+' bits',.1,5.4,D.ink,'left',13,0,0,true);
+ a.forEach(function(q,t){var lit=t==a.length-1;for(j=0;j<q.length;j++){P.rect(x0+j,3.95,x0+j+1,4.95,lit?'#fff':COL[q][0],lit?D.gray:COL[q][1],lit?1:2);P.text(q[j],x0+j+.5,4.45,D.ink,'center',14,0,0,!lit)}x0+=q.length+(lit?0:.12)});
+ // the run, from the right end of the program
+ P.text('It runs from the right end:',.1,3.45,D.ink2,'left',13);st=[a[a.length-1]];for(j=a.length-3;j>=0;j--)st.push(a[j]=='10'?st[st.length-1]+st[st.length-1]:st[st.length-1]+flip(st[st.length-1]));
+ st.forEach(function(s,t){var y0=2.45-t*.9,q=t?a[a.length-2-t]:'0';cells(s,.1,y0,.5);if(t)P.line([.1+s.length/4,y0-.13],[.1+s.length/2,y0-.13],COL[q][1],3);P.text(SAY[q],6.5,y0+.25,COL[q][1],'left',13)});
+ var eq=x.slice(0,h)==x.slice(h),op=x.slice(0,h)==flip(x.slice(h));if(st.length==1){P.text('The two halves are neither equal nor opposite,',.1,1.75,D.ink2,'left',13);P.text('so neither of the other rules can end the run.',.1,.9,D.ink2,'left',13)}
+ // the map of all strings
+ var cnt=0,B=Math.pow(2,m)-1,cap=Math.min(B,N),aa=Math.pow(2,Math.ceil(m/2)),bb=Math.pow(2,Math.floor(m/2)),r,q;g=M.begin().g;M.rect(0,0,64,64,'#fff',D.line,1);
+ if(B>=N)M.rect(0,0,64,64,'rgba(194,87,26,.13)');else M.path([[0,0],[aa,0],[aa,bb-1],[aa-1,bb-1],[aa-1,bb],[0,bb],[0,0]],null,0,'rgba(194,87,26,.13)');
+ for(r=0;r<64;r++)for(c=0;c<64;c++){k=KK[r*64+c];if(k<m){cnt++;M.rect(c,r,c+1,r+1,D.blue)}else if(k<=n)M.rect(c,r,c+1,r+1,'#c9dcf3')}
+ if(B>=N)M.path([[0,0],[64,0],[64,64],[0,64],[0,0]],D.orange,2,null,[6,4]);else M.path([[0,0],[aa,0],[aa,bb-1],[aa-1,bb-1],[aa-1,bb],[0,bb],[0,0]],D.orange,2,null,[6,4]);
+ M.line([0,row+.5],[col+.5,row+.5],D.gray,1,[2,3]).line([col+.5,0],[col+.5,row+.5],D.gray,1,[2,3]);g.beginPath();g.arc(M.X(col+.5),M.Y(row+.5),8,0,7);g.strokeStyle=D.ink;g.lineWidth=2.5;g.stroke();
+ // legend above the map and names beside it
+ var lx=M.X(0),ly=M.Y(64);g.fillStyle=D.blue;g.fillRect(lx,ly-40,11,11);M.text(D.fmt(cnt,0)+(cnt==1?' string has':' strings have')+' a program shorter than '+m+' bits',0,64,D.ink,'left',12,17,-34);
+ g.strokeStyle=D.orange;g.lineWidth=2;g.setLineDash([4,3]);g.strokeRect(lx+.5,ly-21,10,10);g.setLineDash([]);g.fillStyle='rgba(194,87,26,.13)';g.fillRect(lx+.5,ly-21,10,10);M.text('box: the '+D.fmt(B,0)+(B==1?' bit string':' bit strings')+' shorter than '+m+' bits',0,64,D.ink,'left',12,17,-15);
+ M.text('000000',0,0,D.ink2,'left',11,0,15).text('111111',64,0,D.ink2,'right',11,0,15).text('last six digits',32,0,D.ink2,'center',12,0,15);
+ [['000000',0,'left'],['first six digits',32,'center'],['111111',64,'right']].forEach(function(t){g.save();g.translate(lx-14,M.Y(t[1]));g.rotate(-Math.PI/2);g.font=(t[1]==32?12:11)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink2;g.textAlign=t[2];g.textBaseline='middle';g.fillText(t[0],0,0);g.restore()});
+ // sentences
+ var w1={'10':'write it again','11':'add its opposite'},w2={'10':'write all of that again','11':'add the opposite of all that'},ops=a.slice(0,-2).reverse(),lit=a[a.length-1];
+ D.say('s',K<=n?'The shortest program for this string in the small language has '+K+' bits, '+(n-K)+' fewer than the '+n+' digits it prints. From its right end it says: print '+lit+', '+w1[ops[0]]+(ops[1]?', '+w2[ops[1]]:'')+'.':'No rule of the small language helps here, so its shortest program is 0 followed by the string itself. That is '+K+' bits for '+n+' digits.');
+ D.say('u',K<=n?'A universal language can imitate the small one with a fixed extra piece. So the complexity K(x) in a universal language is at most '+K+' bits plus a constant, and it may be less.':'That does not show that the string is complex. A universal language has far more rules, and one of them may fit. The '+K+' bits are only an upper limit, up to a constant, and no program can settle the true value in general.');
+ var some=cnt==0?'none of them':cnt==N?'every one of them, because writing a string out takes '+(n+1)+' bits':D.fmt(cnt,0)+' of them, or '+D.pct(cnt/N,1);
+ D.say('w',B<N?'There '+(B==1?'is only 1 bit string, the empty one,':'are only '+D.fmt(B,0)+' bit strings')+' shorter than '+m+' bits, and a program prints one string at most. So no language gives more than '+D.fmt(B,0)+' of the '+D.fmt(N,0)+' strings a program that short. The dashed box holds that many cells. The small language gives one to '+some+'.':'There are '+D.fmt(B,0)+' bit strings shorter than '+m+' bits, more than the '+D.fmt(N,0)+' strings, so counting sets no limit here. The small language gives such a program to '+some+'.');
+ out={x:x,K:K,prog:p,parts:a,stages:st,m:m,count:cnt,B:B,row:row,col:col,eq:eq,op:op,literalNote:st.length==1}}
+function pick(a,b){if(a<0||a>=64||b<0||b>=64)return;var c=Math.floor(a),r=Math.floor(b);x=(r+64).toString(2).slice(1)+(c+64).toString(2).slice(1);draw()}
+M.drag({points:function(){return[[out.col+.5,out.row+.5]]},move:function(i,a,b){pick(Math.min(63.99,a),Math.min(63.99,b))},press:pick});
+window.T={state:function(){return out},run:run,K:function(s){return KK[parseInt(s,2)]},px:function(r,c){return[M.X(c+.5),M.Y(r+.5)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

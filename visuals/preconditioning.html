@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Change the unit, keep the answer</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:3.6em 1fr 4em}th[scope=row]{text-align:left;font-weight:400}</style></head><body><main>
+<h1>Change the unit, keep the answer</h1>
+<p>The system Ax = b has A with rows (1, 1) and (1, 100), and b = (1, 1). The upper picture shows it as the solver sees it after preconditioning with M: the ring is the solution, the curves are level lines of the error, and the dots are a walk from the first guess (the triangle) that goes straight downhill with the best step each time. This simple walk is shown because the conjugate gradient method always ends in two steps when there are two unknowns. Change m in M = diag(1, m), or drag the triangle. Error means the square root of e&#7488;Ae.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Level lines around the solution in the unknowns that the solver sees, with a walk of dots from the first guess to the solution"></canvas><canvas id="kp" aria-label="The condition number of the preconditioned matrix as a curve over m, on logarithmic scales, with a movable m"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">M = I</th><th scope="col">This M</th></tr><tr><th scope="row">Condition number &kappa;</th><td id="k0"></td><td id="k1"></td></tr><tr><th scope="row">Factor per step in the conjugate gradient bound</th><td id="c0"></td><td id="c1"></td></tr><tr><th scope="row">Steps of this walk until the error is 1000 times smaller</th><td id="n0"></td><td id="n1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the m with the smallest &kappa;. What does it have to do with the diagonal of A? At m = 10,000 the walk from the first guess (0, 0) is quick, although &kappa; is as large as it was at m = 1. Drag the triangle until the walk is slow there too. What does &kappa; promise, and what does it not promise? Last, why is M = A not the answer to everything?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[[1,1],[1,100]],b=[1,1],xs=[1,0],x0=[0,0],q=0,mode=0,R=1.25,out,TOL=1e-3,hold=false;
+var oP={x:[-1,1],y:[-1,1],ratio:.77,equal:true,pad:[2,2,2,2]},oK={x:[-.2,4.2],y:[-.42,2.2],ratio:.48,pad:[44,10,26,38]},P=D.plot('cv',oP),K=D.plot('kp',oK);
+function com(v){return D.fmt(v,v<10?2:v<100?1:0)}
+var S=D.slider('ui',{id:'q',label:'m',min:0,max:4,step:.05,value:q,show:function(v){return com(Math.pow(10,v))},on:function(v){q=v;mode=0;fit();draw()}});
+D.buttons('ui',['M = I','M = diagonal of A','M = A'],function(k){if(k==2)mode=1;else{mode=0;q=2*k;S.set(q)}fit();draw()});
+D.buttons('ui',['First guess (0, 0)'],function(){x0=[0,0];fit();draw()});
+// M = L times its transpose. L is diagonal for M = diag(1, m), and the Cholesky factor for M = A.
+function Lof(md,qq){return md?[[1,0],[1,Math.sqrt(99)]]:[[1,0],[0,Math.sqrt(Math.pow(10,qq))]]}
+function solveM(L,r){var w0=r[0]/L[0][0],w1=(r[1]-L[1][0]*w0)/L[1][1],z1=w1/L[1][1];return[(w0-L[1][0]*z1)/L[0][0],z1]}
+function toY(L,x){return[L[0][0]*x[0]+L[1][0]*x[1],L[1][1]*x[1]]}
+function toX(L,y){var x1=y[1]/L[1][1];return[(y[0]-L[1][0]*x1)/L[0][0],x1]}
+function hat(L){var a=1/L[0][0],c=1/L[1][1],d=-L[1][0]*a*c,B=[[a*A[0][0],a*A[0][1]],[d*A[0][0]+c*A[1][0],d*A[0][1]+c*A[1][1]]];return[[B[0][0]*a,B[0][0]*d+B[0][1]*c],[B[1][0]*a,B[1][0]*d+B[1][1]*c]]}
+function eig(H){var t=(H[0][0]+H[1][1])/2,dd=Math.sqrt(Math.pow((H[0][0]-H[1][1])/2,2)+H[0][1]*H[0][1]);return{hi:t+dd,lo:t-dd,ang:.5*Math.atan2(2*H[0][1],H[0][0]-H[1][1])}}
+function en(x){var e=[x[0]-xs[0],x[1]-xs[1]];return e[0]*(A[0][0]*e[0]+A[0][1]*e[1])+e[1]*(A[1][0]*e[0]+A[1][1]*e[1])}
+function walk(L,st){var x=st.slice(),pts=[x.slice()],E0=en(x),E=E0,k=0,r,z,Az,den;if(E0<1e-24)return{pts:pts,N:0,last:x,E0:0};
+ while(E>TOL*TOL*E0*(1+1e-9)&&k<20000){r=[b[0]-A[0][0]*x[0]-A[0][1]*x[1],b[1]-A[1][0]*x[0]-A[1][1]*x[1]];z=solveM(L,r);Az=[A[0][0]*z[0]+A[0][1]*z[1],A[1][0]*z[0]+A[1][1]*z[1]];den=z[0]*Az[0]+z[1]*Az[1];if(!(den>0))break;var al=(r[0]*z[0]+r[1]*z[1])/den;x=[x[0]+al*z[0],x[1]+al*z[1]];k++;if(k<=600)pts.push(x.slice());E=en(x)}return{pts:pts,N:k,last:x,E0:E0}}
+function kap(md,qq){var e=eig(hat(Lof(md,qq)));return e.hi/e.lo}
+function cg(k){var r=Math.sqrt(k);return(r-1)/(r+1)}
+function worst(k){var f=(k-1)/(k+1),n=1,v=f;while(v>TOL*(1+1e-9)&&n<20000){v*=f;n++}return n}
+function fit(){var L=Lof(mode,q),y=toY(L,x0),c=toY(L,xs),d=Math.hypot(y[0]-c[0],y[1]-c[1]);R=d>1e-9?1.25*d:1.25}
+function steps(n){return n+(n==1?' step':' steps')}
+function draw(){var L=Lof(mode,q),H=hat(L),e=eig(H),kp=e.hi/e.lo,k0=kap(0,0),W=walk(L,x0),W0=walk(Lof(0,0),x0),c=toY(L,xs),m=Math.pow(10,q),i,j,t,pts;
+ oP.x=[c[0]-1.3*R,c[0]+1.3*R];oP.y=[c[1]-R,c[1]+R];P.begin();P.clip();var base=W.E0>0?W.E0:R*R*e.hi,ca=Math.cos(e.ang),sa=Math.sin(e.ang);
+ for(j=-5;j<=7;j++){var lv=base*Math.pow(3,-j),a1=Math.sqrt(lv/e.hi),a2=Math.sqrt(lv/e.lo);if(a2*P.sx<3)continue;pts=[];for(i=0;i<=160;i++){t=2*Math.PI*i/160;pts.push([c[0]+ca*a1*Math.cos(t)-sa*a2*Math.sin(t),c[1]+sa*a1*Math.cos(t)+ca*a2*Math.sin(t)])}P.path(pts,j==0?D.gray:D.line,j==0?1.8:1.2)}
+ var yp=W.pts.map(function(x){return toY(L,x)});P.path(yp,D.blue,2);yp.forEach(function(y,i){if(i)P.dot(y[0],y[1],D.blue,2.4)});P.g.restore();
+ P.dot(c[0],c[1],'#fff',8,'o',true);P.dot(yp[0][0],yp[0][1],D.ink,9,'t');
+ K.begin().axes([0,1,2,3,4],[0,1,2],'m, on a logarithmic scale','',function(v){return D.fmt(Math.pow(10,v),0)},function(v){return D.fmt(Math.pow(10,v),0)});K.text('\u03ba of M\u207b\u00b9A for M = diag(1, m)',oK.x[0],oK.y[1],D.ink2,'left',12,-38,-13);
+ K.fn(function(v){return Math.log(kap(0,v))/Math.LN10},D.blue,3);if(mode==0){K.line([q,-.42],[q,Math.log(kp)/Math.LN10],D.gray,1.5);K.dot(q,Math.log(kp)/Math.LN10,D.blue,6,'o',true)}K.dot(q,-.26,mode?D.gray:D.ink,9,'t');
+ function f(id,v,d){D.$(id).textContent=typeof v=='number'?D.fmt(v,d):v}f('k0',k0,2);f('k1',kp,2);f('c0',cg(k0),2);f('c1',cg(kp),2);f('n0',W0.N,0);f('n1',W.N,0);
+ var ax=Math.sqrt(kp),shape=ax<1.005?'The level lines are circles.':'The level lines are '+D.fmt(ax,2)+' times as long as they are wide.';
+ D.say('s',mode?'With M = A the solver sees the identity matrix, and \u03ba is 1. '+shape+' One step is enough from any first guess, but that step solves a system with A, which is the problem we started with.':q==0?'M is the identity, so nothing has changed. \u03ba is '+D.fmt(kp,2)+'. '+shape:'With M = diag(1, '+com(m)+') the solver sees the matrix with rows ('+D.fmt(H[0][0],3)+', '+D.fmt(H[0][1],3)+') and ('+D.fmt(H[1][0],3)+', '+D.fmt(H[1][1],3)+'). \u03ba is '+D.fmt(kp,2)+'. '+shape);
+ D.say('w',W.N==0?'The first guess is the solution, so there is nothing to do.':'From this first guess the walk needs '+steps(W.N)+(mode||q>0?', and '+W0.N+' with M = I':'')+'. The slowest first guess for this M needs '+steps(worst(kp))+'.');
+ D.say('u','Every M leaves the solution where it was, at x = (1, 0).'+(W.N?' This walk stopped at ('+D.fmt(W.last[0],3)+', '+D.fmt(W.last[1],3)+').':'')+(mode?' The picture uses the unknowns that turn A into the identity.':q>0?' The picture only measures the second unknown in a unit that is '+D.fmt(Math.sqrt(m),2)+' times smaller.':''));
+ out={mode:mode,q:q,m:m,H:H,kappa:kp,kappa0:k0,cg:cg(kp),cg0:cg(k0),x0:x0.slice(),N:W.N,N0:W0.N,worst:worst(kp),last:W.last,axis:ax,R:R}}
+function put(yx,yy){x0=toX(Lof(mode,q),[yx,yy]);draw()}
+P.drag({points:function(){return[toY(Lof(mode,q),x0)]},move:function(i,x,y){put(x,y)},press:function(x,y){put(x,y);fit();draw()},done:function(){fit();draw()}});
+function mq(x){q=Math.max(0,Math.min(4,Math.round(x*20)/20));mode=0;S.set(q);fit();draw()}
+K.drag({points:function(){return[[q,-.26]]},move:function(i,x){mq(x)},press:mq});
+window.T={state:function(){return out},px:function(x){var y=toY(Lof(mode,q),x);return[P.X(y[0]),P.Y(y[1])]},kx:function(v){return[K.X(v),K.Y(1.1)]}};fit();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

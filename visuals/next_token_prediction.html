@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The text is its own answer key</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The text is its own answer key</h1>
+<p>The top row is a weather record, with s for sun and r for rain. A toy model looks one symbol back and states a probability for the next one. Every pair of neighbors is one question with its answer, and the bar below it is the penalty, −ln q, for the symbol that came. A small triangle on a bar means that it goes on above the scale. Under each bar are the pair and the q it received. The green line is the average penalty, and the dashed line is the cost of always saying one half.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A record of nine weather symbols, and under each pair of neighbors a bar for the penalty that the model pays for the second symbol, with a line at the average penalty and a dashed line at the cost of an even guess"></canvas></div>
+<div><p style="margin:0 0 4px">The record. Press a symbol to flip it.</p><div id="rec" class="row" style="gap:4px" role="group" aria-label="The record"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Lower q(r | s) from 0.4 toward 0. The model's more likely symbol comes exactly as often as before, so what changes? Then flip one symbol of the record and find the new best numbers by hand before you press "Fit by counting".</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X0=[0,0,1,0,0,1,1,0,0],x=X0.slice(),q=[2/5,1/3],ex=[2/5,1/3],L=['s','r'],out,S=[],B=[],LN2=Math.log(2),bw=20;
+var P=D.plot('cv',{x:[.4,9.6],y:[0,3.5],ratio:.7,pad:[30,8,6,40]});
+x.forEach(function(v,j){var b=document.createElement('button');b.type='button';b.style.padding='8px 9px';b.style.minWidth='30px';b.id='x'+(j+1);b.onclick=function(){x[j]=1-x[j];draw()};D.$('rec').appendChild(b);B.push(b)});
+function sl(k){S.push(D.slider('ui',{id:k?'qr':'qs',label:'q(r | '+L[k]+')',min:0,max:1,step:.01,value:q[k],show:function(v){return D.fmt(ex[k]!=null?ex[k]:v,3)},on:function(v){ex[k]=null;q[k]=v;S[k].set(v);draw()}}))}sl(0);sl(1);
+D.buttons('ui',['Fit by counting','Start'],function(k){if(k)x=X0.slice();var c=cnt();[0,1].forEach(function(a){if(k){q[a]=ex[a]=a?1/3:2/5;S[a].set(q[a])}else if(c.n[a]){q[a]=ex[a]=c.c[a]/c.n[a];S[a].set(q[a])}});draw()});
+function cnt(){var n=[0,0],c=[0,0],j;for(j=0;j<8;j++){n[x[j]]++;c[x[j]]+=x[j+1]}return{n:n,c:c}}
+function pr(a,b,m){m=m||q;return b?m[a]:1-m[a]}
+function num(v){return v<1e-5?'less than 0.00001':D.fmt(v,5)}
+function draw(){var C=cnt(),pen=[],avg=0,best=0,fav=0,prod=1,j,a,g=P.g,bad=[],fit=[null,null],t,gap,d;
+ [0,1].forEach(function(a){if(C.n[a])fit[a]=C.c[a]/C.n[a]});
+ for(j=0;j<8;j++){var v=pr(x[j],x[j+1]);pen.push(v>0?-Math.log(v):Infinity);avg+=pen[j]/8;prod*=v;if(v>.5)fav++;var f=pr(x[j],x[j+1],[fit[0],fit[1]]);best+=-Math.log(f)/8}
+ [0,1].forEach(function(a){if(q[a]==0&&C.c[a]>0)bad.push('r after '+L[a]+' impossible, and it came '+C.c[a]+(C.c[a]==1?' time':' times'));if(q[a]==1&&C.n[a]-C.c[a]>0)bad.push('s after '+L[a]+' impossible, and it came '+(C.n[a]-C.c[a])+(C.n[a]-C.c[a]==1?' time':' times'))});
+ P.begin();[0,1,2].forEach(function(v){P.line([.4,v],[9.6,v],D.grid,1);P.text(''+v,.4,v,D.ink2,'right',12,-5,0)});P.line([.4,0],[.4,2.5],D.line,1);P.text('nats',.4,2.5,D.ink2,'right',12,-5,0);
+ bw=Math.min(30,Math.round(P.sx*.72));
+ for(j=0;j<8;j++){var col=x[j]?D.orange:D.blue,h=Math.min(pen[j],2.5),X=j+1.5;P.line([j+1,3.1],[X,2.72],D.line,1.5);P.line([j+2,3.1],[X,2.72],D.line,1.5);
+  if(h>0)P.rect(X-.3,0,X+.3,h,x[j]?'rgba(194,87,26,.55)':'rgba(42,120,214,.55)',col,1);else P.line([X-.3,0],[X+.3,0],col,4);if(pen[j]>2.5)P.dot(X,2.6,col,6,'t');
+  P.text(L[x[j]]+L[x[j+1]],X,0,D.ink,'center',12,0,12);P.text(D.fmt(pr(x[j],x[j+1]),2),X,0,D.ink2,'center',11,0,28)}
+ for(j=0;j<9;j++){var cx=P.X(j+1),cy=P.Y(3.2);g.fillStyle=x[j]?D.orange:'#fff';g.strokeStyle=x[j]?D.orange:D.blue;g.lineWidth=2;if(x[j]){g.fillRect(cx-bw/2,cy-bw/2,bw,bw);g.strokeRect(cx-bw/2,cy-bw/2,bw,bw)}else{g.beginPath();g.arc(cx,cy,bw/2,0,7);g.fill();g.stroke()}
+  g.font='650 14px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=x[j]?'#fff':D.ink;g.textAlign='center';g.textBaseline='middle';g.fillText(L[x[j]],cx,cy+.5);
+  B[j].textContent=L[x[j]];B[j].setAttribute('aria-label','Symbol '+(j+1)+' is '+(x[j]?'rain':'sun')+'. Press to flip it.')}
+ P.line([.4,LN2],[9.6,LN2],D.ink2,1.5,[6,4]);if(avg<=2.5)P.line([.4,avg],[9.6,avg],D.green,2.5);
+ gap=avg-best;out={x:x.map(function(v){return L[v]}).join(''),q:q.slice(),pen:pen,avg:avg,best:best,coin:LN2,n:C.n,c:C.c,fav:fav,prod:prod,fit:fit};
+ function fr(a){return C.n[a]?'r follows '+L[a]+' in '+C.c[a]+' of '+C.n[a]+(C.n[a]==1?' case':' cases'):'nothing follows '+L[a]+' in this record'}
+ t=!isFinite(avg)?'The average penalty is infinite. The model called '+bad.join(', and ')+'.':'The average penalty over the 8 pairs is '+D.fmt(avg,3)+' nats.';
+ t+=gap<1e-9?' No model that looks one symbol back does better on this record.':!isFinite(avg)||gap>=.0005?' Counting would give '+D.fmt(best,3)+'.':' That is less than 0.001 above what counting would give.';
+ D.say('s',t+' Counting says that '+fr(0)+' and '+fr(1)+'.');
+ D.say('m','The eight q values multiply to '+num(prod)+', which is the probability that the model gives to this record after its first symbol.');
+ d=LN2-avg;D.say('w',fav+' of the 8 symbols that came were the model\u2019s more likely choice. Saying one half every time would cost '+D.fmt(LN2,3)+' nats'+(!isFinite(avg)?', which is finite.':Math.abs(d)<.0005?', and this model costs about the same.':d>0?', so the model saves '+D.fmt(d,3)+' nats per symbol.':', so the model loses '+D.fmt(-d,3)+' nats per symbol to an even guess.'))}
+P.drag({press:function(u,v){var j=Math.round(u);if(v>2.9&&j>=1&&j<=9&&Math.abs(u-j)<.45){x[j-1]=1-x[j-1];draw()}}});
+window.T={state:function(){return out},px:function(j){return[P.X(j),P.Y(3.2)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

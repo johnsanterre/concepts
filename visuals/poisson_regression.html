@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Counts or rates?</title><link rel="stylesheet" href="demo.css"><style>.say td:first-child,.say th:first-child{text-align:left}label{grid-template-columns:7.2em 1fr 3em}</style></head><body><main>
+<h1>Counts or rates?</h1>
+<p>Each point is a road junction: the hours it was watched across, its crashes up. The circle is a plain junction and the square has a slip lane. The model with the offset draws a line from the corner through each point, and the slope of that line is the rate. In the strip below, the dot and its bar are the ratio of the two rates with a 95% interval, and the cross is the ratio of the raw counts. Drag the points.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Crashes against hours watched for two junctions, each on a line from the corner whose slope is its rate"></canvas><canvas id="c2" aria-label="A strip with a logarithmic scale showing the rate ratio with its interval, the ratio of raw counts, and the value 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Crashes</th><th scope="col">Hours</th><th scope="col">Per hour</th></tr><tr><th scope="row">Plain</th><td id="cy0"></td><td id="ct0"></td><td id="cr0"></td></tr><tr><th scope="row">Slip lane</th><td id="cy1"></td><td id="ct1"></td><td id="cr1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Double both the hours and the crashes of the slip lane. Which ratio moves, and what happens to the interval? Then give the two junctions the same hours. Last, find hours and crashes for which the slip lane has more crashes and the lower rate.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var y=[12,30],t=[400,500],out,col=[D.blue,D.orange],shp=['o','s'],grab=null,S=[];
+var P=D.plot('cv',{x:[0,1040],y:[-5,64],ratio:.7,pad:[34,8,24,38]}),o2={x:[-3,3],y:[0,1],ratio:.17,pad:[24,24,4,26]},P2=D.plot('c2',o2);
+function f(v,d){return D.fmt(v,d==null?2:d)}
+[['Plain hours','t0',0,0],['Plain crashes','y0',1,0],['Slip lane hours','t1',0,1],['Slip lane crashes','y1',1,1]].forEach(function(c){S.push(D.slider('ui',{id:c[1],label:c[0],min:c[2]?0:200,max:c[2]?60:1000,step:c[2]?1:50,value:(c[2]?y:t)[c[3]],show:function(v){return f(v,0)},on:function(v){(c[2]?y:t)[c[3]]=v;draw()}}))});
+// Newton's method on the Poisson log-likelihood with offset ln t; columns are a constant and x (1 for the slip lane)
+function fit(){var b=[Math.log((y[0]+y[1])/(t[0]+t[1])),0],k,i,m,ll=function(b){var s=0;for(var i=0;i<2;i++){var e=Math.log(t[i])+b[0]+i*b[1];s+=y[i]*e-Math.exp(e)}return s},I;
+ for(k=0;k<100;k++){m=[t[0]*Math.exp(b[0]),t[1]*Math.exp(b[0]+b[1])];var g0=y[0]-m[0]+y[1]-m[1],g1=y[1]-m[1],a=m[0]+m[1],c=m[1],det=a*c-c*c,d0=(c*g0-c*g1)/det,d1=(a*g1-c*g0)/det,h=1,nb;I=[a,c,det];
+  for(i=0;i<40;i++){nb=[b[0]+h*d0,b[1]+h*d1];if(ll(nb)>=ll(b)-1e-13)break;h/=2}b=nb;if(Math.abs(d0)+Math.abs(d1)<1e-13)break}
+ m=[t[0]*Math.exp(b[0]),t[1]*Math.exp(b[0]+b[1])];return{b:b,m:m,se:Math.sqrt((m[0]+m[1])/((m[0]+m[1])*m[1]-m[1]*m[1]))}}
+function tick(v){return v>=1?String(v):'1/'+Math.round(1/v)}
+function draw(){var zero=y[0]==0||y[1]==0,F=zero?null:fit(),i,rr,lo,hi,cr,K=3;
+ P.begin().axes([0,200,400,600,800,1000],[0,20,40,60],'hours watched',null,function(v){return f(v,0)});P.text('crashes',0,64,D.ink2,'left',12,-26,-12);P.clip();
+ for(i=0;i<2;i++){var r=F?(i?Math.exp(F.b[0]+F.b[1]):Math.exp(F.b[0])):y[i]/t[i];P.line([0,0],[1040,1040*r],col[i],2.5,i?[8,5]:null)}P.g.restore();
+ for(i=0;i<2;i++)P.dot(t[i],y[i],col[i],8,shp[i],true);
+ if(F){rr=Math.exp(F.b[1]);lo=Math.exp(F.b[1]-1.96*F.se);hi=Math.exp(F.b[1]+1.96*F.se);cr=y[1]/y[0];[rr,lo,hi,cr].forEach(function(v){var a=Math.abs(Math.log(v)/Math.LN2);if(a>3)K=Math.max(K,a>6?12:6)})}
+ o2.x=[-K-.4,K+.4];P2.begin();var L=function(v){return Math.log(v)/Math.LN2},tk=[],j;for(j=-3;j<=3;j++)tk.push(j*K/3);
+ tk.forEach(function(v){if(F)P2.line([v,0],[v,1],v?D.grid:D.ink2,v?1:2);P2.text(tick(Math.pow(2,v)),v,0,D.ink2,'center',12,0,11)});P2.line([o2.x[0],0],[o2.x[1],0],D.line,1);
+ if(F){P2.line([L(lo),.64],[L(hi),.64],D.ink,3);P2.line([L(lo),.5],[L(lo),.78],D.ink,3);P2.line([L(hi),.5],[L(hi),.78],D.ink,3);P2.dot(L(rr),.64,D.ink,6.5,'o','#fff');P2.dot(L(cr),.24,D.purple,6,'x')}
+ else P2.text('No ratio: a junction has no crashes.',o2.x[0],.55,D.ink2,'left',13,8,0);
+ out={y:y.slice(),t:t.slice(),zero:zero,b:F&&F.b,m:F&&F.m,se:F&&F.se,rr:F?rr:null,lo:F?lo:null,hi:F?hi:null,cr:F?cr:null,K:K,px:[P.X(t[0]),P.Y(y[0]),P.X(t[1]),P.Y(y[1]),P.sx,P.sy]};
+ for(i=0;i<2;i++){D.say('cy'+i,f(y[i],0));D.say('ct'+i,f(t[i],0));D.say('cr'+i,f(y[i]/t[i],4))}
+ if(zero){var z=y[0]==0&&y[1]==0?'Neither junction has a crash':(y[0]==0?'The plain junction':'The slip lane')+' has no crashes';D.say('s',z+'. An estimated rate of 0 has no finite logarithm, so the fit has no finite solution and no ratio can be reported.');D.say('w','');D.say('q','');return}
+ var e=t[1]/t[0];D.say('s','With the offset, the rate at the slip lane is '+f(rr)+' times the rate at the plain junction. The 95% interval for this ratio runs from '+f(lo)+' to '+f(hi)+'.');
+ D.say('w',e==1?'Both junctions were watched equally long, so the raw counts give the same ratio, '+f(cr)+'.':'Without the offset the model compares the counts and reports '+f(cr)+', because it mixes in that the slip lane was watched '+f(e)+' times as long.');
+ D.say('q',(lo<=1&&hi>=1?'The interval contains 1, so these counts are also compatible with equal rates.':'The interval does not contain 1.')+(Math.min(y[0],y[1])<5?' With a count below 5 the interval is only rough.':''))}
+function mv(i,a,b){if(grab==null)grab=i;i=grab;t[i]=Math.max(200,Math.min(1000,Math.round(a/50)*50));y[i]=Math.max(0,Math.min(60,Math.round(b)));S[2*i].set(t[i]);S[2*i+1].set(y[i]);draw()}
+P.drag({points:function(){return[[t[0],y[0]],[t[1],y[1]]]},move:mv,done:function(){grab=null}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Searching a family that cannot tilt</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Searching a family that cannot tilt</h1>
+<p>The gray shape is the posterior p(z | x), a normal with true widths 1 and 1 and correlation ρ. The blue outline is q, a normal with independent coordinates, so it can be wide or narrow but never tilted. Both are drawn out to one and to two standard deviations. The gap is KL(q ‖ p), the amount by which the ELBO of q falls short of ln p(x). Drag the two white dots to change the widths of q.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A tilted gray posterior and an upright blue outline q in the plane of the two unknowns, with two dots that set the widths of q"></canvas></div>
+<div><p style="margin-bottom:6px">Each member of the family is one place on this map. Darker means a smaller gap. The cross marks the true widths. Drag the dot.</p><canvas id="cv2" aria-label="A map of the gap for every pair of widths of q, with the chosen pair as a dot and the true widths as a cross"></canvas><div id="ui" style="margin-top:10px"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Start at the cross, where q has the true widths. Is that the nearest member? Find the nearest one by hand, and look at where its outline meets the gray shape. Then raise the correlation. Both true widths stay 1, so why does the nearest q get narrower?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var RHO=[0,.28,.6,.8,.96],ri=3,s=[1,1],out,px={},COL=['#2a78d6','#5a97e0','#86b3e9','#adcbf0','#cddff5','#e4edf9','#f1f5fb','#fafbfd'],TH=[.02,.1,.25,.5,1,2,4];
+// KL(q || p) for q normal with mean 0 and standard deviations a, b, and p normal with mean 0, variances 1 and correlation r
+function gap(a,b,r){var d=1-r*r;return .5*((a*a+b*b)/d-2+Math.log(d)-2*Math.log(a)-2*Math.log(b))}
+function snap(v){return Math.max(.2,Math.min(1.6,Math.round(v/.04)*.04))}
+var P=D.plot('cv',{x:[-3.4,3.4],y:[-3.4,3.4],equal:true,ratio:1,pad:[30,8,8,30]}),Q=D.plot('cv2',{x:[.18,1.62],y:[.18,1.62],equal:true,ratio:.86,pad:[38,8,8,40]});
+D.slider('ui',{id:'rho',label:'Correlation',min:0,max:4,step:1,value:ri,show:function(i){return String(RHO[i])},on:function(v){ri=v;draw()}});
+var S=[0,1].map(function(i){return D.slider('ui',{id:'s'+(i+1),label:'Width z'+'\u2081\u2082'[i],min:.2,max:1.6,step:.04,value:s[i],on:function(v){s[i]=snap(v);draw()}})});
+function ell(k,a,b,r){var t,pts=[],q=Math.sqrt(1-r*r);for(t=0;t<=120;t++){var c=Math.cos(t*Math.PI/60),n=Math.sin(t*Math.PI/60);pts.push([k*a*c,k*b*(r*c+q*n)])}return pts}
+function draw(){var r=RHO[ri],fl=-.5*Math.log(1-r*r),b=Math.sqrt(1-r*r),g=gap(s[0],s[1],r),i,j;
+ P.begin().axes([-3,-2,-1,0,1,2,3],[-3,-2,-1,0,1,2,3],'z\u2081','z\u2082');P.clip();P.path(ell(2,1,1,r),null,0,'#e6e4dc').path(ell(1,1,1,r),null,0,'#c3c2b7');
+ P.path(ell(2,s[0],s[1],0),D.blue,2,null,[6,4]).path(ell(1,s[0],s[1],0),D.blue,3);P.g.restore();P.dot(2*s[0],0,'#fff',7,'o',D.blue).dot(0,2*s[1],'#fff',7,'o',D.blue);
+ px.h=[[P.X(2*s[0]),P.Y(0)],[P.X(0),P.Y(2*s[1])]];px.p=[P.X(0),P.Y(0),P.sx];
+ Q.begin();for(i=0;i<36;i++)for(j=0;j<36;j++){var a=.2+.04*i,c=.2+.04*j,e=gap(a,c,r)-fl,n=0;while(n<7&&e>TH[n])n++;Q.rect(a-.02,c-.02,a+.02,c+.02,COL[n],COL[n],1)}
+ [.2,.6,1,1.4].forEach(function(v){Q.text(D.fmt(v),v,.18,D.ink2,'center',12,0,10).text(D.fmt(v),.18,v,D.ink2,'right',12,-5,0)});Q.text('width of q in z\u2081 (across), in z\u2082 (up)',1.62,.18,D.ink2,'right',12,0,27);
+ Q.dot(1,1,D.ink,11,'x').dot(s[0],s[1],'#fff',7,'o',true);px.q=[Q.X(0),Q.Y(0),Q.sx];
+ function dir(v){return v>b+1e-9?'narrower':v<b-1e-9?'wider':''}var d=[dir(s[0]),dir(s[1])],z=['z\u2081','z\u2082'],w;
+ D.say('s','This q has widths '+D.fmt(s[0],2)+' and '+D.fmt(s[1],2)+'. Its gap to the posterior, KL(q \u2016 p), is '+D.fmt(g,3)+'.');
+ if(!d[0]&&!d[1])w=r?'No member of the family is closer. It is narrower than the posterior, with widths of '+D.fmt(b,2)+' where the true widths are 1.':'No member of the family is closer, and the gap is zero, because this q is the posterior itself.';
+ else if(d[0]==d[1])w='Making q '+d[0]+' in both directions lowers the gap.';
+ else if(d[0]&&d[1])w='Making q '+d[0]+' in z\u2081 and '+d[1]+' in z\u2082 lowers the gap.';
+ else{i=d[0]?0:1;w='Making q '+d[i]+' in '+z[i]+' lowers the gap. Its width in '+z[1-i]+' is already the best one.'}
+ D.say('w',w);D.say('c',r?'Whatever the widths, the gap stays at or above '+D.fmt(fl,3)+' while the correlation is '+r+', because no member of the family is tilted. More optimization cannot remove it.':'With correlation 0 the posterior belongs to the family, so the gap can reach zero.');
+ out={rho:r,s:s.slice(),gap:g,floor:fl,best:b,dir:d}}
+function put(a,c){s=[snap(a),snap(c)];S[0].set(s[0].toFixed(2));S[1].set(s[1].toFixed(2));draw()}
+P.drag({points:function(){return[[2*s[0],0],[0,2*s[1]]]},move:function(i,x,y){i?put(s[0],y/2):put(x/2,s[1])}});
+Q.drag({points:function(){return[s]},move:function(i,x,y){put(x,y)},press:function(x,y){put(x,y)}});
+window.T={state:function(){return out},px:function(){return px}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

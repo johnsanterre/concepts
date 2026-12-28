@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Replace one equation</title><link rel="stylesheet" href="demo.css">
+<style>.key b{font-weight:400;white-space:nowrap;margin-right:10px}.key i{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin:0 4px 0 0}#eq{font-variant-numeric:tabular-nums;margin:0 0 8px}#eq div{padding:1px 0}#eq .k{background:#fbe9dc}</style></head><body><main>
+<h1>Replace one equation</h1>
+<p>Forty invented days at a berry stall, each computed from the three equations on the right. W is 1 at a weekend, and the noises are different for every day. You can only watch the records, or you can replace the price equation and run the same days again. Drag the triangle to choose a price.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Boxes sold against price for forty days, weekdays as circles and weekend days as squares, with a movable price marked"></canvas>
+<p class="key" style="margin-top:8px;font-size:13px"><b><i style="background:#2a78d6;border-radius:50%"></i>weekday</b> <b><i style="background:#2f7d4f"></i>weekend, ringed for last Saturday</b> <b><i style="border-top:2px dashed #0b0b0b;height:4px;width:18px"></i>best line through the records</b> <b><i style="border-top:3px solid #c2571a;height:4px;width:18px"></i>mean sales when the price is set</b><br>Points are spread a little sideways so that they can be seen. After the change, a hollow mark shows where each day was in the records.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><div id="eq"><div id="e1"></div><div id="e2"></div><div id="e3"></div></div>
+<table><tr><th scope="col">Mean sales at this price</th><th scope="col">Exact</th><th scope="col">These 40</th></tr><tr><th scope="row">On days seen with it</th><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">With the price set to it</th><td id="b1"></td><td id="b2"></td></tr></table>
+<p id="s" style="margin-top:8px"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the one price at which the records and the replaced equation give the same mean, and say what is special about the days that carried it. Then set the price to 10. The records hold no such day, so where does the answer come from? Which way does last Saturday move when the price drops, and by how much per unit?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mode=0,p=13,seed=3,days,out,MIN=8,MAX=14;
+var P=D.plot('cv',{x:[7.4,14.6],y:[-7,56],ratio:.8,pad:[34,8,10,38]});
+var B=D.buttons('ui',['Watch the records','Replace the price equation'],function(k){mode=k;draw()},{pick:0,label:'What is done'});
+var A=D.slider('ui',{id:'p',label:'Price',min:MIN,max:MAX,step:1,value:p,on:function(v){p=v;draw()}});
+D.buttons('ui',['New noise for the other 39 days'],function(){seed++;gen();draw()});
+function price(w,u){return 10+2*w+u}function sales(pr,w,us){return 50-3*pr+20*w+us}
+function gen(){var r=D.rng(seed),w,u,i;days=[];for(w=0;w<2;w++)for(u=-1;u<2;u+=2)for(i=0;i<10;i++)days.push({w:w,u:u,us:2*r.n(),j:.44*(r()-.5),sat:false});days[39].us=3;days[39].sat=true;days[39].j=0}
+function mean(a){var s=0;a.forEach(function(v){s+=v});return a.length?s/a.length:null}
+function show(v){return v==null?'none':D.fmt(v,1)}
+function draw(){var cases=[],w,u,i;for(w=0;w<2;w++)for(u=-1;u<2;u+=2)cases.push([w,price(w,u)]);
+ var seenE=mean(cases.filter(function(c){return c[1]===p}).map(function(c){return sales(p,c[0],0)})),setE=mean(cases.map(function(c){return sales(p,c[0],0)}));
+ var rec=days.map(function(d){var q=price(d.w,d.u);return[q,sales(q,d.w,d.us)]}),now=days.map(function(d,i){return mode?[p,sales(p,d.w,d.us)]:rec[i]});
+ var seenS=mean(rec.filter(function(r){return r[0]===p}).map(function(r){return r[1]})),setS=mean(days.map(function(d){return sales(p,d.w,d.us)}));
+ // slope of the best line: exactly, from the four equally likely cases, and from the forty records
+ function slope(a){var mx=mean(a.map(function(r){return r[0]})),my=mean(a.map(function(r){return r[1]})),sxy=0,sxx=0;a.forEach(function(r){sxy+=(r[0]-mx)*(r[1]-my);sxx+=(r[0]-mx)*(r[0]-mx)});return{b:sxy/sxx,a:my-sxy/sxx*mx}}
+ var LE=slope(cases.map(function(c){return[c[1],sales(c[1],c[0],0)]})),LS=slope(rec),sat=days[39],satNow=now[39];
+ P.begin().axes([8,9,10,11,12,13,14],[0,10,20,30,40,50],'Price','Boxes sold');P.clip();P.line([p,-7],[p,56],D.line,1.5);
+ P.line([MIN,LE.a+LE.b*MIN],[MAX,LE.a+LE.b*MAX],mode?D.gray:D.ink,mode?1.5:2.5,[7,5]);
+ if(mode){days.forEach(function(d,i){if(rec[i][0]!==p){var col=d.w?'rgba(47,125,79,.45)':'rgba(42,120,214,.45)',g=P.g,gx=P.X(rec[i][0]+d.j),gy=P.Y(rec[i][1]);P.line([rec[i][0]+d.j,rec[i][1]],[p+d.j,now[i][1]],col,1);g.strokeStyle=col;g.lineWidth=1.3;g.fillStyle='#fff';g.beginPath();if(d.w)g.rect(gx-3.5,gy-3.5,7,7);else g.arc(gx,gy,3.8,0,7);g.fill();g.stroke()}});P.line([MIN,sales(MIN,.5,0)],[MAX,sales(MAX,.5,0)],D.orange,3)}
+ days.forEach(function(d,i){P.dot(now[i][0]+d.j,now[i][1],d.w?D.green:D.blue,d.sat?6:4.5,d.w?'s':'o',d.sat)});
+ if(mode)P.line([p-.38,setE],[p+.38,setE],D.orange,5);else if(seenE!=null)P.line([p-.38,seenE],[p+.38,seenE],D.ink,5);
+ P.g.restore();P.dot(p,-3.6,D.ink,9,'t');
+ out={mode:mode,p:p,seenE:seenE,setE:setE,seenS:seenS,setS:setS,slopeE:LE.b,slopeS:LS.b,sat:{was:rec[39],now:satNow,us:sat.us},days:days.map(function(d){return{w:d.w,u:d.u,us:d.us}}),pts:now};
+ D.say('e1','W := 1 at a weekend, 0 on a weekday');D.say('e2',mode?'P := '+p+'   (was 10 + 2W + U_P)':'P := 10 + 2W + U_P');D.$('e2').className=mode?'k':'';D.say('e3','S := 50 \u2212 3P + 20W + U_S');
+ D.say('a1',show(seenE));D.say('a2',show(seenS));D.say('b1',show(setE));D.say('b2',show(setS));
+ var kind=seenE==null?'':p===11?'on weekdays and at weekends in equal numbers':p===9?'only on weekdays':'only at weekends';
+ if(!mode){D.say('s',seenE==null?'The stall never charged '+p+', so the records say nothing about that price.':'In the records, a price of '+p+' appears '+kind+', and those days sold '+D.fmt(seenE,1)+' boxes on average.');
+  D.say('w','The best line through the records rises by '+D.fmt(LE.b,1)+' boxes for each unit of price. No equation has been changed. This is seeing.');
+  D.say('c','Last Saturday the price was 13 and 34 boxes were sold, so its noise was 34 \u2212 (50 \u2212 39 + 20) = 3.')}
+ else{D.say('s','The price equation is replaced by P := '+p+'. Each day keeps its W and its noise, and the sales equation is the same, so every day moves by \u22123 boxes per unit of price. Mean sales are '+D.fmt(setE,1)+'.');
+  D.say('w',seenE==null?'The records hold no day at this price. The equations still give an answer.':Math.abs(seenE-setE)<1e-9?'The records at this price show '+D.fmt(seenE,1)+' as well, because they hold weekdays and weekend days in equal numbers there, as all days do.':'The records at this price show '+D.fmt(seenE,1)+'. The gap of '+D.fmt(Math.abs(seenE-setE),1)+' boxes comes from which days carried the price: it appears '+kind+'.');
+  D.say('c',p===13?'Last Saturday had this price already, so it stays at 34 boxes.':'Last Saturday, with the same noise of 3, would have sold '+D.fmt(satNow[1],1)+' boxes at a price of '+p+' in place of 34 at 13.')}}
+function pick(x){p=Math.max(MIN,Math.min(MAX,Math.round(x)));A.set(p);draw()}
+P.drag({points:function(){return[[p,-3.6]]},move:function(i,x){pick(x)},press:function(x){pick(x)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

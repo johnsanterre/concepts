@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to make one leaf deeper</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to make one leaf deeper</h1>
+<p>This is a B+ tree whose pages hold at most m = 4 children or entries. The root is at the left, and each step to the right is one more page to read. Square blue pages are leaves and hold the entries. Rounded pages hold only separators. Choose a key with the slider, or tap a key in the picture: the pages that a lookup of it reads are outlined in orange. Then insert keys and watch where the tree grows.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A B+ tree drawn from left to right, the root at the left and all leaves in one column at the right, with the lookup path outlined"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="k"></p></div></div></div>
+<p class="try"><b>Try this</b>Insert 25 and compare with the split on the page. Then try to make one leaf deeper than the others: press Insert next larger again and again, so that every new key goes to the same end of the tree. Where does the tree get its new level? How many entries does it take to reach 3 links, and what is the smallest number that the half-full rule allows?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=4,CAP=24,root,K,last,rnd,out,hits=[],HP=318;
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1});
+var SK=D.slider('ui',{id:'key',label:'Key',min:1,max:99,step:1,value:25,on:function(v){K=v;draw()}});
+D.buttons('ui',['Insert the key','Insert next larger','Insert a random key','Start again'],function(b){if(b==0)add(K);else if(b==1){var mx=Math.max.apply(null,all(root,[]));if(mx>=99)last={type:'top'};else{add(mx+1);if(last.type=='ins'){K=mx+1;SK.set(K)}}}else if(b==2){var a=all(root,[]),free=[],i;for(i=1;i<100;i++)if(a.indexOf(i)<0)free.push(i);if(a.length>=CAP)last={type:'full'};else{i=free[rnd.i(free.length)];add(i);K=i;SK.set(K)}}else reset();draw()});
+function leaf(keys){return{keys:keys,kids:null}}
+function reset(){root=leaf([10,20,30,40]);K=25;SK.set(25);last={type:'start'};rnd=D.rng(5)}
+function all(p,a){if(p.kids)p.kids.forEach(function(c){all(c,a)});else p.keys.forEach(function(k){a.push(k)});return a}
+function bis(a,k){var i=0;while(i<a.length&&a[i]<=k)i++;return i}
+// insertion: returns null, or [separator, new page at the right] after a split
+function ins(p,k,rec){var i=bis(p.keys,k),h,q,s,r;
+ if(!p.kids){p.keys.splice(i,0,k);if(p.keys.length<=M)return null;h=p.keys.length>>1;q=leaf(p.keys.splice(h));rec.splits++;rec.sep=q.keys[0];return[q.keys[0],q]}
+ r=ins(p.kids[i],k,rec);if(r){p.keys.splice(i,0,r[0]);p.kids.splice(i+1,0,r[1])}if(p.kids.length<=M)return null;
+ h=p.kids.length>>1;s=p.keys[h-1];q={keys:p.keys.slice(h),kids:p.kids.slice(h)};p.keys=p.keys.slice(0,h-1);p.kids=p.kids.slice(0,h);rec.splits++;rec.sep=s;return[s,q]}
+function add(k){var a=all(root,[]),rec,r;if(a.indexOf(k)>=0){last={type:'dup',key:k};return}if(a.length>=CAP){last={type:'full'};return}
+ rec={type:'ins',key:k,splits:0,sep:null,newRoot:false};r=ins(root,k,rec);if(r){root={keys:[r[0]],kids:[root,r[1]]};rec.newRoot=true}last=rec}
+function lay(p,d,L,dep){p.d=d;if(!p.kids){p.row=L.length;L.push(p);if(dep.indexOf(d)<0)dep.push(d);return}p.kids.forEach(function(c){lay(c,d+1,L,dep)});p.row=(p.kids[0].row+p.kids[p.kids.length-1].row)/2}
+function ser(p){return{keys:p.keys.slice(),kids:p.kids?p.kids.map(ser):null}}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function draw(){var L=[],dep=[],path=[],p=root,g,W,H,i;lay(root,0,L,dep);var h=L[0].d,n=all(root,[]).length;
+ while(p){p.on=true;path.push(p);p=p.kids?p.kids[bis(p.keys,K)]:null}var found=path[path.length-1].keys.indexOf(K)>=0;
+ P.o.ratio=HP/Math.max(120,P.c.clientWidth);P.begin();g=P.g;W=P.W;H=P.H;hits=[];
+ var cols=h+1,cw=Math.min(190,(W-8)/cols),x0=(W-cw*cols)/2,kw=Math.max(15,Math.min(26,(cw-14)/4)),fs=kw>=24?15:kw>=19?13:11,top=28,sp=Math.min(60,(H-top-8)/L.length),bh=Math.max(18,Math.min(30,sp-5)),y0=top+(H-top-8-sp*L.length)/2;
+ function Y(q){return y0+sp*(q.row+.5)}function X(q){return x0+q.d*cw+3}function BW(q){return q.keys.length*kw+10}
+ function links(q){if(!q.kids)return;q.kids.forEach(function(c){var on=q.on&&c.on;g.strokeStyle=on?D.orange:D.line;g.lineWidth=on?3:1.5;g.beginPath();g.moveTo(X(q)+BW(q),Y(q));g.lineTo(X(c),Y(c));g.stroke();links(c)})}
+ links(root);g.strokeStyle=D.gray;g.lineWidth=1.5;g.setLineDash([3,3]);for(i=0;i+1<L.length;i++){g.beginPath();g.moveTo(X(L[i])+8,Y(L[i])+bh/2);g.lineTo(X(L[i+1])+8,Y(L[i+1])-bh/2);g.stroke()}g.setLineDash([]);
+ function page(q){var x=X(q),y=Y(q)-bh/2,w=BW(q);if(q.kids){rr(g,x,y,w,bh,9);g.fillStyle='#fff'}else{g.beginPath();g.rect(x,y,w,bh);g.fillStyle='#e3eefb'}g.fill();g.strokeStyle=q.on?D.orange:q.kids?D.ink2:D.blue;g.lineWidth=q.on?3:1.5;g.stroke();
+  q.keys.forEach(function(v,j){var hit=!q.kids&&v==K;g.font=(hit?'700 ':'')+fs+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=hit?D.orange:D.ink;g.textAlign='center';g.textBaseline='middle';g.fillText(v,x+5+kw*(j+.5),y+bh/2+1);if(!q.kids)hits.push([x+5+kw*(j+.5),y+bh/2,v])});if(q.kids)q.kids.forEach(page);q.on=false}
+ page(root);g.font='12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink2;g.textAlign='left';g.textBaseline='middle';g.fillText(h?'root':'root and leaf',x0+3,14);if(h)g.fillText('leaves',x0+h*cw+3,14);
+ var lo=h?2*Math.pow(Math.ceil(M/2),h):1,hi=Math.pow(M,h+1),t=last;
+ out={m:M,n:n,h:h,L:L.length,leaves:L.map(function(q){return q.keys.slice()}),depths:dep,tree:ser(root),path:path.map(function(q){return q.keys.slice()}),found:found,K:K,last:t,lo:lo,hi:hi,hits:hits};
+ D.say('s',t.type=='start'?'The index is one leaf page with the entries 10, 20, 30 and 40. Key 25 is chosen and has not been inserted yet.':t.type=='dup'?'Key '+t.key+' is already in the index, so nothing was inserted.':t.type=='full'?'The picture holds at most '+CAP+' entries. Press Start again to make room.':t.type=='top'?'This picture has no key larger than 99.':
+  !t.splits?'Key '+t.key+' went into its leaf, which had room. No page split.':
+  t.newRoot?'Key '+t.key+' split '+(t.splits==1?'the root':t.splits+' pages, one on every level, the root among them')+'. A new root was made with the separator '+t.sep+', so the tree is one level taller and every leaf is one link deeper at once.':
+  t.splits==1?'Key '+t.key+' made its leaf hold 5 entries, one more than m = 4. The leaf split in two, and the separator '+t.sep+' went into the parent, which had room.':'Key '+t.key+' split its leaf, and the new separator overfilled the page above. In all '+t.splits+' pages split, and the page above them had room.');
+ D.say('w',h?'The index has '+n+' entries in '+L.length+' leaves. Every leaf is '+h+' link'+(h>1?'s':'')+' from the root, so a lookup reads '+(h+1)+' pages whichever key is wanted. With m = 4, a tree of this height holds from '+lo+' to '+hi+' entries.':'The index has '+n+' entries on one page, which is root and leaf at once. A lookup reads 1 page.');
+ D.say('k','A lookup of '+K+' reads '+path.map(function(q){return'['+q.keys.join(' ')+']'}).join(', then ')+'. Key '+K+(found?' is there.':' is not there.'))}
+P.drag({press:function(x,y){var px=x*P.W,py=(1-y)*P.H,best=16,v=null;hits.forEach(function(q){var d=Math.hypot(q[0]-px,q[1]-py);if(d<best){best=d;v=q[2]}});if(v!=null){K=v;SK.set(v);draw()}}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

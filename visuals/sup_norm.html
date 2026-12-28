@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The narrowest band that holds the line</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The narrowest band that holds the line</h1>
+<p>The dark curve is g(x) = x&sup2; and the blue line is f. The shaded band reaches &epsilon; above and below g. Where the line is outside the band it turns orange, and the purple bar marks the worst gap. The lower picture shows the size of the gap at every x: the dashed line is &epsilon;, the purple square is the worst gap, and the green line is the average gap. Drag the ends of the blue line, the dashed line, or the black triangle that ends the domain.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The curve g with a band around it, the line f with its two movable ends, the worst gap marked, and a movable end of the domain"></canvas><canvas id="cw" aria-label="The size of the gap between f and g at every x, with a movable dashed line at the half-width of the band, the worst gap and the average gap"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from f(x) = x and move only the two ends of the line. How small can you make the worst gap? When you cannot improve it, at how many places is the gap equal to the worst one? Then compare the average gap of that line with the average gap of the line you started from.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=0,q=1,eps=.2,b=1,out,F=function(v){return D.fmt(v,3).replace('-','\u2212')},NM='\u2016f \u2212 g\u2016\u221e',G5=function(v,lo,hi){return Math.max(lo,Math.min(hi,Math.round(v*200)/200))};
+var P=D.plot('cv',{x:[-.06,1.06],y:[-.42,1.42],ratio:.74,pad:[34,6,8,24]}),Q=D.plot('cw',{x:[-.06,1.06],y:[0,.66],ratio:.4,pad:[34,6,8,36]});
+var SP=D.slider('ui',{id:'p',label:'f at 0',min:-.3,max:.3,step:.005,value:p,show:F,on:function(v){p=v;draw()}}),SQ=D.slider('ui',{id:'q',label:'f at 1',min:.7,max:1.3,step:.005,value:q,show:F,on:function(v){q=v;draw()}}),
+ SE=D.slider('ui',{id:'e',label:'Band \u03b5',min:.01,max:.5,step:.005,value:eps,show:F,on:function(v){eps=v;draw()}}),SB=D.slider('ui',{id:'b',label:'Domain end',min:.2,max:1,step:.01,value:b,on:function(v){b=v;draw()}});
+function d(x){return p+(q-p)*x-x*x}
+function up(a,c){return a-c}
+// exact: the gap is the size of a quadratic, so its largest value on [0, B] is at an end or at the top of the parabola
+function norm(B){var c=[0,B],m=(q-p)/2,s=0;if(m>0&&m<B)c.push(m);c.forEach(function(x){s=Math.max(s,Math.abs(d(x)))});return{s:s,at:c.filter(function(x){return Math.abs(Math.abs(d(x))-s)<1e-9}).sort(up),maxv:Math.max.apply(0,c.map(d)),minv:Math.min(d(0),d(B))}}
+function avg(B){var m=q-p,z=m*m+4*p,c=[0],I=function(x){return p*x+m*x*x/2-x*x*x/3},s=0,i;if(z>0)[(m-Math.sqrt(z))/2,(m+Math.sqrt(z))/2].forEach(function(r){if(r>0&&r<B)c.push(r)});c.push(B);for(i=1;i<c.length;i++)s+=Math.abs(I(c[i])-I(c[i-1]));return s/B}
+function outside(B,e){var m=q-p,c=[0,B],o=[],i;[e,-e].forEach(function(t){var z=m*m-4*(t-p);if(z>0)[(m-Math.sqrt(z))/2,(m+Math.sqrt(z))/2].forEach(function(r){if(r>0&&r<B)c.push(r)})});c.sort(up);
+ for(i=1;i<c.length;i++)if(c[i]-c[i-1]>1e-9&&Math.abs(d((c[i]+c[i-1])/2))>e+1e-12){if(o.length&&Math.abs(o[o.length-1][1]-c[i-1])<1e-9)o[o.length-1][1]=c[i];else o.push([c[i-1],c[i]])}return o}
+function draw(){var N=norm(b),A=avg(b),O=outside(b,eps),i,x,band=[],pts=[],gp=[[0,0]],g=function(x){return x*x};
+ for(i=0;i<=120;i++){x=b*i/120;band.push([x,g(x)+eps]);gp.push([x,Math.abs(d(x))])}for(i=120;i>=0;i--){x=b*i/120;band.push([x,g(x)-eps])}gp.push([b,0]);for(i=0;i<=120;i++)pts.push([i/120,g(i/120)]);
+ P.begin().axes([0,.25,.5,.75,1],[0,.5,1]);P.clip();P.path(band,null,0,'rgba(47,125,79,.16)');P.path(pts,D.ink,2.5);P.line([0,p],[1,q],D.blue,3);O.forEach(function(o){P.line([o[0],d(o[0])+g(o[0])],[o[1],d(o[1])+g(o[1])],D.orange,6)});
+ P.rect(b,-.42,1.06,1.42,'rgba(252,252,251,.8)');P.line([b,-.42],[b,1.42],D.ink2,1,[4,4]);N.at.forEach(function(x){P.line([x,g(x)],[x,g(x)+d(x)],D.purple,4)});P.g.restore();
+ P.dot(0,p,D.blue,7,'o',true).dot(1,q,D.blue,7,'o',true).dot(b,-.35,D.ink,9,'t');
+ Q.begin().axes([0,.25,.5,.75,1],[0,.2,.4,.6],'x','size of the gap');Q.clip();Q.path(gp,null,0,'rgba(11,11,11,.07)');Q.path(gp.slice(1,-1),D.ink,2);Q.line([0,A],[b,A],D.green,3);Q.line([-.06,eps],[1.06,eps],D.blue,2,[7,5]);Q.rect(b,0,1.06,.66,'rgba(252,252,251,.8)');Q.line([b,0],[b,.66],D.ink2,1,[4,4]);Q.g.restore();
+ N.at.forEach(function(x){Q.dot(x,N.s,D.purple,6,'s','#fff')});Q.dot(1.03,eps,D.blue,8,'t','#fff');
+ var W=norm(1),in_=N.s<=eps+1e-12,len=0;O.forEach(function(o){len+=o[1]-o[0]});
+ out={p:p,q:q,eps:eps,b:b,sup:N.s,at:N.at,maxv:N.maxv,minv:N.minv,avg:A,out:O,outLen:len,inside:in_,whole:W.s};
+ var where=len>b-1e-9?'on the whole domain':'where x is '+O.map(function(o){return'between '+F(o[0])+' and '+F(o[1])}).join(' and ');
+ D.say('s',in_?'The line stays inside the band of half-width \u03b5 = '+F(eps)+' on the whole domain, so '+NM+' is at most '+F(eps)+'. '+(eps-N.s<.0025?'The band touches the line and cannot be made narrower.':'The band could shrink to '+F(N.s)+' and no further.'):'The line is outside the band of half-width \u03b5 = '+F(eps)+' '+where+', so '+NM+' is more than '+F(eps)+'.');
+ var pl=N.at.map(F),sg=N.at.map(function(x){return d(x)>0}),one=sg.every(function(v){return v==sg[0]});
+ D.say('w','The worst gap is '+NM+' = '+F(N.s)+'. It is reached at x = '+(pl.length<2?pl[0]:pl.slice(0,-1).join(', ')+' and '+pl[pl.length-1])+(one?', where f is '+(sg[0]?'above':'below')+' g.':', and f is above g at some of these places and below g at others.')+(N.maxv<N.s-1e-9?' The largest value of f \u2212 g is only '+F(N.maxv)+'. The norm takes the largest size, not the largest value.':''));
+ D.say('v','The average gap over the domain from 0 to '+D.fmt(b,2)+' is '+F(A)+', which is '+D.fmt(100*A/N.s,0)+' percent of the worst gap.'+(b<1?' The norm belongs to the domain as well: from 0 to 1 the worst gap of the same line is '+F(W.s)+'.':''))}
+function setb(x){b=Math.max(.2,Math.min(1,Math.round(x*100)/100));SB.set(b)}
+P.drag({points:function(){return[[0,p],[1,q],[b,-.35]]},move:function(i,x,y){if(i==0){p=G5(y,-.3,.3);SP.set(p)}else if(i==1){q=G5(y,.7,1.3);SQ.set(q)}else setb(x);draw()}});
+Q.drag({points:function(){return[[1.03,eps]]},move:function(i,x,y){eps=G5(y,.01,.5);SE.set(eps);draw()},press:function(x,y){eps=G5(y,.01,.5);SE.set(eps);draw()}});
+function px(pl,x,y){var r=pl.c.getBoundingClientRect();return[r.left+pl.c.clientLeft+pl.X(x),r.top+pl.c.clientTop+pl.Y(y)]}
+window.T={state:function(){return out},px:function(i,x,y){return i<3?px(P,i==2?(x==null?b:x):i,i==0?(y==null?p:y):i==1?(y==null?q:y):-.35):px(Q,1.03,y==null?eps:y)}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

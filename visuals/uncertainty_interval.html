@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Forty rings thrown at one post</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Forty rings thrown at one post</h1>
+<p>The true mean commute is 52 minutes, and it is the post. Each of 40 invented studies asks 64 commuters and throws one ring: its average plus and minus 1.96 of its own standard errors, for 95%. A ring that holds the post is blue with a round mark, and a ring that misses is orange with a cross. Drag the triangle or click a ring to pick one study. The shaded band is that ring.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Forty intervals drawn as horizontal lines around a vertical line at the true mean, with one interval picked out by a shaded band"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="h" class="k"></p><p id="s"></p><p id="c"></p><p id="r"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a ring that misses the post. Without the post, would anything about the ring tell you? Then compare the ring that sits most nearly centered on the post with one that only just holds it. Both carry the same label, so why do they catch such different numbers of the other estimates?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MU=52,SG=8,N=64,M=40,NU=N-1,seed=13,lev=95,sel=1,R,out;
+function gen(){var r=D.rng(seed),i,j,a;R=[];for(i=0;i<M;i++){a=[];for(j=0;j<N;j++)a.push(MU+SG*r.n());R.push(a)}}
+// normal curve: area below x
+function Phi(x){var t=1/(1+.2316419*Math.abs(x)),d=Math.exp(-x*x/2)/Math.sqrt(2*Math.PI),p=d*t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return x>=0?1-p:p}
+function zOf(c){var a=0,b=6,i,m;for(i=0;i<60;i++){m=(a+b)/2;if(2*Phi(m)-1<c)a=m;else b=m}return(a+b)/2}
+// chance that a t variable with 63 degrees of freedom lies within x of zero, by Simpson's rule
+function g(t){return Math.pow(1+t*t/NU,-(NU+1)/2)}
+function area(x){var n=2000,h=x/n,s=g(0)+g(x),i;for(i=1;i<n;i++)s+=g(i*h)*(i%2?4:2);return s*h/3}
+var ALL=area(60);function tin(x){return area(x)/ALL}
+var P=D.plot('cv',{x:[45.4,58.6],y:[0,43.6],ratio:1.02,pad:[4,4,4,36]});
+var K=D.slider('ui',{id:'k',label:'Study',min:1,max:M,step:1,value:sel,on:function(v){sel=v;draw()}});
+D.slider('ui',{id:'lev',label:'Confidence',min:50,max:99,step:1,value:lev,show:function(v){return v+'%'},on:function(v){lev=v;draw()}});
+D.buttons('ui',['Forty new studies'],function(){seed++;gen();draw()});
+function draw(){var z=zOf(lev/100),S=R.map(function(a){var m=0,q=0;a.forEach(function(v){m+=v/N});a.forEach(function(v){q+=(v-m)*(v-m)});var s=Math.sqrt(q/(N-1)),h=z*s/Math.sqrt(N);return{m:m,s:s,lo:m-h,hi:m+h,hit:m-h<=MU&&MU<=m+h}}),me=S[sel-1],hits=0,ins=0;
+ S.forEach(function(q,i){if(q.hit)hits++;if(i!==sel-1&&q.m>=me.lo&&q.m<=me.hi)ins++});
+ P.begin();P.rect(me.lo,0,me.hi,41.2,'rgba(11,11,11,.08)');P.axes([46,48,50,52,54,56,58],null,'minutes');P.line([MU,0],[MU,43.6],D.ink,2);P.text('true mean 52',MU,42.4,D.ink,'left',12,7);
+ P.clip();S.forEach(function(q,i){var y=41-i,on=i===sel-1,col=q.hit?D.blue:D.orange;P.line([q.lo,y],[q.hi,y],col,on?4:1.6);if(q.hit)P.dot(q.m,y,col,on?4.5:2.6,'o',on);else P.dot(q.m,y,col,on?5:3.4,'x')});P.g.restore();P.dot(45.85,41-(sel-1),D.ink,7,'t');
+ var se=SG/Math.sqrt(N),ch=Phi((me.hi-MU)/se)-Phi((me.lo-MU)/se),cover=tin(z),rep=tin(z/Math.SQRT2);
+ D.say('h','Study '+sel+' of 40');
+ D.say('s','Its estimate is '+me.m.toFixed(1)+' minutes, and its '+lev+'% ring runs from '+me.lo.toFixed(1)+' to '+me.hi.toFixed(1)+'. This ring '+(me.hit?'holds':'misses')+' the true mean of 52. The ring has landed, so that is a fact and no longer a matter of chance.');
+ D.say('c',hits+' of these 40 rings hold'+(hits==1?'s':'')+' the true mean. Over endlessly many studies, rings thrown this way hold it '+D.pct(cover,1)+' of the time. That number describes the throwing.');
+ D.say('r','Of the other 39 estimates, '+ins+(ins==1?' lies':' lie')+' inside this ring. A new study would put its estimate inside it with chance '+D.pct(ch,1)+'. Averaged over all rings that chance is '+D.pct(rep,1)+', not '+lev+'%.');
+ out={sel:sel,lev:lev,z:z,m:me.m,s:me.s,lo:me.lo,hi:me.hi,hit:me.hit,hits:hits,ins:ins,ch:ch,cover:cover,rep:rep,miss:S.map(function(q,i){return q.hit?0:i+1}).filter(function(v){return v})}}
+function pick(y){sel=Math.max(1,Math.min(M,Math.round(42-y)));K.set(sel);draw()}
+P.drag({points:function(){return[[45.85,41-(sel-1)]]},move:function(i,x,y){pick(y)},press:function(x,y){pick(y)}});
+window.T={state:function(){return out},raw:function(){return R}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

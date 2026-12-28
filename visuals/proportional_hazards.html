@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Who leaked, among those still watched?</title><link rel="stylesheet" href="demo.css">
+<style>.cap{margin:8px 0 2px;font-size:13px;color:#0b0b0b}.cap:first-child{margin-top:0}</style></head><body><main>
+<h1>Who leaked, among those still watched?</h1>
+<p>Four pump seals are watched until they leak. A and C are the new kind, B and D the old kind. Nobody knows how the risk of a leak changes with age. The model says only that at every age the hazard of a new seal is r times that of an old one. Drag the end of a row to change when that seal leaked, and move r.</p>
+<div class="wrap"><div><p class="cap">Each seal, from fitting to its leak</p><canvas id="ca" aria-label="Four rows, one for each seal, each ending at the age of its leak, with movable ends"></canvas>
+<p class="cap">At each leak, the share of the total hazard that the leaking seal had. An old seal counts 1 and a new seal counts r.</p><canvas id="cb" aria-label="Four bars, one for each leak in order, divided among the seals still watched, with the part of the leaking seal filled"></canvas>
+<p class="cap">The product of the four shares, for every r</p><canvas id="cc" aria-label="The partial likelihood as a curve over the hazard ratio, with the chosen ratio marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the r that makes this order of leaks most probable. Then move seal C between ages 5 and 7. Why does nothing change? Now drag C to leak before B. What does the curve do, and what would four seals like these tell you about r?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NAME=['A','B','C','D'],X=[1,0,1,0],t=[2,4,6,8],beta=0,out,prev=null,moved=null,STEP=.01,LO=-3,HI=3;
+var PA=D.plot('ca',{x:[0,10],y:[.4,4.6],ratio:.36,pad:[58,12,6,36]}),PB=D.plot('cb',{x:[0,1],y:[.4,4.6],ratio:.3,pad:[34,46,4,4]}),PC=D.plot('cc',{x:[LO,HI],y:[0,1],ratio:.42,pad:[46,12,10,36]});
+var ST=NAME.map(function(n,i){return D.slider('ui',{id:'t'+i,label:(X[i]?'New ':'Old ')+n,min:.5,max:9.5,step:.1,value:t[i],on:function(v){t[i]=v;change()}})});
+var SR=D.slider('ui',{id:'beta',label:'Ratio r',min:LO,max:HI,step:STEP,value:beta,show:function(v){return D.fmt(Math.exp(v),2)},on:function(v){beta=v;moved=null;draw()}});
+D.buttons('ui',['Go to the best r'],function(){var o=order(),m=best(o);beta=m.mono?m.mono*HI:Math.round(m.beta/STEP)*STEP;beta=Math.max(LO,Math.min(HI,beta));SR.set(beta);moved=null;draw()});
+function order(){return[0,1,2,3].sort(function(a,b){return t[a]-t[b]||a-b})}
+// the share of each leak, in order: the weight of the seal that leaks over the weights of all seals still watched
+function shares(o,b){return o.map(function(i,k){var s=0;for(var j=k;j<4;j++)s+=Math.exp(b*X[o[j]]);return Math.exp(b*X[i])/s})}
+function like(o,b){var p=1;shares(o,b).forEach(function(v){p*=v});return p}
+function score(o,b){var u=0;o.forEach(function(i,k){var s=0,sx=0;for(var j=k;j<4;j++){s+=Math.exp(b*X[o[j]]);sx+=X[o[j]]*Math.exp(b*X[o[j]])}u+=X[i]-sx/s});return u}
+function best(o){if(score(o,20)>1e-12)return{mono:1};if(score(o,-20)<-1e-12)return{mono:-1};var a=-20,b=20,m,i;for(i=0;i<80;i++){m=(a+b)/2;if(score(o,m)>0)a=m;else b=m}return{mono:0,beta:(a+b)/2,r:Math.exp((a+b)/2)}}
+function change(){var o=order().map(function(i){return NAME[i]}).join(', ');moved=prev===null||o===prev?'kept':'changed';draw()}
+function kinds(o){return o.map(function(i){return X[i]?'new':'old'}).join(', ')}
+function draw(){var nar=innerWidth<640;PA.o.ratio=nar?.46:.36;PB.o.ratio=nar?.42:.3;PC.o.ratio=nar?.52:.42;
+ var o=order(),fr=shares(o,beta),L=like(o,beta),m=best(o),r=Math.exp(beta),tie=false,i,k,j;for(k=1;k<4;k++)if(t[o[k]]===t[o[k-1]])tie=true;
+ PA.begin().axes([0,2,4,6,8,10],null,'Age at the leak, years');o.forEach(function(i){PA.line([t[i],.4],[t[i],4.6],D.line,1,[4,4])});
+ for(i=0;i<4;i++){var y=4-i,col=X[i]?D.orange:D.blue;PA.text((X[i]?'New ':'Old ')+NAME[i],0,y,D.ink,'right',12,-8);PA.line([0,y],[t[i],y],col,X[i]?4:2.5)}
+ for(i=0;i<4;i++)PA.dot(t[i],4-i,X[i]?D.orange:D.blue,7,X[i]?'s':'o','#fff');
+ PB.begin();o.forEach(function(i,k){var y=4-k,tot=0,x0=0,g=PB.g;for(j=k;j<4;j++)tot+=Math.exp(beta*X[o[j]]);PB.text(['1st','2nd','3rd','4th'][k],0,y,D.ink,'right',12,-8);PB.text(D.fmt(fr[k],2),1,y,D.ink,'left',12,7);
+  [0,1,2,3].forEach(function(q){if(o.indexOf(q)<k)return;var w=Math.exp(beta*X[q])/tot,col=X[q]?D.orange:D.blue,px=w*PB.sx;PB.rect(x0,y-.36,x0+w,y+.36,q===i?col:'#fff',col,1.5);if(px>15)PB.text(NAME[q],x0+w/2,y,q===i?'#fff':col,'center',12,0,1,true);x0+=w})});
+ var ym=0,b;for(b=LO;b<=HI+1e-9;b+=.05)ym=Math.max(ym,like(o,b));ym*=1.18;PC.o.y=[0,ym];
+ PC.begin().axes([Math.log(1/16),Math.log(1/4),0,Math.log(4),Math.log(16)],[0,ym/1.18/2,ym/1.18],'Hazard ratio r',null,function(v){var e=Math.exp(v);return e<1?'1/'+Math.round(1/e):String(Math.round(e))},function(v){return D.fmt(v,3)});
+ PC.line([beta,0],[beta,ym],D.line,1.5);PC.fn(function(v){return like(o,v)},D.ink,2.5);PC.dot(beta,L,D.purple,6,'o','#fff');PC.dot(beta,ym*.045,D.ink,8,'t');
+ var Lm=like(o,Math.max(LO,beta-STEP)),Lp=like(o,Math.min(HI,beta+STEP)),top=!m.mono&&L>=Lm-1e-15&&L>=Lp-1e-15,up=score(o,beta)>0,ord=o.map(function(i){return NAME[i]}).join(', ');
+ out={t:t.slice(),order:o,kinds:kinds(o),beta:beta,r:r,fr:fr,L:L,best:m,top:top,up:up,tie:tie,moved:moved};prev=ord;
+ D.say('s','The leaks came in the order '+kinds(o)+'. With a hazard ratio of '+D.fmt(r,2)+' the four shares multiply to '+D.fmt(L,4)+'. That product is the partial likelihood.'+(tie?' Two seals leak at the same age here. A model needs a rule for ties, and this picture takes the upper row first.':''));
+ D.say('w',m.mono?'Every '+(m.mono>0?'new':'old')+' seal leaked before every '+(m.mono>0?'old':'new')+' one. The '+(m.mono>0?'larger':'smaller')+' r is, the more probable this order becomes, so no finite r is best.':top?'No other r on the slider makes this order more probable. The estimated hazard ratio is '+D.fmt(m.r,2)+', and its logarithm is '+D.fmt(m.beta,2)+'.':'A '+(up?'larger':'smaller')+' r would make this order more probable.');
+ D.say('c',moved==='kept'?'That move kept the order '+ord+', so no share changed. Only the order of the leaks enters, never the ages.':moved==='changed'?'That move changed the order of the leaks to '+ord+', so the shares changed.':'The unknown hazard at each age multiplies every seal still watched, so it cancels from each share.')}
+PA.drag({points:function(){return t.map(function(v,i){return[v,4-i]})},move:function(i,x){t[i]=Math.max(.5,Math.min(9.5,Math.round(x*10)/10));ST[i].set(t[i]);change()}});
+function pick(x){beta=Math.max(LO,Math.min(HI,Math.round(x/STEP)*STEP));SR.set(beta);moved=null;draw()}
+PC.drag({points:function(){return[[beta,PC.o.y[1]*.045]]},move:function(i,x){pick(x)},press:function(x){pick(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

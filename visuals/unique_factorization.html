@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One number, how many factorizations?</title><link rel="stylesheet" href="demo.css"><style>#f{white-space:pre-line;font-variant-numeric:tabular-nums}button:disabled{color:#8a887f;border-color:#e1e0d9;cursor:default}</style></head><body><main>
+<h1>One number, how many factorizations?</h1>
+<p>The mark in column a and row b is the number a + b&radic;&minus;5 of the ring &#8484;[&radic;&minus;5], or a + bi after you change the ring. A black dot is a prime element. An orange cross is irreducible but not prime. Green triangles are the units, and the small gray dots can be factored further. Drag the purple ring to choose z. The blue squares are the factors in one factorization of z.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The numbers of the ring as a grid of marks in the plane, sorted into primes, irreducible numbers that are not prime, units and numbers that can be factored, with the chosen number z and the factors of one of its factorizations marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="f" class="k"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a number on the row b = 0, other than 6, with two factorizations whose factors are equally far from 0. Find a number with three factorizations. Then find a number with only one factorization although a factor is an orange cross, and read what the page says about its multiples. Why does the other ring show no orange cross at all?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var d=5,z=[6,0],j=0,out,M={},K={},rt=Math.sqrt;
+function N(u){return u[0]*u[0]+d*u[1]*u[1]}
+function mul(u,v){return[u[0]*v[0]-d*u[1]*v[1],u[0]*v[1]+u[1]*v[0]]}
+// exact division: u / p when p divides u in the ring, otherwise null
+function div(u,p){var n=N(p),x=u[0]*p[0]+d*u[1]*p[1],y=u[1]*p[0]-u[0]*p[1];return n&&x%n==0&&y%n==0?[x/n,y/n]:null}
+// one chosen member of each class of associates
+function canon(u){var a=u[0],b=u[1],t;if(d==1){while((a||b)&&!(a>0&&b>=0)){t=a;a=-b;b=t}return[a,b]}return a<0||(a==0&&b<0)?[-a,-b]:[a,b]}
+function ord(u,v){return N(u)-N(v)||Math.abs(u[1])-Math.abs(v[1])||u[0]-v[0]||v[1]-u[1]}
+function divisors(u){var n=N(u),r=Math.floor(rt(n)),L=[],a,b,m,c;for(a=-r;a<=r;a++)for(b=-r;b<=r;b++){m=a*a+d*b*b;if(m>1&&m<n&&n%m==0&&div(u,[a,b])){c=canon([a,b]);if(c[0]==a&&c[1]==b)L.push(c)}}return L}
+function irr(u){return N(u)>1&&!divisors(u).length}
+// every factorization into irreducibles, each irreducible replaced by its chosen associate, each list sorted
+function facts(u){u=canon(u);var k=d+':'+u,o={},D;if(M[k])return M[k];D=divisors(u);if(!D.length)return M[k]=[[u]];
+ D.forEach(function(p){if(irr(p))facts(div(u,p)).forEach(function(F){var G=F.concat([p]).sort(ord);o[G.join(';')]=G})});
+ return M[k]=Object.keys(o).map(function(q){return o[q]}).sort(function(A,B){for(var i=0;i<A.length&&i<B.length;i++){var c=ord(A[i],B[i]);if(c)return c}return A.length-B.length})}
+function gcd(m,n){while(n){var t=m%n;m=n;n=t}return m}
+// p is prime when the product of two numbers that p does not divide is never divisible by p. One member of each residue class is enough.
+function witness(p){var n=N(p),h=gcd(Math.abs(p[0]),Math.abs(p[1])),w=n/h,u,v,s,t,A=[];for(v=0;v<h;v++)for(u=0;u<w;u++)if(u||v)A.push([u,v]);
+ for(s=0;s<A.length;s++)for(t=s;t<A.length;t++)if(div(mul(A[s],A[t]),p))return[A[s],A[t]];return null}
+function kind(u){var k=d+':'+u,n;if(k in K)return K[k];n=N(u);return K[k]=n==0?'zero':n==1?'unit':!irr(u)?'reducible':witness(u)?'irreducible':'prime'}
+function root(){return d==1?'i':'\u221a\u22125'}function ring(){return'\u2124['+root()+']'}
+function show(u){var a=u[0],b=u[1],m=(Math.abs(b)==1?'':Math.abs(b))+root();return b==0?(a<0?'\u2212':'')+Math.abs(a):a==0?(b<0?'\u2212':'')+m:(a<0?'\u2212':'')+Math.abs(a)+(b<0?' \u2212 ':' + ')+m}
+function par(u){var t=show(u);return/[ \u2212]/.test(t)?'('+t+')':t}
+function prod(L){return L.map(par).join(' \u00b7 ')}function times(L){return L.reduce(mul,[1,0])}
+// the chosen associates multiply to a unit times u; put that unit into the last factor so that the product is u itself
+function exact(F,u){var L=F.slice(),q=div(u,times(L));L[L.length-1]=mul(L[L.length-1],q);return L}
+var P=D.plot('cv',{x:[-9.8,9.8],y:[-9.8,10.9],ratio:1.04,equal:true,pad:[26,6,4,36]});
+var A=D.slider('ui',{id:'a',label:'Column a',min:-9,max:9,step:1,value:z[0],on:function(v){z=[v,z[1]];j=0;draw()}});
+var B=D.slider('ui',{id:'b',label:'Row b',min:-4,max:4,step:1,value:z[1],on:function(v){z=[z[0],v];j=0;draw()}});
+D.buttons('ui',['Ring \u2124[\u221a\u22125]','Ring \u2124[i]'],function(k){d=k?1:5;var m=k?9:4;B.el.min=-m;B.el.max=m;z=[z[0],Math.max(-m,Math.min(m,z[1]))];B.set(z[1]);j=0;draw()},{pick:0,label:'Ring'});
+var Nx=D.buttons('ui',['Show the next factorization'],function(){j++;draw()});
+function draw(){var bm=d==1?9:4,h=rt(d),a,b,k,s=0,F=[],kd=kind(z),g,cur=null,E=[],why=null,wt='',ut='',pr,i;
+ P.begin();s=P.sx;g=P.g;
+ P.axes([-8,-4,0,4,8],(d==1?[-8,-4,0,4,8]:[-4,-2,0,2,4]).map(function(v){return v*h}),'column a','row b',null,function(v){return D.fmt(v/h,0)});
+ for(a=-9;a<=9;a++)for(b=-bm;b<=bm;b++){k=kind([a,b]);if(k=='prime')P.dot(a,b*h,D.ink,Math.min(3.8,s*.22));else if(k=='irreducible')P.dot(a,b*h,D.orange,Math.min(4.4,s*.25),'x');else if(k=='unit')P.dot(a,b*h,D.green,Math.min(5,s*.3),'t');else P.dot(a,b*h,'#b9b7ad',2.1)}
+ if(kd!='zero'&&kd!='unit'){F=facts(z);j=j%F.length;E=F.map(function(L){return exact(L,z)});cur=E[j];
+  var hs=Math.min(7,s*.36);g.strokeStyle=D.blue;g.lineWidth=2.5;cur.forEach(function(p){g.strokeRect(P.X(p[0])-hs,P.Y(p[1]*h)-hs,2*hs,2*hs)})}else j=0;
+ g.beginPath();g.arc(P.X(z[0]),P.Y(z[1]*h),Math.min(12,s*.64),0,7);g.strokeStyle=D.purple;g.lineWidth=3;g.stroke();
+ Nx.el[0].disabled=F.length<2;
+ var zs=show(z),one=function(L,i){return(F.length>1?(i+1)+'.  ':'')+zs+' = '+prod(L)};
+ if(F.length>1){ // strike out what rows j and the next one share; a factor that is left over divides the rest of the other row and none of its factors
+  var o=(j+1)%F.length,X=F[j].map(String),Y=F[o].map(String),rest=[],p=null;F[j].forEach(function(q){var t=Y.indexOf(q+'');if(t<0){if(!p)p=q}else Y[t]=''});F[o].forEach(function(q){var t=X.indexOf(q+'');if(t<0)rest.push(q);else X[t]=''});
+  why={p:p,rest:rest,divides:!!div(times(rest),p),single:rest.filter(function(q){return div(q,p)}).length};
+  wt=show(p)+' is irreducible but not prime: it divides '+prod(rest)+' = '+show(times(rest))+' and '+(rest.length==2?'neither factor':'none of the factors')+'. That is what lets '+zs+' be built in more than one way.'}
+ else if(F.length){pr=null;for(i=0;i<F[0].length&&!pr;i++)if(kind(F[0][i])=='irreducible')pr=F[0][i];
+  if(pr){var wn=witness(pr),same=wn[0]+''==wn[1]+'';why={p:pr,rest:wn,divides:!!div(times(wn),pr),single:wn.filter(function(q){return div(q,pr)}).length};
+   wt=(kd=='irreducible'?show(pr):'Its factor '+show(pr))+' is irreducible but not prime: it divides '+prod(wn)+' = '+show(times(wn))+' and '+(same?'does not divide '+show(wn[0]):'neither factor')+'. So some multiple of '+show(pr)+' has two factorizations, although '+zs+' has only one.'}
+  else wt=kd=='prime'?zs+' is prime: when it divides a product, it divides one of the factors.':'Every factor is prime: when it divides a product, it divides one of the factors.'}
+ var un=d==1?'1, \u22121, i and \u2212i':'1 and \u22121',alt=null;
+ if(cur){var c=d==1?[0,1]:[-1,0],ci=d==1?[0,-1]:[-1,0];alt=cur.slice();
+  if(alt.length>1){alt[0]=mul(alt[0],c);alt[alt.length-1]=mul(alt[alt.length-1],ci);ut='The units of this ring are '+un+'. '+zs+' = '+prod(alt)+' is the same factorization as '+(F.length>1?'number '+(j+1):'the one above')+', with two factors multiplied by the unit'+(d==1?'s i and \u2212i':' \u22121')+'.'}
+  else{alt=[mul(z,[-1,0])];ut='The units of this ring are '+un+'. '+show(alt[0])+' = '+prod([[-1,0],z])+' is an associate of '+zs+' and counts as the same irreducible element.'}}
+ D.say('s',kd=='zero'?'Zero has no factorization. Choose another number.':kd=='unit'?zs+' is a unit of '+ring()+': '+prod([z,div([1,0],z)])+' = 1. Units are not factored.':
+  F[0].length==1?zs+' is irreducible in '+ring()+'. It is not a product of two numbers that are not units.':
+  F.length==1?zs+' has exactly one factorization into irreducible elements of '+ring()+', up to order and units.':
+  zs+' has '+F.length+' different factorizations into irreducible elements of '+ring()+'. The blue squares mark number '+(j+1)+'.');
+ D.say('f',F.length&&F[0].length>1?E.map(one).join('\n'):'');D.say('w',wt);D.say('u',ut);
+ out={d:d,z:z,kind:kd,j:j,F:F,E:E,why:why,alt:alt}}
+function at(X,Y){var m=d==1?9:4;z=[Math.max(-9,Math.min(9,Math.round(X))),Math.max(-m,Math.min(m,Math.round(Y/rt(d))))];A.set(z[0]);B.set(z[1]);j=0;draw()}
+P.drag({points:function(){return[[z[0],z[1]*rt(d)]]},move:function(i,X,Y){at(X,Y)},press:at});
+window.T={state:function(){return out},kind:function(a,b){return kind([a,b])},px:function(a,b){return[P.X(a),P.Y(b*rt(d))]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

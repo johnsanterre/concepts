@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A new line at every place</title><link rel="stylesheet" href="demo.css"><style>.cap{color:var(--ink2);font-size:13px;margin:8px 0 3px}th svg{vertical-align:middle;margin-right:5px}table{width:100%;margin-bottom:8px}tr.on td{background:#f3f2ed}tr.sum td,tr.sum th{font-weight:650}label{grid-template-columns:6.4em 1fr 2.6em}</style></head><body><main>
+<h1>A new line at every place</h1>
+<p>At the target x&#8320;, a line is fitted to the readings in the shaded window, and closer readings count more. Only its height at the target is kept, and the solid curve collects that height for every target. The dashed curve does the same with a weighted average. The dotted line is the one least-squares line through all five readings. Drag the triangle, or drag a reading up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five readings, the line fitted near the target, the curve of local line estimates, the curve of weighted averages, and one straight line for all readings"></canvas><div class="cap">How much of each reading goes into the estimate at the target. Solid bars are for the line, open bars for the average. The gray triangle is the kernel.</div><canvas id="wt" aria-label="Bars for the share of each reading in the two estimates at the target, under the triangle kernel"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">x</th><th scope="col">Reading</th><th scope="col"><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" stroke="#2a78d6" stroke-width="3"/></svg>Line</th><th scope="col"><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" stroke="#c2571a" stroke-width="3" stroke-dasharray="6 4"/></svg>Average</th></tr><tbody id="tb"></tbody><tr class="sum"><td colspan="2">Estimate at x&#8320;</td><td id="ea"></td><td id="ec"></td></tr></table><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>At the right end, find the reading that pulls the solid curve down when you raise it. Why can the average never do that? Then make the window as narrow as it goes. The solid curve nearly passes through every reading. Is that a reason to prefer this window?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[0,1,2,3,4],Y0=[2,3,7,6,9],Y=Y0.slice(),x0=4,h=3,who=2,out,i,tb=D.$('tb');
+for(i=0;i<5;i++){var tr=document.createElement('tr');tr.id='r'+i;tr.innerHTML='<td>'+X[i]+'</td><td id="y'+i+'"></td><td id="a'+i+'"></td><td id="c'+i+'"></td>';tb.appendChild(tr)}
+// triangle kernel K(u) = 1 - |u|, and the weighted least-squares line a + b(x - x0)
+function fit(t,h,Y){var w=X.map(function(x){return Math.max(0,1-Math.abs(x-t)/h)}),S0=0,S1=0,S2=0,T0=0,T1=0,i,d;
+ for(i=0;i<5;i++){d=X[i]-t;S0+=w[i];S1+=w[i]*d;S2+=w[i]*d*d;T0+=w[i]*Y[i];T1+=w[i]*d*Y[i]}
+ var det=S0*S2-S1*S1,ok=det>1e-10;
+ return{w:w,n:w.filter(function(v){return v>0}).length,avg:T0/S0,a:ok?(S2*T0-S1*T1)/det:NaN,b:ok?(S0*T1-S1*T0)/det:NaN,
+  la:w.map(function(v,i){return ok?v*(S2-S1*(X[i]-t))/det:NaN}),lc:w.map(function(v){return v/S0})}}
+function ls(Y){var mx=2,my=0,sxy=0,sxx=0,i;for(i=0;i<5;i++)my+=Y[i]/5;for(i=0;i<5;i++){sxy+=(X[i]-mx)*(Y[i]-my);sxx+=(X[i]-mx)*(X[i]-mx)}return{b:sxy/sxx,a:my-2*sxy/sxx}}
+var P=D.plot('cv',{x:[-.45,4.45],y:[-1.3,12],ratio:.76,pad:[30,8,8,24]}),Q=D.plot('wt',{x:[-.45,4.45],y:[-.45,1.2],ratio:.3,pad:[30,8,6,6]});
+var A=D.slider('ui',{id:'x0',label:'Target x\u2080',min:0,max:4,step:.05,value:x0,on:function(v){x0=v;draw()}});
+D.slider('ui',{id:'h',label:'Window h',min:1.1,max:8,step:.1,value:h,on:function(v){h=v;draw()}});
+var W=D.slider('ui',{id:'who',label:'Reading at x',min:0,max:4,step:1,value:who,on:function(v){who=v;HT.set(Y[who]);draw()}});
+var HT=D.slider('ui',{id:'ht',label:'Its height',min:.5,max:11.5,step:.1,value:Y[who],on:function(v){Y[who]=v;draw()}});
+D.buttons('ui',['Put them on a line','Start again'],function(k){Y=k?Y0.slice():X.map(function(x){return 2*x+1});HT.set(Y[who]);draw()});
+function list(a){return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:String(a[0])}
+function draw(){var f=fit(x0,h,Y),L=ls(Y),ta=[],tc=[],i,t,g,gap=0,miss=0,neg=[],same=true;
+ for(i=0;i<=200;i++){t=4*i/200;g=fit(t,h,Y);ta.push([t,g.a]);tc.push([t,g.avg]);gap=Math.max(gap,Math.abs(g.a-L.a-L.b*t))}
+ for(i=0;i<5;i++){miss=Math.max(miss,Math.abs(fit(X[i],h,Y).a-Y[i]));if(f.la[i]<-.005)neg.push(X[i]);if(Math.abs(f.la[i]-f.lc[i])>=.005)same=false}
+ P.begin().axes([0,1,2,3,4],[0,3,6,9,12]);P.clip();P.rect(x0-h,0,x0+h,12,'rgba(42,120,214,.07)');P.line([-.45,L.a-.45*L.b],[4.45,L.a+4.45*L.b],D.gray,2,[2,4]);
+ P.path(tc,D.orange,2.5,null,[6,4]);P.path(ta,D.blue,3);P.line([x0-h,f.a-f.b*h],[x0+h,f.a+f.b*h],D.ink,1.5);P.g.restore();
+ for(i=0;i<5;i++)P.dot(X[i],Y[i],f.w[i]>0?D.ink:'#fff',5.5,'o',i===who?D.blue:f.w[i]>0?null:D.gray);
+ P.dot(x0,f.avg,D.orange,5,'s','#fff');P.dot(x0,f.a,D.blue,5.5,'t','#fff');P.dot(x0,-.75,D.ink,9,'t');
+ Q.begin().axes([],[0,.5,1]);[0,1,2,3,4].forEach(function(v){Q.line([v,-.45],[v,1.2],D.grid,1)});Q.clip();Q.path([[x0-h,0],[x0,1],[x0+h,0]],D.gray,1.5,'rgba(138,136,127,.14)');
+ for(i=0;i<5;i++){if(Math.abs(f.la[i])>5e-4)Q.rect(X[i]-.17,0,X[i]-.02,f.la[i],D.blue);if(f.lc[i]>5e-4)Q.rect(X[i]+.02,0,X[i]+.17,f.lc[i],'#fff',D.orange,2)}Q.line([-.45,0],[4.45,0],D.ink2,1);Q.g.restore();
+ for(i=0;i<5;i++){D.$('y'+i).textContent=D.fmt(Y[i],1);D.$('a'+i).textContent=D.fmt(f.la[i]);D.$('c'+i).textContent=D.fmt(f.lc[i]);D.$('r'+i).className=i===who?'on':''}
+ D.$('ea').textContent=D.fmt(f.a);D.$('ec').textContent=D.fmt(f.avg);
+ out={x0:x0,h:h,y:Y.slice(),who:who,a:f.a,b:f.b,avg:f.avg,la:f.la,lc:f.lc,n:f.n,gap:gap,miss:miss,neg:neg,same:same,ls:L};
+ D.say('s','At x\u2080 = '+D.fmt(x0)+' the fitted line has height '+D.fmt(f.a)+' and slope '+D.fmt(f.b)+'. Only the height is kept, as one point of the solid curve. The weighted average of the same readings is '+D.fmt(f.avg)+'.');
+ D.say('w',same?'Here the readings balance around the target, and the line and the average use the same shares.':neg.length?'The line gives a negative share to the reading at x = '+list(neg)+'. Raise that reading, and the solid curve goes down at the target. An average has no negative shares, so it cannot leave the range of its neighbors.':'Here the line and the average use different shares, but none is negative.');
+ D.say('u','The window reaches '+f.n+' of the 5 readings. The solid curve comes within '+D.fmt(miss)+' of every reading, and it is up to '+D.fmt(gap)+' away from the dotted line.')}
+function pick(i){if(i<5&&i!==who){who=i;W.set(i);HT.set(Y[i])}}
+P.drag({points:function(){return X.map(function(x,i){return[x,Y[i]]}).concat([[x0,-.75]])},move:function(i,x,y){if(i<5){pick(i);Y[i]=Math.max(.5,Math.min(11.5,Math.round(y*10)/10));HT.set(Y[i])}else{x0=Math.max(0,Math.min(4,Math.round(x*20)/20));A.set(x0)}draw()},press:function(x){x0=Math.max(0,Math.min(4,Math.round(x*20)/20));A.set(x0);draw()}});
+window.T={state:function(){return out},at:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

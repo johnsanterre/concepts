@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Grade the rule, not the guess</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Grade the rule, not the guess</h1>
+<p>Three values are drawn evenly between 0 and a top θ. Here θ is 12, at the dashed line, and the rules do not know it. Rule A doubles the mean of the values. Rule B multiplies the largest value by c. The large square and triangle are their answers for the sample shown, and the gray band covers answers that the sample rules out. The curves show where the answers of each rule fall over all samples (A solid, B dashed), and the small marks at their foot are the average answers. Drag a round value.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row with three movable sample values, a row for the answer of each rule, and below them the two curves that show where the answers of each rule fall over all samples, with a dashed line at the truth"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Over all samples</th><th scope="col">Rule A</th><th scope="col">Rule B</th></tr><tr><th scope="row">Bias</th><td id="a1"></td><td id="b1"></td></tr><tr><th scope="row">Standard error</th><td id="a2"></td><td id="b2"></td></tr><tr><th scope="row">Mean squared error</th><td id="a3"></td><td id="b3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a sample for which rule A is closer, and one for which its answer is impossible. Can one sample tell you which rule is better? Then lower c below 1.333 until the mean squared error of rule B is as small as it gets. What did you give up, and what did you get for it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var TH=12,V0=[4,7,10],v=V0.slice(),k=80,out,S=[],R=D.rng(7),drawn=[],i;
+var P=D.plot('cv',{x:[0,26],y:[0,10],ratio:.86,pad:[46,8,4,26]});
+function mk(i){S.push(D.slider('ui',{id:'v'+(i+1),label:'Value '+(i+1),min:0,max:TH,step:.01,value:v[i],on:function(x){v[i]=x;draw()}}))}for(i=0;i<3;i++)mk(i);
+D.slider('ui',{id:'c',label:'c in rule B',min:60,max:96,step:1,value:k,show:function(x){return D.fmt(x/60,3)},on:function(x){k=x;draw()}});
+D.buttons('ui',['Draw a new sample','Draw 50 more','Start'],function(b){var j,n=b==0?1:50;if(b==2){v=V0.slice();drawn=[];R=D.rng(7)}else for(j=0;j<n;j++){v=[0,0,0].map(function(){return Math.round(R()*TH*100)/100});drawn.push(v.slice())}S.forEach(function(s,i){s.set(v[i])});draw()});
+function ra(x){return 2*(x[0]+x[1]+x[2])/3}function rb(x,c){return c*Math.max(x[0],x[1],x[2])}
+function fa(a){var s=3*a/(2*TH),f=s<0||s>3?0:s<1?s*s/2:s<2?(-2*s*s+6*s-3)/2:(3-s)*(3-s)/2;return f*3/(2*TH)}
+function fb(b,c){return b<0||b>c*TH?0:3*b*b/Math.pow(c*TH,3)}
+function draw(){var c=k/60,A=ra(v),B=rb(v,c),mx=Math.max(v[0],v[1],v[2]),dA=Math.abs(A-TH),dB=Math.abs(B-TH),sc=6/.26,pa=[],pb=[],j,x,g=P.g,kA=0,kB=0;
+ var mA=TH,vA=TH*TH/9,mB=c*3*TH/4,vB=c*c*TH*TH*3/80,bA=mA-TH,bB=mB-TH,eA=vA+bA*bA,eB=vB+bB*bB;
+ P.begin().axes([0,4,8,12,16,20,24],null);
+ P.rect(0,6.65,mx,8.45,'#eceae3');[9.2,8,7.1].forEach(function(y,r){P.line([0,y],[r?26:TH,y],r?D.grid:D.line,r?1.5:4);P.text(['values','rule A','rule B'][r],0,y,D.ink2,'right',12,-8,0)});
+ drawn.forEach(function(s){var a=ra(s),b=rb(s,c),da=Math.abs(a-TH),db=Math.abs(b-TH);if(da<db-1e-9)kA++;else if(db<da-1e-9)kB++;P.line([a,7.8],[a,8.2],'rgba(42,120,214,.45)',1.5);P.line([b,6.9],[b,7.3],'rgba(194,87,26,.45)',1.5)});
+ for(j=0;j<=240;j++){x=24*j/240;pa.push([x,sc*fa(x)])}for(j=0;j<=160;j++){x=c*TH*j/160;pb.push([x,sc*fb(x,c)])}pb.push([c*TH,0]);
+ P.path(pa,D.blue,2.5);P.path(pb,D.orange,2.5,null,[7,4]);P.line([TH,0],[TH,8.6],D.ink,1.5,[5,4]);
+ P.dot(mA,.62,D.blue,5,'s');P.dot(mB,.22,D.orange,6,'t');
+ P.dot(A,8,D.blue,6.5,'s',true);P.dot(B,7.1,D.orange,7.5,'t',true);v.forEach(function(x){P.dot(x,9.2,D.ink,7)});
+ out={v:v.slice(),c:c,A:A,B:B,max:mx,bias:[bA,bB],se:[Math.sqrt(vA),Math.sqrt(vB)],mse:[eA,eB],n:drawn.length,kA:kA,kB:kB};
+ function t(id,x){D.$(id).textContent=D.fmt(x,2)}t('a1',bA);t('b1',bB);t('a2',Math.sqrt(vA));t('b2',Math.sqrt(vB));t('a3',eA);t('b3',eB);
+ D.say('s','This sample gives '+D.fmt(A,2)+' by rule A and '+D.fmt(B,2)+' by rule B. '+(Math.abs(dA-dB)<1e-9?'They are equally close to the truth this time.':(dA<dB?'A':'B')+' is closer to the truth this time.')+(A<mx-1e-9?' The answer of rule A is impossible, because a value of '+D.fmt(mx,2)+' was seen.':''));
+ D.say('w','Over all samples, rule B '+(Math.abs(bB)<1e-9?'is right on average':'leans '+(bB<0?'low':'high')+' by '+D.fmt(Math.abs(bB),2)+' on average')+', and its mean squared error is '+(Math.abs(eB-eA)<1e-9?'the same as that of':eB<eA?'smaller than that of':'larger than that of')+' rule A, which does not lean.');
+ D.say('t',drawn.length?'In the '+D.fmt(drawn.length,0)+(drawn.length==1?' sample':' samples')+' drawn so far, rule A was closer '+kA+(kA==1?' time':' times')+' and rule B '+kB+(kB==1?' time':' times')+'. The short marks in the rows are their answers.':'Draw more samples to see how often each rule is the closer one.')}
+P.drag({points:function(){return v.map(function(x){return[x,9.2]})},move:function(i,x){v[i]=Math.round(Math.max(0,Math.min(TH,x))*100)/100;S[i].set(v[i]);draw()}});
+window.T={state:function(){return out},px:function(i){return[P.X(v[i]),P.Y(9.2),P.X(0),P.X(TH)]},dens:function(x,c){return[fa(x),fb(x,c)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

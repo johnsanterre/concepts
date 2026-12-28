@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A promise that holds only when there is nothing to find</title><link rel="stylesheet" href="demo.css"><style>.cap{margin:0 0 4px;color:var(--ink);font-weight:650}canvas+.cap{margin-top:10px}</style></head><body><main>
+<h1>A promise that holds only when there is nothing to find</h1>
+<p>A family has five independent tests. The gate rule rejects nothing unless the smallest p-value is at most 0.01, and then rejects every p-value up to 0.05. Bonferroni rejects each p-value up to 0.01. The upper picture gives the exact chance of at least one false alarm, for every number of nulls that are false. A false null is taken to have a huge effect, so its test always rejects. Drag the triangle to choose how many there are.</p>
+<div class="wrap"><div><p class="cap">Chance of at least one false alarm</p><canvas id="cv" aria-label="The familywise error rate of the gate rule and of Bonferroni against the number of false nulls, with a dashed line at 0.05 and a movable triangle"></canvas><p class="cap" id="cap"></p><canvas id="cw" aria-label="One thousand simulated families, with a square for each family that has at least one false alarm"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Gate rule</th><th scope="col">Bonferroni</th></tr><tr><th scope="row">Exact chance</th><td id="e1"></td><td id="e2"></td></tr><tr><th scope="row">Simulated share</th><td id="m1"></td><td id="m2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with no false nulls and compare the two rules. Then make one null false. Which rule moved, in which direction, and why did the gate stop helping? Is there any number of false nulls at which Bonferroni goes above 0.05? Why does its chance fall as real effects are added?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=5,NF=1000,G=.01,A=.05,k=0,rule=0,seed=3,U,out,PO={x:[-.5,4.5],y:[-.035,.27],ratio:.62,pad:[40,10,8,36]},P=D.plot('cv',PO),W=D.plot('cw',{x:[0,50],y:[0,20],ratio:.41});
+function gen(){var r=D.rng(seed),i,j,a;U=[];for(i=0;i<NF;i++){a=[];for(j=0;j<M;j++)a.push(r());U.push(a)}}
+var K=D.slider('ui',{id:'k',label:'False nulls',min:0,max:M-1,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['Gate rule','Bonferroni'],function(j){rule=j;draw()},{pick:0,label:'Rule shown in the lower picture'});
+D.buttons('ui',['New families'],function(){seed++;gen();draw()});
+// exact chance of at least one false rejection when j of the five nulls are false
+function gate(j){return j?1-Math.pow(1-A,M-j):1-Math.pow(1-G,M)}
+function bonf(j){return 1-Math.pow(1-A/M,M-j)}
+// the number of true nulls rejected in one family: tests 0 to j-1 are the false nulls, with p-value 0
+function falseAlarms(u,j,r){var p=u.map(function(v,i){return i<j?0:v}),open=Math.min.apply(null,p)<=G,n=0,i;for(i=j;i<M;i++)if(r?p[i]<=A/M:open&&p[i]<=A)n++;return n}
+function draw(){var j,t=M-k,g=[],b=[],hit=[0,0],bad=[],over=[];for(j=0;j<M;j++){g.push(gate(j));b.push(bonf(j));if(g[j]>A+1e-12)over.push(j)}
+ U.forEach(function(u,i){var v=[falseAlarms(u,k,0),falseAlarms(u,k,1)];if(v[0])hit[0]++;if(v[1])hit[1]++;bad.push(v[rule]>0)});
+ PO.ratio=P.c.clientWidth<400?.82:.62;P.begin();P.rect(k-.3,0,k+.3,.27,'rgba(11,11,11,.06)');P.axes([0,1,2,3,4],[0,.05,.1,.15,.2,.25],'nulls that are false');P.line([-.5,A],[4.5,A],D.ink2,1.5,[6,5]);
+ P.path(b.map(function(v,i){return[i,v]}),D.blue,rule?3.5:1.8);P.path(g.map(function(v,i){return[i,v]}),D.orange,rule?1.8:3.5);
+ for(j=0;j<M;j++){P.dot(j,b[j],D.blue,j===k?6.5:5,'o',j===k);P.dot(j,g[j],D.orange,j===k?6:4.6,'s',j===k)}
+ P.dot(3.05,.255,D.orange,4.6,'s');P.text('gate rule',3.05,.255,D.ink,'left',12,10);P.dot(3.05,.226,D.blue,5);P.text('Bonferroni',3.05,.226,D.ink,'left',12,10);P.dot(k,-.016,D.ink,8,'t');
+ D.say('cap','1,000 simulated families under '+(rule?'Bonferroni':'the gate rule'));W.begin();bad.forEach(function(v,i){var x=i%50+.5,y=19.5-Math.floor(i/50);if(v)W.dot(x,y,D.orange,2.6,'s');else W.dot(x,y,D.line,1.2)});
+ D.say('e1',D.fmt(g[k],3));D.say('e2',D.fmt(b[k],3));D.say('m1',D.fmt(hit[0]/NF,3));D.say('m2',D.fmt(hit[1]/NF,3));
+ D.say('s',k?(k==1?'One of the five nulls is false':k+' of the five nulls are false')+', so the gate always opens. The '+(t>1?t+' true nulls are':'one true null is')+' then tested at 0.05 with no protection. The chance of at least one false alarm is '+D.fmt(g[k],3)+' under the gate rule and '+D.fmt(b[k],3)+' under Bonferroni.':'All five nulls are true, so every rejection is a false alarm. The chance of at least one is '+D.fmt(g[0],3)+' under the gate rule and '+D.fmt(b[0],3)+' under Bonferroni.');
+ D.say('w',rule?'Bonferroni stays at or below 0.05 for every number of false nulls, because its argument never asks which nulls are true. That is strong control.':'The gate rule is '+(g[k]>A+1e-12?'above':'not above')+' 0.05 here. It goes above 0.05 when '+list(over)+' of the nulls are false, so its promise covers only the case with nothing to find. That is weak control.');
+ D.say('q',D.fmt(hit[rule],0)+' of these 1,000 families have at least one false alarm under '+(rule?'Bonferroni':'the gate rule')+'. The rate counts families with any false alarm. It is not a share of the rejections.');
+ out={k:k,rule:rule,gate:g,bonf:b,hit:hit,over:over}}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1]}
+function pick(x){k=Math.max(0,Math.min(M-1,Math.round(x)));K.set(k);draw()}
+P.drag({points:function(){return[[k,-.016]]},move:function(i,x){pick(x)},press:function(x){pick(x)}});
+window.T={state:function(){return out},raw:function(){return U}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

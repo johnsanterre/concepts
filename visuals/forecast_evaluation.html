@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Scored only on what came later</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Scored only on what came later</h1>
+<p>Six values arrive one per day. At origin t a method knows the first t values, the dark dots, and must forecast the next one, the ringed orange dot. The blue triangle is the naive forecast, which repeats the last value. The green square is the mean forecast, and the green line covers the values it averages. Each bar is a miss. Drag the black triangle to move the origin, or drag any value up or down.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six daily values with a movable origin, the naive forecast and the mean forecast of the next value, and a bar for each miss"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><table><thead><tr><th scope="col">Origin</th><th scope="col">Truth</th><th scope="col">Naive error</th><th scope="col">Mean error</th></tr></thead><tbody id="t"></tbody></table><p id="w" style="margin-top:8px"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Let the mean use all six values and compare its score with the one it earns from the past alone. Which of the two could the utility have had at the time? Then drag the values until the mean method wins on squared error and loses on absolute error. What must the naive misses look like for that?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y=[10,12,11,13,14,16],o=4,peek=0,day=6,out,F=D.fmt;
+var P=D.plot('cv',{x:[.4,6.6],y:[4.6,22.6],ratio:.72,pad:[34,10,8,38]});
+var SO=D.slider('ui',{id:'o',label:'Origin t',min:3,max:5,step:1,value:o,on:function(v){o=v;draw()}});
+D.buttons('ui',['Mean of the past','Mean of all six'],function(i){peek=i;draw()},{pick:0,label:'What the mean method may use'});
+D.slider('ui',{id:'day',label:'Day',min:1,max:6,step:1,value:day,on:function(v){day=v;SV.set(Y[day-1]);draw()}});
+var SV=D.slider('ui',{id:'val',label:'Its value',min:6,max:20,step:.5,value:Y[day-1],on:function(v){Y[day-1]=v;draw()}});
+function mean(n){var s=0,i;for(i=0;i<n;i++)s+=Y[i];return s/n}
+function score(pk){var R=[],t,a=[0,0],q=[0,0];for(t=3;t<=5;t++){var nf=Y[t-1],mf=mean(pk?6:t),r={t:t,truth:Y[t],nf:nf,mf:mf,ne:Y[t]-nf,me:Y[t]-mf};R.push(r);a[0]+=Math.abs(r.ne)/3;a[1]+=Math.abs(r.me)/3;q[0]+=r.ne*r.ne/3;q[1]+=r.me*r.me/3}return{R:R,mae:a,mse:q}}
+function cmp(a,b){return Math.abs(a-b)<1e-9?0:a<b?-1:1}
+function miss(e){return Math.abs(e)<1e-9?'is exactly right':'misses by '+F(Math.abs(e),2)}
+function draw(){var A=[score(0),score(1)],a=A[peek],r=a.R[o-3],x=o+1,N=['the naive forecast','the mean method'],i;
+ P.begin();P.rect(.4,4.6,o+.5,22.6,'#f3f2ec');P.axes([1,2,3,4,5,6],[6,8,10,12,14,16,18,20],'day');
+ P.text('known at origin '+o,(.4+o+.5)/2,21.7,D.ink2,'center',12);P.text('later',(o+.5+6.6)/2,21.7,D.ink2,'center',12);
+ P.line([o+.5,4.6],[o+.5,20.9],D.ink,1.5,[5,4]);
+ P.path(Y.map(function(y,i){return[i+1,y]}),D.line,1.5);
+ P.line([peek?.7:.7,r.mf],[peek?6.3:o+.3,r.mf],D.green,3);if(!peek)P.line([o+.3,r.mf],[x+.3,r.mf],D.green,2,[4,4]);
+ P.line([o,r.nf],[x-.3,r.nf],D.blue,2,[4,4]);
+ P.line([x-.3,r.nf],[x-.3,r.truth],D.blue,5);P.line([x+.3,r.mf],[x+.3,r.truth],D.green,5);
+ for(i=0;i<6;i++){if(i<o)P.dot(i+1,Y[i],D.ink,6,'o','#fff');else if(i==o)P.dot(i+1,Y[i],D.orange,7.5,'o',true);else P.dot(i+1,Y[i],'#fff',6,'o',D.gray)}
+ P.dot(x-.3,r.nf,D.blue,7,'t','#fff');P.dot(x+.3,r.mf,D.green,6.5,'s','#fff');
+ P.dot(o+.5,5.35,D.ink,9,'t');
+ var ca=cmp(a.mae[1],a.mae[0]),cs=cmp(a.mse[1],a.mse[0]),ratio=a.mae[0]>1e-9?a.mae[1]/a.mae[0]:null,v;
+ out={Y:Y.slice(),o:o,peek:peek,day:day,rows:a.R,mae:a.mae,mse:a.mse,ratio:ratio,honest:A[0].mae[1],seen:A[1].mae[1],ca:ca,cs:cs};
+ D.say('s','At origin '+o+' the last known value is '+F(r.nf,2)+' and the next value is '+F(r.truth,2)+', so the naive forecast '+miss(r.ne)+'. The mean of '+(peek?'all six values':'the first '+o+' values')+' is '+F(r.mf,2)+' and '+miss(r.me)+'.');
+ D.$('t').innerHTML=a.R.map(function(q){return'<tr'+(q.t==o?' style="background:#e8eef6"':'')+'><th scope="row">'+q.t+'</th><td>'+F(q.truth,2)+'</td><td>'+F(q.ne,2)+'</td><td>'+F(q.me,2)+'</td></tr>'}).join('')+'<tr><th scope="row" colspan="2">Mean absolute error</th><td>'+F(a.mae[0],2)+'</td><td>'+F(a.mae[1],2)+'</td></tr><tr><th scope="row" colspan="2">Mean squared error</th><td>'+F(a.mse[0],2)+'</td><td>'+F(a.mse[1],2)+'</td></tr>';
+ function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+ if(!ca&&!cs)v='The two methods have equal scores on these three dates.';
+ else if(ca&&cs&&ca!=cs)v='The two scores disagree. '+cap(N[ca>0?0:1])+' wins on absolute error and '+N[cs>0?0:1]+' wins on squared error.';
+ else if(!ca||!cs)v='The methods tie on '+(ca?'squared':'absolute')+' error, and '+N[(ca||cs)>0?0:1]+' wins on '+(ca?'absolute':'squared')+' error.';
+ else v=cap(N[ca>0?0:1])+' wins on both scores over these three dates.';
+ if(ca)v+=ratio==null?' The naive forecast is never wrong here, so the ratio of absolute errors has nothing to divide by.':' The ratio of absolute errors, mean method over naive, is '+F(ratio,2)+', so the mean method does '+F(100*Math.abs(ratio-1),0)+' percent '+(ratio>1?'worse':'better')+'.';
+ D.say('w',v);
+ var c=cmp(A[1].mae[1],A[0].mae[1]),h=F(A[0].mae[1],2),g=F(A[1].mae[1],2);
+ D.say('v',(peek?'This mean has seen the three values it is scored on. Its absolute error reads '+g+', and from the past alone it earns '+h+'.':'From the past alone the mean method earns an absolute error of '+h+'. A mean of all six values, which has seen the answers, would read '+g+'.')+(c<0?' The look ahead flatters the method.':c>0?' Here the look ahead happens to hurt, and the score still describes a method that nobody could have used.':' Here the two scores agree.'))}
+function pts(){var a=Y.map(function(y,i){return[i+1,y]});a.push([o+.5,5.35]);return a}
+function sy(i,y){Y[i]=Math.max(6,Math.min(20,Math.round(y*2)/2));if(i==day-1)SV.set(Y[i])}
+P.drag({points:pts,move:function(i,x,y){if(i<6)sy(i,y);else{o=Math.max(3,Math.min(5,Math.round(x-.5)));SO.set(o)}draw()},press:function(x){if(x>3&&x<6){o=Math.max(3,Math.min(5,Math.round(x-.5)));SO.set(o);draw()}}});
+window.T={state:function(){return out},px:function(i){var p=pts()[i],r=P.c.getBoundingClientRect();return[r.left+P.c.clientLeft+P.X(p[0]),r.top+P.c.clientTop+P.Y(p[1]),r.left+P.c.clientLeft+P.X(p[0]+1),r.top+P.c.clientTop+P.Y(p[1]+10)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

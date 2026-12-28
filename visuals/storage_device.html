@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same bytes, different waiting</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Same bytes, different waiting</h1>
+<p>A program needs 40 MB. Before each piece the disk moves into position, which costs 12 ms: 8 ms of seek and half of an 8 ms turn. Then data flow at 200 MB/s. The flash drive is given the same flow and a delay of 0.08 ms per piece, so that one scattered read of 4 KB takes 0.1 ms. The curves show the total time when the 40 MB are read as one piece in order or as many scattered pieces. Drag the ringed point to change the number of pieces.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Total time against the number of pieces, on scales that multiply by ten, for the disk with round marks and the flash drive with square marks"></canvas><canvas id="cb" aria-label="One bar that shows which share of the time goes to moving into position and which share to data flowing"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Size of a piece</th><td id="t0"></td></tr><tr><th scope="row">Moving into position</th><td id="t1"></td></tr><tr><th scope="row">Data flowing</th><td id="t2"></td></tr><tr><th scope="row">Total time</th><td id="t3"></td></tr><tr><th scope="row">Rate the program sees</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>At how many pieces does the disk spend about as much time moving as reading? Where is that point for the flash drive? A job reads 4 KB pieces from the disk, and the disk reports that it is busy all the time. What rate should you expect, and what would you change first?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=[1,2,5,10,20,50,100,200,500,1000,2000,5000,10000],ki=12,dev=0,JUMP=[12,.08],FLOW=40e6/200e6*1e3,nm=['disk','flash drive'],col=[D.blue,D.orange],sh=['o','s'],out;
+function L(x){return Math.log(x)/Math.LN10}function time(d,k){return k*JUMP[d]+FLOW}
+function tm(ms){return ms<999.5?D.fmt(ms,ms<100?2:1)+' ms':D.fmt(ms/1000,2)+' s'}function num(k){return D.fmt(k,0)}function pc(v){return D.pct(v,v<.001||v>.999?2:1)}
+function size(k){var b=40e6/k;return b>=1e6?D.fmt(b/1e6,1)+' MB':D.fmt(b/1e3,1)+' KB'}
+var P=D.plot('cv',{x:[-.2,4.2],y:[-1,2.45],ratio:.66,pad:[46,44,10,38]}),Q=D.plot('cb',{x:[0,1],y:[0,1],ratio:.17,pad:[8,8,8,24]});
+var S=D.slider('ui',{id:'k',label:'Pieces',min:0,max:12,step:1,value:ki,show:function(i){return num(K[i])},on:function(i){ki=i;draw()}});S.label.style.gridTemplateColumns='5.6em 1fr 3.7em';
+var BT=D.buttons('ui',['Spinning disk','Flash drive'],function(i){dev=i;draw()},{pick:0,label:'Device'});
+function hatch(x0,x1,c){var g=Q.g,a=Q.X(x0),b=Q.Y(1),w=Q.X(x1)-a,h=Q.Y(0)-b,t;if(w<=0)return;g.fillStyle=c;g.fillRect(a,b,w,h);g.save();g.beginPath();g.rect(a,b,w,h);g.clip();g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();for(t=-h;t<w;t+=8){g.moveTo(a+t,b+h);g.lineTo(a+t+h,b)}g.stroke();g.restore()}
+function draw(){var k=K[ki],T=time(dev,k),mv=k*JUMP[dev],T1=time(dev,1),o=1-dev,To=time(o,k),share=mv/T,rate=40/(T/1e3),f=D.fmt,d;
+ P.begin();[0,1,2,3,4].forEach(function(t){P.line([t,-1],[t,2.45],D.grid,1);P.text(num(Math.pow(10,t)),t,-1,D.ink2,'center',12,0,10)});[[-1,'0.1 s'],[0,'1 s'],[1,'10 s'],[2,'100 s']].forEach(function(t){P.line([-.2,t[0]],[4.2,t[0]],D.grid,1);P.text(t[1],-.2,t[0],D.ink2,'right',12,-5,0)});
+ P.line([-.2,-1],[4.2,-1],D.line,1).line([-.2,-1],[-.2,2.45],D.line,1);P.text('pieces',4.2,-1,D.ink2,'right',12,0,25);P.text('total time',-.2,2.45,D.ink2,'left',12,6,8);
+ [o,dev].forEach(function(d){var pts=K.map(function(q){return[L(q),L(time(d,q)/1e3)]});P.path(pts,col[d],d==dev?3:1.5,null,d==dev?null:[5,4]);pts.forEach(function(q){P.dot(q[0],q[1],col[d],d==dev?4:3,sh[d])});P.text(d?'flash':'disk',4,L(time(d,1e4)/1e3),col[d],'left',12,14,0,d==dev)});
+ P.dot(L(k),L(T/1e3),col[dev],8,sh[dev],true);
+ Q.begin();hatch(0,share,D.ink);Q.rect(share,0,1,1,'#e9c9a8');Q.rect(0,0,1,1,null,D.ink,1);Q.g.fillStyle=D.ink;Q.g.fillRect(Q.X(0),Q.Y(0)+8,10,10);Q.text('moving into position '+pc(share),0,0,D.ink,'left',12,15,13);
+ Q.g.fillStyle='#e9c9a8';Q.g.fillRect(Q.X(1)-10,Q.Y(0)+8,10,10);Q.g.strokeStyle=D.ink;Q.g.lineWidth=1;Q.g.strokeRect(Q.X(1)-10,Q.Y(0)+8,10,10);Q.text('data flowing '+pc(1-share),1,0,D.ink,'right',12,-15,13);
+ out={k:k,dev:dev,T:T,move:mv,flow:FLOW,share:share,rate:rate,T1:T1,To:To,ratio:T/T1};
+ D.$('t0').textContent=size(k);D.$('t1').textContent=tm(mv);D.$('t2').textContent=tm(FLOW);D.$('t3').textContent=tm(T);D.$('t4').textContent=f(rate,rate<10?2:1)+' MB/s';
+ D.say('s',k==1?'Read in order as one piece, the 40 MB take '+tm(T)+' on the '+nm[dev]+': one jump of '+tm(JUMP[dev])+' and 200 ms of flow. The program sees '+f(rate,1)+' MB/s.':'Read as '+num(k)+' scattered pieces of '+size(k)+', the 40 MB take '+tm(T)+' on the '+nm[dev]+'. It spends '+pc(share)+' of that time moving into position, so the program sees '+f(rate,rate<10?2:1)+' MB/s from a device that transfers 200 MB/s.');
+ var r=T/T1;D.say('w',k==1?'Every plan with more pieces is slower here, because each piece adds a jump and none shortens the flow.':r<1.005?'That is less than 1% longer than one orderly read, which takes '+tm(T1)+'. On this device the '+num(k-1)+(k==2?' extra jump hardly counts.':' extra jumps hardly count.'):'That is '+f(r,r<10?2:0)+' times as long as one orderly read, which takes '+tm(T1)+'. The bytes are the same. Only the '+num(k-1)+(k==2?' extra jump differs.':' extra jumps differ.'));
+ var ro=To/time(o,1);D.say('u','The same pattern on the '+nm[o]+' takes '+tm(To)+(k==1?'.':', which is '+(ro<1.005?'less than 1% longer than':f(ro,ro<10?2:0)+' times as long as')+' its own orderly read.'))}
+function pick(x){ki=Math.max(0,Math.min(12,K.reduce(function(b,q,i){return Math.abs(L(q)-x)<Math.abs(L(K[b])-x)?i:b},0)));S.set(ki);draw()}
+P.drag({points:function(){return[[L(K[ki]),L(time(dev,K[ki])/1e3)]]},move:function(i,x){pick(x)},press:function(x){pick(x)}});
+window.T={state:function(){return out},at:function(i){var k=K[i==null?ki:i];return[P.X(L(k)),P.Y(L(time(dev,k)/1e3))]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

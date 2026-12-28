@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Hunt for the worst instance</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Hunt for the worst instance</h1>
+<p>Choose few vertices so that every line has a chosen end. The squares are a smallest cover with whole vertices, and their number is OPT. If a vertex may be bought in part, with the two ends of each line adding to at least 1, the cheapest cover costs LP. The number beside each vertex is its part in one such cover. Press two vertices in turn to add or remove the line between them, and look for an instance with a large ratio of OPT to LP.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A graph with its vertices on a circle. Square vertices form a smallest cover, and a number beside each vertex gives its part in a cheapest cover with fractions"></canvas><canvas id="rt" aria-label="Two tracks from ratio 1 to ratio 2, one with a triangle at the ratio of this instance and one with a square at the largest ratio reached so far, and a dashed line at 2"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="h"></p><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find an instance with at least one line whose ratio is exactly 1, and one whose ratio is above 1.7. What kind of graph gives a ratio of 1? Then say why a ratio of exactly 2 is impossible for any graph, and why the gap of this formulation is 2 all the same.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=4,fam=0,adj,sel=null,cur=0,top=0,res,out,MAX=9;
+var P=D.plot('cv',{x:[-1.5,1.5],y:[-1.42,1.42],ratio:.84,equal:true,pad:[4,4,4,4],focus:true}),Q=D.plot('rt',{x:[1,2],y:[0,2],ratio:.36,pad:[20,24,2,34]});
+var S=D.slider('ui',{id:'n',label:'Vertices',min:2,max:MAX,step:1,value:n,on:function(v){n=v;sel=null;cur=Math.min(cur,n-1);if(fam>=0)build();solve();draw()}});
+var F=D.buttons('ui',['Complete graph','Ring','Star'],function(k){fam=k;sel=null;build();solve();draw()},{pick:0,label:'Family of graphs'});
+D.buttons('ui',['Remove all lines','Back to the start'],function(k){sel=null;if(k){n=4;S.set(4);fam=0;F.set(0);top=0;build()}else{fam=-1;F.set(-1);empty()}solve();draw()});
+function empty(){adj=[];for(var i=0;i<MAX;i++){adj.push([]);for(var j=0;j<MAX;j++)adj[i].push(0)}}
+function build(){empty();for(var i=0;i<n;i++)for(var j=i+1;j<n;j++)if(fam==0||fam==1&&(j==i+1||i==0&&j==n-1)||fam==2&&i==0)adj[i][j]=adj[j][i]=1}
+function edges(){var e=[],i,j;for(i=0;i<n;i++)for(j=i+1;j<n;j++)if(adj[i][j])e.push([i,j]);return e}
+// both values are found by trying every plan: every set of vertices for OPT, and every plan with parts 0, 1/2 and 1 for LP (a cheapest fractional cover with only these parts always exists)
+function solve(){var E=edges(),m,k,best=99,bm=0,c,x=[],bx=null,bs=99,bh=99;
+ for(m=0;m<1<<n;m++){c=0;for(k=0;k<n;k++)c+=m>>k&1;if(c<best&&E.every(function(e){return m>>e[0]&1||m>>e[1]&1})){best=c;bm=m}}
+ (function rec(i,s,hf){if(s>bs||s==bs&&hf>=bh)return;if(i==n){bs=s;bh=hf;bx=x.slice();return}[0,2,1].forEach(function(v){for(var j=0;j<i;j++)if(adj[i][j]&&x[j]+v<2)return;x[i]=v;rec(i+1,s+v,hf+(v==1))})})(0,0,0);
+ var cover=[],r=0;for(k=0;k<n;k++){if(bm>>k&1)cover.push(k);if(bx[k]>0)r++}
+ res={E:E,opt:best,lp:bs/2,x:bx.map(function(v){return v/2}),cover:cover,rounded:r,ratio:bs?best/(bs/2):null};if(res.ratio>top)top=res.ratio}
+function pos(i){var a=2*Math.PI*i/n;return[Math.sin(a),Math.cos(a)]}
+function draw(){var i,z,g=P.g;P.begin();res.E.forEach(function(e){P.line(pos(e[0]),pos(e[1]),D.ink2,2)});
+ for(i=0;i<n;i++){z=pos(i);if(res.cover.indexOf(i)>=0)P.dot(z[0],z[1],D.ink,12,'s');else P.dot(z[0],z[1],'#fff',12,'o',true);
+  if(sel===i){g.strokeStyle=D.blue;g.lineWidth=4;g.beginPath();g.arc(P.X(z[0]),P.Y(z[1]),20,0,7);g.stroke()}
+  if(document.activeElement===P.c&&cur===i){g.strokeStyle=D.orange;g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.arc(P.X(z[0]),P.Y(z[1]),25,0,7);g.stroke();g.setLineDash([])}
+  var v=res.x[i];P.text(v==.5?'1/2':''+v,1.3*z[0],1.3*z[1],v==.5?D.orange:D.ink2,'center',14,0,0,v>0)}
+ Q.begin();[1,1.25,1.5,1.75,2].forEach(function(v){Q.line([v,0],[v,-.1],D.line,1).text(D.fmt(v),v,0,D.ink2,'center',12,0,12)});Q.line([1,0],[2,0],D.line,1).text('OPT divided by LP',1.5,0,D.ink2,'center',12,0,27);
+ Q.line([2,0],[2,1.95],D.green,2,[5,4]);
+ Q.text('This instance'+(res.ratio==null?': no ratio':': '+D.fmt(res.ratio,3)),1,1.8,D.ink,'left',13,0,0);Q.line([1,1.38],[2,1.38],D.line,4);if(res.ratio!=null)Q.dot(res.ratio,1.38,D.blue,8,'t',true);
+ Q.text('Largest so far'+(top?': '+D.fmt(top,3):': none yet'),1,.84,D.ink,'left',13,0,0);Q.line([1,.4],[2,.4],D.line,4);if(top)Q.dot(top,.4,D.orange,7,'s',true);
+ D.say('h',sel==null?'Press two vertices in turn to add or remove the line between them.':'One vertex is picked. Press another one to add or remove the line between them.');
+ if(!res.E.length){D.say('s','There are no lines, so nothing needs a cover. OPT and LP are both 0, and the ratio is not defined.');D.say('w','Every statement about the ratio is about instances with positive values.')}
+ else{D.say('s','A smallest cover with whole vertices has OPT = '+res.opt+'. With fractions the cheapest cover costs LP = '+D.fmt(res.lp,1)+'. The ratio of this instance is '+D.fmt(res.ratio,3)+'.');
+  D.say('w',(res.ratio<1+1e-9?'Fractions do not help on this instance. ':'')+'Rounding every positive part up to 1 gives a cover of '+res.rounded+(res.rounded==1?' vertex':' vertices')+', which is never more than 2 times LP. So OPT is at most 2 times LP on every instance.')}
+ var comp=res.E.length==n*(n-1)/2;D.say('u',(comp?'This is the complete graph on '+n+' vertices, with ratio 2 - 2/'+n+'. ':'')+(top?'The largest ratio that you have reached is '+D.fmt(top,3)+'. ':'')+'The gap of this formulation is 2, the least number that no instance passes, and no instance reaches it.');
+ out={n:n,E:res.E,opt:res.opt,lp:res.lp,x:res.x,cover:res.cover,rounded:res.rounded,ratio:res.ratio,top:top,sel:sel,fam:fam}}
+function tap(i){if(sel==null)sel=i;else if(sel===i)sel=null;else{adj[sel][i]=adj[i][sel]=1-adj[sel][i];sel=null;fam=-1;F.set(-1);solve()}draw()}
+P.drag({points:function(){var a=[];for(var i=0;i<n;i++)a.push(pos(i));return a},move:function(){},done:tap});
+P.c.addEventListener('keydown',function(e){if(e.key=='ArrowRight'||e.key=='ArrowDown'){cur=(cur+1)%n}else if(e.key=='ArrowLeft'||e.key=='ArrowUp'){cur=(cur+n-1)%n}else if(e.key=='Enter'||e.key==' '){tap(cur)}else return;e.preventDefault();draw()});P.c.addEventListener('focus',draw);P.c.addEventListener('blur',draw);
+window.T={state:function(){return out},px:function(i){var z=pos(i);return[P.X(z[0]),P.Y(z[1])]}};build();solve();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

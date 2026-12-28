@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many constraints are tight here?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many constraints are tight here?</h1>
+<p>Five inequalities describe the blue region. Drag the orange ring, or click anywhere. A line turns thick and orange when its constraint is tight at the point, and dashed when the point breaks it. Green squares are the corners. Gray crosses are places where two lines meet outside the region.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The region cut out by five inequalities, their five lines, the points where two lines meet, and a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col" style="text-align:left">Constraint</th><th scope="col">Value here</th><th scope="col">Status</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:10px"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Visit every gray cross and read which constraint it breaks. Then lower the limit of x + y to 3. Two corners disappear and none is added. How many pairs of lines now meet at (3, 0), and what happens to the count of pairs in the last sentence? Find the limit at which the region is a single point.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var b=4,pt=[3,1],out,lo=-.75,hi=6.25,P=D.plot('cv',{x:[lo,hi],y:[lo,hi],ratio:.96,equal:true,pad:[30,46,24,42]});
+D.slider('ui',{id:'b',label:'x + y limit',min:0,max:6,step:.5,value:b,on:function(v){b=v;draw()}});
+var SX=D.slider('ui',{id:'px',label:'Point x',min:-.5,max:6,step:.5,value:pt[0],on:function(v){pt[0]=v;draw()}});
+var SY=D.slider('ui',{id:'py',label:'Point y',min:-.5,max:6,step:.5,value:pt[1],on:function(v){pt[1]=v;draw()}});
+// every constraint as a . p <= r, with the name and the value that the table shows
+function cons(){return[{a:[1,1],r:b,n:'x + y \u2264 '+D.fmt(b),v:function(p){return p[0]+p[1]}},{a:[1,0],r:3,n:'x \u2264 3',v:function(p){return p[0]}},{a:[0,1],r:3,n:'y \u2264 3',v:function(p){return p[1]}},{a:[-1,0],r:0,n:'x \u2265 0',v:function(p){return p[0]}},{a:[0,-1],r:0,n:'y \u2265 0',v:function(p){return p[1]}}]}
+function gap(c,p){return c.r-c.a[0]*p[0]-c.a[1]*p[1]}
+function meet(c,d){var q=c.a[0]*d.a[1]-c.a[1]*d.a[0];return q?[(c.r*d.a[1]-c.a[1]*d.r)/q,(c.a[0]*d.r-c.r*d.a[0])/q]:null}
+function inside(C,p){return C.every(function(c){return gap(c,p)>=-1e-9})}
+function join(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function name(p){return'('+D.fmt(p[0])+', '+D.fmt(p[1])+')'}
+function snap(v){return Math.max(-.5,Math.min(6,Math.round(v*2)/2))}
+function draw(){var C=cons(),i,j,m,par=0,pts=[],V=[],feas=0,tight=[],broken=[],rank,t,cx=0,cy=0,rows='';
+ for(i=0;i<5;i++)for(j=i+1;j<5;j++){m=meet(C[i],C[j]);if(!m){par++;continue}m.ok=inside(C,m);pts.push(m);if(m.ok){feas++;if(!V.some(function(v){return Math.hypot(v[0]-m[0],v[1]-m[1])<1e-9}))V.push(m)}}
+ C.forEach(function(c,i){var g=gap(c,pt);c.g=g;if(Math.abs(g)<1e-9)tight.push(i);else if(g<0)broken.push(i)});
+ rank=!tight.length?0:tight.some(function(i){return tight.some(function(j){return C[i].a[0]*C[j].a[1]-C[i].a[1]*C[j].a[0]!==0})})?2:1;
+ V.forEach(function(v){cx+=v[0]/V.length;cy+=v[1]/V.length});V.sort(function(p,q){return Math.atan2(p[1]-cy,p[0]-cx)-Math.atan2(q[1]-cy,q[0]-cx)});
+ P.begin();[0,1,2,3,4,5,6].forEach(function(v){P.line([v,lo],[v,hi],D.grid,1).line([lo,v],[hi,v],D.grid,1);P.text(''+v,v,lo,D.ink2,'center',12,0,10);P.text(''+v,lo,v,D.ink2,'right',12,-6,0)});
+ P.g.strokeStyle=D.line;P.g.lineWidth=1;P.g.strokeRect(P.X(lo),P.Y(hi),(hi-lo)*P.sx,(hi-lo)*P.sy);
+ if(V.length>2)P.path(V.concat([V[0]]),null,0,'rgba(42,120,214,.2)');
+ P.clip();C.forEach(function(c,i){var d=[-c.a[1],c.a[0]],n2=c.a[0]*c.a[0]+c.a[1]*c.a[1],o=[c.a[0]*c.r/n2,c.a[1]*c.r/n2],ti=tight.indexOf(i)>=0,br=broken.indexOf(i)>=0;
+  P.line([o[0]-20*d[0],o[1]-20*d[1]],[o[0]+20*d[0],o[1]+20*d[1]],ti?D.orange:br?D.purple:D.gray,ti?4:br?2.2:1.5,br?[7,5]:null)});P.g.restore();
+ P.text('x \u2265 0',0,hi,D.ink2,'center',12,0,-11);P.text('x \u2264 3',3,hi,D.ink2,'center',12,0,-11);P.text('y \u2265 0',hi,0,D.ink2,'left',12,5,0);P.text('y \u2264 3',hi,3,D.ink2,'left',12,5,0);
+ t=b+.75>hi-.6;P.text(C[0].n,t?hi:Math.max(lo+.7,b+.75),lo,D.ink2,t?'right':'center',12,0,28);
+ pts.forEach(function(m){if(!m.ok&&m[0]>=lo&&m[0]<=hi&&m[1]>=lo&&m[1]<=hi)P.dot(m[0],m[1],D.gray,6,'x')});V.forEach(function(v){P.dot(v[0],v[1],D.green,6.5,'s')});
+ P.g.beginPath();P.g.arc(P.X(pt[0]),P.Y(pt[1]),10.5,0,7);P.g.strokeStyle='#fff';P.g.lineWidth=7;P.g.stroke();P.g.strokeStyle=D.orange;P.g.lineWidth=4;P.g.stroke();
+ C.forEach(function(c,i){var g=c.g;rows+='<tr><th scope="row" style="text-align:left;font-weight:400">'+c.n+'</th><td>'+D.fmt(c.v(pt))+'</td><td'+(Math.abs(g)<1e-9?' class="k"':'')+'>'+(Math.abs(g)<1e-9?'tight':g<0?'broken by '+D.fmt(-g):'room '+D.fmt(g))+'</td></tr>'});if(D.$('tb').innerHTML!==rows)D.$('tb').innerHTML=rows;
+ var nb=function(i){return C[i].n.replace(/ /g,'\u00a0')},tn=tight.map(nb),bn=broken.map(nb),kind=broken.length?'outside':rank===2?'corner':rank===1?'edge':'interior';
+ if(broken.length)t=(tight.length>1?'Two constraint lines meet at '+name(pt)+', but the point breaks '+join(bn)+'. It is outside the region, so it is not a corner.':'The point '+name(pt)+' breaks '+join(bn)+', so it is outside the region.');
+ else if(!rank)t='No constraint is tight at '+name(pt)+'. It is an interior point and can move a little in every direction.';
+ else if(rank===1)t='Only '+tn[0]+' is tight at '+name(pt)+'. The point can slide both ways along that line and stay in the region, so it is on an edge and is not a corner.';
+ else if(tight.length===2)t=join(tn)+' are tight at '+name(pt)+', and their lines cross. No move keeps both tight, so this point is a corner.';
+ else t='Three constraints are tight at '+name(pt)+': '+join(tn)+'. Any two of them already fix the point, so 3 different pairs give this one corner.';
+ D.say('s',t);
+ D.say('c','Of the 10 pairs of constraints, '+par+' are parallel and '+pts.length+' meet in a point. For '+feas+' of those pairs the point is in the region, and they give '+(V.length===1?'1 corner. The region is that single point.':V.length+' different corners.'+(feas>V.length?' Some corner is counted by more than one pair.':'')));
+ out={b:b,pt:pt.slice(),tight:tight,broken:broken,rank:rank,kind:kind,par:par,meets:pts.length,feas:feas,corners:V.map(function(v){return[v[0],v[1]]}),crosses:pts.filter(function(m){return!m.ok}).map(function(m){return[m[0],m[1]]})}}
+function go(x,y){pt=[snap(x),snap(y)];SX.set(pt[0]);SY.set(pt[1]);draw()}
+P.drag({points:function(){return[pt]},move:function(i,x,y){go(x,y)},press:go});
+window.T={state:function(){return out},at:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

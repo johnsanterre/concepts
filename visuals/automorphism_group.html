@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which multipliers are symmetries of the clock?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which multipliers are symmetries of the clock?</h1>
+<p>The group is the remainders modulo n under addition. Every map of this group to itself that keeps addition is a multiplication, x &rarr; kx. The arrows show where each element goes. The map is an automorphism only when every element is reached exactly once. Click a mark in the bottom row, or use the sliders, to choose k.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A row of the elements, a row of their images under multiplication by k with an arrow from each element to its image, and a row of marks that shows which multipliers are automorphisms"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c"></p><p id="g"></p></div></div></div>
+<p class="try"><b>Try this</b>The start is a group of 8 whose automorphisms each undo themselves. Find the other n on the slider with more than one automorphism where that happens. Then find the largest n here for which x &rarr; 2x is an automorphism, and say what those n have in common.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=8,k=3,out,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.8});
+var N=D.slider('ui',{id:'n',label:'Size n',min:2,max:12,step:1,value:n,on:function(v){n=v;if(k>n-1)k=1;K.el.max=n-1;K.set(k);draw()}});
+var K=D.slider('ui',{id:'k',label:'Multiplier k',min:0,max:n-1,step:1,value:k,on:function(v){k=Math.min(n-1,v);draw()}});
+function px(i){return .07+.86*(i+.5)/n}
+function img(k){var a=[],x;for(x=0;x<n;x++)a.push(k*x%n);return a}
+function hits(a){var h=[],i;for(i=0;i<n;i++)h.push(0);a.forEach(function(y){h[y]++});return h}
+function isAuto(k){return hits(img(k)).every(function(c){return c===1})}
+function ord(k){var o=1,v=k%n;while(v!==1%n&&o<=n){v=v*k%n;o++}return o}
+function fact(m){return m<2?1:m*fact(m-1)}
+function arrow(a,b,col){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0),ux=(x1-x0)/L,uy=(y1-y0)/L,ex=x1-ux*9,ey=y1-uy*9;
+ g.strokeStyle=col;g.lineWidth=1.8;g.beginPath();g.moveTo(x0+ux*8,y0+uy*8);g.lineTo(ex,ey);g.stroke();g.fillStyle=col;g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-ux*8-uy*4,ey-uy*8+ux*4);g.lineTo(ex-ux*8+uy*4,ey-uy*8-ux*4);g.closePath();g.fill()}
+function draw(){var a=img(k),h=hits(a),au=isAuto(k),U=[],x,i,o,gen=0,cyc,m,reached=0,first=null,t,r;
+ for(i=0;i<n;i++){if(isAuto(i))U.push(i);if(h[i])reached++}m=U.length;U.forEach(function(u){if(!gen&&ord(u)===m)gen=u});cyc=gen>0;o=au?ord(k):0;
+ for(x=0;x<n&&!first;x++)for(i=x+1;i<n;i++)if(a[x]===a[i]){first=[x,i,a[x]];break}
+ P.begin();r=P.W<420?5:6.5;
+ P.text('each element x',.03,.95,D.ink2,'left',13);P.text('its image '+k+'x modulo '+n,.03,.31,D.ink2,'left',13);
+ for(x=0;x<n;x++)arrow([px(x),.79],[px(a[x]),.47],h[a[x]]>1?D.orange:D.blue);
+ for(x=0;x<n;x++){P.dot(px(x),.79,D.ink,r);P.text(''+x,px(x),.87,D.ink,'center',13);if(h[x])P.dot(px(x),.47,h[x]>1?D.orange:D.ink,r);else P.dot(px(x),.47,D.gray,r*.8,'x');P.text(''+x,px(x),.39,h[x]?D.ink:D.gray,'center',13)}
+ P.line([.03,.255],[.97,.255],D.grid,1);P.text(P.W<420?'k: square = automorphism':'multiplier k: a square is an automorphism, a cross is not',.03,.205,D.ink2,'left',13);
+ for(i=0;i<n;i++){if(i===k)P.rect(px(i)-.036,.012,px(i)+.036,.165,null,D.ink,2);if(U.indexOf(i)>=0)P.dot(px(i),.118,D.blue,r,'s');else P.dot(px(i),.118,D.gray,r*.8,'x');P.text(''+i,px(i),.05,D.ink,'center',13)}
+ out={n:n,k:k,img:a,auto:au,units:U,reached:reached,ord:o,cyclic:cyc,gen:gen,bij:fact(n),first:first,at:U.concat([0]).map(function(u){return[P.X(px(u)),P.Y(.118)]})};
+ D.say('s',au?'x \u2192 '+k+'x is an automorphism of Z/'+n+'. Each of the '+n+' elements is reached exactly once.':'x \u2192 '+k+'x keeps addition, but it is not an automorphism of Z/'+n+'. It reaches only '+reached+' of the '+n+' elements, and '+first[0]+' and '+first[1]+' both land on '+first[2]+'.');
+ D.say('c','Z/'+n+' has '+D.fmt(fact(n),0)+' bijections to itself. '+(m===1?'Only one of them is an automorphism, k = 1.':'Only '+m+' of them are automorphisms, k = '+U.join(', ')+'.'));
+ if(m===1)t='The only automorphism is x \u2192 x, so the automorphism group has one element.';
+ else if(!au)t=cyc?'The '+m+' automorphisms form a cyclic group under composition. Repeating x \u2192 '+gen+'x gives all of them.':'The '+m+' automorphisms form a group under composition that is not cyclic, although Z/'+n+' is. Repeating any one of them never gives all '+m+'.';
+ else if(k===1)t='This one is the identity of the automorphism group. '+(cyc?'That group is cyclic. Repeating x \u2192 '+gen+'x gives all '+m+' automorphisms.':'That group is not cyclic, although Z/'+n+' is. Repeating any automorphism never gives all '+m+'.');
+ else t='Doing x \u2192 '+k+'x '+o+' times in a row gives x \u2192 x again. '+(o===m?'On the way it passes through all '+m+' automorphisms, so the automorphism group is cyclic.':cyc?'On the way it passes through only '+o+' of the '+m+' automorphisms. Repeating x \u2192 '+gen+'x gives all '+m+', so the automorphism group is cyclic.':'No automorphism passes through all '+m+' when repeated, so the automorphism group is not cyclic, although Z/'+n+' is.');
+ D.say('g',t)}
+function pick(x,y){if(y>.26)return;var i=Math.max(0,Math.min(n-1,Math.round((x-.07)/.86*n-.5)));k=i;K.set(k);draw()}
+P.drag({points:function(){return[[px(k),.118]]},move:function(i,x,y){pick(x,0)},press:pick});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

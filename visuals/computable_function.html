@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A search that has not stopped has not said no</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A search that has not stopped has not said no</h1>
+<p>Each row is one input x. A procedure tests y = 0, 1, 2 and so on, and stops at the first y that passes the test. A gray dot is a test that failed, and a green square is the y at which the search stopped. The last column shows what the procedure has printed: a value, the word no, or a question mark while it is still running. Drag the triangle to run more tests on every input. The second test asks whether x reaches 1 after y steps of this rule: halve an even number, and replace an odd number n by 3n + 1. With a limit, the procedure gives up after y = x and prints no. A hollow square is a solution that it never reached.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixteen rows of tests, one row for each input, with a movable line at the number of tests run and a column of printed answers"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>With the first test and no limit, how many tests must run before the row of 7 prints something? Switch on the limit and say why its answer can be trusted there. Then use the second test with the limit. Which answers are wrong, and what would you have to prove to repair the limit?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var test=0,lim=0,T=12,NX=16,NT=24,out,P=D.plot('cv',{x:[0,NT],y:[0,NX],ratio:.62,pad:[30,46,24,26]});
+D.buttons('ui',['y · y = x','x reaches 1 in y steps'],function(k){test=k;draw()},{pick:0,label:'Test'});
+D.buttons('ui',['No limit','Give up after y = x'],function(k){lim=k;draw()},{pick:0,label:'Limit'});
+var S=D.slider('ui',{id:'T',label:'Tests run',min:0,max:NT,step:1,value:T,on:function(v){T=v;draw()}});
+function plural(n,w){return n+' '+w+(n==1?'':'s')}
+function list(a){return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:String(a[0])}
+// the test g(x, y): true when y passes
+function pass(x,y){if(test==0)return y*y==x;var n=x,i;for(i=0;i<y;i++)n=n%2?3*n+1:n/2;return n==1}
+// the least y that passes, looked for far beyond the picture so that a row can be called wrong or still open
+function least(x){for(var y=0;y<400;y++)if(pass(x,y))return y;return null}
+function draw(){var rows=[],x,y,Y=0,N=0,M=0,tot=0,wrong=[],longest=[0,0];P.o.ratio=P.c.clientWidth<420?.95:.72;
+ for(x=1;x<=NX;x++){var sol=least(x),cap=lim?x+1:Infinity,need=sol!=null&&sol<cap?sol+1:cap,run=Math.min(T,need),st=sol!=null&&sol<cap&&T>=sol+1?'yes':T>=cap?'no':'running';
+  rows.push({x:x,run:run,status:st,value:st=='yes'?sol:null,wrong:st=='no'&&sol!=null,sol:sol});tot+=run;if(st=='yes'){Y++;if(run>longest[0])longest=[run,x]}else if(st=='no'){N++;if(sol!=null)wrong.push(x)}else M++}
+ P.begin();var g=P.g;P.rect(T,0,NT,NX,'#f4f3ee');
+ for(x=0;x<=NX;x++)P.line([0,x],[NT,x],D.grid,1);
+ for(y=0;y<=20;y+=4)P.text(String(y),y+.5,NX,D.ink2,'center',12,0,-11);P.text('x',0,NX,D.ink2,'right',12,-8,-11);P.text('y',22.5,NX,D.ink2,'center',12,0,-11);P.text('prints',NT,NX,D.ink2,'left',12,8,-11);
+ rows.forEach(function(r,i){var c=NX-i-.5;P.text(String(r.x),0,c,D.ink2,'right',12,-8,0);
+  if(lim)P.line([r.x+1,c-.5],[r.x+1,c+.5],D.orange,2.5);
+  for(y=0;y<r.run;y++){if(r.status=='yes'&&y==r.value)P.dot(y+.5,c,D.green,4.5,'s');else P.dot(y+.5,c,D.gray,2.4)}
+  if(r.wrong&&r.sol<NT){var a=P.X(r.sol+.5),b=P.Y(c);g.strokeStyle=D.green;g.lineWidth=2;g.strokeRect(a-4,b-4,8,8)}
+  P.text(r.status=='yes'?String(r.value):r.status=='no'?'no':'?',NT,c,r.status=='yes'?D.green:r.wrong?D.orange:r.status=='no'?D.ink:D.gray,'left',13,10,0,r.status!='running')});
+ P.line([T,0],[T,NX],D.ink,2);P.dot(T,-12/P.sy,D.ink,9,'t');
+ out={test:test,limit:!!lim,T:T,rows:rows.map(function(r){return{x:r.x,run:r.run,status:r.status,value:r.value,wrong:r.wrong}}),yes:Y,no:N,running:M,wrong:wrong,total:tot,longest:longest,pix:{h:[P.X(T),P.Y(0)+12],x0:P.X(0),col:P.sx}};
+ var s,t,head='After '+plural(T,'test')+' on each input, ';
+ if(!T)s='No test has been run yet, so nothing is known about any input.';
+ else if(!lim)s=M?head+'the search has stopped with a value at '+Y+' of the 16 inputs and is still running at '+M+'. '+(M==1?'For that one':'For those '+M)+' you know only that no y below '+T+' passes. The search itself will never print the word no.':head+'the search has stopped with a value at all 16 inputs. The longest took '+longest[0]+' tests, at input '+longest[1]+'.';
+ else s=M?head+'the answer is a value at '+plural(Y,'input')+' and no at '+plural(N,'input')+', and '+(M==1?'1 input is':M+' inputs are')+' still running. Input x is finished after at most x + 1 tests.':head+'every one of the 16 inputs has an answer: a value at '+Y+' and no at '+N+'. This procedure always stops.';
+ if(!test&&!lim)t='Where the search stops, its value is the exact square root of x. Where no y passes, it runs forever. So this procedure computes a partial function.';
+ else if(!test)t=wrong.length?'The limit has printed a wrong answer.':'Each answer no is safe here, because y · y = x forces y ≤ x. That one piece of knowledge turns the search into a decision, so the set of squares is decidable.';
+ else if(!lim)t='Whether this search stops at every whole number is an unsolved question. No limit is known that would make the answer no safe.';
+ else t=wrong.length?'The limit y ≤ x is false for this test. The procedure has printed no at '+(wrong.length==1?'input ':'inputs ')+list(wrong)+', where the search would have stopped later with a value.':'The limit y ≤ x has not been proved for this test. So far it has printed no wrong answer.';
+ D.say('s',s);D.say('t',t)}
+function to(v){T=Math.max(0,Math.min(NT,Math.round(v)));S.set(T);draw()}
+P.drag({points:function(){return[[T,-12/P.sy]]},move:function(i,x){to(x)},press:function(x,y){to(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

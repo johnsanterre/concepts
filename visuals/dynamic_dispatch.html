@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where does the search for a method start?</title><link rel="stylesheet" href="demo.css"><style>.say ol{margin:0 0 8px;padding-left:1.3em}.say li{margin:0 0 6px}.cap{font-size:13px;color:var(--ink2);margin:0 0 4px}</style></head><body><main>
+<h1>Where does the search for a method start?</h1>
+<p>Three classes of museum ticket are shown with what each method returns. The desk holds an object t and calls one method. Each search for a method gets a number: a hollow circle marks a class that has no version of its own, and a filled square marks the version that runs. Choose the object and the call. Press a row of Child or Group to give that class its own version, or to take it away.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The classes Ticket, Child and Group, each with rows for the methods base, price and label, and numbered marks on the rows that the searches visit"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><ol id="steps"></ol><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Before you press, say what Group(5).label() returns, although label was written when only Ticket existed. Then give Group its own base. Which calls change, and which do not? Find a setting in which a line written in Ticket runs code from Child, and one in which Child has its own base and the call never reaches it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// Each method either returns a fixed value or calls one method on self and changes the result.
+var C={Ticket:{parent:null,m:{base:{t:'12',v:12},price:{t:'self.base()',call:'base',f:function(v){return v}},label:{t:'"costs " + str(self.price())',call:'price',f:function(v){return'costs '+v}}}},
+ Child:{parent:'Ticket',m:{base:{t:'6',v:6},price:{t:'self.base() - 1',call:'base',f:function(v){return v-1}}}},
+ Group:{parent:'Ticket',m:{base:{t:'9',v:9},price:{t:'10 * self.n',v:50}}}},
+ NM=['Ticket','Child','Group'],OBJ=['Ticket()','Child()','Group(5)'],ME=['base','price','label'],on={Child:{base:true,price:false},Group:{base:false,price:true}},recv=1,call=1,out,rows=[],heads=[];
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:1}),g=P.g,MONO='ui-monospace,Menlo,Consolas,monospace';
+var RB=D.buttons('ui',OBJ,function(k){recv=k;draw()},{pick:recv,label:'The object t'});
+var CB=D.buttons('ui',ME.map(function(n){return't.'+n+'()'}),function(k){call=k;draw()},{pick:call,label:'The call'});
+var TG=[['Child','base'],['Child','price'],['Group','base'],['Group','price']],TB=D.buttons('ui',TG.map(function(t){return t[0]+' has its own '+t[1]}),function(k){flip(TG[k][0],TG[k][1])},{label:'Versions in the two special classes'});
+D.buttons('ui',['Back to the start'],function(){on={Child:{base:true,price:false},Group:{base:false,price:true}};recv=1;call=1;RB.set(1);CB.set(1);draw()});
+function flip(c,n){on[c][n]=!on[c][n];draw()}
+function has(c,n){return c=='Ticket'?!!C.Ticket.m[n]:!!(C[c].m[n]&&on[c][n])}
+// run a call on an object of class cls. With fixed=true a call on self starts at the class where the line is written; that is the wrong rule, kept for comparison.
+function run(cls,name,fixed){var hops=[];function go(start,name,from){var c=start,miss=[];while(!has(c,name)){miss.push(c);c=C[c].parent}var b=C[c].m[name],h={name:name,start:start,miss:miss,hit:c,from:from};hops.push(h);h.value=b.call?b.f(go(fixed?c:cls,b.call,c)):b.v;return h.value}return{value:go(cls,name,null),hops:hops}}
+function show(v){return typeof v=='string'?'"'+v+'"':''+v}
+function draw(){var W=Math.max(120,P.c.clientWidth),bh=24,rh=27,gap=12,H=8+3*(bh+3*rh)+2*gap+8,cls=NM[recv],R=run(cls,ME[call],false),F=run(cls,ME[call],true),i,j;
+ P.o.ratio=H/W;P.begin();rows=[];heads=[];var mark={};R.hops.forEach(function(h,k){h.miss.forEach(function(c){mark[c+'.'+h.name]=[k+1,false]});mark[h.hit+'.'+h.name]=[k+1,true]});
+ NM.forEach(function(c,i){var x=6,y=8+i*(bh+3*rh+gap),w=W-12,used=c==cls||c=='Ticket'&&R.hops.some(function(h){return h.hit=='Ticket'});g.globalAlpha=used?1:.5;
+  g.fillStyle='#f3f2ed';g.fillRect(x,y,w,bh);g.strokeStyle=c==cls?D.ink:D.line;g.lineWidth=c==cls?2:1;g.strokeRect(x,y,w,bh+3*rh);
+  g.font='650 13px '+MONO;g.fillStyle=D.ink;g.textAlign='left';g.textBaseline='middle';g.fillText('class '+c+(C[c].parent?'('+C[c].parent+')':''),x+8,y+bh/2+1);
+  if(c==cls){g.font='650 12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.blue;g.textAlign='right';g.fillText('t is one of these',x+w-8,y+bh/2+1)}heads.push([c,y,y+bh]);
+  ME.forEach(function(n,j){var ry=y+bh+j*rh,mk=mark[c+'.'+n],hv=has(c,n),cy=ry+rh/2;rows.push([c,n,ry,ry+rh]);
+   if(mk&&mk[1]){g.fillStyle='rgba(42,120,214,.13)';g.fillRect(x+1,ry,w-2,rh)}if(j){g.strokeStyle=D.grid;g.lineWidth=1;g.beginPath();g.moveTo(x+1,ry);g.lineTo(x+w-1,ry);g.stroke()}
+   if(mk){g.beginPath();if(mk[1]){g.rect(x+8,cy-10,20,20);g.fillStyle=D.blue;g.fill()}else{g.arc(x+18,cy,10,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle=D.ink;g.lineWidth=2;g.stroke()}g.font='650 12px system-ui,-apple-system,"Segoe UI",sans-serif';g.textAlign='center';g.fillStyle=mk[1]?'#fff':D.ink;g.fillText(mk[0],x+18,cy+1)}
+   g.textAlign='left';g.font='12px '+MONO;g.fillStyle=hv?D.ink:D.gray;g.fillText(n+'()',x+36,cy+1);if(hv)g.fillText(C[c].m[n].t,x+94,cy+1);else{g.font='italic 12px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillText('none of its own',x+94,cy+1)}});g.globalAlpha=1});
+ TB.el.forEach(function(b,k){b.setAttribute('aria-pressed',String(on[TG[k][0]][TG[k][1]]))});
+ var ol=D.$('steps'),txt=R.hops.map(function(h,k){var b=C[h.hit].m[h.name];return(k?'The version of '+R.hops[k-1].name+' in '+h.from+' calls self.'+h.name+'(). The search starts again at '+cls+', the class of the object'+(h.from!=cls?', and not at '+h.from+', where the line is written. ':'. '):'The desk calls t.'+h.name+'(), and the search starts at '+cls+', the class of the object. ')+(h.miss.length?cls+' has no '+h.name+' of its own, so the search goes on to the parent, Ticket, and that version runs.':h.hit+' has its own '+h.name+', and it runs.')+(b.call?'':' It returns '+show(h.value)+'.')});
+ if(ol.getAttribute('data-k')!==txt.join('|')){ol.setAttribute('data-k',txt.join('|'));ol.textContent='';txt.forEach(function(t){var li=document.createElement('li');li.textContent=t;ol.appendChild(li)})}
+ D.say('s',OBJ[recv]+'.'+ME[call]+'() returns '+show(R.value)+'.');
+ var last=R.hops[R.hops.length-1];D.say('w',R.hops.length==1?'This method calls no other method, so there was only one search.':F.value!==R.value?'If each call on self were looked up in the class where its line is written, the answer would be '+show(F.value)+'. It is '+show(R.value)+' because every search starts at the class of the object.':'Here every search would end in the same place if it started at the class where its line is written, so this call does not show the difference.');
+ var pr=NM.map(function(c){return run(c,'price',false).value});D.say('u','For the basket [Ticket(), Child(), Group(5)], the one line sum(t.price() for t in basket) now gives '+pr.join(' + ')+' = '+(pr[0]+pr[1]+pr[2])+'.');
+ out={recv:cls,call:ME[call],on:JSON.parse(JSON.stringify(on)),hops:R.hops.map(function(h){return{name:h.name,start:h.start,miss:h.miss,hit:h.hit,from:h.from,value:h.value}}),value:R.value,fixed:F.value,prices:pr,total:pr[0]+pr[1]+pr[2]}}
+P.drag({press:function(x,y){var r=P.c.getBoundingClientRect(),py=P.Y(y),k;for(k=0;k<rows.length;k++)if(py>=rows[k][2]&&py<rows[k][3]){if(rows[k][0]!='Ticket'&&rows[k][1]!='label')flip(rows[k][0],rows[k][1]);return}for(k=0;k<heads.length;k++)if(py>=heads[k][1]&&py<heads[k][2]){recv=k;RB.set(k);draw();return}}});
+window.T={state:function(){return out},px:function(c,n){for(var k=0;k<rows.length;k++)if(rows[k][0]==c&&rows[k][1]==n)return[P.c.clientWidth/2,(rows[k][2]+rows[k][3])/2];for(k=0;k<heads.length;k++)if(heads[k][0]==c)return[P.c.clientWidth/2,(heads[k][1]+heads[k][2])/2]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

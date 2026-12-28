@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A path is not yet a word</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A path is not yet a word</h1>
+<p>The tree holds the words that are switched on among the buttons. Each node is a beginning, spelled by the letters on the path from the root. A square is a marked node, which is a stored word, and a dot is only a beginning. Type a word to look it up, or tap a node. The orange path is the walk, the ring is where it ends, and a cross is an edge that does not exist. Blue squares are the stored words that begin with what you typed.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The trie of the stored words, with the walk for the typed word drawn on it"></canvas></div>
+<div><label class="pick"><span>Look up</span><input id="q" type="text" value="ca" maxlength="6" autocomplete="off" autocapitalize="none" spellcheck="false" style="font:inherit;min-height:40px;padding:6px 10px;border:1px solid #c3c2b7;border-radius:7px;width:100%"></label>
+<p style="margin:10px 0 6px">Stored words. Tap one to add or remove it.</p><div id="ui"></div>
+<div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="r"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a stored word that is not a leaf, and a path that is not a stored word. Then store "ca" and say what changed in the tree. Look up "cart" and add or remove words: can you make the trie read more than four letters? Which words make the sorted list read more?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C=['car','cart','cat','do','dog','ca','cow','dot'],on=[1,1,1,1,1,0,0,0],q='ca',out,I=D.$('q'),
+ opt={x:[0,4],y:[-4.8,.5],ratio:.9,pad:[10,10,18,10]},P=D.plot('cv',opt);P.c.style.cursor='pointer';
+var B=D.buttons('ui',C,function(k){on[k]=on[k]?0:1;draw()},{label:'Stored words'});
+I.addEventListener('input',function(){setq(I.value)});
+function setq(v){q=String(v).toLowerCase().replace(/[^a-z]/g,'').slice(0,6);if(I.value!==q)I.value=q;draw()}
+function plural(n,w){return n+' '+w+(n==1?'':'s')}
+// the trie itself: one entry for each beginning of a stored word, with a mark on the stored words
+function build(){var W=C.filter(function(w,k){return on[k]}).sort(),n={'':{k:[],m:0,d:0}},i,N=0;
+ W.forEach(function(w){for(i=1;i<=w.length;i++){var p=w.slice(0,i);if(!n[p]){n[p]={k:[],m:0,d:i};n[w.slice(0,i-1)].k.push(p);N++}}n[w].m=1});
+ var k=0;while(k<q.length&&n[q.slice(0,k+1)])k++;
+ if(k<q.length){var gh=q.slice(0,k+1);n[gh]={k:[],m:0,d:k+1,ghost:1};n[q.slice(0,k)].k.push(gh)}
+ var col=0,maxd=4;Object.keys(n).forEach(function(p){n[p].k.sort();maxd=Math.max(maxd,n[p].d)});
+ (function lay(p){var e=n[p];if(!e.k.length){e.x=col+.5;col++;return}e.k.forEach(lay);e.x=(n[e.k[0]].x+n[e.k[e.k.length-1]].x)/2})('');
+ return{W:W,n:n,k:k,cols:col,maxd:maxd,N:N}}
+// a search by halving in the sorted list, counting every letter that is compared
+function halving(W,q){var lo=0,hi=W.length-1,c=0,found=false,mid,w,i,d;while(lo<=hi){mid=(lo+hi)>>1;w=W[mid];i=0;while(i<q.length&&i<w.length){c++;if(q[i]!=w[i])break;i++}
+ d=i<q.length&&i<w.length?(q[i]<w[i]?-1:1):q.length-w.length;if(!d){found=true;break}if(d<0)hi=mid-1;else lo=mid+1}return{c:c,found:found}}
+function draw(){var T=build(),n=T.n,W=T.W,k=T.k,m=q.length,cols=Math.max(T.cols,4),off=(cols-T.cols)/2,keys=Object.keys(n),g=P.g,end=k==m?q:null,pos={};
+ C.forEach(function(w,j){B.el[j].setAttribute('aria-pressed',String(!!on[j]))});
+ opt.x=[0,cols];opt.y=[-(T.maxd+.62),.5];P.begin();
+ function xy(p){return[n[p].x+off,-n[p].d]}
+ keys.forEach(function(p){if(!p)return;var a=xy(p.slice(0,-1)),b=xy(p),w=q.indexOf(p)==0;P.line(a,b,w?D.orange:D.gray,w?4.5:2,n[p].ghost?[5,4]:null)});
+ keys.forEach(function(p){if(!p)return;var a=xy(p.slice(0,-1)),b=xy(p),w=q.indexOf(p)==0,ux=P.X(b[0])-P.X(a[0]),uy=P.Y(b[1])-P.Y(a[1]),l=Math.hypot(ux,uy),nx=uy/l,ny=-ux/l;
+  if(ny>0||(Math.abs(ny)<1e-9&&nx>0)){nx=-nx;ny=-ny}P.text(p.slice(-1),(a[0]+b[0])/2,(a[1]+b[1])/2,w?D.orange:D.ink2,'center',14,11*nx,11*ny,w)});
+ keys.forEach(function(p){var a=xy(p),e=n[p],ring=p===end,listed=end!=null&&p.indexOf(q)==0,col=e.m?(listed?D.blue:D.ink):D.ink2,side;
+  if(ring)P.dot(a[0],a[1],'#fff',15,null,true);
+  if(e.ghost){P.dot(a[0],a[1],D.orange,7,'x');return}
+  pos[p]=[P.X(a[0]),P.Y(a[1])];
+  if(e.m)P.dot(a[0],a[1],listed?D.blue:D.ink2,8,'s');else P.dot(a[0],a[1],D.gray,p?5:6);
+  if(p&&!e.k.length)P.text(p,a[0],a[1],col,'center',13,0,ring?26:18,!!e.m);
+  else{side=p&&n[p.slice(0,-1)].x>e.x+1e-9?-1:1;P.text(p||'root',a[0],a[1],col,side<0?'right':'left',13,side*(ring?19:10),-9,!!e.m)}});
+ var a=Math.min(m,k+1),stored=end!=null&&!!n[q].m,L=end==null?[]:W.filter(function(w){return w.indexOf(q)==0}),tot=0,h=halving(W,q),s,t;W.forEach(function(w){tot+=w.length});
+ out={q:q,words:W,matched:k,read:a,exists:end!=null,stored:stored,listed:L,nodes:T.N,letters:tot,half:h.c,halfFound:h.found,pos:pos};
+ if(!m)s='The word to look up is empty, so the walk stays at the root, which stands for the empty beginning.';
+ else if(stored)s='Look up "'+q+'": '+(m==1?'1 edge leads':m+' edges lead')+' to the node '+q+', which is marked, so the word is stored.'+(n[q].k.length?' The path goes on below it, so a stored word need not be a leaf.':'');
+ else if(end!=null)s='Look up "'+q+'": '+(m==1?'1 edge leads':m+' edges lead')+' to the node '+q+', which has no mark. The path exists, but "'+q+'" is only a beginning of stored words and is not stored itself.';
+ else s='Look up "'+q+'": '+(k?'the node '+q.slice(0,k):'the root')+' has no edge '+q.charAt(k)+', so the word is rejected after '+plural(a,'letter')+(m>a?', and the rest is never read.':'.');
+ D.say('s',s);
+ if(!W.length)t='No words are stored, so the trie is only its root.';
+ else if(end==null)t='No stored word begins with "'+q.slice(0,k+1)+'"'+(m>a?', so none begins with "'+q+'".':'.');
+ else if(!m)t='Every stored word lies below the root. Reading a mark before the children, and the children in alphabetical order, gives dictionary order: '+L.join(', ')+'.';
+ else if(L.length==1)t='The only stored word that begins with "'+q+'" is the mark '+(stored?'at':'below')+' this node: '+L[0]+'.';
+ else t='The stored words that begin with "'+q+'" are the marks '+(stored?'at and below':'below')+' this node: '+L.join(', ')+'.';
+ D.say('t',t);
+ D.say('r',!W.length?'A sorted list would have nothing to compare.':'The trie read '+plural(a,'letter')+' of the word. A search by halving in the sorted list of '+plural(W.length,'word')+' compared '+plural(h.c,'letter')+' for the same answer'+(h.c>a?', because it starts again at the first letter for every word that it tries.':'.'));
+ D.say('m',!W.length?'There is no node besides the root.':'The '+plural(W.length,'stored word')+(W.length==1?' has ':' have ')+plural(tot,'letter')+' in total, and the trie has '+plural(T.N,'node')+' besides the root, so '+(tot>T.N?'sharing saved '+plural(tot-T.N,'node')+'.':'nothing is shared.'))}
+P.c.addEventListener('click',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,best=26,hit=null;Object.keys(out.pos).forEach(function(p){var d=Math.hypot(out.pos[p][0]-x,out.pos[p][1]-y);if(d<best){best=d;hit=p}});if(hit!=null)setq(hit)});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

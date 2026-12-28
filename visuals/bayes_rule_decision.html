@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Four rules for one test</title><link rel="stylesheet" href="demo.css"><style>th[scope=row],th[scope=col]:first-child{text-align:left;font-weight:400}th svg{vertical-align:middle;margin-right:6px}tr.on th,tr.on td{background:#f3f2ed}td.lo{font-weight:650}table{width:100%;margin-bottom:10px}canvas+table{margin-top:8px}label{grid-template-columns:8.6em 1fr 3em}</style></head><body><main>
+<h1>Four rules for one test</h1>
+<p>A test marks 90% of defective builds and 20% of good ones. Shipping a defective build loses 50, and holding a good one loses 4. A rule names an action after a mark and an action after a clean result, so there are four rules. Each line is the average loss of one rule at every share of defective builds, and the gray band follows the lowest line. Drag the triangle and choose a rule. All numbers are invented.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Average loss of four rules as lines over the share of defective builds, with the lowest line marked by a band and a movable share"></canvas>
+<table><tr><th scope="col">Rule (mark, clean)</th><th scope="col">Average loss</th></tr>
+<tr id="r0"><th scope="row"><svg width="28" height="6" aria-hidden="true"><line x1="0" y1="3" x2="28" y2="3" stroke="#2a78d6" stroke-width="3"/></svg>Ship, ship</th><td id="c0"></td></tr>
+<tr id="r1"><th scope="row"><svg width="28" height="6" aria-hidden="true"><line x1="0" y1="3" x2="28" y2="3" stroke="#2f7d4f" stroke-width="3" stroke-dasharray="8 4"/></svg>Hold, ship</th><td id="c1"></td></tr>
+<tr id="r2"><th scope="row"><svg width="28" height="6" aria-hidden="true"><line x1="0" y1="3" x2="28" y2="3" stroke="#783ca0" stroke-width="3" stroke-dasharray="9 3 2 3"/></svg>Ship, hold</th><td id="c2"></td></tr>
+<tr id="r3"><th scope="row"><svg width="28" height="6" aria-hidden="true"><line x1="0" y1="3" x2="28" y2="3" stroke="#c2571a" stroke-width="3" stroke-dasharray="2 4"/></svg>Hold, hold</th><td id="c3"></td></tr></table></div>
+<div><div id="ui"></div><div class="say" aria-live="polite">
+<table><tr><th scope="col">After the result</th><th scope="col">Mark</th><th scope="col">Clean</th></tr><tr><th scope="row">Chance of a defect</th><td id="pm"></td><td id="pc"></td></tr><tr><th scope="row">Loss if shipped</th><td id="sm"></td><td id="sc"></td></tr><tr><th scope="row">Loss if held</th><td id="hm"></td><td id="hc"></td></tr></table>
+
+<p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a share of defects at which the test is worth nothing, although it still changes the chance of a defect. Is there any share at which the purple rule, which does the opposite of what the test suggests, is the lowest line? Explain your answer from the table of chances and losses.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var SE=.9,FA=.2,LS=50,LH=4,pi=.1,am=0,ac=0,out,XM=.5,YM=8;
+// rules in the order of the table: action after a mark, action after a clean result. 0 is ship and 1 is hold.
+var R=[[0,0],[1,0],[0,1],[1,1]],COL=[D.blue,D.green,D.purple,D.orange],DASH=[[],[8,4],[9,3,2,3],[2,4]],ACT=['ship','hold'];
+function risk(k,q){var a=R[k][0],b=R[k][1];
+ // a good build loses LH when held, a defective one loses LS when shipped
+ return q*(SE*(a?0:LS)+(1-SE)*(b?0:LS))+(1-q)*(FA*(a?LH:0)+(1-FA)*(b?LH:0))}
+function post(q){var m=q*SE+(1-q)*FA,c=q*(1-SE)+(1-q)*(1-FA);return[q*SE/m,q*(1-SE)/c]}
+var P=D.plot('cv',{x:[0,XM],y:[-.8,YM],ratio:.86,pad:[30,12,26,38]});
+var A=D.slider('ui',{id:'pi',label:'Share defective',min:0,max:XM,step:.01,value:pi,show:function(v){return D.pct(v)},on:function(v){pi=v;draw()}});
+var BM=D.buttons('ui',['Mark: ship','Mark: hold'],function(k){am=k;draw()},{pick:am,label:'Action after a mark'});
+var BC=D.buttons('ui',['Clean: ship','Clean: hold'],function(k){ac=k;draw()},{pick:ac,label:'Action after a clean result'});
+function snap(x){return Math.max(0,Math.min(XM,Math.round(x*100)/100))}
+function draw(){var k,i,q,env=[],r=R.map(function(_,k){return risk(k,pi)}),p=post(pi),thr=LH/(LS+LH);
+ var el=[[LS*p[0],LH*(1-p[0])],[LS*p[1],LH*(1-p[1])]];// expected loss after each result: [ship, hold]
+ var bm=el[0][1]<el[0][0]?1:0,bc=el[1][1]<el[1][0]?1:0,bay=bm+2*bc,mine=am+2*ac,low=0;for(k=1;k<4;k++)if(r[k]<r[low]-1e-12)low=k;
+ var none=Math.min(r[0],r[3]),worth=none-r[bay];
+ P.begin().axes([0,.1,.2,.3,.4,.5],[0,2,4,6,8],'share of builds that are defective',null,function(v){return D.pct(v)});
+ for(i=0;i<=500;i++){q=XM*i/500;env.push([q,Math.min(risk(0,q),risk(1,q),risk(2,q),risk(3,q))])}
+ P.text('average loss per build',0,YM,D.ink2,'left',12,-22,-13);P.clip();P.path(env,'rgba(138,136,127,.32)',13);P.line([pi,0],[pi,YM],D.line,1.5);
+ for(k=0;k<4;k++)P.line([0,risk(k,0)],[XM,risk(k,XM)],COL[k],2.5,DASH[k]);
+ for(k=0;k<4;k++)if(k!==mine)P.dot(pi,r[k],COL[k],4.5);P.dot(pi,r[mine],COL[mine],7,'s',true);P.g.restore();
+ if(r[mine]>YM)P.text('your rule is above the chart',XM,YM,D.ink2,'right',12,0,-13);
+ P.dot(pi,-.42,D.ink,9,'t');
+ function t(a,v,d){D.$(a).textContent=D.fmt(v,d)}t('pm',p[0],4);t('pc',p[1],4);t('sm',el[0][0]);t('hm',el[0][1]);t('sc',el[1][0]);t('hc',el[1][1]);
+ D.$('sm').className=bm?'':'lo';D.$('hm').className=bm?'lo':'';D.$('sc').className=bc?'':'lo';D.$('hc').className=bc?'lo':'';
+ for(k=0;k<4;k++){t('c'+k,r[k]);D.$('c'+k).className=k===low?'lo':'';D.$('r'+k).className=k===mine?'on':''}
+ out={pi:pi,rule:[am,ac],risk:r,post:p,el:el,bayes:[bm,bc],low:low,agree:low===bay,worth:worth,thr:thr,mine:r[mine]};
+ D.say('s','Taken one result at a time, the smaller expected loss says to '+(bm===bc?ACT[bm]+' after both results':ACT[bm]+' after a mark and '+ACT[bc]+' after a clean result')+'. '+(low===bay?'That rule is also the lowest of the four lines, at '+D.fmt(r[bay])+' per build.':'Two lines tie for the lowest here, at '+D.fmt(r[low])+' per build.'));
+ var wrong=(am!==bm?1:0)+(ac!==bc?2:0);
+ D.say('w',Math.abs(r[mine]-r[bay])<1e-12?'Your rule (the square) is a Bayes rule for this share of defects.':'Your rule (the square) loses '+D.fmt(r[mine])+' per build, '+D.fmt(r[mine]-r[bay])+' more than the Bayes rule. It takes the costlier action after '+['','a mark','a clean result','both results'][wrong]+'.');
+ D.say('u',bm===1&&bc===0?'After a mark the build is '+(p[0]<.5?'still more likely good than defective':p[0]>.5?'more likely defective than good':'as likely defective as good')+', and holding is '+(p[0]<.5?'better all the same':'better')+'. The test saves '+D.fmt(worth)+' per build over the best rule that ignores it.':
+  bm===0?'Even after a mark, the chance of a defect is below '+D.fmt(thr,4)+', where holding starts to pay. The test changes the chance but never the action, so here it is worth nothing.':
+  'Even after a clean result, the chance of a defect is above '+D.fmt(thr,4)+', where holding starts to pay. The test changes the chance but never the action, so here it is worth nothing.')}
+function go(x){pi=snap(x);A.set(pi);draw()}
+P.drag({points:function(){return[[pi,-.42]]},move:function(i,x){go(x)},press:function(x){go(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

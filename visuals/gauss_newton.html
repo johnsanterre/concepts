@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three circles become three lines</title><link rel="stylesheet" href="demo.css"><style>button:disabled{color:#b3b1a8;background:#f3f2ee;cursor:default}</style></head><body><main>
+<h1>Three circles become three lines</h1>
+<p>The squares are transmitters, and each circle holds the places at the measured distance 5 from one of them. The black dot is the guess. From the guess, each circle is replaced by the dashed line that touches it at its nearest point, and the short solid line to that point is the residual. The step goes to the triangle, the place that fits the three lines best in least squares. Drag the dot.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three transmitters with their circles of measured distance, the guess, the three touching lines seen from the guess, and the new guess"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>Take the step three times from the start and watch the list of distances. How does each one compare with the square of the one before? Then find a guess from which the full step raises f. Where are such guesses, and how well do the lines copy the circles there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=[[0,0],[6,0],[0,8]],M=5,X0=3,Y0=3,x=X0,y=Y0,hist,trail,out,col=[D.blue,D.green,D.purple],DASH=[[9,5],[4,3],[12,4,3,4]],V={x:[-2.5,9.5],y:[-2.4,10.4]};
+var P=D.plot('cv',{x:V.x,y:V.y,ratio:1.06,equal:true,pad:[26,6,6,24]});
+function f3(v){return D.fmt(v,3).replace('-','\u2212')}
+function sig(v){if(v<1e-9)return'less than 0.000000001';if(v<.001){var k=1-Math.floor(Math.log(v)/Math.LN10);return Number(v.toPrecision(2)).toFixed(k)}return D.fmt(v,3)}
+function F(a,b){var s=0;T.forEach(function(t){s+=Math.pow(Math.hypot(a-t[0],b-t[1])-M,2)/2});return s}
+// one Gauss-Newton step from (a,b): residuals, Jacobian rows, and the least-squares step from the normal equations
+function gn(a,b){var r=[],J=[],p=[],A=0,B=0,C=0,g1=0,g2=0,i,n,u,v;for(i=0;i<3;i++){n=Math.hypot(a-T[i][0],b-T[i][1]);if(n<1e-9)return null;u=(a-T[i][0])/n;v=(b-T[i][1])/n;r.push(n-M);J.push([u,v]);p.push([T[i][0]+M*u,T[i][1]+M*v]);A+=u*u;B+=u*v;C+=v*v;g1+=u*(n-M);g2+=v*(n-M)}
+ var det=A*C-B*B;return{r:r,J:J,p:p,d:[-(C*g1-B*g2)/det,-(A*g2-B*g1)/det]}}
+function start(){hist=[Math.hypot(x-3,y-4)];trail=[[x,y]]}
+var SX=D.slider('ui',{id:'gx',label:'Guess x',min:-2,max:9,step:'any',value:x,show:f3,on:function(v){x=v;start();draw()}});
+var SY=D.slider('ui',{id:'gy',label:'Guess y',min:-2,max:10,step:'any',value:y,show:f3,on:function(v){y=v;start();draw()}});
+var BT=D.buttons('ui',['Take the step','Back to (3, 3)'],function(k){if(k){x=X0;y=Y0;start()}else if(out.can){x=out.nx;y=out.ny;hist.push(Math.hypot(x-3,y-4));trail.push([x,y])}SX.set(x);SY.set(y);draw()}).el;
+function circle(t,c){var a=[],i;for(i=0;i<=120;i++)a.push([t[0]+M*Math.cos(i*Math.PI/60),t[1]+M*Math.sin(i*Math.PI/60)]);P.path(a,c,1.5)}
+function draw(){var q=gn(x,y),i,nx,ny,f0=F(x,y),f1,dl,outside,can;P.begin().axes([0,3,6,9],[0,4,8]);P.clip();
+ T.forEach(function(t,i){circle(t,col[i])});
+ if(q){nx=x+q.d[0];ny=y+q.d[1];f1=F(nx,ny);dl=Math.hypot(q.d[0],q.d[1]);outside=nx<V.x[0]||nx>V.x[1]||ny<V.y[0]||ny>V.y[1];
+  for(i=0;i<3;i++){var u=q.J[i],p=q.p[i];P.line([p[0]-30*u[1],p[1]+30*u[0]],[p[0]+30*u[1],p[1]-30*u[0]],col[i],2,DASH[i]);P.line([x,y],p,col[i],2.5);P.dot(p[0],p[1],col[i],3.5)}
+  if(trail.length>1)P.path(trail,D.gray,1.5);trail.slice(0,-1).forEach(function(t){P.dot(t[0],t[1],D.gray,3.5)});
+  if(dl>1e-9){P.line([x,y],[nx,ny],D.orange,3);P.dot(nx,ny,D.orange,8,'t',true)}}
+ P.g.restore();T.forEach(function(t,i){P.dot(t[0],t[1],col[i],6,'s',true)});P.dot(x,y,D.ink,7.5,'o','#fff');
+ can=!!q&&dl>1e-9&&!outside;BT[0].disabled=!can;
+ out={x:x,y:y,r:q&&q.r,J:q&&q.J,d:q&&q.d,nx:q?nx:null,ny:q?ny:null,f0:f0,f1:q?f1:null,hist:hist.slice(),outside:!!outside,can:can,stuck:!q,px:[P.X(x),P.Y(y),P.sx]};
+ var g='('+f3(x)+', '+f3(y)+')';
+ if(!q){D.say('s','The guess is on a transmitter. The distance to it has no direction of increase there, so the lines and the step are not defined.');D.say('w','Here f is '+sig(f0)+'.')}
+ else if(dl<=1e-9){D.say('s','From the guess '+g+' the step is (0, 0). '+(Math.max(Math.abs(q.r[0]),Math.abs(q.r[1]),Math.abs(q.r[2]))<1e-9?'All three lines pass through the guess, so the method stops here.':'The place that fits the three lines best is the guess itself, so the method stops here.'));D.say('w','Here f is '+sig(f0)+'.')}
+ else{D.say('s',dl<5e-4?'From the guess '+g+' the step has length '+sig(dl)+', which is too short to see here.':'From the guess '+g+' the place that fits the three dashed lines best is ('+f3(nx)+', '+f3(ny)+'). The step is d = ('+f3(q.d[0])+', '+f3(q.d[1])+').');
+  D.say('w',(f0<1e-9?'Here f is less than 0.000000001, so the guess fits all three measured distances almost exactly.':f1<f0?'The full step lowers f from '+sig(f0)+' to '+sig(f1)+'.':'The full step raises f from '+sig(f0)+' to '+sig(f1)+'. Here the lines are a poor copy of the circles, and the step should be shortened.')+(outside?' The new place is outside the picture, so the step cannot be taken here.':''))}
+ D.say('h',hist.length==1?'Distance from the exact position (3, 4): '+sig(hist[0])+'.':'Distance from the exact position (3, 4), before and after each step taken: '+hist.slice(-6).map(sig).join(', ')+'.')}
+function to(a,b){x=Math.max(-2,Math.min(9,a));y=Math.max(-2,Math.min(10,b));start();SX.set(x);SY.set(y);draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){to(a,b)},press:to});
+window.T={state:function(){return out}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

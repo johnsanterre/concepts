@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One number for a point in the plane</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One number for a point in the plane</h1>
+<p>The seven squares are the data, points (t, t²). The decoder turns one number, the code z, into the point (z, 1 + c(z² − 1)) on the blue curve. The encoder gives each point the code of the nearest place on the curve, and the round dot there is its rebuilt copy. The triangle is a new point, the probe. Change the bend c of the decoder, and drag the probe. The strip below shows the codes, which are all that is passed on.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven data points, the curve of all outputs of the decoder, each rebuilt copy joined to its point, and a movable probe with its copy"></canvas><canvas id="cb" aria-label="A number line with the codes of the seven data points and the code of the probe"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Code of the probe</th><td id="z"></td></tr><tr><th scope="row">Its rebuilt copy</th><td id="rc"></td></tr><tr><th scope="row">Its squared error</th><td id="e"></td></tr><tr><th scope="row">Nearest data point</th><td id="n"></td></tr><tr><th scope="row">Total squared error, data</th><td id="tt"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the full bend, find a place far from all seven squares where the probe has almost no error. What does a small error tell you about a new point, and what does it not tell you? Then straighten the decoder. Where can the probe go now without error?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[],i,c=.5,p=[2.2,1],out;for(i=-3;i<=3;i++)X.push([i/2,i*i/4]);
+var P=D.plot('cv',{x:[-3,3],y:[-1,5],ratio:1.02,equal:true,pad:[34,10,24,30]}),Q=D.plot('cb',{x:[-3,3],y:[-1,1.6],ratio:.2,pad:[34,10,26,26]});
+D.slider('ui',{id:'c',label:'Bend c',min:0,max:1,step:.05,value:c,on:function(v){c=v;draw()}});
+var SX=D.slider('ui',{id:'px',label:'Probe x₁',min:-3,max:3,step:.05,value:p[0],on:function(v){p[0]=v;draw()}});
+var SY=D.slider('ui',{id:'py',label:'Probe x₂',min:-1,max:5,step:.05,value:p[1],on:function(v){p[1]=v;draw()}});
+D.buttons('ui',['Probe on the curve, far out','Probe at (2.2, 1)'],function(k){p=k?[2.2,1]:[2.1,dec(2.1)[1]];SX.set(p[0]);SY.set(p[1]);draw()});
+function dec(z){return[z,1+c*(z*z-1)]}
+function g(z,q){var r=dec(z);return(r[0]-q[0])*(r[0]-q[0])+(r[1]-q[1])*(r[1]-q[1])}
+// the encoder: the code of the nearest place on the curve. A scan finds every dip, and bisection on the slope sharpens each.
+function enc(q){var n=1400,lo=-3.5,h=7/n,k,a,b,m,mins=[],f0,f1,f2;function sl(z){return 2*(z-q[0])+4*c*z*(1+c*(z*z-1)-q[1])}
+ for(k=0;k<=n;k++){f0=k>0?g(lo+(k-1)*h,q):Infinity;f1=g(lo+k*h,q);f2=k<n?g(lo+(k+1)*h,q):Infinity;if(f1<=f0&&f1<f2){a=lo+Math.max(0,k-1)*h;b=lo+Math.min(n,k+1)*h;for(var j=0;j<60;j++){m=(a+b)/2;if(sl(m)>0)b=m;else a=m}m=(a+b)/2;mins.push([g(m,q),m])}}
+ mins.sort(function(u,v){return u[0]-v[0]||u[1]-v[1]});return{z:mins[0][1],e:mins[0][0],tie:mins.length>1&&mins[1][0]-mins[0][0]<1e-9}}
+function draw(){var E=X.map(enc),A=enc(p),tot=0,near=9,pts=[],r=dec(A.z),z;E.forEach(function(e,i){tot+=e.e;near=Math.min(near,Math.hypot(X[i][0]-p[0],X[i][1]-p[1]))});
+ P.begin().axes([-2,0,2],[0,2,4],'x₁').text('x₂',-3,5,D.ink2,'left',12,0,-12);P.clip();for(i=0;i<=240;i++){z=-3.5+7*i/240;pts.push(dec(z))}P.path(pts,D.blue,2.5);
+ X.forEach(function(x,i){var q=dec(E[i].z);P.line(x,q,D.gray,1.5);P.dot(q[0],q[1],D.blue,4)});X.forEach(function(x){P.dot(x[0],x[1],D.ink,5,'s')});
+ P.line(p,r,D.orange,2,[5,4]);P.dot(r[0],r[1],D.green,6,'o',true);P.dot(p[0],p[1],D.orange,9,'t');P.g.restore();
+ Q.o.ratio=Q.c.clientWidth<420?.3:.2;Q.begin().text('codes z; squares: the data, triangle: the probe',-3,1.6,D.ink2,'left',12,0,-13);Q.line([-3,0],[3,0],D.line,1.5);[-3,-2,-1,0,1,2,3].forEach(function(v){Q.line([v,-.25],[v,0],D.line,1.5);Q.text(D.fmt(v),v,-1,D.ink2,'center',12,0,8)});
+ E.forEach(function(e){if(Math.abs(e.z)<=3)Q.dot(e.z,0,D.ink,4,'s')});if(Math.abs(A.z)<=3)Q.dot(A.z,.85,D.orange,7,'t');
+ var d=Math.sqrt(A.e);out={c:c,p:p.slice(),z:A.z,r:r,e:A.e,tie:A.tie,total:tot,near:near,codes:E.map(function(e){return e.z})};
+ D.say('z',D.fmt(A.z,2));D.say('rc','('+D.fmt(r[0],2)+', '+D.fmt(r[1],2)+')');D.say('e',D.fmt(A.e,3));D.say('n',D.fmt(near,2)+' away');D.say('tt',D.fmt(tot,3));
+ D.say('s',c==0?'The decoder is a straight line, as in a linear autoencoder. It is the best line for these data, and it leaves a total squared error of 5.25.':c==1?'The curve passes through all seven data points. One number for each point rebuilds the data with no error, which no straight line can do.':'The bent decoder leaves a total squared error of '+D.fmt(tot,3)+', below the 5.25 of the best straight line.');
+ D.say('w',(d<.25?near>1?'The probe has a small error although no data point is within 1 of it. The error measures the distance to the curve, and not the distance to the data.':'The probe is near the curve and near the data, so its error is small.':'The probe is '+D.fmt(d,2)+' from the curve, and its error is the square of that distance.')+(A.tie?' Two places on the curve are equally near, and the encoder has to pick one of them.':''))}
+function go(x,y){p=[Math.round(20*x)/20,Math.round(20*y)/20];SX.set(p[0]);SY.set(p[1]);draw()}
+P.drag({points:function(){return[p]},move:function(i,x,y){go(x,y)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

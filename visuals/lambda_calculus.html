@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One rule, and you choose where</title><link rel="stylesheet" href="demo.css">
+<style>h2{font-size:15px;margin:0 0 4px}.tm{font-size:18px;line-height:1.7;background:#fff;border:1px solid var(--grid);border-radius:7px;padding:6px 10px;margin:0 0 12px;overflow-wrap:anywhere;color:var(--ink);min-height:46px}#now{line-height:48px;padding:2px 10px}.rx{padding:0 7px;min-height:40px;font:inherit;border:2px solid var(--a);color:var(--a);font-weight:650;margin:0 1px;vertical-align:middle}.in{color:var(--a);font-weight:650}.arg{background:#fbe9dc;border-bottom:3px solid var(--b);padding:2px 0}button:disabled{opacity:.45;cursor:default}</style></head><body><main>
+<h1>One rule, and you choose where</h1>
+<p>A boxed &lambda; belongs to a function with an argument waiting beside it. The dark box is the chosen one. Its input is bold blue wherever the body uses it, and its argument is underlined in orange. The lower line shows what the rule makes of the term, with the copies of the argument underlined. Press another box to choose it, and press Do this step to go on from the lower line.</p>
+<div class="wrap"><div><h2>Now</h2><div class="tm" id="now"></div><h2>After the chosen step</h2><div class="tm" id="aft"></div></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Reduce 2 applied to 3 to the end, always with the leftmost box. Start again and choose other boxes. Do you reach the same term, and in the same number of steps? Then open the term with an argument that never ends. Find an order that finishes and an order that does not.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function V(n){return{v:n}}function tm(x){return typeof x=='string'?V(x):x}
+function L(xs,b){b=tm(b);for(var i=xs.length-1;i>=0;i--)b={l:xs[i],b:b};return b}
+function A(){var r=tm(arguments[0]),i;for(i=1;i<arguments.length;i++)r={a:r,r:tm(arguments[i])};return r}
+function num(n){var b=V('x');while(n--)b=A('f',b);return L(['f','x'],b)}
+var om=L(['x'],A('x','x')),SET=[
+ {name:'2 applied to 3',t:function(){return A(num(2),num(3))}},
+ {name:'A free y',t:function(){return A(L(['x','y'],'x'),'y')}},
+ {name:'An argument that never ends',t:function(){return A(L(['a','b'],'a'),'c',A(om,om))}},
+ {name:'2 plus 3',t:function(){return A(L(['m','n','f','x'],A('m','f',A('n','f','x'))),num(2),num(3))}}],k=0,term,sel,steps,nxt,out;
+function free(t,o){o=o||{};if(t.v)o[t.v]=1;else if(t.l){var q=free(t.b);delete q[t.l];for(var n in q)o[n]=1}else{free(t.a,o);free(t.r,o)}return o}
+function names(t,o){o=o||{};if(t.v)o[t.v]=1;else if(t.l){o[t.l]=1;names(t.b,o)}else{names(t.a,o);names(t.r,o)}return o}
+function fresh(used){var c='zwvutsrqp',i;for(i=0;i<c.length;i++)if(!used[c[i]])return c[i];for(i=1;;i++)if(!used['z'+i])return'z'+i}
+// replace the free x in t by s; an inner input that would capture a free variable of s is renamed first
+function sub(t,x,s,used,ren){if(t.v)return t.v==x?s:t;if(t.a)return{a:sub(t.a,x,s,used,ren),r:sub(t.r,x,s,used,ren)};if(t.l==x)return t;
+ var y=t.l,b=t.b;if(free(s)[y]&&free(b)[x]){var z=fresh(used);used[z]=1;ren.push([y,z]);b=sub(b,y,V(z),used,ren);y=z}return{l:y,b:sub(b,x,s,used,ren)}}
+function occ(t,x,p){return t.v?(t.v==x?[p]:[]):t.l?(t.l==x?[]:occ(t.b,x,p+'b')):occ(t.a,x,p+'f').concat(occ(t.r,x,p+'r'))}
+function get(t,p){for(var i=0;i<p.length;i++)t=p[i]=='b'?t.b:p[i]=='f'?t.a:t.r;return t}
+function put(t,p,n){if(!p)return n;var c=p[0],q=p.slice(1);return c=='b'?{l:t.l,b:put(t.b,q,n)}:c=='f'?{a:put(t.a,q,n),r:t.r}:{a:t.a,r:put(t.r,q,n)}}
+function redexes(t,p){return t.v?[]:t.l?redexes(t.b,p+'b'):(t.a.l?[p]:[]).concat(redexes(t.a,p+'f'),redexes(t.r,p+'r'))}
+function canon(t,env){env=env||[];if(t.v){var i=env.indexOf(t.v);return i<0?t.v:'#'+i}return t.l?'(L '+canon(t.b,[t.l].concat(env))+')':'('+canon(t.a,env)+' '+canon(t.r,env)+')'}
+function numeral(t){if(!t.l||!t.b.l||t.l==t.b.l)return null;var f=t.l,x=t.b.l,b=t.b.b,n=0;while(b.a){if(b.a.v!=f)return null;b=b.r;n++}return b.v==x?n:null}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+// M.head[path of a redex] = its number, M.sel = the chosen number, M.occ and M.arg = marked paths
+function show(t,pos,p,box,M){if(M.arg[p]){var w=el('span','arg');box.appendChild(w);box=w;M=Object.create(M);M.arg={}}
+ var T=function(s){box.appendChild(document.createTextNode(s))};
+ if(t.v){if(M.occ[p])box.appendChild(el('span','in',t.v));else T(t.v);return}
+ if(t.l){var par=pos=='fun'||pos=='arg',up=p.slice(0,-1);if(par)T('(');
+  if(pos=='fun'&&M.head[up]!=null){var b=el('button','rx','\u03bb'+t.l);b.type='button';b.setAttribute('aria-label','Choose the function \u03bb'+t.l+', box '+(M.head[up]+1)+' of '+M.n);b.setAttribute('aria-pressed',String(M.head[up]===M.sel));b.onclick=function(){sel=M.head[up];draw()};box.appendChild(b)}
+  else T('\u03bb'+t.l);
+  T('.');show(t.b,'body',p+'b',box,M);if(par)T(')');return}
+ if(pos=='arg')T('(');show(t.a,'fun',p+'f',box,M);T(' ');show(t.r,'arg',p+'r',box,M);if(pos=='arg')T(')')}
+function plan(p){var app=get(term,p),x=app.a.l,o=occ(app.a.b,x,''),ren=[],nb=sub(app.a.b,x,app.r,names(term),ren),nt=put(term,p,nb);return{x:x,o:o,ren:ren,term:nt,same:canon(nt)==canon(term)}}
+function start(){term=SET[k].t();sel=0;steps=0;draw()}
+D.buttons('ui',SET.map(function(q){return q.name}),function(i){k=i;start()},{pick:0,label:'Term'});
+var act=D.buttons('ui',['Do this step','Start again'],function(i){if(i)start();else if(nxt){term=nxt.term;sel=0;steps++;draw()}});
+function set(a){var o={};a.forEach(function(q){o[q]=1});return o}
+function draw(){var R=redexes(term,''),h={},nb=D.$('now'),ab=D.$('aft'),n=numeral(term),s,w,st=steps==1?'1 step':steps+' steps';R.forEach(function(p,i){h[p]=i});
+ nb.textContent='';ab.textContent='';sel=Math.max(0,Math.min(R.length-1,sel));nxt=null;
+ if(R.length){var p=R[sel],q=nxt=plan(p);show(term,'top','',nb,{head:h,n:R.length,sel:sel,occ:set(q.o.map(function(v){return p+'fb'+v})),arg:set([p+'r'])});
+  show(q.term,'top','',ab,{head:{},n:0,sel:-1,occ:{},arg:set(q.o.map(function(v){return p+v}))});
+  s=q.o.length==0?'The input '+q.x+' is not used in the body, so the chosen step throws the argument away.':q.o.length==1?'The chosen step replaces the one '+q.x+' in the body by the argument.':'The chosen step replaces each of the '+q.o.length+' uses of '+q.x+' in the body by a copy of the argument.';
+  q.ren.forEach(function(v){s+=' First the inner input '+v[0]+' is renamed to '+v[1]+', because the argument has its own '+v[0]+', which that input must not catch.'});
+  if(q.same)s+=' The result is the term it started from, so repeating this choice never ends.';
+  w=(R.length==1?'There is 1 place to reduce':'There are '+R.length+' places to reduce')+' after '+st+'.'}
+ else{show(term,'top','',nb,{head:{},n:0,sel:-1,occ:{},arg:{}});ab.appendChild(el('span',null,'No step is possible.'));s='No function has an argument waiting beside it.';
+  w='Nothing is left to reduce after '+st+', so this is the normal form.'+(n!=null?' It is the numeral for '+n+': its first input is used '+(n==1?'once':n+' times')+'.':'')}
+ act.el[0].disabled=!R.length;D.say('s',s);D.say('w',w);
+ out={k:k,steps:steps,term:term,text:nb.textContent,after:nxt?ab.textContent:null,next:nxt?nxt.term:null,redexes:R.length,sel:sel,normal:!R.length,numeral:n,same:nxt?nxt.same:false,count:nxt?nxt.o.length:null,ren:nxt?nxt.ren:[],marks:ab.querySelectorAll('.arg').length,blue:nb.querySelectorAll('.in').length,orange:nb.querySelectorAll('.arg').length}}
+window.T={state:function(){return JSON.parse(JSON.stringify(out))}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

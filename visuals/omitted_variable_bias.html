@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A tighter interval around the wrong number</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A tighter interval around the wrong number</h1>
+<p>In an invented school, score = 50 + 3 × practice + β₂ × skill + luck. One more hour of practice truly adds 3 points. Skill changes by δ on average with each hour of practice. Each row is one study of n students, analyzed by a regression of score on practice, with skill left out or included. The mark is the slope it finds and the bar is its 95% interval. Round blue marks have the true 3 inside the interval, and orange crosses miss it. Drag the triangle, or use the sliders.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Thirty studies as rows, each with its slope for practice and a 95 percent interval, a line at the true value 3 and a dashed line where the slopes settle"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Before you move n to 2,000, predict how many of the thirty intervals will contain 3. Then find two different ways to make the regression without skill safe. Last, put skill into the regression. What did the intervals gain, and what did they lose?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=30,NMAX=2000,N=[10,20,50,100,200,500,1000,2000],ni=1,b2=5,d=-.8,long=0,seed=11,Z,out;
+function gen(){var r=D.rng(seed),i;Z=new Float64Array(M*NMAX*3);for(i=0;i<Z.length;i++)Z[i]=r.n()}
+// 97.5% point of Student's t, by the Cornish-Fisher series in 1/df
+function tq(v){var z=1.959963984540054,z3=z*z*z,z5=z3*z*z,z7=z5*z*z,z9=z7*z*z;return z+(z3+z)/(4*v)+(5*z5+16*z3+3*z)/(96*v*v)+(3*z7+19*z5+17*z3-15*z)/(384*v*v*v)+(79*z9+776*z7+1482*z5-1920*z3-945*z)/(92160*v*v*v*v)}
+function study(j,n){var i,o=j*NMAX*3,x,u,y,m1=0,m2=0,my=0,X=[],U=[],Y=[];for(i=0;i<n;i++){x=Z[o+3*i];u=d*x+.6*Z[o+3*i+1];y=50+3*x+b2*u+5*Z[o+3*i+2];X.push(x);U.push(u);Y.push(y);m1+=x/n;m2+=u/n;my+=y/n}
+ var s11=0,s22=0,s12=0,s1y=0,s2y=0,syy=0;for(i=0;i<n;i++){x=X[i]-m1;u=U[i]-m2;y=Y[i]-my;s11+=x*x;s22+=u*u;s12+=x*u;s1y+=x*y;s2y+=u*y;syy+=y*y}
+ var a=s1y/s11,det=s11*s22-s12*s12,b=(s22*s1y-s12*s2y)/det,c=(s11*s2y-s12*s1y)/det,sa=Math.sqrt(Math.max(0,syy-a*s1y)/(n-2)/s11),sb=Math.sqrt(Math.max(0,syy-b*s1y-c*s2y)/(n-3)*s22/det),e=long?b:a,h=long?tq(n-3)*sb:tq(n-2)*sa;
+ return{a:a,b:b,c:c,dS:s12/s11,est:e,hw:h,lo:e-h,hi:e+h,raw:j==0&&n<=20?[X,U,Y]:null}}
+var P=D.plot('cv',{x:[-7,13],y:[-2.4,30.6],ratio:.95,pad:[10,10,42,26]});
+D.buttons('ui',['Leave skill out','Include skill'],function(k){long=k;draw()},{pick:0,label:'The regression'});
+D.slider('ui',{id:'n',label:'Students n',min:0,max:7,step:1,value:ni,show:function(v){return D.fmt(N[v],0)},on:function(v){ni=v;draw()}});
+D.slider('ui',{id:'b',label:'β₂ of skill',min:-5,max:5,step:1,value:b2,on:function(v){b2=v;draw()}});
+var SD=D.slider('ui',{id:'d',label:'δ',min:-.8,max:.8,step:.2,value:d,on:function(v){d=Math.round(v*5)/5;draw()}});
+D.buttons('ui',['New studies'],function(){seed++;gen();draw()});
+function pn(v){return v<0?'('+D.fmt(v)+')':D.fmt(v)}
+function draw(){var n=N[ni],S=[],j,K=0,hw=0,shift=b2*d,set=long?3:3+shift;for(j=0;j<M;j++){S.push(study(j,n));if(S[j].lo<=3&&3<=S[j].hi)K++;hw+=S[j].hw/M}
+ P.begin();[-6,-3,0,3,6,9,12].forEach(function(v){P.line([v,-2.4],[v,30.6],D.grid,1);P.text(D.fmt(v),v,-2.4,D.ink2,'center',12,0,11)});P.line([-7,-2.4],[13,-2.4],D.line,1);
+ P.line([3,-2.4],[3,30.6],D.green,3);if(Math.abs(set-3)>1e-9)P.line([set,-2.4],[set,30.6],D.ink,2,[6,5]);
+ P.text('true 3',3,30.6,D.green,'center',12,0,-30,true);P.text('slopes settle at '+D.fmt(set),Math.max(-2.6,Math.min(8.6,set)),30.6,D.ink,'center',12,0,-12);
+ P.clip();S.forEach(function(s,j){var y=29.5-j,in3=s.lo<=3&&3<=s.hi,col=in3?D.blue:D.orange;P.line([s.lo,y],[s.hi,y],col,in3?2:1.5);P.dot(s.est,y,col,in3?3.6:3.4,in3?'o':'x')});P.g.restore();
+ if(!long)P.dot(set,-1.2,D.ink,8,'t');
+ out={seed:seed,long:long,n:n,b2:b2,d:d,set:set,K:K,hw:hw,S:S,t2:tq(n-2),t3:tq(n-3)};
+ D.say('s',long?'With skill in the regression, the slope for practice settles at the true 3 for every β₂ and δ.':Math.abs(shift)<1e-9?(b2==0?'Skill has no coefficient of its own here, so leaving it out does not move the slope for practice. It settles at the true 3.':'Skill is unrelated to practice here, so leaving it out does not move the slope for practice. It settles at the true 3, and skill only adds noise.'):'With skill left out, the slope for practice settles at 3 + '+pn(b2)+' × '+pn(d)+' = '+D.fmt(set)+', although one more hour truly adds 3 points.');
+ D.say('w',K+' of these 30 intervals contain'+(K==1?'s':'')+' the true 3. They reach about '+D.fmt(hw,2)+' to each side, and more students make them narrower around '+D.fmt(set)+(Math.abs(set-3)>1e-9?', not around 3.':'.'))}
+function to(x){if(long||!b2)return;var k=Math.round((x-3)/b2*5)/5;d=Math.max(-.8,Math.min(.8,k));SD.set(d);draw()}
+P.drag({points:function(){return long?[]:[[3+b2*d,-1.2]]},move:function(i,x){to(x)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

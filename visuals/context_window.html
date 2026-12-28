@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What is still on the desk?</title><link rel="stylesheet" href="demo.css">
+<style>.key span{display:inline-block;width:14px;height:12px;vertical-align:-1px;margin:0 4px 0 10px;border:1px solid #52514e}.key span:first-child{margin-left:0}</style></head><body><main>
+<h1>What is still on the desk?</h1>
+<p>A toy chat program. The top row is the whole talk, in exchanges of 90 tokens. The bottom row is what the program sends to the model each time: the instructions, as many of the latest exchanges as fit, and room kept free for the reply. The user said their name once. Drag the triangle to the exchange where it was said.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The whole talk as a row of numbered exchanges above the window that is sent to the model, with a triangle under the exchange that holds the name"></canvas>
+<p class="key" style="margin-top:8px;font-size:13px"><span style="background:#783ca0"></span>instructions, 150<span style="background:#2a78d6"></span>exchange sent<span style="background:#fff;border-style:dashed"></span>exchange dropped<span style="background:repeating-linear-gradient(45deg,#c2571a 0 2px,#fff 2px 5px)"></span>kept free for the reply, 200</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="row">Room for the talk</th><td id="t1"></td></tr><tr><th scope="row">Exchanges that fit</th><td id="t2"></td></tr><tr><th scope="row">Scores per head and layer</th><td id="t3"></td></tr><tr><th scope="row">Keys and values stored</th><td id="t4"></td></tr></table><p id="c" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>The name is lost at the start. Find the smallest window that brings it back without touching the talk, and read what it costs. Then let the talk grow to 16 exchanges. Does the same window still hold the name? Is there a window that makes the model remember, or only one that postpones the loss?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var INS=150,REP=200,EX=90,LAY=24,DIM=1024,n=1000,m=8,name=1,out;
+var P=D.plot('cv',{x:[-30,2030],y:[.5,10.2],ratio:.56,pad:[6,6,4,4]});
+D.slider('ui',{id:'n',label:'Window',min:400,max:2000,step:10,value:n,show:function(v){return D.fmt(v,0)},on:function(v){n=v;draw()}});
+D.slider('ui',{id:'m',label:'Exchanges',min:1,max:16,step:1,value:m,on:function(v){m=v;if(name>m)name=m;A.el.max=m;A.set(name);draw()}});
+var A=D.slider('ui',{id:'name',label:'Name in',min:1,max:m,step:1,value:name,on:function(v){name=Math.min(m,v);draw()}});
+function hatch(x0,y0,x1,y1){var g=P.g,a=P.X(x0),b=P.Y(y1),w=P.X(x1)-a,h=P.Y(y0)-b,i;g.save();g.beginPath();g.rect(a,b,w,h);g.clip();g.fillStyle='#fff';g.fillRect(a,b,w,h);g.strokeStyle=D.orange;g.lineWidth=1.6;for(i=-h;i<w;i+=5){g.beginPath();g.moveTo(a+i,b+h);g.lineTo(a+i+h,b);g.stroke()}g.restore();P.rect(x0,y0,x1,y1,null,D.orange,1.5)}
+function box(x,y0,y1,k,kept){var g=P.g,a=P.X(x),b=P.Y(y1),w=EX*P.sx,h=P.Y(y0)-b;if(kept){g.fillStyle=D.blue;g.fillRect(a+1,b,w-2,h)}else{g.fillStyle='#fff';g.fillRect(a+1,b,w-2,h);g.strokeStyle=D.gray;g.lineWidth=1.2;g.setLineDash([3,3]);g.strokeRect(a+1.5,b+.5,w-3,h-1);g.setLineDash([])}
+ P.text(String(k),x+EX/2,(y0+y1)/2,kept?'#fff':D.ink2,'center',w<17?(k>9?9:10):12,0,1)}
+function draw(){var room=n-INS-REP,fit=Math.max(0,Math.floor(room/EX)),kept=Math.min(m,fit),first=m-kept+1,seen=kept>0&&name>=first,k,x;
+ P.begin();P.text('The talk so far: '+m+(m===1?' exchange':' exchanges'),0,9.65,D.ink,'left',13);
+ for(k=1;k<=m;k++)box((k-1)*EX,7.9,9.05,k,k>=first);
+ x=(name-.5)*EX;P.dot(x,7.3,D.ink,7,'t');P.text('name',x,7.3,D.ink,'left',12,12,1);
+ P.text('What the model is sent: a window of '+D.fmt(n,0)+' tokens',0,5.95,D.ink,'left',13);
+ P.rect(0,4.2,INS,5.35,D.purple);for(k=first;k<=m;k++)box(INS+(k-first)*EX,4.2,5.35,k,true);hatch(n-REP,4.2,n,5.35);P.rect(0,4.2,n,5.35,null,D.ink,2);
+ if(seen){x=INS+(name-first+.5)*EX;P.dot(x,3.6,D.ink,7,'t')}
+ P.line([0,2.75],[2000,2.75],D.line,1);[0,500,1000,1500,2000].forEach(function(v){P.line([v,2.75],[v,2.5],D.line,1);P.text(D.fmt(v,0),v,1.95,D.ink2,v===0?'left':v===2000?'right':'center',12)});P.text('Tokens',1000,1.05,D.ink2,'center',12);
+ var scores=n*(n+1)/2,numbers=2*LAY*n*DIM,mb=2*numbers/1e6,rs=scores/500500,rm=n/1000;
+ out={n:n,m:m,name:name,room:room,fit:fit,kept:kept,first:kept?first:null,seen:seen,used:INS+kept*EX+REP,scores:scores,numbers:numbers,mb:mb,rs:rs,rm:rm};
+ D.say('t1',D.fmt(room,0)+' tokens');D.say('t2',String(fit));D.say('t3',D.fmt(scores,0));D.say('t4',D.fmt(mb,0)+' MB');
+ var a='A window of '+D.fmt(n,0)+' tokens leaves '+D.fmt(room,0)+' for the talk, which holds '+(fit===0?'no exchange':fit===1?'1 exchange':fit+' exchanges')+'. ';
+ if(kept===m)a+=m===1?'The one exchange so far is sent.':'All '+m+' exchanges so far are sent.';else if(kept===0)a+=m===1?'The one exchange so far is not sent.':'None of the '+m+' exchanges so far is sent.';else a+=first===2?'Exchange 1 is no longer sent.':'Exchanges 1 to '+(first-1)+' are no longer sent.';
+ D.say('s',a);
+ D.say('w',seen?'The name was said in exchange '+name+', which is in the window, so the model can use it.':'The name was said in exchange '+name+', which is not in the window. Unless a later exchange repeated it, nothing the model is given contains the name.');
+ D.say('c',n===1000?'This is the reference window. The storage counts a toy model of 24 layers and vectors of 1,024 entries, at 2 bytes a number.':'Against a window of 1,000 tokens, a full window of this size needs about '+D.fmt(rs,2)+' times the scores and '+D.fmt(rm,2)+' times the storage.')}
+function pick(x){name=Math.max(1,Math.min(m,Math.floor(x/EX)+1));A.set(name);draw()}
+P.drag({points:function(){return[[(name-.5)*EX,7.3]]},move:function(i,x){pick(x)},press:function(x,y){if(y>6.6)pick(x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is checking three at a time enough?</title><link rel="stylesheet" href="demo.css"><style>.say td:first-child,.say th:first-child{text-align:left}</style></head><body><main>
+<h1>Is checking three at a time enough?</h1>
+<p>Can one line pass within a vertical distance ε of the four points (0, 0), (1, 1), (2, 1) and (3, 3)? A line y = mx + b is one point (m, b) of the upper picture. The lines that come within ε of one data point fill a strip there, labeled by the x of its data point, and a strip is a convex set. The green region is where all the strips shown overlap. Change ε, choose which strips to show, and drag the triangle. The triangle is the line drawn in the lower picture.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The plane of slopes and intercepts with one strip of acceptable lines for each data point, their common region, and a movable line"></canvas><canvas id="cb" aria-label="The four data points with bars of the tolerance and the chosen line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Pairs of strips that overlap</th><td id="n2"></td></tr><tr><th scope="row">Triples that share a point</th><td id="n3"></td></tr><tr><th scope="row">All four share a point</th><td id="n4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the smallest ε at which all four strips share a point. Which triple is the last to get a common point, and how many lines are acceptable at that ε? Then look at pairs. Is there any ε at which two strips fail to overlap?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[0,1,2,3],Y=[0,1,1,3],e=.5,m=1,b=-.5,view=0,out,V=[[0,1,2,3],[0,1,2],[0,1,3],[0,2,3],[1,2,3]],
+ col=[[42,120,214],[194,87,26],[120,60,160],[110,108,100]],dash=[[],[9,5],[3,4],[10,4,2,4]],TOL=1e-9;
+var P=D.plot('cv',{x:[-1,2.6],y:[-4,2],ratio:.8,pad:[36,40,24,36]}),Q=D.plot('cb',{x:[-.5,3.5],y:[-1.6,4.4],ratio:.52,pad:[36,12,24,38]});
+D.slider('ui',{id:'e',label:'Tolerance ε',min:0,max:1,step:.05,value:e,on:function(v){e=v;draw()}});
+var SM=D.slider('ui',{id:'m',label:'Slope m',min:-1,max:2.6,step:.05,value:m,on:function(v){m=v;draw()}});
+var SB=D.slider('ui',{id:'b',label:'Intercept b',min:-4,max:2,step:.05,value:b,on:function(v){b=v;draw()}});
+D.buttons('ui',['All four','0, 1, 2','0, 1, 3','0, 2, 3','1, 2, 3'],function(k){view=k;draw()},{pick:0,label:'Strips shown, by the x of the data point'});
+// keep the part of a polygon where p*m + q*b <= c
+function cut(poly,p,q,c){var o=[],n=poly.length,k,A,B,fa,fb,t;for(k=0;k<n;k++){A=poly[k];B=poly[(k+1)%n];fa=p*A[0]+q*A[1]-c;fb=p*B[0]+q*B[1]-c;if(fa<=0)o.push(A);if((fa<0&&fb>0)||(fa>0&&fb<0)){t=fa/(fa-fb);o.push([A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])])}}return o}
+// the common part of some strips: a large square cut by both edges of each strip
+function region(idx){var poly=[[-60,-60],[60,-60],[60,60],[-60,60]];idx.forEach(function(i){poly=cut(poly,X[i],1,Y[i]+e+TOL);poly=cut(poly,-X[i],-1,-Y[i]+e+TOL)});return poly}
+function rgba(i,a){return'rgba('+col[i].join(',')+','+a+')'}
+function draw(){var i,j,pairs=0,tri=[],R,all,errs,within,sh=V[view];for(i=0;i<4;i++)for(j=i+1;j<4;j++)if(region([i,j]).length)pairs++;for(i=1;i<5;i++)tri.push(region(V[i]).length>0);all=region(V[0]).length>0;R=region(sh);
+ errs=X.map(function(x,i){return Y[i]-(m*x+b)});within=errs.map(function(v){return Math.abs(v)<=e+TOL});
+ P.begin().axes([-1,0,1,2],[-4,-2,0,2],'slope m').text('b',-1,2,D.ink2,'left',12,-22,-12);P.clip();
+ sh.forEach(function(i){var x=X[i],y=Y[i];P.path([[-1,y+x-e],[2.6,y-2.6*x-e],[2.6,y-2.6*x+e],[-1,y+x+e]],null,1,rgba(i,.16));P.line([-1,y+x-e],[2.6,y-2.6*x-e],rgba(i,1),1.5,dash[i]);P.line([-1,y+x+e],[2.6,y-2.6*x+e],rgba(i,1),1.5,dash[i])});
+ if(R.length){var cx=0,cy=0,ar=0;R.forEach(function(p,k){var q=R[(k+1)%R.length];cx+=p[0]/R.length;cy+=p[1]/R.length;ar+=(p[0]*q[1]-q[0]*p[1])/2});if(Math.abs(ar)>1e-6)P.path(R.concat([R[0]]),D.ink,1.5,'rgba(47,125,79,.6)');else P.dot(cx,cy,D.green,12,'o',true)}
+ P.dot(m,b,D.ink,6,'t','#fff');P.g.restore();
+ sh.forEach(function(i){if(i<2)P.text('x='+X[i],2.6,Y[i]-2.6*X[i],rgba(i,1),'left',12,5,0,true);else P.text('x='+X[i],(Y[i]-2)/X[i],2,rgba(i,1),'center',12,0,-12,true)});
+ Q.begin().axes([0,1,2,3],[0,2,4],'x').text('y; bars reach ε up and down; a cross marks a miss',-.5,4.4,D.ink2,'left',12,0,-12);Q.clip();Q.line([-.5,b-.5*m],[3.5,b+3.5*m],D.blue,2.5);
+ X.forEach(function(x,i){var on=sh.indexOf(i)>=0,c=on?rgba(i,1):D.line;Q.line([x,Y[i]-e],[x,Y[i]+e],c,2.5).line([x-.08,Y[i]-e],[x+.08,Y[i]-e],c,2.5).line([x-.08,Y[i]+e],[x+.08,Y[i]+e],c,2.5);Q.dot(x,Y[i],on?D.ink:D.gray,5,'s');if(!within[i])Q.dot(x,m*x+b,D.orange,6,'x')});Q.g.restore();
+ var bad=[];tri.forEach(function(t,k){if(!t)bad.push('x = '+V[k+1].join(', '))});var hit=X.filter(function(x,i){return within[i]}),nt=tri.filter(function(t){return t}).length;
+ out={e:e,m:m,b:b,view:view,pairs:pairs,triples:tri,all:all,errs:errs,within:within,region:R};
+ D.say('n2',pairs+' of 6');D.say('n3',nt+' of 4');D.say('n4',all?'yes':'no');
+ D.say('s',nt==4?'Every three strips share a point, so by Helly\'s theorem all four do. '+(all?'A direct check agrees: some line comes within '+D.fmt(e)+' of all four data points.':'A direct check of all four does not confirm it here.'):'Every two strips overlap, but the three strips for '+bad.join(' and for ')+' share no point. So no line comes within '+D.fmt(e)+' of all four data points. Checking pairs would not have shown that.');
+ D.say('w','The line y = '+eq()+' misses the four points by '+errs.map(function(v){return(v<0?'−':'')+D.fmt(Math.abs(v))}).join(', ')+'. It is within ε = '+D.fmt(e)+' of '+(hit.length==4?'all four.':hit.length?'the '+(hit.length>1?'points':'point')+' at x = '+hit.join(', ')+'.':'none of them.'))}
+function eq(){var a=m==0?'':(m==1?'':m==-1?'−':(m<0?'−':'')+D.fmt(Math.abs(m)))+'x',c=b==0?'':(a?(b<0?' − ':' + '):(b<0?'−':''))+D.fmt(Math.abs(b));return a+c||'0'}
+function rd(v,lo,hi){return Math.max(lo,Math.min(hi,Math.round(v*20)/20))}
+function go(x,y){m=rd(x,-1,2.6);b=rd(y,-4,2);SM.set(m);SB.set(b);draw()}
+P.drag({points:function(){return[[m,b]]},move:function(i,x,y){go(x,y)},press:go});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

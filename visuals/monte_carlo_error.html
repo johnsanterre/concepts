@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What n decides and what R decides</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:5.6em 1fr 4.2em}</style></head><body><main>
+<h1>What n decides and what R decides</h1>
+<p>A study tests one estimator: the variance of a sample, computed with a division by n. Each run draws n values from a normal population whose true variance is 1 and records the estimate. The upper picture counts the estimates of the R runs. The lower picture is a close view of the shaded strip: the dashed line is the truth, the orange line is what the estimator gives on average, and the blue bar is the mean of this study with 2 MCSE to each side.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars counting the variance estimates of the R runs, with a dashed line at the true variance 1 and a shaded strip around it"></canvas><canvas id="c2" aria-label="Close view near 1 with the truth, the exact mean of the estimator, and the mean of this study with its Monte Carlo interval"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact</th><th scope="col">This study</th></tr><tr><th scope="row">Bias of the estimator</th><td id="b1"></td><td id="b2"></td></tr><tr><th scope="row">Spread of the estimator</th><td id="v1"></td><td id="v2"></td></tr><tr><th scope="row">MCSE of the mean</th><td id="m1"></td><td id="m2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>At n = 50, find the smallest R at which the study shows the bias, and press New seed a few times to see whether the verdict holds. Then go to n = 5, where the bias is ten times as large. Does the study still need that many runs? Which slider makes the estimator better, and which makes the study better?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NS=[5,10,20,50],RS=[100,1000,10000,100000],ni=3,ri=1,seed=1,cache={},out;
+var P=D.plot('cv',{x:[0,3],y:[0,.12],ratio:.5,pad:[40,10,10,36]}),Q=D.plot('c2',{x:[-2.5,1.5],y:[0,1],ratio:.3,pad:[12,12,26,30]});
+D.slider('ui',{id:'n',label:'Sample n',min:0,max:3,step:1,value:ni,show:function(v){return String(NS[v])},on:function(v){ni=v;draw()}});
+D.slider('ui',{id:'R',label:'Runs R',min:0,max:3,step:1,value:ri,show:function(v){return D.fmt(RS[v],0)},on:function(v){ri=v;draw()}});
+D.buttons('ui',['New seed'],function(){seed++;draw()});
+// one study: runs are added to the same stream, so a longer study begins with the shorter one
+function study(n,R){var k=n+'_'+seed,S=cache[k]||(cache[k]={r:D.rng(seed*100+n),e:[],first:[],spare:null}),r=S.r,i,x,m,q,a,b;
+ function z(){if(S.spare!=null){a=S.spare;S.spare=null;return a}a=Math.sqrt(-2*Math.log(1-r()));b=2*Math.PI*r();S.spare=a*Math.sin(b);return a*Math.cos(b)}
+ while(S.e.length<R){x=[];m=0;for(i=0;i<n;i++){x.push(z());m+=x[i]/n}q=0;for(i=0;i<n;i++)q+=(x[i]-m)*(x[i]-m);S.e.push(q/n);if(S.first.length<3)S.first.push(x)}return S}
+function sig(v){return String(+v.toPrecision(2))}
+function draw(){var n=NS[ni],R=RS[ri],S=study(n,R),e=S.e,i,m=0,v=0,C=[],over=0,b,top=0;
+ for(i=0;i<60;i++)C.push(0);for(i=0;i<R;i++){m+=e[i];b=Math.floor(e[i]/.05);if(b<60)C[b]++;else over++}m/=R;for(i=0;i<R;i++)v+=(e[i]-m)*(e[i]-m);var sd=Math.sqrt(v/(R-1)),mc=sd/Math.sqrt(R),E=(n-1)/n,SD=Math.sqrt(2*(n-1))/n,MC=SD/Math.sqrt(R),z=(m-1)/mc;
+ C.forEach(function(c){top=Math.max(top,c/R)});var ym=top>.115?Math.ceil(top*21)/20:.12,ys=[];for(i=0;i<=ym+1e-9;i+=ym>.2?.1:.04)ys.push(i);
+ P.o.y=[0,ym];P.begin().axes([0,.5,1,1.5,2,2.5,3],ys,'variance estimate of one run',null,null,function(t){return D.pct(t)});
+ P.rect(1-2.5/n,0,1+1.5/n,ym,'rgba(11,11,11,.09)');C.forEach(function(c,j){if(c)P.rect(j*.05,0,j*.05+.05,c/R,'rgba(42,120,214,.8)')});P.line([1,0],[1,ym],D.ink,2,[6,4]);
+ // close view, in units of 1/n around the truth
+ var g,u=(m-1)*n,h=2*mc*n,lab=function(t){return D.fmt(1+t/n,3)};Q.begin();g=Q.g;Q.rect(-2.5,0,1.5,1,'rgba(11,11,11,.05)');[-2,-1,0,1].forEach(function(t){Q.text(lab(t),t,0,D.ink2,'center',12,0,12)});Q.line([-2.5,0],[1.5,0],D.line,1);
+ Q.line([-1,0],[-1,1],D.orange,3).line([0,0],[0,1],D.ink,2,[6,4]);Q.text("estimator's mean",-1,1,D.orange,'center',12,0,-13).text('truth',0,1,D.ink,'center',12,0,-13);
+ Q.clip();Q.line([u-h,.5],[u+h,.5],D.blue,5);Q.line([u-h,.36],[u-h,.64],D.blue,3).line([u+h,.36],[u+h,.64],D.blue,3);Q.dot(u,.5,D.blue,7,'o','#fff');g.restore();
+ var off=u<-2.5?-1:u>1.5?1:0;if(off){var X=Q.X(off<0?-2.5:1.5),Y=Q.Y(.5);g.fillStyle=D.blue;g.beginPath();g.moveTo(X,Y);g.lineTo(X-off*11,Y-8);g.lineTo(X-off*11,Y+8);g.fill()}
+ Q.text('variance estimate, close to 1',1.5,0,D.ink2,'right',12,0,25);
+ var d=Math.max(2,1-Math.floor(Math.log(mc)/Math.LN10)),az=Math.abs(z);
+ out={n:n,R:R,seed:seed,mean:m,sd:sd,mcse:mc,E:E,bias:E-1,SD:SD,MC:MC,z:z,counts:C,over:over,off:off,half:h,u:u};
+ function t(a,b){D.say(a,b)}t('b1',sig(E-1));t('b2',sig(m-1));t('v1',sig(SD));t('v2',sig(sd));t('m1',sig(MC));t('m2',sig(mc));
+ D.say('s','This study reports a mean estimate of '+m.toFixed(d)+' with MCSE '+sig(mc)+'. '+(az>=2?'The truth, 1, lies outside the blue bar, '+D.fmt(az,1)+' MCSEs '+(z<0?'above':'below')+' that mean, so the study shows a bias.':'The truth, 1, lies inside the blue bar, '+D.fmt(az,1)+' MCSEs from that mean, so this study cannot show the bias that the estimator has.'));
+ D.say('w','At n = '+n+' the estimator has bias '+sig(E-1)+' and spread '+sig(SD)+'. More runs change neither number. They shrink only the MCSE, which is the spread divided by the square root of '+D.fmt(R,0)+', or '+sig(MC)+'.')}
+window.T={state:function(){return out},runs:function(k){return study(NS[ni],RS[ri]).e.slice(0,k)},sample:function(r){return study(NS[ni],RS[ri]).first[r]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

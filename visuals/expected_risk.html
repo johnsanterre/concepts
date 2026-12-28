@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One number for a rule, a loss and a source</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One number for a rule, a loss and a source</h1>
+<p>A ferry office sees the morning sky and says whether the afternoon boat will be late. A column is as wide as the share of days with that sky, and its lower part is the chance that the boat is late on such a day. Orange marks the days on which the rule is wrong. Click a column to change the answer for that sky, or drag the white dot to change how common storms are. The bars give the risk of all eight possible rules, each named by the skies on which it says "late". Click a bar to choose its rule.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square divided into three columns for clear, cloudy and stormy days, each split into late and on time, with the days on which the rule is wrong in orange"></canvas><canvas id="cv2" aria-label="Eight bars, one for the risk of each possible rule, with the chosen rule dark and the lowest risk marked"></canvas></div>
+<div><p id="bl" style="margin-bottom:6px">Say "late" when the sky is:</p><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the rule that says "late" on stormy days only. Raise the cost of a missed delay one step at a time. At which cost does another rule take over, and why that rule and not the one that always says "late"? Then set the cost to 5 and make storms as common as you can. How many rules share the lowest risk, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NM=['clear','cloudy','stormy'],late=[.1,.4,.8],k=2,h=[0,0,1],miss=1,out,px={};
+var ORD=[[0,0,0],[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1],[1,1,1]];
+function shares(){var q=(96-8*k)/800;return[5*q,3*q,(4+8*k)/100]}
+// a is the answer for sky i: 1 says late (wrong when the boat is on time, cost 1), 0 says on time (wrong when it is late, cost m)
+function term(p,i,a,m){return p[i]*(a?1-late[i]:late[i]*m)}
+function risk(p,a,m){return term(p,0,a[0],m)+term(p,1,a[1],m)+term(p,2,a[2],m)}
+function list(a){var n=NM.filter(function(x,i){return a[i]});return n.length<3?n.join(' and '):n[0]+', '+n[1]+' and '+n[2]}
+function bar(a){var n=NM.filter(function(x,i){return a[i]});return n.length==0?'never':n.length==3?'always':n.join(', ')}
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.62,pad:[36,20,42,40]}),Q=D.plot('cv2',{x:[0,1],y:[0,8],ratio:.5,pad:[100,92,4,4]});
+var B=D.buttons('ui',['Clear','Cloudy','Stormy'],function(i){h[i]=1-h[i];draw()},{label:'Say late when the sky is'});
+var S=D.slider('ui',{id:'st',label:'Storms',min:4,max:100,step:8,value:20,show:function(v){return v+'%'},on:function(v){k=Math.round((v-4)/8);draw()}});
+D.slider('ui',{id:'miss',label:'Miss cost',min:1,max:5,step:.5,value:1,on:function(v){miss=v;draw()}});
+function fit(g,c,w,size,bold){g.font=(bold?'650 ':'')+size+'px system-ui,-apple-system,"Segoe UI",sans-serif';for(var i=0;i<c.length;i++)if(g.measureText(c[i]).width<=w)return c[i];return''}
+function draw(){var p=shares(),g=P.g,x0=0,i,t;
+ P.begin().axes([0,.25,.5,.75,1],[.2,.4,.6,.8,1],'share of days',null,function(v){return D.pct(v)});px.x=[];px.y=P.Y(.93);
+ for(i=0;i<3;i++){var x1=x0+p[i],w=p[i]*P.sx,xm=(x0+x1)/2;px.x.push(P.X(xm));if(p[i]>0){
+  P.rect(x0,0,x1,late[i],h[i]?'#dbe6f3':D.orange,'#fff',2);P.rect(x0,late[i],x1,1,h[i]?D.orange:'#dbe6f3','#fff',2);
+  if(late[i]*P.sy>=18){t=fit(g,h[i]?['late']:['late: wrong','wrong'],w-24,12,!h[i]);if(t)P.text(t,xm,late[i]/2,h[i]?D.ink2:'#fff','center',12,0,0,!h[i])}
+  if((1-late[i])*P.sy>=18){t=fit(g,h[i]?['on time: wrong','wrong']:['on time'],w-24,12,h[i]);if(t)P.text(t,xm,(1+late[i])/2,h[i]?'#fff':D.ink2,'center',12,0,0,h[i])}
+  t=fit(g,[NM[i]],w-4,13,true);if(t)P.text(t,xm,1,D.ink,'center',13,0,-28,true);
+  t=fit(g,h[i]?['says "late"','"late"']:['says "on time"','"on time"'],w-4,12);if(t)P.text(t,xm,1,D.ink2,'center',12,0,-11)}x0=x1}
+ var bx=1-p[2];P.line([bx,0],[bx,1],D.ink,2).dot(bx,.5,'#fff',8,'o',true);px.h=[P.X(bx),P.Y(.5)];px.x0=P.X(0);px.sx=P.sx;
+ var R=ORD.map(function(a){return risk(p,a,miss)}),mx=Math.max.apply(null,R),mn=Math.min.apply(null,R),r=risk(p,h,miss),cur=0,pm=risk(p,h,1);
+ Q.o.x[1]=mx;Q.begin();px.q=[];
+ ORD.forEach(function(a,j){var y=7.5-j,me=a.join()==h.join(),low=R[j]<=mn+1e-9;if(me)cur=j;px.q.push([Q.X(mx/2),Q.Y(y)]);
+  Q.rect(0,y-.3,R[j],y+.3,me?D.ink:D.line);Q.text(bar(a),0,y,me?D.ink:D.ink2,'right',12,-8,0,me);Q.text(D.fmt(R[j],3)+(low?'  lowest':''),R[j],y,me?D.ink:D.ink2,'left',12,6,0,me)});
+ B.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!h[i]))});
+ var n=h[0]+h[1]+h[2],tm=[0,1,2].map(function(i){return D.fmt(p[i],3)+' \u00d7 '+D.fmt(h[i]?1-late[i]:late[i],3)+(miss>1?' \u00d7 '+D.fmt(h[i]?1:miss,1):'')});
+ D.say('s',(n==0?'This rule never says "late".':n==3?'This rule always says "late".':'This rule says "late" on '+list(h)+' days'+(n==1?' only.':'.'))+' Its risk is '+tm.join(' + ')+' = '+D.fmt(r,3)+'.');
+ D.say('c',miss==1?'Every mistake costs 1, so the risk is the chance of a mistake, which is the orange share of the square.':'A missed delay costs '+D.fmt(miss,1)+' and a false warning costs 1, so the risk is no longer the orange share of the square, which is '+D.fmt(pm,3)+'.');
+ var ties=R.filter(function(v){return v<=mn+1e-9}).length,best=null,bd=9,d;
+ ORD.forEach(function(a,j){if(R[j]<=mn+1e-9){d=Math.abs(a[0]-h[0])+Math.abs(a[1]-h[1])+Math.abs(a[2]-h[2]);if(d<bd){bd=d;best=a}}});
+ D.say('w',r<=mn+1e-9?'With this source and these costs, no rule that looks only at the sky has a smaller risk.'+(ties>1?(ties==2?' One other rule has':' '+(ties-1)+' other rules have')+' the same risk.':''):'Changing the answer on '+list(best.map(function(v,i){return v!=h[i]}))+' days lowers the risk to '+D.fmt(mn,3)+', and no rule that looks only at the sky does better than that.');
+ out={p:p,late:late,h:h.slice(),miss:miss,k:k,risk:r,all:R,min:mn,pm:pm,ties:ties,best:best,cur:cur}}
+function setk(x){k=Math.max(0,Math.min(12,Math.round((100*(1-x)-4)/8)));S.set(4+8*k);draw()}
+P.drag({points:function(){return[[1-shares()[2],.5]]},move:function(i,x){setk(x)},press:function(x,y){if(y<0||y>1)return;var p=shares(),i=x<p[0]?0:x<p[0]+p[1]?1:2;if(p[i]>0){h[i]=1-h[i];draw()}}});
+Q.drag({press:function(x,y){var j=Math.floor(8-y);if(j>=0&&j<8){h=ORD[j].slice();draw()}}});
+window.T={state:function(){return out},px:function(){return px}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

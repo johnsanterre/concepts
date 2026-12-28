@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The marginal is the area of a slice</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The marginal is the area of a slice</h1>
+<p>The square shows a joint density f(x, y), darker where it is higher. Drag the triangle to move the line. The panel at the right shows the density along the line, and the lower panel shows the marginal density of X. The orange bar in the lower panel is as tall as the orange slice is large.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A shaded square for the joint density with a movable vertical line, the density along the line at the right, and the marginal density of X below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>For each of the three densities, guess the shape of the lower curve before you move the line. In the widening ridge, where is the square darkest, and where is the marginal highest? Why does a reader who looks only for the darkest place get the wrong answer?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function hw(x){return .12+.38*x}
+var F=[{name:'x + y on the square',top:2.2,ticks:[0,1,2],sup:function(x){return[0,1]},f:function(x,y){return x+y}},
+ {name:'2 on the triangle',top:2.2,ticks:[0,1,2],sup:function(x){return[0,x]},f:function(x,y){return y<=x?2:0}},
+ {name:'A widening ridge',top:4.6,ticks:[0,2,4],sup:function(x){return[.5-hw(x),.5+hw(x)]},f:function(x,y){var h=hw(x);return(.5+x)*Math.max(0,1-Math.abs(y-.5)/h)/h}}];
+var k=0,x=.3,out,img=[],MT=2.2,P=D.plot('cv',{x:[-.16,1.66],y:[-.78,1.14],ratio:1.055,equal:true});
+var B=D.buttons('ui',F.map(function(d){return d.name}),function(i){k=i;draw()},{pick:0,label:'Joint density'});
+var SX=D.slider('ui',{id:'x',label:'Line at x',min:0,max:1,step:.01,value:x,on:function(v){x=v;draw()}});
+// Simpson's rule along the line, between the ends of the possible pairs
+function slice(d,x){var s=d.sup(x),a=s[0],b=s[1],n=200,h=(b-a)/n,sum=0,pk=0,i,v;for(i=0;i<=n;i++){v=d.f(x,i==n?b:a+i*h);pk=Math.max(pk,v);sum+=v*(i==0||i==n?1:i%2?4:2)}return{lo:a,hi:b,area:sum*h/3,peak:pk}}
+function shade(d){var N=240,c=document.createElement('canvas'),g,im,i,j,t,q;c.width=c.height=N;g=c.getContext('2d');im=g.createImageData(N,N);for(j=0;j<N;j++)for(i=0;i<N;i++){var xx=(i+.5)/N,yy=1-(j+.5)/N,s=d.sup(xx);t=yy<s[0]||yy>s[1]?0:Math.min(1,d.f(xx,yy)/d.top);t=t?.1+.9*t:0;q=4*(j*N+i);im.data[q]=255-t*213;im.data[q+1]=255-t*135;im.data[q+2]=255-t*41;im.data[q+3]=255}g.putImageData(im,0,0);return c}
+function draw(){var d=F[k],g=P.g,i,S=slice(d,x),all=[],tot=0,pkLo=9e9,pkHi=0,arLo=9e9,arHi=0,pkAt=0,arAt=0;
+ for(i=0;i<=100;i++){var q=slice(d,i/100);all.push(q);tot+=q.area*(i==0||i==100?.5:1)/100;pkLo=Math.min(pkLo,q.peak);arLo=Math.min(arLo,q.area);if(q.peak>pkHi+1e-9){pkHi=q.peak;pkAt=i/100}if(q.area>arHi+1e-9){arHi=q.area;arAt=i/100}}
+ P.begin();if(!img[k])img[k]=shade(d);g.drawImage(img[k],P.X(0),P.Y(1),P.sx,P.sy);P.rect(0,0,1,1,null,D.line,1);
+ // the three frames and their numbers
+ [0,.5,1].forEach(function(v){P.text(D.fmt(v),-.03,v,D.ink2,'right',12);P.text(D.fmt(v),v,-.66,D.ink2,'center',12,0,10)});P.text('y',-.03,.78,D.ink2,'right',12);P.text('x',.78,-.66,D.ink2,'center',12,0,10);
+ P.rect(1.1,0,1.6,1,null,D.line,1);d.ticks.forEach(function(v){var a=1.1+.5*v/d.top;P.line([a,0],[a,1],D.grid,1);P.text(D.fmt(v),a,0,D.ink2,'center',12,0,10)});
+ P.rect(0,-.66,1,-.12,null,D.line,1);[0,1,2].forEach(function(v){var b=-.66+.54*v/MT;P.line([0,b],[1,b],D.grid,1);P.text(D.fmt(v),-.03,b,D.ink2,'right',12)});
+ // the line, the slice and the bar
+ P.line([x,1],[x,-.66],D.gray,1,[4,4]);if(S.hi>S.lo)P.line([x,S.lo],[x,S.hi],D.orange,3);
+ var pts=[[1.1,S.lo]],n=120;for(i=0;i<=n;i++){var y=i==n?S.hi:S.lo+(S.hi-S.lo)*i/n;pts.push([1.1+.5*d.f(x,y)/d.top,y])}pts.push([1.1,S.hi]);P.path(pts,D.orange,2.5,'rgba(194,87,26,.25)');
+ P.path(all.map(function(q,i){return[i/100,-.66+.54*q.area/MT]}),D.ink,2.5);var top=-.66+.54*S.area/MT;P.line([x,-.66],[x,top],D.orange,5);P.dot(x,top,D.orange,5,'o',D.ink);
+ P.dot(x,-.06,D.ink,8,'t');P.text('joint density f(x, y)',0,1.07,D.ink2,'left',12);P.text('f on the line',1.1,1.07,D.ink2,'left',12);P.text('slice area',1.35,-.3,D.ink2,'center',12);P.text('= bar height',1.35,-.3,D.ink2,'center',12,0,42);P.text(D.fmt(S.area,3),1.35,-.3,D.orange,'center',17,0,20,true);
+ out={k:k,x:x,lo:S.lo,hi:S.hi,area:S.area,peak:S.peak,total:tot,pkAt:pkAt,arAt:arAt,pkLo:pkLo,pkHi:pkHi,arLo:arLo,arHi:arHi};
+ D.say('s',S.hi-S.lo<1e-12?'On the line x = '+D.fmt(x)+' only the single point y = '+D.fmt(S.lo)+' is possible. The slice has no area, so the marginal density of X at '+D.fmt(x)+' is 0.':
+  'On the line x = '+D.fmt(x)+' the possible pairs run from y = '+D.fmt(S.lo,3)+' to y = '+D.fmt(S.hi,3)+'. Integrating the density between those limits gives '+D.fmt(S.area,3)+', and that is the marginal density of X at '+D.fmt(x)+'.');
+ D.say('w','The greatest height on this line is '+D.fmt(S.peak,3)+'. '+(pkHi-pkLo<1e-9?'Every line has that same greatest height, yet the areas run from '+D.fmt(arLo,3)+' to '+D.fmt(arHi,3)+'.':pkAt==arAt?'The tallest slice and the slice with the most area are both at x = '+D.fmt(pkAt)+'.':'The tallest slice is at x = '+D.fmt(pkAt)+', but the slice with the most area is at x = '+D.fmt(arAt)+'.'));
+ D.say('t','The area under the whole lower curve is '+D.fmt(tot,3)+'.')}
+function mv(a){x=Math.max(0,Math.min(1,Math.round(a*100)/100));SX.set(x);draw()}
+P.drag({points:function(){return[[x,-.06]]},move:function(i,a){mv(a)},press:function(a){if(a>=-.06&&a<=1.06)mv(a)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

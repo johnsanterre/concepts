@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Locked is not the same as in step</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Locked is not the same as in step</h1>
+<p>Two metronomes stand on one board. Oscillator 1 has the natural rate ω₁, which you set, and oscillator 2 has 5 radians per second. The board pulls on oscillator 1 with strength a and on oscillator 2 with strength b. The upper picture shows the rate of each for 100 seconds: solid blue for oscillator 1 and dashed orange for oscillator 2, with thin lines at their natural rates that end in a triangle and a square. The lower picture shows the difference of phase φ = θ₁ − θ₂. Its top edge continues at its bottom edge. A green line that ends in a circle is a stable resting value, and a dashed line that ends in a square is an unstable one. Drag the triangle to change ω₁, or the round point to change the start.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The rates of the two oscillators against time, with a movable triangle at the natural rate of oscillator 1"></canvas><canvas id="c2" aria-label="The difference of phase against time, with its resting values and a movable start"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Lower b until the lock is lost, and watch the constant difference on the way. At which angle does it break? Set a to 0 and say whose rate both take. Then find a setting in which 100 seconds pass with no slip although the pair is not locked.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var W=520,A=10,B=30,F=115,T=100,dt=.05,out,R=Math.PI/180,TP=2*Math.PI,
+ P=D.plot('cv',{x:[0,T],y:[4.25,5.75],ratio:.52,pad:[46,14,26,34]}),Q=D.plot('c2',{x:[0,T],y:[-180,180],ratio:.52,pad:[46,14,26,34]});
+function two(v){return v.toFixed(2)}
+var SW=D.slider('ui',{id:'w',label:'Rate ω₁',min:4.6,max:5.4,step:.02,value:5.2,show:two,on:function(v){W=Math.round(v*100);draw()}});
+D.slider('ui',{id:'a',label:'Strength a',min:0,max:.3,step:.01,value:.1,show:two,on:function(v){A=Math.round(v*100);draw()}});
+D.slider('ui',{id:'b',label:'Strength b',min:0,max:.3,step:.01,value:.3,show:two,on:function(v){B=Math.round(v*100);draw()}});
+var SF=D.slider('ui',{id:'f',label:'Start φ',min:-180,max:180,step:1,value:F,show:function(v){return v+'°'},on:function(v){F=Math.round(v);draw()}});
+function wrap(x){return x-TP*Math.floor((x+Math.PI)/TP)}
+function plural(n,w){return n+' '+w+(n==1?'':'s')}
+// the two phases, step by step with the classical fourth-order rule
+function sim(w1,w2,a,b,f0,hold){var n=Math.round(T/dt),x=f0,y=0,S=[],i,k1,k2,k3,k4;function f(x,y){var s=Math.sin(y-x);return[w1+a*s,w2-b*s]}
+ for(i=0;i<=n;i++){k1=f(x,y);S.push([i*dt,x,y,k1[0],k1[1]]);if(hold!=null){x+=hold*dt;y+=hold*dt;continue}
+  k2=f(x+dt/2*k1[0],y+dt/2*k1[1]);k3=f(x+dt/2*k2[0],y+dt/2*k2[1]);k4=f(x+dt*k3[0],y+dt*k3[1]);x+=dt/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);y+=dt/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1])}return S}
+function draw(){var Dl=W-500,Kc=A+B,dl=Dl/100,K=Kc/100,a=A/100,b=B/100,w1=W/100,w2=5,f0=F*R,ad=Math.abs(dl),
+ mode=!Kc?(Dl?'free':'still'):Math.abs(Dl)<Kc?'locked':Math.abs(Dl)==Kc?'edge':'drift',ps=null,pu=null,Om=null,lap=null,lap0=null,m1=null,m2=null,pin=false,rt,S,i;
+ if(mode=='locked'||mode=='edge'){ps=Math.asin(Dl/Kc);pu=wrap(Math.PI-ps);Om=(b*w1+a*w2)/K;pin=mode=='locked'?Math.abs(wrap(f0-pu))<1e-9:Math.abs(wrap(f0-ps))<1e-9}
+ if(mode=='drift'){rt=Math.sqrt(dl*dl-K*K);lap=TP/rt;lap0=TP/ad;m1=w1-a*(dl-(dl>0?rt:-rt))/K;m2=w2+b*(dl-(dl>0?rt:-rt))/K}
+ if(mode=='free'){lap=lap0=TP/ad;m1=w1;m2=w2}
+ S=sim(w1,w2,a,b,f0,pin?Om:null);
+ var ph=S.map(function(r){return r[1]-r[2]}),end=ph[ph.length-1],turns=Math.floor(Math.abs(end-f0)/TP+1e-9),gain=end>f0,simLap=null;
+ for(i=1;i<ph.length;i++)if(Math.abs(ph[i]-f0)>=TP){var p0=Math.abs(ph[i-1]-f0),p1=Math.abs(ph[i]-f0);simLap=(i-1+(TP-p0)/(p1-p0))*dt;break}
+ P.begin().axes([0,20,40,60,80,100],[],'seconds');[4.4,4.8,5.2,5.6].forEach(function(v){P.line([0,v],[T,v],D.grid,1);P.text(D.fmt(v,1),0,v,D.ink2,'right',12,-13,0)});P.text('rate of each oscillator, radians per second',0,5.75,D.ink2,'left',12,0,-13);
+ P.clip();P.line([0,w1],[T,w1],'rgba(42,120,214,.45)',1.2);P.line([0,w2],[T,w2],'rgba(194,87,26,.5)',1.2);
+ P.path(S.map(function(r){return[r[0],r[3]]}),D.blue,2.5);P.path(S.map(function(r){return[r[0],r[4]]}),D.orange,2.5,null,[7,4]);P.g.restore();
+ P.dot(T,w2,D.orange,6,'s');P.dot(T,w1,D.blue,9,'t');
+ Q.begin().axes([0,20,40,60,80,100],[],'seconds');[-180,-90,0,90,180].forEach(function(v){Q.line([0,v],[T,v],D.grid,1);Q.text(D.fmt(v,0),0,v,D.ink2,'right',12,-13,0)});Q.text('difference of phase φ = θ₁ − θ₂, degrees',0,180,D.ink2,'left',12,0,-13);
+ if(mode=='locked'){Q.line([0,pu/R],[T,pu/R],D.gray,1.5,[6,4]);Q.line([0,ps/R],[T,ps/R],D.green,2)}
+ if(mode=='edge')Q.line([0,ps/R],[T,ps/R],D.green,2,[2,4]);
+ var seg=[],prev=null;Q.clip();S.forEach(function(r,j){var v=j?wrap(ph[j])/R:F;if(prev!=null&&Math.abs(v-prev)>180){Q.path(seg,D.ink,2.5);seg=[]}seg.push([r[0],v]);prev=v});Q.path(seg,D.ink,2.5);Q.g.restore();
+ if(mode=='locked'){Q.dot(T,pu/R,'#fff',5.5,'s',D.gray);Q.dot(T,ps/R,D.green,6)}
+ if(mode=='edge')Q.dot(T,ps/R,'#fff',6,null,D.green);
+ Q.dot(0,F,D.ink,7);
+ var last=S[S.length-1],endDeg=wrap(end)/R,dist=ps==null?null:Math.abs(wrap(end-ps))/R,s,t,u,f2=function(v){return D.fmt(v,2)},f3=function(v){return D.fmt(v,3)},f1=function(v){return D.fmt(v,1)};
+ out={w1:w1,a:a,b:b,delta:dl,K:K,start:F,mode:mode,stable:ps==null?null:ps/R,unstable:pu==null||mode=='edge'?null:pu/R,common:Om,lap:lap,lap0:lap0,mean1:m1,mean2:m2,pinned:pin,end:endDeg,endRate1:last[3],endRate2:last[4],turns:turns,gain:gain,simLap:simLap,
+  pix:{w:[P.X(T),P.Y(w1)],w48:[P.X(T),P.Y(4.8)],f:[Q.X(0),Q.Y(F)],f60:[Q.X(0),Q.Y(-60)]}};
+ if(mode=='locked')s='Locked, because the size of the mismatch Δ = ω₁ − ω₂ = '+f2(dl)+' is below the coupling K = a + b = '+f2(K)+'. '+(Dl?'The difference settles at '+f1(ps/R)+' degrees, so oscillator 1 stays '+(Dl>0?'ahead':'behind')+' by a constant '+f1(Math.abs(ps)/R)+' degrees. Locked does not mean equal phases.':'The difference settles at 0 degrees. The phases are equal here only because the natural rates are equal.');
+ else if(mode=='drift')s='Drifting, because the size of the mismatch Δ = ω₁ − ω₂ = '+f2(dl)+' is above the coupling K = a + b = '+f2(K)+'. Oscillator 1 '+(Dl>0?'gains a full turn on':'loses a full turn to')+' oscillator 2 every '+f1(lap)+' seconds. With no coupling it would take '+f1(lap0)+' seconds, so the coupling slows the drift and cannot stop it.';
+ else if(mode=='edge')s='Exactly at the edge: the size of the mismatch equals the coupling, '+f2(K)+'. The two resting values have merged at '+(Dl>0?'90':'-90')+' degrees. The difference creeps toward that value from one side and leaves it on the other, so this is not a stable lock.';
+ else if(mode=='free')s='No coupling. Each oscillator keeps its natural rate, and oscillator 1 '+(Dl>0?'gains a full turn on':'loses a full turn to')+' oscillator 2 every '+f1(lap0)+' seconds.';
+ else s='No coupling and equal natural rates. The difference stays where it starts, and nothing would pull it back after a push, so this is not a lock.';
+ if(mode=='locked')t='Both end at one rate, (bω₁ + aω₂)/(a + b) = '+f3(Om)+' radians per second.'+(!Dl?' It is the natural rate of both.':!A?' Oscillator 1 feels no pull, so oscillator 2 takes over its rate exactly.':!B?' Oscillator 2 feels no pull, so oscillator 1 takes over its rate exactly.':A==B?' It lies halfway between the natural rates, because the pulls are equal.':' It lies nearer to the natural rate of oscillator '+(A<B?1:2)+', which is pulled less.');
+ else if(mode=='drift')t='Averaged over a lap, the rates are '+f3(m1)+' and '+f3(m2)+' radians per second. The pulls bring them closer than the natural rates '+f2(w1)+' and 5, but not together.';
+ else if(mode=='edge')t='At that value both would run at '+f3(Om)+' radians per second.';
+ else if(mode=='free')t='The rates stay at '+f2(w1)+' and 5 radians per second.';
+ else t='Both rates stay at 5 radians per second.';
+ if(pin)u=mode=='locked'?'This start is exactly the unstable resting value, '+f1(pu/R)+' degrees. The difference stays there only as long as nothing disturbs it.':'This start is exactly the merged resting value. The difference stays there until something pushes it to the leaving side.';
+ else u='In this record of 100 seconds the difference starts at '+F+' degrees and ends at '+f1(endDeg)+' degrees'+(turns?', after oscillator 1 has '+(gain?'gained '+plural(turns,'full turn')+' on':'lost '+plural(turns,'full turn')+' to')+' oscillator 2':'')+'.'+
+  (mode=='locked'?(dist<.05?' It has reached the resting value.':' It is still '+f1(dist)+' degrees away from the resting value.'):mode=='drift'&&lap>T?' One lap takes longer than this record, so a record of this length can pass for a lock.':'');
+ D.say('s',s);D.say('t',t);D.say('u',u)}
+P.drag({points:function(){return[[T,W/100]]},move:function(i,x,y){W=Math.max(460,Math.min(540,2*Math.round(y*50)));SW.set(W/100);draw()}});
+Q.drag({points:function(){return[[0,F]]},move:function(i,x,y){F=Math.max(-180,Math.min(180,Math.round(y)));SF.set(F);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

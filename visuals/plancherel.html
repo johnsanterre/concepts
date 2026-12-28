@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two ways to add up the same energy</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.4em 1fr 3.2em}</style></head><body><main>
+<h1>Two ways to add up the same energy</h1>
+<p>The dashed signal f starts as a decay after a jump: 0 before time 0 and e<sup>−x</sup> after it. A button exchanges it for a box of height 1 and width 1. The lower picture shows how its energy is spread over frequency, |f̂(ξ)|². The band between the two triangles is kept, and the rest is removed. In the upper picture the blue curve g is what the kept band makes in time, and the orange curve r = f − g is what the removed part makes. Drag a triangle. Everything is computed on a grid of 131,072 samples, 100 for each unit of time.</p>
+<div class="wrap"><div><canvas id="up" aria-label="The signal f against time, with the kept part g and the removed part r"></canvas><canvas id="lo" aria-label="The energy of f against frequency, with the kept band between two triangles"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Energy of</th><th scope="col">g</th><th scope="col">r</th><th scope="col">f</th></tr><tr><th scope="row">Added over time</th><td id="t0"></td><td id="t1"></td><td id="t2"></td></tr><tr><th scope="row">Added over frequency</th><td id="f0"></td><td id="f1"></td><td id="f2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the band that holds 90% of the energy. How well has g rebuilt the jump at time 0 by then? When g and r each hold half of the energy, what are their lengths, and why do those not add up to the length of f? Then switch to the box. Does the same band hold the same share?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=131072,dx=.01,L=N*dx,shape=0,v=0,out,fr,fi,Fr,Fi,gr,gi,C=new Float64Array(N/2),S=new Float64Array(N/2),rev=new Uint32Array(N),i,pw;
+for(i=0;i<N/2;i++){C[i]=Math.cos(2*Math.PI*i/N);S[i]=Math.sin(2*Math.PI*i/N)}for(i=0;i<N;i++){var r=0,b,q=i;for(b=0;b<17;b++){r=r<<1|q&1;q>>=1}rev[i]=r}
+// radix-2 transform in place; inv picks the sign of the exponent and divides by N
+function fft(re,im,inv){var i,j,k,len,half,st,a,b,wr,wi,xr,xi,t;for(i=0;i<N;i++){j=rev[i];if(j>i){t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+ for(len=2;len<=N;len<<=1){half=len>>1;st=N/len;for(i=0;i<N;i+=len)for(k=0;k<half;k++){wr=C[k*st];wi=inv?S[k*st]:-S[k*st];a=i+k;b=a+half;xr=re[b]*wr-im[b]*wi;xi=re[b]*wi+im[b]*wr;re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi}}
+ if(inv)for(i=0;i<N;i++){re[i]/=N;im[i]/=N}}
+function X(k){var x=(k+.5)*dx;return x>L/2?x-L:x}
+function make(){fr=new Float64Array(N);for(var k=0;k<N;k++){var x=X(k);fr[k]=shape?(Math.abs(x)<.5?1:0):(x>0?Math.exp(-x):0)}Fr=fr.slice();Fi=new Float64Array(N);fft(Fr,Fi,0);pw=new Float64Array(N);for(k=0;k<N;k++)pw[k]=(Fr[k]*Fr[k]+Fi[k]*Fi[k])*dx*dx}
+function Bof(v){return Math.pow(2,v/4)/(2*Math.PI)}
+var U=D.plot('up',{x:[-3,7],y:[-.65,1.25],ratio:.56,pad:[34,8,10,36]}),Lo=D.plot('lo',{x:[-2.1,2.1],y:[-.13,1.12],ratio:.5,pad:[34,8,10,36]});
+D.buttons('ui',['Decay after a jump','Box'],function(k){shape=k;make();draw()},{pick:0,label:'Signal'});
+var SB=D.slider('ui',{id:'b',label:'Band up to',min:-12,max:14,step:1,value:v,show:function(q){return D.fmt(Bof(q),3)},on:function(q){v=q;draw()}});
+function draw(){var B=Bof(v),J=Math.floor(B*L+1e-9),k,j,ein=0,eall=0,F=D.fmt;gr=new Float64Array(N);gi=new Float64Array(N);
+ for(k=0;k<N;k++){j=Math.min(k,N-k);eall+=pw[k]/L;if(j<=J){gr[k]=Fr[k];gi[k]=Fi[k];ein+=pw[k]/L}}fft(gr,gi,1);
+ var eg=0,er=0,ef=0,cross=0,g,rr;for(k=0;k<N;k++){g=gr[k];rr=fr[k]-g;eg+=g*g*dx;er+=rr*rr*dx;ef+=fr[k]*fr[k]*dx;cross+=g*rr*dx}
+ var pf=[],pg=[],pr=[],x;for(x=-300;x<700;x++){k=(x+N)%N;pf.push([(x+.5)*dx,fr[k]]);pg.push([(x+.5)*dx,gr[k]]);pr.push([(x+.5)*dx,fr[k]-gr[k]])}
+ U.begin().axes([-2,0,2,4,6],[-.5,0,.5,1],'time x');U.clip();U.path(pr,D.orange,2).path(pg,D.blue,2.5).path(pf,D.ink,1.6,null,[5,4]);U.g.restore();
+ Lo.begin();[-2,-1,0,1,2].forEach(function(q){Lo.line([q,0],[q,1.12],D.grid,1);Lo.text(F(q),q,-.13,D.ink2,'center',12,0,10)});[0,.5,1].forEach(function(q){Lo.line([-2.1,q],[2.1,q],D.grid,1);Lo.text(F(q),-2.1,q,D.ink2,'right',12,-5,0)});Lo.line([-2.1,0],[2.1,0],D.line,1);Lo.text('frequency ξ',2.1,-.13,D.ink2,'right',12,0,25);
+ var m=Math.ceil(2.1*L),all=[],ins=[],lft=[],rgt=[],xi;for(j=-m;j<=m;j++){xi=j/L;var p=pw[(j+N)%N],pt=[xi,p];all.push(pt);if(Math.abs(j)<=J)ins.push(pt);else if(j<0)lft.push(pt);else rgt.push(pt)}
+ function area(a,col){if(a.length<2)return;Lo.path([[a[0][0],0]].concat(a,[[a[a.length-1][0],0]]),null,0,col)}
+ Lo.clip();area(lft,'rgba(194,87,26,.55)');area(rgt,'rgba(194,87,26,.55)');area(ins,'rgba(42,120,214,.5)');Lo.path(all,D.ink,1.5);Lo.g.restore();Lo.dot(-B,-.065,D.ink,8,'t').dot(B,-.065,D.ink,8,'t');
+ out={shape:shape,v:v,B:B,edge:(J+.5)/L,J:J,Et:[eg,er,ef],Ef:[ein,eall-ein,eall],cross:cross,share:ein/eall};
+ [eg,er,ef].forEach(function(q,i){D.$('t'+i).textContent=q.toFixed(3)});[ein,eall-ein,eall].forEach(function(q,i){D.$('f'+i).textContent=q.toFixed(3)});
+ D.say('s','The band up to '+F(B,3)+' holds '+D.pct(ein/eall,1)+' of the energy. Its curve g carries the same amount when its squares are added over time, although g and the band do not look alike.');
+ D.say('w','g and r overlap in time, but g × r added over time is '+(Math.abs(cross)<5e-4?0:cross).toFixed(3)+'. They are perpendicular, so their energies add up to the energy of f. Their lengths, '+Math.sqrt(eg).toFixed(3)+' and '+Math.sqrt(er).toFixed(3)+', do not add up to the length of f, '+Math.sqrt(ef).toFixed(3)+'.')}
+function to(x){var q=Math.round(4*Math.log(Math.max(1e-3,Math.abs(x))*2*Math.PI)/Math.LN2);v=Math.max(-12,Math.min(14,q));SB.set(v);draw()}
+Lo.drag({points:function(){var B=Bof(v);return[[-B,-.065],[B,-.065]]},move:function(i,x){to(x)},press:function(x){to(x)}});
+window.T={state:function(){return out},at:function(x){var k=(Math.round(x/dx-.5)+N)%N;return[fr[k],gr[k]]}};make();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

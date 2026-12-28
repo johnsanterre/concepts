@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three steps, then forgotten</title><link rel="stylesheet" href="demo.css">
+<style>.cap{margin:8px 0 2px;font-size:13px;color:#0b0b0b}.cap:first-child{margin-top:0}</style></head><body><main>
+<h1>Three steps, then forgotten</h1>
+<p>Each output is b&#8320; times the newest input, plus b&#8321; times the one before, plus b&#8322; times the one before that. Inputs before time 0 count as 0. Drag the three weights. Tap or drag in the input picture to set the inputs, which stay between &minus;1 and 1. The gray band in the lowest picture is that input range, and the dashed lines are the bound that no output can pass.</p>
+<div class="wrap"><div><p class="cap">The weights b&#8320;, b&#8321;, b&#8322;</p><canvas id="cw" aria-label="Three weights as movable stems"></canvas><p class="cap">The input x</p><canvas id="cx" aria-label="Fourteen inputs as movable stems between minus 1 and 1"></canvas><p class="cap">The output y</p><canvas id="cy" aria-label="Fourteen outputs as stems, with a gray band for the input range and dashed lines at the bound"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the weights (1, &minus;1, 1) and all inputs 0. Drag inputs to make one output as large as you can, and only then press Worst case. What pattern did it need? Then send the fastest wave through (1, 2, 1)/4. Why are the first two outputs not 0 when every later one is?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=14,b=[.25,.5,.25],x=[],out,wS=1.2,dragW=false,i;for(i=0;i<N;i++)x.push(i===2?1:0);
+var PW=D.plot('cw',{x:[-2.2,4.2],y:[-1.2,1.2],ratio:.27,pad:[34,8,6,22]}),PX=D.plot('cx',{x:[-.7,13.7],y:[-1.25,1.25],ratio:.24,pad:[34,8,6,6]}),PY=D.plot('cy',{x:[-.7,13.7],y:[-1.2,1.2],ratio:.34,pad:[34,8,6,36]});
+var SUB=['b\u2080','b\u2081','b\u2082'],S=SUB.map(function(n,k){return D.slider('ui',{id:'b'+k,label:'Weight '+n,min:-5,max:5,step:.25,value:b[k],on:function(v){b[k]=v;draw()}})});
+D.buttons('ui',['(1, 2, 1)/4','(1, \u22121, 1)','(2, \u22125, 2)'],function(k){b=[[.25,.5,.25],[1,-1,1],[2,-5,2]][k].slice();S.forEach(function(s,j){s.set(b[j])});draw()},{label:'Set the weights'});
+D.buttons('ui',['One spike','A step','Fastest wave','Worst case','All zero'],function(k){x=x.map(function(v,n){return k===0?(n===2?1:0):k===1?(n>=2?1:0):k===2?(n%2?-1:1):k===3?(n>=4&&n<=6?(b[6-n]<0?-1:1):0):0});draw()},{label:'Set the input'});
+function stem(P,n,v,col,shape,r){P.line([n,0],[n,v],col,2);P.dot(n,v,col,r,shape)}
+function num(v){return(v<0?'\u2212':'')+D.fmt(Math.abs(v),2)}
+function draw(){var y=[],n,k,bound=0,big=0,at=0,last=-1,count=0;
+ for(n=0;n<N;n++){var s=0;for(k=0;k<3;k++)if(n-k>=0)s+=b[k]*x[n-k];y.push(s);if(Math.abs(s)>big+1e-12){big=Math.abs(s);at=n}if(x[n]!==0){last=n;count++}}
+ b.forEach(function(v){bound+=Math.abs(v)});var mb=Math.max(Math.abs(b[0]),Math.abs(b[1]),Math.abs(b[2]));if(!dragW)wS=Math.max(1,mb)*1.2;var T=Math.max(1,mb);
+ var nar=innerWidth<640;PW.o.ratio=nar?.36:.27;PX.o.ratio=nar?.34:.24;PY.o.ratio=nar?.46:.34;
+ PW.o.y=[-wS,wS];PW.begin().axes(null,T<=wS?[-T,0,T]:[0]);PW.line([-2.2,0],[4.2,0],D.line,1.5);for(k=0;k<3;k++){stem(PW,k,b[k],D.purple,'t',6.5);PW.text(SUB[k],k,-wS,D.ink,'center',13,0,11)}
+ PX.begin().axes(null,[-1,0,1]);PX.line([-.7,0],[13.7,0],D.line,1.5);for(n=0;n<N;n++)stem(PX,n,x[n],D.blue,'o',6);
+ var Sy=Math.max(1,bound)*1.2,ticks=[];for(n=0;n<N;n++)ticks.push(n);PY.o.y=[-Sy,Sy];PY.begin();PY.rect(-.7,-1,13.7,1,'#f1f0ea');PY.axes(null,bound>0?[-bound,0,bound]:[0],'Time n');for(n=0;n<N;n++)PY.text(String(n),n,-Sy,D.ink2,'center',12,0,10);
+ PY.line([-.7,0],[13.7,0],D.line,1.5);if(bound>0){PY.line([-.7,bound],[13.7,bound],D.ink2,1.5,[6,4]);PY.line([-.7,-bound],[13.7,-bound],D.ink2,1.5,[6,4])}for(n=0;n<N;n++)stem(PY,n,y[n],D.orange,'s',5);
+ var reach=bound>0&&Math.abs(big-bound)<1e-9;out={b:b.slice(),x:x.slice(),y:y,bound:bound,big:big,at:at,last:last,count:count,reach:reach};
+ var a;if(count===0)a='All inputs are 0, so every output is 0.';
+ else if(count===1)a='The single input of '+num(x[last])+' at time '+last+' comes out as '+(x[last]===1?'the weights themselves':num(x[last])+' times the weights')+', starting at time '+last+'. '+(last+3<=N-1?'From time '+(last+3)+' on the output is exactly 0, whatever the weights are.':'The record ends before its three steps are over.');
+ else a=last+3<=N-1?'The last input that is not 0 comes at time '+last+'. From time '+(last+3)+' on the output is exactly 0, whatever the weights are. Three steps after it arrives, an input is completely forgotten.':'Inputs keep arriving until the end of the record, so the output has no time to come to rest. Each output still uses only the last three inputs.';
+ D.say('s',a);
+ D.say('w',bound===0?'All three weights are 0, so every output is 0.':'The sizes of the weights add to '+D.fmt(bound,2)+'. With every input between \u22121 and 1, no output can be larger in size than that. The largest output here has size '+D.fmt(big,2)+(reach?', which reaches the bound at time '+at+'. ':'. ')+(bound>1+1e-9?'Stable does not mean small: these weights can make an output '+D.fmt(bound,2)+' times as large as the largest input.':'With these weights no output can be larger than the largest input.'))}
+PW.drag({points:function(){return b.map(function(v,k){return[k,v]})},move:function(k,px,py){dragW=true;b[k]=Math.max(-5,Math.min(5,Math.round(py*4)/4));S[k].set(b[k]);draw()},done:function(){dragW=false;draw()}});
+function setx(n,v){n=Math.max(0,Math.min(N-1,Math.round(n)));x[n]=Math.max(-1,Math.min(1,Math.round(v*4)/4));draw()}
+// the input picture is painted: the column under the finger takes the finger's height
+var down=false;function paint(e){var r=PX.c.getBoundingClientRect(),v=PX.inv(e.clientX-r.left,e.clientY-r.top);setx(v[0],v[1])}
+PX.c.addEventListener('pointerdown',function(e){down=true;PX.c.setPointerCapture(e.pointerId);paint(e)});PX.c.addEventListener('pointermove',function(e){if(down)paint(e)});['pointerup','pointercancel'].forEach(function(n){PX.c.addEventListener(n,function(){down=false})});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What the chain rule leaves out</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:default}#t td,#t th{padding:4px 6px}#t th{text-align:left;font-weight:400}</style></head><body><main>
+<h1>What the chain rule leaves out</h1>
+<p>The upper picture is a path x(t) that starts at 2, cut into equal steps. The lower picture follows f(x) along it. The thick dark curve is the true change of f. The dashed orange curve adds up f&prime;(x) times each step, which is all that the ordinary chain rule offers. The thin blue curve also adds half of f&Prime;(x) times each squared step. The shaded band between the two is that extra term.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The path x over one unit of time, with the points used at the chosen number of steps"></canvas><canvas id="cw" aria-label="The true change of f along the path, the sum from the chain rule alone, and that sum with the extra term added"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tbody id="t"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the steps finer on the Brownian path. Which of the two missing amounts goes away, and which stays? Then change to the smooth path, which ends at the same place, and do the same. For which function is nothing at all still missing, at any number of steps, and why?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=6400,LV=[5,25,100,400,1600,6400],lv=2,kind=0,fn=1,seed=3,W,X,out,F=D.fmt,M='\u2212';
+var FN=[{n:'x\u00b2',f:function(x){return x*x},d:function(x){return 2*x},s:function(){return 2}},{n:'x\u00b3',f:function(x){return x*x*x},d:function(x){return 3*x*x},s:function(x){return 6*x}},{n:'exp(x)',f:Math.exp,d:Math.exp,s:Math.exp}];
+var O1={x:[0,1],y:[0,4],ratio:.42,pad:[44,12,10,24]},O2={x:[0,1],y:[-5,5],ratio:.56,pad:[44,12,10,38]},P=D.plot('cv',O1),Q=D.plot('cw',O2);
+D.buttons('ui',['Brownian path','Smooth path'],function(k){kind=k;draw()},{pick:0,label:'Kind of path'});
+D.buttons('ui',FN.map(function(a){return'f = '+a.n}),function(k){fn=k;draw()},{pick:1,label:'Function f'});
+D.slider('ui',{id:'lv',label:'Steps',min:0,max:5,step:1,value:lv,show:function(v){return F(LV[v],0)},on:function(v){lv=v;draw()}});
+D.buttons('ui',['New path'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(40+seed),k;W=[0];for(k=0;k<N;k++)W.push(W[k]+r.n()/Math.sqrt(N))}
+function path(kd){return W.map(function(w,k){var t=k/N;return kd?2+W[N]*t+.6*Math.sin(2*Math.PI*t):2+w})}
+// the sums over n equal steps of the path x, with f taken at the left end of each step
+function sums(x,n,g){var d=N/n,k,a,c,A=0,C=0,B=0,q=0,lo=1/0,hi=0,ra=[[0,0]],rc=[[0,0]],tr=[[0,0]],f0=g.f(x[0]);
+ for(k=0;k<n;k++){a=x[k*d];c=x[(k+1)*d]-a;A+=g.d(a)*c;C+=.5*g.s(a)*c*c;B+=.5*g.s(a)/n;q+=c*c;lo=Math.min(lo,c*c*n);hi=Math.max(hi,c*c*n);ra.push([(k+1)/n,A]);rc.push([(k+1)/n,A+C]);tr.push([(k+1)/n,g.f(x[(k+1)*d])-f0])}
+ return{T:g.f(x[N])-f0,A:A,C:C,B:B,Q:q,lo:lo,hi:hi,ra:ra,rc:rc,tr:tr}}
+function ticks(lo,hi,m){var s=Math.pow(10,Math.floor(Math.log(Math.max(1e-9,hi-lo)/m)/Math.LN10)),r=(hi-lo)/m/s,a=[],v;s*=r>5?10:r>2?5:r>1?2:1;for(v=Math.ceil(lo/s-1e-9)*s;v<=hi+1e-9;v+=s)a.push(Math.round(v/s)*s);return a}
+function num(v,d){return F(v,d==null?3:d).replace('-',M)}
+function draw(){var n=LV[lv],g=FN[fn],x=X=path(kind),S=sums(x,n,g),fine=sums(x,N,g),lo=Math.min.apply(0,x),hi=Math.max.apply(0,x),p=(hi-lo)*.08+.05,pt=[],k,d=N/n;
+ for(k=0;k<=n;k++)pt.push([k/n,x[k*d]]);
+ O1.y=[lo-p,hi+3*p];P.begin().axes([0,.5,1],ticks(lo-p,hi+p,4),null,'x');P.clip();P.path(x.map(function(v,k){return[k/N,v]}),'#a9a79c',1.5);if(n<=400)P.path(pt,D.blue,2);if(n<=100)pt.forEach(function(q){P.dot(q[0],q[1],D.blue,n>25?2.5:4.5)});P.g.restore();
+ var all=S.ra.concat(S.rc,S.tr).map(function(q){return q[1]});lo=Math.min.apply(0,all);hi=Math.max.apply(0,all);p=(hi-lo)*.08+.05;
+ O2.y=[lo-p,hi+2.6*p];Q.begin().axes([0,.5,1],ticks(lo-p,hi+p,5),'time','change of f');Q.clip();Q.path(S.ra.concat(S.rc.slice().reverse()),null,0,'rgba(42,120,214,.16)');Q.path(S.tr,D.ink,5);Q.path(S.ra,D.orange,2.5,null,[7,5]);Q.path(S.rc,'#7db5f0',2);Q.g.restore();
+ var gap=S.T-S.A,rest=gap-S.C,fg=fine.T-fine.A;
+ out={n:n,kind:kind,fn:fn,seed:seed,T:S.T,A:S.A,C:S.C,B:S.B,Q:S.Q,gap:gap,rest:rest,lo:S.lo,hi:S.hi,fineGap:fg,fineRest:fg-fine.C,end:x[N]};
+ function row(a,b,bold){return'<tr'+(bold?' style="background:#e8eef6"':'')+'><th scope="row">'+a+'</th><td>'+num(b)+'</td></tr>'}
+ D.$('t').innerHTML=row('True change of f = '+g.n,S.T)+row('Chain rule alone, the sum of f\u2032(x) times the step',S.A)+row('Missing',gap,1)+row('Extra term, the sum of half f\u2033(x) times the squared step',S.C)+row('Still missing',rest,1);
+ var fs=F(n,0)+' steps';
+ D.say('s','With '+fs+' the chain rule alone misses the true change by '+num(gap)+'. The extra term supplies '+num(S.C)+' of that'+(Math.abs(rest)<5e-4?', which is all of it to three decimals.':', and '+num(rest)+' is left over from the third and higher powers of the steps.'));
+ D.say('w',(kind?'This smooth path ends where the Brownian path ends, at x = '+num(x[N],2)+', so the true change of f is the same. ':'')+'The squared steps add up to '+num(S.Q)+' over an elapsed time of 1. '+(kind?'For a smooth path that sum goes to 0 as the steps get finer, and the extra term goes with it.':'For a Brownian path that sum stays near the elapsed time however fine the steps are, so the extra term stays.')+(n<N?' With '+F(N,0)+' steps the chain rule alone would miss by '+num(fg)+'.':''));
+ D.say('v',kind?'A smooth path has no quadratic variation, so the Ito formula has no extra term here and reduces to the ordinary chain rule.':'The Ito formula puts dt = '+F(1/n,5)+' in place of each squared step. That gives '+num(S.B)+' for the extra term. No single step obeys it: the squared steps here run from '+F(S.lo,S.lo<.01?4:2)+' to '+F(S.hi,2)+' times dt. Only their sum is predictable.')}
+window.T={state:function(){return out},path:function(){return X}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

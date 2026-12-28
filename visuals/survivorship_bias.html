@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The list of funds still open</title><link rel="stylesheet" href="demo.css">
+<style>.lab{margin:8px 0 4px;color:var(--ink);font-size:14px}.lab span{white-space:nowrap;margin-right:12px}.lab b{font-weight:650}th:first-child{text-align:left}#ui label{grid-template-columns:5.2em 1fr 5.2em}td,th{padding:4px 5px}table{font-size:14px}</style></head><body><main>
+<h1>The list of funds still open</h1>
+<p>An invented market starts with 100 funds. Each year every fund gains or loses 10 percent by a coin toss, so no manager has any skill. A fund whose total reaches the dashed exit line leaves the list for good. Line widths and numbers are expected counts of funds, so they can be fractions. Drag the exit line, or use the sliders.</p>
+<div class="wrap"><div><p class="lab"><span><b style="color:#2a78d6">&#9679; blue</b>: on today&rsquo;s list</span> <span><b style="color:#c2571a">&#10005;</b> and gray: gone</span> <span><b style="color:#c2571a">- - -</b> exit line</span> <span>height: total return in percent</span></p>
+<canvas id="cv" aria-label="Paths of the funds by total return over the years, with the funds on today's list in blue and crosses where funds left"></canvas>
+<p class="lab">Average return of today&rsquo;s list in each year of its record, and what it expects next year (square)</p>
+<canvas id="bars" style="cursor:default" aria-label="One bar for each year of the record of the funds on today's list, and a square for the year to come"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Funds</th><th scope="col">Fund-years</th><th scope="col">Return a year</th></tr><tr><th scope="row">On the list</th><td id="a1"></td><td id="a2"></td><td id="a3"></td></tr><tr><th scope="row">Gone</th><td id="b1"></td><td id="b2"></td><td id="b3"></td></tr><tr><th scope="row">Everyone</th><td id="c1"></td><td id="c2"></td><td id="c3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the line at &minus;10 and lengthen the record one year at a time. Does the record of the list ever come back to 0? Then drag the line above the start, so that the best funds are bought up and leave. What does the list say now? Last, let a lottery decide who leaves. Just as many funds are gone. Why is the record right this time?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=2,line=-10,mode=0,out;
+var P=D.plot('cv',{x:[0,3],y:[-20,30],ratio:.6,pad:[40,8,10,30]}),Q=D.plot('bars',{x:[0,3],y:[-12.5,12.5],ratio:.3,pad:[40,8,8,24]});
+D.buttons('ui',['By results','By lottery'],function(k){mode=k;draw()},{pick:0,label:'Who leaves the list'});
+D.slider('ui',{id:'T',label:'Years',min:1,max:10,step:1,value:T,on:function(v){T=v;draw()}});
+var LS=D.slider('ui',{id:'line',label:'Exit line',min:-40,max:40,step:10,value:line,show:function(v){return v?sg(v):'none'},on:function(v){line=v;draw()}});
+function sg(v,d){return(v>1e-9?'+':v<-1e-9?'\u2212':'')+D.fmt(Math.abs(v),d==null?2:d)}
+function cnt(v){return D.fmt(v,v>=99.95||Math.abs(v-Math.round(v))<1e-9?0:v>=10?1:2)}
+function gone(k){return line<0?k<=line/10:line>0?k>=line/10:false}
+// exact shares by year and total (in tens). Returns edges, exits and the open funds at the end.
+function build(T,line,mode){var f={0:1},E=[],X=[],h=[],L=[],t,k,j,d,o,n,lv;
+ // first pass with the line rule: how many leave each year
+ for(t=1;t<=T;t++){n={};lv=0;o=0;for(k in f){o+=f[k];for(d=-1;d<=1;d+=2){j=+k+d;if(gone(j))lv+=f[k]/2;else n[j]=(n[j]||0)+f[k]/2}}h[t]=o>0?lv/o:0;f=n}
+ f={0:1};for(t=1;t<=T;t++){n={};for(k in f)for(d=-1;d<=1;d+=2){j=+k+d;var sh=f[k]/2,out=mode?sh*h[t]:gone(j)?sh:0;E.push({t:t,a:+k,b:j,share:sh,stay:sh-out});if(out>0)X.push({t:t,k:j,share:out});if(sh-out>0)n[j]=(n[j]||0)+sh-out}L[t]=n;f=n}
+ // share of each edge that is still on the list at the end
+ var q={},t2;if(mode){var pr=1;for(t=T;t>=1;t--){q[t]=pr;pr*=1-h[t]}E.forEach(function(e){e.surv=e.stay*q[e.t]})}
+ else{var S=[];S[T]={};for(k in L[T])S[T][k]=1;for(t=T-1;t>=1;t--){S[t]={};for(k in L[t])S[t][k]=((S[t+1][+k+1]||0)+(S[t+1][+k-1]||0))/2}E.forEach(function(e){e.surv=e.stay>0?e.stay*S[e.t][e.b]:0})}
+ return{E:E,X:X,end:f,h:h}}
+function draw(){var B=build(T,line,mode),k,t,ls=0,lt=0,gs=0,gy=0,gt=0,yr=[],nodes=[],lo,hi,m;
+ for(k in B.end){ls+=B.end[k];lt+=B.end[k]*10*k;nodes.push({s:10*k,share:B.end[k]})}B.X.forEach(function(x){gs+=x.share;gy+=x.share*x.t;gt+=x.share*10*x.k});
+ for(t=1;t<=T;t++){yr[t-1]=0;B.E.forEach(function(e){if(e.t==t)yr[t-1]+=e.surv*10*(e.b-e.a)/ls})}
+ var la=lt/(ls*T),ga=gs>1e-12?gt/gy:0,ay=ls*T+gy,aa=(lt+gt)/ay,next=0;nodes.forEach(function(q){next+=q.share*(.5*10+.5*-10)/ls});
+ // paths
+ hi=10*T;lo=-10*T;if(!mode&&line<0)lo=line;if(!mode&&line>0)hi=line;m=(hi-lo)*.09+2;P.o.x=Q.o.x=[0,T+1];P.o.y=[lo-m,hi+m];
+ var st=T<=4?10:20,ys=[],v;for(v=Math.ceil((lo-m)/st)*st;v<=hi+m;v+=st)ys.push(v);var xs=[];for(t=0;t<=T;t++)xs.push(t);
+ P.begin().axes(xs,ys,'end of year',null,null,function(v){return sg(v,0)});
+ if(!mode&&line)P.line([0,line],[T,line],D.orange,2,[7,5]);
+ var Wd=Math.min(26,P.H/9);B.E.forEach(function(e){P.line([e.t-1,10*e.a],[e.t,10*e.b],'#c9c8c0',Math.max(1,Wd*e.share))});B.E.forEach(function(e){if(e.surv>1e-12)P.line([e.t-1,10*e.a],[e.t,10*e.b],D.blue,Math.max(1,Wd*e.surv))});
+ var XX={};B.X.forEach(function(x){var id=x.t+','+x.k;XX[id]=XX[id]||{t:x.t,k:x.k,share:0};XX[id].share+=x.share});for(k in XX)P.dot(XX[k].t,10*XX[k].k,D.orange,2.5+9*Math.sqrt(XX[k].share),'x');
+ P.dot(0,0,D.ink,4);nodes.forEach(function(q){var r=3+11*Math.sqrt(q.share);P.dot(T,q.s,D.blue,r,'o','#fff');P.text(cnt(100*q.share),T,q.s,D.ink,'left',11.5,r+4,0)});
+ // record by year
+ Q.begin();Q.line([0,0],[T+1,0],D.line,1);[-10,0,10].forEach(function(v){Q.line([0,v],[T+1,v],D.grid,1);Q.text(sg(v,0)+'%',0,v,D.ink2,'right',12,-5,0)});Q.line([0,0],[T+1,0],D.gray,1);
+ for(t=1;t<=T;t++){Q.rect(t-.8,0,t-.2,yr[t-1],D.blue);if(Math.abs(yr[t-1])<.15)Q.line([t-.8,0],[t-.2,0],D.blue,3);Q.text(String(t),t-.5,-12.5,D.ink2,'center',12,0,11)}Q.dot(T+.5,next,'#fff',6,'s',D.orange);Q.text('next',T+.5,-12.5,D.ink2,'center',12,0,11);
+ var big=0;yr.forEach(function(v,i){if(Math.abs(v)>Math.abs(yr[big])+1e-9)big=i});
+ out={T:T,line:line,mode:mode,list:{funds:100*ls,years:100*ls*T,avg:la},gone:{funds:100*gs,years:100*gy,avg:ga},all:{years:100*ay,avg:aa},yr:yr,next:next,nodes:nodes,exits:B.X,h:B.h,big:big+1};
+ D.say('a1',cnt(100*ls));D.say('a2',cnt(100*ls*T));D.say('a3',sg(la)+'%');D.say('b1',cnt(100*gs));D.say('b2',cnt(100*gy));D.say('b3',gs>1e-12?sg(ga)+'%':'none');D.say('c1','100');D.say('c2',cnt(100*ay));D.say('c3',sg(aa)+'%');
+ var N=cnt(100*ls),M=cnt(100*gs),s,w;
+ if(gs<1e-12){s=(line?'No fund can reach the exit line in '+(T==1?'1 year':T+' years'):'There is no exit line')+', so today\u2019s list holds everyone who started. Its record of 0% a year is the truth.';w='Next year these funds expect 0%, and their record says the same.'}
+ else if(mode){s='A lottery took '+M+' of the 100 funds off the list, as many as the exit line would have taken. The '+N+' that remain show 0% a year. That is the truth, because leaving had nothing to do with returns.';w='Next year these funds expect 0%, and their record says the same.'}
+ else{s='The '+N+' funds on today\u2019s list show '+sg(la)+'% a year, although every return was a coin toss. Each number in their record is correct. The record is '+(la>0?'high because the '+M+' funds that would pull it down':'low because the '+M+' funds that would pull it up')+' are gone.';
+  w='Next year these funds expect 0%, like any fund. Their record leans most in year '+(big+1)+', at '+sg(yr[big])+'%, and that came from who left, not from skill.'}
+ D.say('s',s);D.say('w',w)}
+function setLine(y){var v=Math.max(-40,Math.min(40,Math.round(y/10)*10));if(v!==line){line=v;LS.set(v);draw()}}
+P.drag({points:function(){var a=[],i;if(mode||!line)return a;for(i=0;i<=2*T;i++)a.push([i/2,line]);return a},move:function(i,x,y){setLine(y)}});
+window.T={state:function(){return out},py:function(v){return P.Y(v)},px:function(v){return P.X(v)}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

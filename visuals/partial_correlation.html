@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What is left when the rain is taken out</title><link rel="stylesheet" href="demo.css"><style>.cap{margin:0 0 4px;color:var(--ink);font-weight:650}canvas+.cap{margin-top:10px}td:first-child,th:first-child{text-align:left}</style></head><body><main>
+<h1>What is left when the rain is taken out</h1>
+<p>Each mark is one of 150 invented days: the level x of one river, the level y of its neighbor, and the rain z, all scaled to mean 0 and variance 1. Orange triangles are the dry days (low z), gray circles the middling days and blue squares the wet days (high z). The lower picture shows the misses, which are what is left of x and of y after the best straight-line prediction from z is subtracted. The points are built so that their three correlations are exactly the values you set.</p>
+<div class="wrap"><div><p class="cap">The levels</p><canvas id="cv" aria-label="Scatter of y against x with the marks grouped by rain, and the best straight line"></canvas><p class="cap">The misses</p><canvas id="cw" aria-label="Scatter of the miss of y against the miss of x on the same scale, and the best straight line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">The part that goes with z, r<sub>xz</sub> r<sub>yz</sub></th><td id="t1"></td></tr><tr><th scope="row">What is left, r<sub>xy</sub> minus that</th><td id="t2"></td></tr><tr><th scope="row">Rescale: divide by</th><td id="t3"></td></tr><tr><th scope="row">Partial correlation, by the formula</th><td id="t4"></td></tr><tr><th scope="row">Correlation of the misses, from the marks</th><td id="t5"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the rivers and lower r<sub>xy</sub> until the lower cloud has no tilt. What value did you reach, and why that one? Then press Talent and luck, where z is success. The upper cloud has no tilt at all. Where does the tilt in the lower cloud come from?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=150,a=.8,b=.75,c=.7,E,out,O={x:[-3.3,3.3],y:[-3.3,3.3],ratio:.6,pad:[34,8,8,36]},P=D.plot('cv',O),W=D.plot('cw',O);
+// three columns of fixed random numbers, made exactly uncorrelated with mean 0 and mean square 1
+(function(){var r=D.rng(5),i,j,k,d;E=[0,1,2].map(function(){var v=[];for(i=0;i<n;i++)v.push(r.n());return v});
+ for(j=0;j<3;j++){d=0;E[j].forEach(function(v){d+=v/n});E[j]=E[j].map(function(v){return v-d});for(k=0;k<j;k++){d=0;for(i=0;i<n;i++)d+=E[j][i]*E[k][i]/n;E[j]=E[j].map(function(v,i){return v-d*E[k][i]})}d=0;E[j].forEach(function(v){d+=v*v/n});E[j]=E[j].map(function(v){return v/Math.sqrt(d)})}})();
+function sub(s){return s.label.firstChild.innerHTML='r<sub>'+s.el.id.slice(1)+'</sub>',s}
+sub(D.slider('ui',{id:'rxz',label:'',min:-.95,max:.95,step:.05,value:a,on:function(v){a=v;draw()}})).el.setAttribute('aria-label','Correlation of x with z');
+sub(D.slider('ui',{id:'ryz',label:'',min:-.95,max:.95,step:.05,value:b,on:function(v){b=v;draw()}})).el.setAttribute('aria-label','Correlation of y with z');
+var C=sub(D.slider('ui',{id:'rxy',label:'',min:-.99,max:.99,step:.01,value:c,on:function(v){c=v;draw()}}));C.el.setAttribute('aria-label','Correlation of x with y');
+var SA=D.$('rxz'),SB=D.$('ryz');
+D.buttons('ui',['Rivers and rain','Talent and luck'],function(k){a=k?.6:.8;b=k?.6:.75;c=k?0:.7;SA.value=a;SB.value=b;SA.dispatchEvent(new Event('input'));SB.dispatchEvent(new Event('input'));c=k?0:.7;C.set(c);draw()});
+function mean(v){var s=0;v.forEach(function(q){s+=q/n});return s}
+function cor(u,v){var mu=mean(u),mv=mean(v),p=0,q=0,r=0,i;for(i=0;i<n;i++){p+=(u[i]-mu)*(v[i]-mv);q+=(u[i]-mu)*(u[i]-mu);r+=(v[i]-mv)*(v[i]-mv)}return p/Math.sqrt(q*r)}
+// what is left of u after the least squares line on z
+function miss(u,z){var mu=mean(u),mz=mean(z),p=0,q=0,i;for(i=0;i<n;i++){p+=(u[i]-mu)*(z[i]-mz);q+=(z[i]-mz)*(z[i]-mz)}return u.map(function(v,i){return v-mu-p/q*(z[i]-mz)})}
+function slope(u,v){var mu=mean(u),mv=mean(v),p=0,q=0,i;for(i=0;i<n;i++){p+=(u[i]-mu)*(v[i]-mv);q+=(u[i]-mu)*(u[i]-mu)}return p/q}
+function cloud(G,u,v,z,xn,yn){O.ratio=G.c.clientWidth<400?.66:.52;G.begin().axes([-3,-2,-1,0,1,2,3],[-3,-2,-1,0,1,2,3],xn,yn);G.clip();for(var i=0;i<n;i++){if(z[i]<-.5)G.dot(u[i],v[i],'rgba(194,87,26,.75)',3.6,'t');else if(z[i]>.5)G.dot(u[i],v[i],'rgba(42,120,214,.75)',3,'s');else G.dot(u[i],v[i],'rgba(138,136,127,.8)',3,'o')}var k=slope(u,v);G.g.restore();G.fn(function(t){return k*t},D.ink,2.2)}
+function draw(){var d=Math.sqrt((1-a*a)*(1-b*b)),lo=a*b-d,hi=a*b+d,l2=Math.max(-.99,Math.ceil(lo*100-1e-9)/100),h2=Math.min(.99,Math.floor(hi*100+1e-9)/100),stop=c<l2||c>h2;
+ c=Math.max(l2,Math.min(h2,c));c=Math.round(c*100)/100;C.set(c);
+ var k1=(c-a*b)/Math.sqrt(1-a*a),k2=Math.sqrt(Math.max(0,1-b*b-k1*k1)),z=E[0],x=z.map(function(v,i){return a*v+Math.sqrt(1-a*a)*E[1][i]}),y=z.map(function(v,i){return b*v+k1*E[1][i]+k2*E[2][i]}),ex=miss(x,z),ey=miss(y,z),rho=(c-a*b)/d,rp=cor(ex,ey);
+ cloud(P,x,y,z,'x','y');cloud(W,ex,ey,z,'miss of x','miss of y');
+ D.say('t1',D.fmt(a*b,3));D.say('t2',D.fmt(c-a*b,3));D.say('t3',D.fmt(d,3));D.say('t4',D.fmt(rho,3));D.say('t5',D.fmt(rp,3));
+ var z0=Math.abs(rho)<1e-9,c0=Math.abs(c)<1e-9,kind=z0&&c0?'same':z0?'none':c0?'made':rho*c<0?'flip':Math.abs(rho)>Math.abs(c)+1e-9?'more':Math.abs(rho)<Math.abs(c)-1e-9?'less':'same';
+ D.say('s','The ordinary correlation of x and y is '+D.fmt(c,2)+'. The correlation of their misses, the partial correlation given z, is '+D.fmt(rho,3)+'.');
+ D.say('w',{none:'The straight-line predictions from z account for all of the agreement between x and y. Nothing linear is left.',made:'x and y are uncorrelated, yet their misses are not. Here the adjustment for z makes an association and does not remove one.',flip:'The adjustment for z reverses the sign. Among days with the same z, x and y move '+(rho>0?'together':'in opposite directions')+'.',more:'The adjustment for z makes the association stronger. It does not always shrink a correlation.',less:'The adjustment for z leaves a weaker association with the same sign. Part of the agreement went with z.',same:'The adjustment for z leaves the correlation as it was.'}[kind]);
+ D.say('q','With these values of the other two, the correlation of x and y can only lie between '+D.fmt(lo,3)+' and '+D.fmt(hi,3)+'.'+(stop?' The slider stopped at the nearest step inside that range.':''));
+ out={a:a,b:b,c:c,part:a*b,left:c-a*b,d:d,rho:rho,rp:rp,lo:lo,hi:hi,kind:kind,stop:stop,pts:[cor(x,z),cor(y,z),cor(x,y)]};T.xyz=[x,y,z]}
+var T=window.T={state:function(){return out},raw:function(){return T.xyz}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

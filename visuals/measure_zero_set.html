@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Try to cover an interval on a small budget</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Try to cover an interval on a small budget</h1>
+<p>A set has measure zero when open intervals of total length as small as you like can cover it. A handful of points passes this test easily. The black bar from 0 to 1 does not. Each bar above it is an open interval, which does not contain its two ends. Drag a dot to move an interval, and use the slider to make all of them shorter. The filled bars are a chain that reaches across. On the strip under them, orange marks the length that the chain pays beyond the black bar itself.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Open intervals as bars in separate rows above the interval from 0 to 1, with a strip that shows which part is covered by the chain and where the chain overlaps itself"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the sum of all lengths as small as you can while the intervals still cover the black bar. What stops you just above 1? Then take 12 intervals and try again. Do more and shorter intervals help? At the shortest setting, what is still covered, and how little length would that need?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// all positions are whole thousandths, so that touching ends are decided exactly
+var N=6,s=100,seed=3,C=[],Wd=[],out,O={x:[-.17,1.17],y:[-1.9,12.7],ratio:.7,pad:[6,6,6,6]},P=D.plot('cv',O);
+function gen(){var r=D.rng(seed*100+N),i;C=[];Wd=[];for(i=0;i<N;i++){C.push(Math.round(1000*((i+.5)/N+(r()-.5)*.3/N)));Wd.push(Math.round(1000*(.6+.3*r())/N))}}
+function ints(){return C.map(function(c,i){var h=Math.max(1,Math.round(Wd[i]*s/100));c=Math.max(h-150,Math.min(1150-h,c));C[i]=c;return{i:i,c:c,h:h,a:c-h,b:c+h}})}
+// start at 0, and always go on with the interval that contains the place reached and ends furthest right
+function chain(I){var x=0,ch=[],best;for(;;){best=null;I.forEach(function(v){if(v.a<x&&x<v.b&&(!best||v.b>best.b))best=v});if(!best)return{ch:ch,stuck:x};ch.push(best);x=best.b;if(x>1000)return{ch:ch,stuck:null}}}
+function row(i){return 1.3+i*10.6/(N-1)}
+function f3(u){return D.fmt(u/1000,3)}
+var SN=D.slider('ui',{id:'N',label:'Intervals',min:4,max:12,step:1,value:N,show:function(v){return D.fmt(v,0)},on:function(v){N=v;gen();draw()}});
+D.slider('ui',{id:'len',label:'Length',min:10,max:120,step:1,value:s,show:function(v){return v+'%'},on:function(v){s=v;draw()}});
+D.buttons('ui',['New intervals','Spread evenly'],function(k){if(k)C=C.map(function(c,i){return Math.round(1000*(i+.5)/N)});else{seed++;gen()}draw()});
+function draw(){var I=ints(),R=chain(I),ch=R.ch,k=ch.length,cov=R.stuck==null,tot=0,ct=0,twice=0,outside=0,j,g=P.g;
+ I.forEach(function(v){tot+=2*v.h});ch.forEach(function(v,j){ct+=2*v.h;if(j)twice+=ch[j-1].b-v.a});if(k){outside=-ch[0].a;if(cov)outside+=ch[k-1].b-1000}
+ P.begin();[0,.5,1].forEach(function(v){P.line([v,-1.05],[v,12.7],D.grid,1);P.text(D.fmt(v,1),v,-1.05,D.ink2,'center',12,0,11)});
+ if(!cov)P.line([R.stuck/1000,-.6],[R.stuck/1000,12.7],D.orange,1.5,[4,4]);
+ function bar(a,b,y,t,fill,col){g.beginPath();g.rect(P.X(a/1000),P.Y(y)-t/2,(b-a)*P.sx/1000,t);if(fill){g.fillStyle=fill;g.fill()}if(col){g.strokeStyle=col;g.lineWidth=1.5;g.stroke()}}
+ bar(0,1000,-.75,5,D.ink);
+ if(k){bar(ch[0].a,ch[k-1].b,.1,9,'#b9d4f3');ch.forEach(function(v,j){if(j)bar(v.a,ch[j-1].b,.1,9,D.orange)});bar(ch[0].a,0,.1,9,D.orange);if(cov)bar(1000,ch[k-1].b,.1,9,D.orange)}
+ if(!cov)P.dot(R.stuck/1000,.1,D.orange,6,'x');
+ I.forEach(function(v){var on=ch.indexOf(v)>=0,y=row(v.i),col=on?D.blue:D.gray;bar(v.a,v.b,y,7,on?D.blue:'#fff',col);P.dot(v.a/1000,y,'#fff',3.5,'o',col);P.dot(v.b/1000,y,'#fff',3.5,'o',col);P.dot(v.c/1000,y,D.ink,5,on?'o':'s')});
+ var nx=null;I.forEach(function(v){if(v.a>=R.stuck&&(nx==null||v.a<nx))nx=v.a});var touch=!cov&&nx===R.stuck,to=nx==null||nx>1000?1000:nx;
+ D.say('s',cov?'The '+N+' open intervals cover the bar from 0 to 1. '+(k==1?'One of them contains the whole bar.':'The '+k+' filled ones form a chain: each contains the right end of the one before.'):'The point '+f3(R.stuck)+' lies in none of the '+N+' intervals, so they do not cover the bar from 0 to 1.'+(touch?(k?' One interval ends exactly there and another begins there':' An interval begins exactly there')+', and an open interval does not contain its ends.':to>R.stuck?' Nothing covers the stretch from '+f3(R.stuck)+' to '+f3(to)+'.':''));
+ D.say('w',cov?'The lengths in the chain add up to '+f3(ct)+'. That is 1, plus '+f3(twice)+' paid twice where neighbors overlap, plus '+f3(outside)+' outside the bar. The extra is never zero, so a chain across the bar always costs more than 1.':'All '+N+' centers are covered, and they would stay covered at any length, however small.');
+ D.say('n','All '+N+' lengths add up to '+f3(tot)+'.');
+ out={N:N,s:s,I:I.map(function(v){return{a:v.a,b:v.b,c:v.c}}),cov:cov,stuck:R.stuck,chain:ch.map(function(v){return v.i}),ct:ct,twice:twice,outside:outside,tot:tot,touch:touch,to:cov?null:to,px:I.map(function(v){return P.X(v.c/1000)}),py:I.map(function(v){return P.Y(row(v.i))}),x0:P.X(0),x1:P.X(1)}}
+P.drag({points:function(){return C.map(function(c,i){return[c/1000,row(i)]})},move:function(i,x){C[i]=Math.round(1000*x);draw()}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

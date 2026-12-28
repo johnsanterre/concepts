@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two columns of one statement</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two columns of one statement</h1>
+<p>The upper picture shows the first ten terms of a series, like the deposits on a bank statement. The lower picture shows the partial sums, like the balance after each deposit. Drag the top of a bar to change one term. Drag a dot to change one partial sum, and watch which terms have to change to allow it.</p>
+<div class="wrap"><div><canvas id="ca" aria-label="Bars for the ten terms, each with a handle at its top"></canvas><canvas id="cs" aria-label="Dots for the ten partial sums, each of which can be dragged"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Drag the dots until the partial sums level off at any height you like. What have the bars done? Then try the opposite: keep every bar near height 1 and make the partial sums level off. Which of the four lists already shows why that cannot work?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=10,LIM=2,a=[],k=5,pre=0,mod=false,act=null,out,hold=false;
+var PRE=[{name:'Terms 1/(k(k + 2))',f:function(n){return 1/(n*(n+2))},lim:.75,say:'In this series the terms tend to 0 and the partial sums tend to 3/4, the dashed line. Those are statements about different columns.'},
+ {name:'Terms k/(k + 1)',f:function(n){return n/(n+1)},lim:null,say:'Here the terms tend to 1, so the sequence of terms converges. The partial sums grow without bound, so the series does not.'},
+ {name:'Terms 1, −1, 1, −1',f:function(n){return n%2?1:-1},lim:null,say:'The terms jump between 1 and −1 and the partial sums between 1 and 0. Neither column has a limit.'},
+ {name:'Sums 5n/(n + 2)',f:function(n){return 5*n/(n+2)-(n>1?5*(n-1)/(n+1):0)},lim:5,say:'These partial sums are 5n/(n + 2) and tend to 5, the dashed line, so the series has the sum 5. The terms, found by subtracting neighbors, tend to 0.'}];
+var oa={x:[.3,N+.7],y:[0,1],ratio:.5,pad:[40,8,24,24]},os={x:[.3,N+.7],y:[0,1],ratio:.56,pad:[40,8,24,40]},PA=D.plot('ca',oa),PS=D.plot('cs',os);
+function sums(a){var s=[],t=0;a.forEach(function(v){t+=v;s.push(t)});return s}
+function r2(v){return Math.round(v*100)/100}
+function sub(l,n){return l+'<sub>'+n+'</sub>'}
+function f2(v){return D.fmt(v,2).replace('-','−')}
+function html(id,t){if(D.$(id).innerHTML!==t)D.$(id).innerHTML=t}
+function range(v,extra){var lo=Math.min.apply(null,v.concat([0])),hi=Math.max.apply(null,v.concat([0]));if(extra!=null){lo=Math.min(lo,extra);hi=Math.max(hi,extra)}var sp=Math.max(hi-lo,.2);return[lo-(lo<0?.15:.04)*sp,hi+(hi>0?.15:.04)*sp]}
+function ticks(r){var sp=r[1]-r[0],raw=sp/4,p=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10)),m=raw/p,st=(m<1.5?1:m<3.5?2:m<7.5?5:10)*p,t=[],v;for(v=Math.ceil(r[0]/st-1e-9)*st;v<=r[1]+1e-9;v+=st)t.push(Math.abs(v)<1e-12?0:+v.toPrecision(12));return t}
+D.buttons('ui',PRE.map(function(p){return p.name}),function(i){load(i);draw()},{pick:0,label:'List of terms'});
+var SK=D.slider('ui',{id:'k',label:'Which n',min:1,max:N,step:1,value:k,on:function(v){k=v;sync();draw()}});
+var SA=D.slider('ui',{id:'va',label:'Term',min:-LIM,max:LIM,step:.01,value:0,show:f2,on:function(v){setTerm(k,v);sync();draw()}});
+var SS=D.slider('ui',{id:'vs',label:'Partial sum',min:-20,max:20,step:.01,value:0,show:f2,on:function(v){setSum(k,v);sync();draw()}});
+function sync(){SK.set(k);SA.set(r2(a[k-1]));SS.set(r2(sums(a)[k-1]))}
+function load(i){pre=i;mod=false;act=null;a=[];for(var n=1;n<=N;n++)a.push(PRE[i].f(n));sync()}
+function begin(kind,i){if(!act||act.kind!=kind||act.i!=i)act={kind:kind,i:i,a:a.slice(),s:sums(a)};mod=true;k=i}
+function setTerm(i,v){begin('a',i);a[i-1]=Math.max(-LIM,Math.min(LIM,r2(v)))}
+// a partial sum can move only by taking from the next term what it gives to this one
+function setSum(i,v){begin('s',i);var d=r2(v)-sums(a)[i-1],lo=-LIM-a[i-1],hi=LIM-a[i-1];if(i<N){lo=Math.max(lo,a[i]-LIM);hi=Math.min(hi,a[i]+LIM)}d=Math.max(lo,Math.min(hi,d));a[i-1]+=d;if(i<N)a[i]-=d}
+function draw(){var s=sums(a),P=PRE[pre],lim=mod?null:P.lim,n,xs=[];for(n=1;n<=N;n++)xs.push(n);if(!hold){oa.y=range(a);os.y=range(s,lim)}
+ PA.begin().axes(xs,ticks(oa.y));PA.text('terms',.3,oa.y[1],D.ink2,'left',12,0,-12);PA.line([.3,0],[N+.7,0],D.line,1.5);
+ a.forEach(function(v,i){PA.rect(i+.7,0,i+1.3,v,v<0?'rgba(194,87,26,.55)':'rgba(42,120,214,.55)',i+1==k?D.ink:null,2);PA.dot(i+1,v,v<0?D.orange:D.blue,5,v<0?'s':'o',i+1==k?D.ink:null)});
+ PS.begin().axes(xs,ticks(os.y),'n');PS.text('partial sums',.3,os.y[1],D.ink2,'left',12,0,-12);PS.line([.3,0],[N+.7,0],D.line,1.5);if(lim!=null)PS.line([.3,lim],[N+.7,lim],D.green,2,[7,5]);
+ PS.path(s.map(function(v,i){return[i+1,v]}),D.gray,1.5);s.forEach(function(v,i){PS.dot(i+1,v,D.ink,5.5,'o',i+1==k?D.orange:null)});
+ out={a:a.slice(),s:s,k:k,pre:pre,mod:mod,act:act&&{kind:act.kind,i:act.i,a:act.a,s:act.s},lim:lim};
+ var t='Drag a bar to change one term, or a dot to change one partial sum.';
+ if(act){var i=act.i,d;if(act.kind=='a'){d=a[i-1]-act.a[i-1];t=Math.abs(d)<.005?sub('a',i)+' is where it was, and so is every partial sum.':'You moved '+sub('a',i)+' from '+f2(act.a[i-1])+' to '+f2(a[i-1])+'. '+(i==N?'Only the last partial sum changed. It '+(d>0?'rose':'fell')+' by '+f2(Math.abs(d))+'.':'Every partial sum from '+sub('s',i)+' to '+sub('s',N)+' '+(d>0?'rose':'fell')+' by '+f2(Math.abs(d))+'.'+(i>1?' The earlier ones did not move.':''))}
+  else{d=s[i-1]-act.s[i-1];t=Math.abs(d)<.005?sub('s',i)+' is where it was, and so is every term.':'You moved '+sub('s',i)+' from '+f2(act.s[i-1])+' to '+f2(s[i-1])+'. That changed '+sub('a',i)+' from '+f2(act.a[i-1])+' to '+f2(a[i-1])+(i<N?' and '+sub('a',i+1)+' from '+f2(act.a[i])+' to '+f2(a[i])+', and no other term. No other partial sum moved.':', and no other term.')}}
+ html('m',t);html('s','The terms end at '+sub('a',N)+' = '+D.fmt(a[N-1],3).replace('-','−')+'. The partial sums end at '+sub('s',N)+' = '+D.fmt(s[N-1],3).replace('-','−')+'.');
+ html('w',mod?'You have changed the list, so it is no longer the one named on the button. Subtracting neighbors in the lower picture still gives the upper one.':P.say)}
+function near(x){return Math.max(1,Math.min(N,Math.round(x)))}
+PA.drag({points:function(){return a.map(function(v,i){return[i+1,v]})},move:function(i,x,y){hold=true;setTerm(i+1,y);sync();draw()},done:function(){hold=false;draw()},press:function(x){k=near(x);sync();draw()}});
+PS.drag({points:function(){return sums(a).map(function(v,i){return[i+1,v]})},move:function(i,x,y){hold=true;setSum(i+1,y);sync();draw()},done:function(){hold=false;draw()},press:function(x){k=near(x);sync();draw()}});
+window.T={state:function(){return out}};load(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

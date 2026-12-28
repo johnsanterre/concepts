@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sorting numbers by remainder with functions that multiply</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Sorting numbers by remainder with functions that multiply</h1>
+<p>Each row of the table is one character modulo m, and each column is a number n. An arrow is a value of size 1: to the right is 1, up is i, to the left is −1 and down is −i. A ring is the value 0, and the top row has rings too. The blue frame is the column of a. Flip each of its arrows top to bottom and you have the weights. Below the table, each dial shows one term of the sorting rule, a weight times the value at n, and the last dial shows their mean. The bottom row of the table is that mean at every n. Tap a column to choose n.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The table of characters as arrows, one column for each n from 0 to 15, with the chosen column marked and the result of the sorting rule in the bottom row"></canvas><canvas id="c2" aria-label="One dial for each character with the arrow of its term, and a last dial with the mean of the terms"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>Modulo 5 with a = 2, find every n in the table at which the dials point in four different directions. What do those n have in common? Then go modulo 7 and find an n at which the six arrows use only two directions. Last, set a to a number that shares a factor with m and say what the bottom row has lost.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MS=[4,5,7,8],m=5,a=2,n=7,NC=16,out,CH={},
+ P=D.plot('cv',{x:[0,NC],y:[0,6],ratio:.5,pad:[42,6,24,8]}),Q=D.plot('c2',{x:[0,5],y:[0,1],ratio:.3,pad:[4,4,4,4]});P.c.style.cursor='pointer';Q.c.style.cursor='default';
+function gcd(x,y){while(y){var t=x%y;x=y;y=t}return x}
+// all characters modulo m by brute force: every way to give the units exponents that respects multiplication
+function chars(m){if(CH[m])return CH[m];var U=[],x,k,out=[],e=[],i,j;for(x=1;x<m;x++)if(gcd(x,m)==1)U.push(x);k=U.length;
+ (function go(d){if(d==k){for(i=0;i<k;i++)for(j=0;j<k;j++)if((e[i]+e[j]-e[U.indexOf(U[i]*U[j]%m)])%k)return;out.push(e.slice());return}for(var v=0;v<k;v++){e[d]=v;go(d+1)}})(0);
+ return CH[m]={U:U,k:k,E:out}}
+function snap(v){return Math.abs(v-Math.round(v))<1e-12?Math.round(v):v}
+function val(C,j,x){x=((x%m)+m)%m;var i=C.U.indexOf(x);if(i<0)return[0,0];var t=2*Math.PI*C.E[j][i]/C.k;return[snap(Math.cos(t)),snap(Math.sin(t))]}
+function term(C,j,a,n){var p=val(C,j,a),q=val(C,j,n);return[snap(p[0]*q[0]+p[1]*q[1]),snap(p[0]*q[1]-p[1]*q[0])]}
+function rule(C,a,n){var s=[0,0],j,t;for(j=0;j<C.E.length;j++){t=term(C,j,a,n);s[0]+=t[0];s[1]+=t[1]}return[snap(s[0]),snap(s[1])]}
+function arrow(g,x,y,dx,dy,col,w){var l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,h=Math.min(7,l*.5);g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(x+dx-ux*h*.6,y+dy-uy*h*.6);g.stroke();g.beginPath();g.moveTo(x+dx,y+dy);g.lineTo(x+dx-ux*h-uy*h*.55,y+dy-uy*h+ux*h*.55);g.lineTo(x+dx-ux*h+uy*h*.55,y+dy-uy*h-ux*h*.55);g.closePath();g.fill()}
+function ring(g,x,y,r,col){g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.arc(x,y,Math.max(0,r),0,7);g.stroke()}
+var SUB='₀₁₂₃₄₅';
+D.buttons('ui',MS.map(function(v){return'Modulo '+v}),function(k){m=MS[k];a=Math.min(a,m-1);SA.el.max=m-1;SA.set(a);draw()},{pick:1,label:'Modulus'});
+var SA=D.slider('ui',{id:'a',label:'Class a',min:0,max:m-1,step:1,value:a,on:function(v){a=v;draw()}}),SN=D.slider('ui',{id:'n',label:'Number n',min:0,max:NC-1,step:1,value:n,on:function(v){n=v;draw()}});
+function draw(){var C=chars(m),k=C.k,R=k+1.5,W=P.c.clientWidth,cw=(W-48)/NC,ch=Math.min(34,cw*1.3),g=P.g,j,x;
+ P.o.y=[0,R];P.o.ratio=(R*ch+32)/W;P.begin();g=P.g;var L=Math.min(cw,ch)*.38;
+ P.rect(n,0,n+1,R,'rgba(194,87,26,.14)');
+ for(x=0;x<NC;x++)P.text(String(x),x+.5,R,x==n?D.ink:D.ink2,'center',cw<20?11:12,0,-11,x==n);
+ for(j=0;j<k;j++){var yc=R-j-.5;P.text('χ'+SUB[j],0,yc,D.ink2,'right',13,-8,0);P.line([0,R-j-1],[NC,R-j-1],D.grid,1);
+  for(x=0;x<NC;x++){var v=val(C,j,x),cx=P.X(x+.5),cy=P.Y(yc);if(!v[0]&&!v[1])ring(g,cx,cy,3,D.gray);else arrow(g,cx-v[0]*L,cy+v[1]*L,2*v[0]*L,-2*v[1]*L,D.ink,1.8)}}
+ P.rect(a,R-k,a+1,R,null,D.blue,2.5);
+ P.text('rule',0,.5,D.ink2,'right',12,-8,0);var row=[];for(x=0;x<NC;x++){var r=rule(C,a,x),mean=snap(r[0]/k);row.push(mean);if(Math.abs(mean-1)<1e-9)P.dot(x+.5,.5,D.blue,Math.min(6,cw*.3),'s');else P.dot(x+.5,.5,D.gray,2.2)}
+ var T=[],sum=rule(C,a,n);for(j=0;j<k;j++)T.push(term(C,j,a,n));
+ var Wq=Q.c.clientWidth,dw=(Wq-8)/(k+1),rad=Math.min(dw*.4,34);Q.o.x=[0,k+1];Q.o.ratio=(2*rad+40)/Wq;Q.begin();g=Q.g;var cyq=8+rad;
+ for(j=0;j<=k;j++){var cxq=Q.X(j+.5),t=j<k?T[j]:[sum[0]/k,sum[1]/k],col=j<k?D.orange:D.green;ring(g,cxq,cyq,rad,D.line);g.strokeStyle=D.ink2;g.lineWidth=1.5;g.beginPath();g.moveTo(cxq+rad-3,cyq);g.lineTo(cxq+rad+3,cyq);g.stroke();
+  if(Math.hypot(t[0],t[1])<1e-9)ring(g,cxq,cyq,3.5,col);else arrow(g,cxq,cyq,t[0]*(rad-3),-t[1]*(rad-3),col,j<k?2.5:3.5);
+  g.font='13px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink2;g.textAlign='center';g.textBaseline='middle';g.fillText(j<k?'χ'+SUB[j]:'mean',cxq,cyq+rad+16)}
+ if(k<6){g.strokeStyle=D.grid;g.lineWidth=1;g.beginPath();g.moveTo(Q.X(k),4);g.lineTo(Q.X(k),2*rad+36);g.stroke()}
+ var dirs={},ga=gcd(a,m),gn=gcd(n,m),ra=a%m,rn=n%m,s,t2;T.forEach(function(t){dirs[Math.round(t[0]*1e6)+','+Math.round(t[1]*1e6)]=1});var nd=Object.keys(dirs).length;
+ // why the selected class itself is not a character: two numbers and their product
+ var w=ra==1?m-1:ra,ind=ga==1?{x:w,fx:w%m==ra?1:0,prod:w*w,fprod:(w*w)%m==ra?1:0}:null;
+ out={m:m,a:a,n:n,phi:k,units:C.U,table:C.E.map(function(e,j){var r=[];for(var x=0;x<m;x++)r.push(val(C,j,x));return r}),terms:T,sum:sum,mean:snap(sum[0]/k),row:row,dirs:nd,ind:ind,pix:{x0:P.X(0),cw:P.sx,y:P.Y(R/2)}};
+ if(ga>1)s='a = '+a+' shares the factor '+ga+' with '+m+', so every character is 0 at a and every weight is 0. The rule selects nothing, and the bottom row is empty. Every number in that class is divisible by '+ga+'.';
+ else if(gn>1)s='n = '+n+' shares the factor '+gn+' with '+m+', so every character is 0 there, the top one included. The sum is 0.';
+ else if(rn==ra)s='n = '+n+' leaves the remainder '+rn+' on division by '+m+', which is the class of a. Every term comes out as 1, so the sum is '+k+' and the mean is '+out.mean+'.';
+ else s='n = '+n+' leaves the remainder '+rn+' on division by '+m+', not '+ra+'. The '+k+' terms point evenly in '+nd+' directions and cancel, so the sum is 0.';
+ t2=ga>1?'The condition that a and m share no factor cannot be dropped from the rule.':'The bottom row has period '+m+', but it is not a character. It is '+ind.fx+' at '+ind.x+', and it is '+ind.fprod+' at '+ind.x+' · '+ind.x+' = '+ind.prod+', so it does not respect multiplication. The rule builds it from '+k+' functions that do.';
+ D.say('s',s);D.say('t',t2)}
+function pick(x){n=Math.max(0,Math.min(NC-1,Math.floor(x)));SN.set(n);draw()}
+P.drag({points:function(){return[]},press:function(x){pick(x)}});P.c.addEventListener('pointermove',function(e){if(e.buttons){var r=P.c.getBoundingClientRect();pick(P.inv(e.clientX-r.left,0)[0])}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

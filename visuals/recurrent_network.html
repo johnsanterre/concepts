@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two numbers that remember odd or even</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two numbers that remember odd or even</h1>
+<p>Someone reads bits aloud, and the network must say whether the number of ones so far is odd. It keeps only two hidden numbers: h1, the solid blue bar, and h2, the outlined orange bar. After each bit x it takes its previous output y and computes h1 = max(0, y + x) and h2 = max(0, y + x − 1), and then the new output y = h1 − 2·h2. The first pair of bars is the start. The bottom row is what was read, and the top row is the output. Click a bit to flip it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One column for each bit that was read: the bit below, two bars for the two hidden numbers, and the output above"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="r"></p><p id="w"></p><p id="n"></p></div></div></div>
+<p class="try"><b>Try this</b>Flip the first bit and look at every later output. Then flip one more bit somewhere in the middle. From which step on are the bars exactly as they were before the two flips? What does the network still know about the two bits that were changed? Then read on to twelve bits. Did the rule need anything new?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// the network of the page: h = max(0, W h + U x + b), y = V h
+var W=[[1,-2],[1,-2]],U=[1,1],b=[0,-1],V=[1,-2],MAX=12,xs=[1,1,0,1],out;
+function step(h,x){return[0,1].map(function(i){return Math.max(0,W[i][0]*h[0]+W[i][1]*h[1]+U[i]*x+b[i])})}
+function yo(h){return V[0]*h[0]+V[1]*h[1]}
+// how many sequences of t bits end in each state, by carrying a table of states forward
+function table(t){var m={'0,0':1},k,i;for(i=0;i<t;i++){var q={};for(k in m)[0,1].forEach(function(x){var s=step(k.split(',').map(Number),x).join();q[s]=(q[s]||0)+m[k]});m=q}return m}
+var P=D.plot('cv',{x:[-.75,MAX+.6],y:[-1.3,3.55],ratio:.62,pad:[26,6,6,6]});
+var bt=D.buttons('ui',['Read a 0','Read a 1','Take one back','Clear'],function(k){if(k<2){if(xs.length<MAX)xs.push(k)}else if(k==2)xs.pop();else xs=[];draw()});
+function draw(){var n=xs.length,H=[[0,0]],Y=[0],t;for(t=0;t<n;t++){H.push(step(H[t],xs[t]));Y.push(yo(H[t+1]))}
+ P.begin();P.rect(n-.5,-1.3,n+.5,3.55,'#f6f5f0');
+ [0,1,2].forEach(function(v){P.line([-.5,v],[MAX+.5,v],v?D.grid:D.line,1);P.text(v,-.5,v,D.ink2,'right',12,-6,0)});
+ P.line([-.5,2.55],[MAX+.5,2.55],D.grid,1);P.text('y',-.5,3.05,D.ink,'right',13,-6,0,true);P.text('x',-.5,-.75,D.ink,'right',13,-6,0,true);
+ for(t=0;t<=MAX;t++){if(t<=n){P.rect(t-.34,0,t-.03,H[t][0],D.blue);P.rect(t-.34,0,t-.03,0,null,D.blue,2);P.rect(t+.03,0,t+.34,H[t][1],'#fff',D.orange,2);if(!H[t][1])P.rect(t+.03,0,t+.34,0,null,D.orange,2)}
+  if(t>=1){P.rect(t-.4,-1.15,t+.4,-.35,t<=n&&xs[t-1]?'#e6e4dc':'#fff',t<=n?D.ink2:D.grid,1);if(t<=n){P.text(xs[t-1],t,-.75,D.ink,'center',14,0,1,true);P.text(Y[t],t,3.05,Y[t]?D.ink:D.gray,'center',14,0,0,Y[t]==1)}}}
+ var h=H[n],ones=xs.reduce(function(a,v){return a+v},0),m=table(n),c=m[h.join()],tot=Math.pow(2,n),seen={};H.forEach(function(v){seen[v.join()]=1});var dist=Object.keys(seen).length;
+ function pair(v){return'('+v[0]+', '+v[1]+')'}
+ D.say('s',n?'The network has read '+n+(n==1?' bit':' bits')+', and '+ones+(ones==1?' of them was a one':' of them were ones')+'. Its state is '+pair(h)+' and its output is '+Y[n]+', which means '+(Y[n]==1?'odd':'even')+' so far.':'Nothing has been read. The state is the fixed start (0, 0), and the output is 0.');
+ D.say('r',n?'Last step: the output before was '+Y[n-1]+' and the bit was '+xs[n-1]+', so y + x = '+(Y[n-1]+xs[n-1])+' and the new state is '+pair(h)+'.':'');
+ D.say('w',!n?'':c==1?'No other sequence of '+n+(n==1?' bit':' bits')+' ends in this state.':D.fmt(c,0)+' of the '+D.fmt(tot,0)+' possible sequences of '+n+' bits end in this same state. The network cannot tell them apart, now or later.');
+ D.say('n',n?(n==1?'This step used':'All '+n+' steps used')+' the same 8 numbers in W, U and b. The state has taken '+dist+' different '+(dist==1?'value':'values')+' so far.':'Every step will use the same 8 numbers in W, U and b.');
+ bt.el[0].disabled=bt.el[1].disabled=n>=MAX;bt.el[2].disabled=bt.el[3].disabled=!n;
+ out={n:n,x:xs.slice(),H:H,Y:Y,ones:ones,count:c||1,total:tot,dist:dist,states:Object.keys(m).length,px:[1,2,3,4,5,6,7,8,9,10,11,12].map(function(t){return P.X(t)}),py:P.Y(-.75)}}
+P.drag({press:function(x,y){var t=Math.round(x);if(t>=1&&t<=xs.length&&Math.abs(x-t)<.5){xs[t-1]=1-xs[t-1];draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

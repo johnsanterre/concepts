@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Climb the stairs, keep the ends</title><link rel="stylesheet" href="demo.css"><style>.say td:first-child,.say th:first-child{text-align:left}</style></head><body><main>
+<h1>Climb the stairs, keep the ends</h1>
+<p>The dots are the values F(k). Each term of the sum is one step, from the height of one dot up to the height of a later dot, and the bar at the right is the whole climb. Squares are the bottoms that remain and large circles are the tops that remain. The small dots between them cancel. The dashed line, where there is one, is the level that F(k) approaches. Drag the two triangles to choose the first and the last k.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Values F of k as dots, joined by the steps of the chosen sum, with the total climb as a bar at the right and two triangles for the first and last k"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="f"></p><table><tr><th scope="row">Added term by term</th><td id="d"></td></tr><tr><th scope="row">Tops</th><td id="tp"></td></tr><tr><th scope="row">Bottoms</th><td id="bt"></td></tr><tr><th scope="row">Tops minus bottoms</th><td id="e"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the square roots, push the last k as far as it goes. How small is the latest step, and how high is the climb? Then choose 1/(k(k+2)). How many stairs are there, and how many values remain at each end? Before you move the first k to 2, predict the new limit.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var FAM=[{n:'1/(k(k+1))',g:1,F:function(k){return-1/k},t:function(k){return 1/(k*(k+1))},y:[-1.27,.17],ys:[-1,-.75,-.5,-.25,0],lim:0,d:'Terms: 1/(k(k+1)) = F(k+1) \u2212 F(k), with F(k) = \u22121/k.'},
+{n:'1/(k(k+2))',g:2,F:function(k){return-.5/k},t:function(k){return 1/(k*(k+2))},y:[-.64,.085],ys:[-.5,-.25,0],lim:0,d:'Terms: 1/(k(k+2)) = F(k+2) \u2212 F(k), with F(k) = \u22121/(2k).'},
+{n:'\u221a(k+1) \u2212 \u221ak',g:1,F:function(k){return Math.sqrt(k)},t:function(k){return 1/(Math.sqrt(k+1)+Math.sqrt(k))},y:[.2,5.2],ys:[1,2,3,4,5],lim:Infinity,d:'Terms: \u221a(k+1) \u2212 \u221ak = F(k+1) \u2212 F(k), with F(k) = \u221ak.'}];
+var fam=0,a=1,b=4,out,grab=null,o={x:[0,25.6],y:FAM[0].y.slice(),ratio:.8,pad:[44,8,10,38]},P=D.plot('cv',o);
+function m(v,d){return D.fmt(v,d==null?3:d).replace('-','\u2212')}
+D.buttons('ui',FAM.map(function(q){return q.n}),function(k){fam=k;draw()},{pick:0,label:'Terms of the sum'});
+var A=D.slider('ui',{id:'a',label:'First k',min:1,max:10,step:1,value:a,on:function(v){a=v;if(b<a){b=a;B.set(b)}draw()}});
+var B=D.slider('ui',{id:'b',label:'Last k',min:1,max:20,step:1,value:b,on:function(v){b=v;if(a>b){a=b;A.set(a)}draw()}});
+function ty(){return o.y[0]+.055*(o.y[1]-o.y[0])}
+function tri(k){var x=P.X(k),y=P.Y(ty()),g=P.g;g.beginPath();g.moveTo(x,y-9);g.lineTo(x+8,y+7);g.lineTo(x-8,y+7);g.closePath();g.fillStyle=D.ink;g.fill()}
+function draw(){var q=FAM[fam],g=q.g,F=q.F,k,r,n=b-a+1,direct=0,tops=[],bots=[],ends=0,col=[D.green,D.purple];o.y=q.y.slice();
+ for(k=a;k<=b;k++)direct+=q.t(k);
+ for(r=0;r<g&&a+r<=b;r++){bots.push(a+r)}for(k=Math.max(b+1,a+g);k<=b+g;k++)tops.push(k);
+ tops.forEach(function(j){ends+=F(j)});bots.forEach(function(j){ends-=F(j)});
+ P.begin().axes([1,5,10,15,20],q.ys,'k','F(k)');if(isFinite(q.lim))P.line([0,q.lim],[25.6,q.lim],D.gray,1.5,[6,5]);
+ for(k=1;k<=22;k++)if(k<a||k>b+g)P.dot(k,F(k),D.line,2);
+ // one staircase for each residue of k: tread, then riser
+ for(k=a;k<=b;k++){r=(k-a)%g;P.line([k,F(k)],[k+g,F(k)],D.line,1.2,r?[3,3]:null);P.line([k+g,F(k)],[k+g,F(k+g)],col[r],2.5,r?[4,3]:null)}
+ for(r=0;r<g&&a+r<=b;r++){var lo=a+r,hi=lo+g*Math.ceil((b-lo+1)/g),x=23.5+1.2*r;P.line([x,F(lo)],[x,F(hi)],col[r],5,r?[4,3]:null);P.line([x-.35,F(lo)],[x+.35,F(lo)],col[r],2);P.line([x-.35,F(hi)],[x+.35,F(hi)],col[r],2)}
+ for(k=a;k<=b+g;k++){if(bots.indexOf(k)>=0)P.dot(k,F(k),D.orange,5,'s');else if(tops.indexOf(k)>=0)P.dot(k,F(k),D.blue,5.5,'o');else P.dot(k,F(k),D.ink2,2.6)}
+ tri(a);tri(b);
+ var remain=tops.length+bots.length,used=[],cancel;for(k=a;k<=b+g;k++)if(k<=b||k>=a+g)used.push(k);cancel=used.length-remain;
+ var L=0;for(r=0;r<g;r++)L-=F(a+r);L=isFinite(q.lim)?L+g*q.lim:Infinity;
+ out={fam:fam,g:g,a:a,b:b,n:n,direct:direct,ends:ends,tops:tops,bots:bots,remain:remain,cancel:cancel,limit:L,last:q.t(b),px:[P.X(a),P.X(b),P.Y(ty()),P.sx]};
+ function list(z){var s=0;z.forEach(function(j){s+=F(j)});return z.map(function(j){return'F('+j+')'}).join(' + ')+' = '+m(s)}
+ D.say('f',q.d);D.say('d',m(direct));D.say('tp',list(tops));D.say('bt',list(bots));D.say('e',m(ends));
+ D.say('s',n==1?'There is one term, so nothing cancels. The sum is its top value minus its bottom value.':cancel==0?'No value is used twice yet, so nothing cancels and all '+remain+' values remain.':'The '+n+' terms use '+used.length+' values. '+(cancel==1?'One of them is':cancel+' of them are')+' the top of one step and the bottom of another, and cancel'+(cancel==1?'s':'')+'. '+remain+' remain, '+(g==1?'one':'two')+' at each end.');
+ D.say('w',isFinite(L)?'If the last k grows without end, every top value tends to 0 and the sum tends to '+m(L)+'. The sum is now '+m(L-direct)+' below that.':'The top value grows with the last k and has no limit, so the sum grows without bound, although the latest term is only '+m(out.last)+'. To cancel everything and keep only \u2212F('+a+') = '+m(-F(a))+' would be wrong.')}
+function mv(i,x){var k=Math.round(x);if(grab==null){if(a!=b)grab=i;else if(k<a)grab=0;else if(k>b)grab=1;else return}
+ if(grab==0)a=Math.max(1,Math.min(10,b,k));else b=Math.max(a,Math.min(20,k));A.set(a);B.set(b);draw()}
+P.drag({points:function(){return[[a,ty()],[b,ty()]]},move:mv,done:function(){grab=null}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

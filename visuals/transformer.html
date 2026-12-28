@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One block: exchange, then think alone</title><link rel="stylesheet" href="demo.css">
+<style>.say th{font-weight:400}.say th[scope=row]{text-align:left}</style></head><body><main>
+<h1>One block: exchange, then think alone</h1>
+<p>Two tokens, each a vector (a, b), pass through one simplified block, without normalization. The hollow marks are their start vectors. A dashed arrow is what attention adds: here every attention weight is one half, so each token collects the average of the two, marked by the cross. A dotted arrow is a position vector, when those are switched on. A solid arrow is what the position-wise network adds: in the shaded half, where a is larger than b, it lifts the vector up to the diagonal. The filled marks are the outputs. Drag a hollow mark inside the outlined square.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two token vectors in a plane, each with a dashed arrow for the attention step and a solid arrow for the network step, ending at filled output marks"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col" id="h0"></th><th scope="col" id="h1"></th></tr><tr><th scope="row">Start</th><td id="a0"></td><td id="a1"></td></tr><tr><th scope="row">With position</th><td id="b0"></td><td id="b1"></td></tr><tr><th scope="row">After attention</th><td id="c0"></td><td id="c1"></td></tr><tr><th scope="row">After network</th><td id="d0"></td><td id="d1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>Switch attention off and drag the square token. Which marks of the round token move? Switch it on again and find a direction in which the square token moves without moving the round output. Then swap the order, first without and then with position vectors. In which case can the block tell which token came first?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X=[[1,0],[0,2]],order=0,att=1,pos=0,PV=[[.5,0],[0,.5]],out,NAME=['round','square'],COL=[D.blue,D.orange],SH=['o','s'],LO=-.35,HI=4.95;
+var P=D.plot('cv',{x:[LO,HI],y:[LO,HI],ratio:1,equal:true,pad:[34,8,8,36],focus:true}),SL=[];
+D.buttons('ui',['Attention on','Attention off'],function(k){att=1-k;draw()},{pick:0,label:'Attention'});
+D.buttons('ui',['Without position','With position'],function(k){pos=k;draw()},{pick:0,label:'Position information'});
+D.buttons('ui',['Swap the order'],function(){order=1-order;draw()});
+[[0,0,'Round a'],[0,1,'Round b'],[1,0,'Square a'],[1,1,'Square b']].forEach(function(q){SL.push(D.slider('ui',{id:'x'+q[0]+q[1],label:q[2],min:0,max:2,step:.25,value:X[q[0]][q[1]],on:function(v){X[q[0]][q[1]]=v;draw()}}))});
+function block(ord){var st=[0,1].map(function(t){var p=PV[t^ord];return pos?[X[t][0]+p[0],X[t][1]+p[1]]:X[t].slice()}),avg=[(st[0][0]+st[1][0])/2,(st[0][1]+st[1][1])/2],
+ y=st.map(function(v){return att?[v[0]+avg[0],v[1]+avg[1]]:v.slice()}),lift=y.map(function(v){return Math.max(0,v[0]-v[1])}),o=y.map(function(v,t){return[v[0],v[1]+lift[t]]});return{st:st,avg:avg,y:y,lift:lift,out:o}}
+function arrow(a,b,col,w,dash,r){var g=P.g,x0=P.X(a[0]),y0=P.Y(a[1]),x1=P.X(b[0]),y1=P.Y(b[1]),L=Math.hypot(x1-x0,y1-y0);if(L<r+12)return;var ux=(x1-x0)/L,uy=(y1-y0)/L;x1-=ux*r;y1-=uy*r;
+ g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-6*ux,y1-6*uy);g.stroke();g.setLineDash([]);g.fillStyle=col;g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-10*ux+4.5*uy,y1-10*uy-4.5*ux);g.lineTo(x1-10*ux-4.5*uy,y1-10*uy+4.5*ux);g.closePath();g.fill()}
+function v2(v){return'('+D.fmt(v[0],3)+', '+D.fmt(v[1],3)+')'}
+function draw(){var B=block(order),A=block(1-order),t;
+ P.begin();P.path([[LO,LO],[HI,HI],[HI,LO]],null,0,'#f4f3ee');P.axes([0,1,2,3,4],[0,1,2,3,4],'a','b');P.line([LO,LO],[HI,HI],D.gray,1.5,[3,4]);P.rect(0,0,2,2,null,D.gray,1.5);
+ if(att)P.dot(B.avg[0],B.avg[1],D.ink2,5,'x');
+ for(t=0;t<2;t++){if(pos)arrow(X[t],B.st[t],D.gray,2,[2,3],3);if(att)arrow(B.st[t],B.y[t],COL[t],2.5,[7,4],5);if(B.lift[t]>0)arrow(B.y[t],B.out[t],COL[t],2.5,null,8)}
+ for(t=0;t<2;t++){if(att)P.dot(B.y[t][0],B.y[t][1],COL[t],3.5,SH[t]);if(pos)P.dot(B.st[t][0],B.st[t][1],D.gray,3,SH[t])}
+ for(t=0;t<2;t++)P.dot(B.out[t][0],B.out[t][1],COL[t],7,SH[t],true);
+ for(t=1;t>=0;t--)P.dot(X[t][0],X[t][1],'#fff',t?8:6.5,SH[t],COL[t]);
+ for(t=0;t<2;t++){D.$('h'+t).innerHTML=(t?'Square':'Round')+'<br>position '+((t^order)?2:1);D.say('a'+t,v2(X[t]));D.say('b'+t,pos?v2(B.st[t]):'not used');D.say('c'+t,att?v2(B.y[t]):'switched off');D.say('d'+t,v2(B.out[t]))}
+ D.say('s',(pos?'Position 1 adds (0.5, 0) and position 2 adds (0, 0.5), the dotted arrows. ':'')+(att?'Attention: both tokens collect the same average, '+v2(B.avg)+', and each adds it to its own vector.':'Attention is switched off, so nothing passes between the tokens. Each output depends on its own token'+(pos?' and its position':'')+' alone.'));
+ D.say('w','Network: '+[0,1].map(function(t){return'the '+NAME[t]+' token arrives at '+v2(B.y[t])+', '+(B.lift[t]>0?'in the shaded half, and is lifted by '+D.fmt(B.lift[t],3)+' onto the diagonal':'outside the shaded half, and nothing is added')}).join('. Then ')+'. The rule looks at one vector at a time.');
+ var same=[0,1].every(function(t){return Math.abs(A.out[t][0]-B.out[t][0])+Math.abs(A.out[t][1]-B.out[t][1])<1e-9});
+ D.say('d','The '+NAME[order]+' token is in position 1. '+(same?'In the other order each token would end at exactly the same place, so this block cannot tell which token came first.':'In the other order the round token would end at '+v2(A.out[0])+' and not at '+v2(B.out[0])+'. The position vectors make the order count.'));
+ out={X:[X[0].slice(),X[1].slice()],order:order,att:att,pos:pos,st:B.st,avg:B.avg,y:B.y,lift:B.lift,out:B.out,alt:A.out,same:same}}
+function put(i,x,y){var q=function(v){return Math.max(0,Math.min(2,Math.round(v*4)/4))};X[i]=[q(x),q(y)];SL[2*i].set(X[i][0]);SL[2*i+1].set(X[i][1]);draw()}
+P.drag({points:function(){return X},move:put});
+window.T={state:function(){return out},px:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

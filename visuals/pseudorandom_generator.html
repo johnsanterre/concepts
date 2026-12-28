@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every bit looks random. The string does not.</title><link rel="stylesheet" href="demo.css"><style>.cap{color:var(--ink2);margin:0 0 4px}canvas{cursor:pointer}th[scope=row]{text-align:left;font-weight:400}table{width:100%}</style></head><body><main>
+<h1>Every bit looks random. The string does not.</h1>
+<p>G turns a seed of 3 bits into 4 bits by adding a parity bit, so it makes only 8 of the 16 strings. A test reads some of the bits and then accepts (a dot) or rejects (a cross). Bits that the test does not read are pale. Tap a column of bits, or use the buttons, to choose what the test reads.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two columns of four-bit strings, the eight that G makes and the eight that it never makes, each with a mark for accepted or rejected"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Accepted</th><th scope="col">Chance</th></tr><tr><th scope="row">Output of G</th><td id="k"></td><td id="pk"></td></tr><tr><th scope="row">Uniform string</th><td id="m"></td><td id="pm"></td></tr><tr><th scope="row">Gap</th><td></td><td id="g"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a test that reads three bits or fewer and still has a gap, or use the rows to say why there is none. Then read all four bits. Which rule gives the smallest gap, and which strings does it accept?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var read=[1,1,1,1],rule=0,out,i,RULES=['Even number of 1s','All are 1','Half or more are 1'],LX=[1.4,3.2,5,6.8],RX=[11.4,13.2,15,16.8],MX=[8.7,18.7];
+// G(s1 s2 s3) = s1 s2 s3 (s1 xor s2 xor s3). A string is an array of four bits.
+function G(s){return[s[0],s[1],s[2],s[0]^s[1]^s[2]]}
+function bits(v,n){var a=[],i;for(i=n-1;i>=0;i--)a.push(v>>i&1);return a}
+var IMG=[],ALL=[];for(i=0;i<8;i++)IMG.push(G(bits(i,3)).join(''));for(i=0;i<16;i++)ALL.push(bits(i,4).join(''));
+function accept(w){var n=0,c=0,i;for(i=0;i<4;i++)if(read[i]){n++;c+=+w[i]}return rule===0?c%2===0:rule===1?c===n:2*c>=n}
+function key(w){var a='',i;for(i=0;i<4;i++)if(read[i])a+=w[i];return a+' '+w}
+var P=D.plot('cv',{x:[0,20],y:[0,11.2],ratio:.98,pad:[0,0,0,0]});
+function cap(t){var e=document.createElement('div');e.className='cap';e.textContent=t;D.$('ui').appendChild(e)}
+cap('The test reads');
+var BB=D.buttons('ui',['Bit 1','Bit 2','Bit 3','Bit 4'],function(k){read[k]=1-read[k];draw()},{label:'Bits that the test reads'});
+cap('It accepts when, among those bits,');
+D.buttons('ui',RULES,function(k){rule=k;draw()},{pick:rule,label:'Rule of the test'});
+function cell(x,y,b,on){if(on){P.rect(x-.78,y-.4,x+.78,y+.4,b==='1'?D.ink:'#fff',D.ink,1.5);P.text(b,x,y,b==='1'?'#fff':D.ink,'center',14,0,1,true)}else P.text(b,x,y,'#9d9b92','center',14,0,1)}
+function draw(){var nr=read[0]+read[1]+read[2]+read[3],u=read.indexOf(0),L,Rr,k=0,j=0,r,y,X,rows=[],names=[];
+ BB.el.forEach(function(e,i){e.setAttribute('aria-pressed',String(!!read[i]));if(!read[i])names.push(i+1)});
+ L=IMG.slice().sort(function(a,b){return key(a)<key(b)?-1:1});
+ // with a bit left unread, each output has a twin that differs only in the first unread bit, and G never makes the twin
+ if(u>=0)Rr=L.map(function(w){return w.slice(0,u)+(1-w[u])+w.slice(u+1)});else Rr=ALL.filter(function(w){return IMG.indexOf(w)<0}).sort();
+ P.begin();if(u>=0)for(r=0;r<8;r++)P.rect(.3,8.62-r-.46,19.7,8.62-r+.46,r%2?'#fff':'#f6f5f1');
+ P.text('made by G',4.1,10.75,D.ink,'center',13,0,0,true).text('never made by G',14.1,10.75,D.ink,'center',13,0,0,true);
+ [LX,RX].forEach(function(X){X.forEach(function(x,i){P.text(String(i+1),x,9.85,read[i]?D.ink:'#9d9b92','center',12,0,0,!!read[i]);if(read[i])P.line([x-.6,9.5],[x+.6,9.5],D.ink,2)})});
+ for(r=0;r<8;r++){y=8.62-r;[L[r],Rr[r]].forEach(function(w,c){X=c?RX:LX;for(var i=0;i<4;i++)cell(X[i],y,w[i],read[i]);var a=accept(w);if(a)c?j++:k++;if(a)P.dot(MX[c],y,D.green,6);else P.dot(MX[c],y,D.gray,5,'x')});rows.push([L[r],Rr[r]])}
+ P.line([10,1],[10,10.2],D.line,1);
+ P.text(k+' of 8 accepted',4.1,.5,D.ink2,'center',12.5).text(j+' of 8 accepted',14.1,.5,D.ink2,'center',12.5);
+ var pk=k/8,pm=(k+j)/16,g=Math.abs(pk-pm);
+ out={read:read.slice(),rule:rule,k:k,j:j,gap:g,rows:rows,unread:u,img:IMG.slice()};
+ D.$('k').textContent=k+' of 8';D.$('pk').textContent=D.fmt(pk,4);D.$('m').textContent=(k+j)+' of 16';D.$('pm').textContent=D.fmt(pm,4);D.$('g').textContent=D.fmt(g,4);
+ D.say('s',g===0?'This test accepts an output of G exactly as often as a uniform string. It learns nothing.':'This test accepts an output of G '+(pk>pm?'more':'less')+' often than a uniform string. The gap is '+D.fmt(g,4)+'.');
+ D.say('w',nr===0?'The test reads no bits, so it accepts every string and cannot have a gap.':
+  nr<4?'The test does not read bit '+(names.length>1?names.slice(0,-1).join(', ')+' and '+names[names.length-1]:names[0])+'. Each row pairs an output with a string that G never makes, and the two differ only in bit '+(u+1)+'. The test gives both the same answer, so it has no gap whatever its rule is.':
+  g===.5?'With all four bits read, no string has a twin. The test accepts exactly the 8 outputs. No test of any cost has a larger gap here, because G makes 8 of the 16 strings and 1 - 8/16 = 0.5.':
+  g===0?'With all four bits read, no string has a twin, but this rule accepts as many outputs as other strings.':
+  'With all four bits read, no string has a twin, and the two columns get different answers. The largest gap that any test can have here is 0.5.')}
+function tap(x,y){var best=null,d=.9;[LX,RX].forEach(function(X){X.forEach(function(v,i){if(Math.abs(v-x)<d){d=Math.abs(v-x);best=i}})});if(best!=null){read[best]=1-read[best];draw()}}
+P.drag({press:tap});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

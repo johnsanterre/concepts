@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The floor under every competitor</title><link rel="stylesheet" href="demo.css"><style>th[scope=row]{text-align:left;font-weight:400}table{width:100%;margin-bottom:8px}th[scope=col]{white-space:nowrap}table.mx td{width:16.6%}table.mx td:nth-child(2n){border-right:10px solid #fcfcfb}table.mx th{text-align:center}label{grid-template-columns:9.6em 1fr 3em}</style></head><body><main>
+<h1>The floor under every competitor</h1>
+<p>The round points are the two rows of A. A matrix B of rank one has both of its rows on one line through the origin, and they are the squares. Filled marks are row 1 and open marks are row 2. The dashed segments are the misses, and their squared lengths add up to the squared error. Drag the triangle to turn the line, and drag the squares along it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The two rows of a matrix as points, a line through the origin that can be turned, the two rows of a rank one matrix on that line, and the segments between matching rows"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite">
+<table class="mx"><tr><th colspan="2" scope="col">A</th><th colspan="2" scope="col">B, of rank one</th><th colspan="2" scope="col">A &minus; B</th></tr><tr><td>3</td><td>0</td><td id="b00"></td><td id="b01"></td><td id="e00"></td><td id="e01"></td></tr><tr><td>4</td><td>5</td><td id="b10"></td><td id="b11"></td><td id="e10"></td><td id="e11"></td></tr></table>
+<table><tr><th></th><th scope="col">This B</th><th scope="col">Floor</th></tr><tr><th scope="row">Squared error</th><td id="q1"></td><td id="q2"></td></tr><tr><th scope="row">Frobenius error</th><td id="f1"></td><td id="f2"></td></tr><tr><th scope="row">2-norm error</th><td id="t1"></td><td id="t2"></td></tr></table>
+<p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from the B that copies three entries, and move only its row 1. How low does the error go? Then hold the rows at their nearest points and turn the line. Can you get under the floor? How many entries of A does the best B copy?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=[[3,0],[4,5]],BX=[-2.6,7.6],T0=Math.atan2(5,4),th=T0,s=[3/Math.cos(T0),Math.hypot(4,5)],hold=false,out;
+function dir(t){return[Math.cos(t),Math.sin(t)]}
+// the part of the line that lies inside the picture, as a range of positions along it
+function span(t){var d=dir(t),lo=-1e9,hi=1e9;d.forEach(function(c){if(Math.abs(c)>1e-12){var a=BX[0]/c,b=BX[1]/c;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}});return[lo,hi]}
+var P=D.plot('cv',{x:BX,y:BX,ratio:1,equal:true,pad:[24,6,6,22]});
+var TH=D.slider('ui',{id:'th',label:'Line angle',min:0,max:179.9,step:.1,value:th*180/Math.PI,show:function(v){return D.fmt(v,1)+'\u00b0'},on:function(v){th=v*Math.PI/180;draw()}});
+var S=[0,1].map(function(i){return D.slider('ui',{id:'s'+(i+1),label:'Row '+(i+1)+' along the line',min:-3.7,max:10.8,step:.05,value:s[i],on:function(v){release();s[i]=v;draw()}})});
+var HB=D.buttons('ui',['Hold rows at nearest points'],function(){hold=!hold;draw()});
+D.buttons('ui',['Three entries right','First layer'],function(k){if(k){th=Math.PI/4;hold=true}else{hold=false;th=T0;s=[3/Math.cos(T0),Math.hypot(4,5)]}draw()});
+function release(){if(hold){hold=false}}
+function draw(){var d=dir(th),sp=span(th),i,j,near=[0,1].map(function(i){return A[i][0]*d[0]+A[i][1]*d[1]}),B=[],E=[],sq=0,aa=0,right=0,miss=[];
+ for(i=0;i<2;i++){s[i]=hold?near[i]:Math.max(sp[0],Math.min(sp[1],s[i]));B.push([s[i]*d[0],s[i]*d[1]]);E.push([A[i][0]-B[i][0],A[i][1]-B[i][1]]);miss.push(Math.hypot(E[i][0],E[i][1]));for(j=0;j<2;j++){sq+=E[i][j]*E[i][j];aa+=A[i][j]*A[i][j];if(Math.abs(E[i][j])<.005)right++}}
+ var dE=E[0][0]*E[1][1]-E[0][1]*E[1][0],dA=A[0][0]*A[1][1]-A[0][1]*A[1][0],two=Math.sqrt((sq+Math.sqrt(Math.max(0,sq*sq-4*dE*dE)))/2),top=(aa+Math.sqrt(aa*aa-4*dA*dA))/2,fl=aa-top,
+  cap=near[0]*near[0]+near[1]*near[1],line=aa-cap,atn=Math.abs(s[0]-near[0])<.005&&Math.abs(s[1]-near[1])<.005,atf=sq-fl<.005,hr=.93*sp[1];
+ HB.el[0].setAttribute('aria-pressed',String(hold));TH.set(th*180/Math.PI);S[0].set(s[0]);S[1].set(s[1]);
+ P.begin().axes([-2,0,2,4,6],[-2,0,2,4,6]);P.clip();P.line([BX[0],0],[BX[1],0],D.line,1).line([0,BX[0]],[0,BX[1]],D.line,1);
+ P.line([sp[0]*d[0],sp[0]*d[1]],[sp[1]*d[0],sp[1]*d[1]],D.ink,2);for(i=0;i<2;i++)P.line(A[i],B[i],D.green,2.5,[6,4]);P.g.restore();
+ P.dot(A[0][0],A[0][1],D.blue,7,'o').dot(A[1][0],A[1][1],'#fff',6.5,'o',D.blue).dot(B[0][0],B[0][1],D.orange,6.5,'s').dot(B[1][0],B[1][1],'#fff',6,'s',D.orange).dot(hr*d[0],hr*d[1],D.ink,8,'t');
+ out={th:th,deg:th*180/Math.PI,s:s.slice(),hold:hold,B:B,E:E,sq:sq,fro:Math.sqrt(sq),two:two,floor:fl,top:top,miss:miss,near:near,line:line,right:right,atn:atn,atf:atf,span:sp,handle:[hr*d[0],hr*d[1]]};
+ for(i=0;i<2;i++)for(j=0;j<2;j++){D.$('b'+i+j).textContent=D.fmt(B[i][j]);D.$('e'+i+j).textContent=D.fmt(E[i][j])}
+ D.$('q1').textContent=D.fmt(sq);D.$('q2').textContent=D.fmt(fl);D.$('f1').textContent=D.fmt(Math.sqrt(sq),3);D.$('f2').textContent=D.fmt(Math.sqrt(fl),3);D.$('t1').textContent=D.fmt(two,3);D.$('t2').textContent=D.fmt(Math.sqrt(fl),3);
+ D.say('s','Row 1 of B misses its row of A by '+D.fmt(miss[0])+', and row 2 misses by '+D.fmt(miss[1])+'. The squares add to '+D.fmt(sq)+', '+(atf?'which is the floor.':'which is '+D.fmt(sq-fl)+' above the floor of '+D.fmt(fl)+'.'));
+ var N=['no entry','one entry','two entries','three entries','all four entries'][right];
+ D.say('w',atf?'B is the first layer of A. It gets '+N+' of A exactly right, and no matrix of rank one is closer.':right?'B gets '+N+' of A exactly right. The first layer gets none right and is closer.':'B gets no entry of A exactly right.');
+ D.say('u',(atn?'Each row of B is at the nearest point of the line.':'The rows of B are not both at the nearest points of the line. Moving them there would leave '+D.fmt(line)+'.')+' The nearest points on this line capture '+D.fmt(cap)+' of the '+D.fmt(aa)+' that the squared entries of A add to, and no line captures more than '+D.fmt(top)+'.')}
+function ang(x,y){var t=Math.atan2(y,x);if(t<0)t+=Math.PI;if(t>=Math.PI-1e-9)t=0;return t}
+P.drag({points:function(){var p=[out.handle];if(!hold)p.push(out.B[0],out.B[1]);return p},move:function(i,x,y){var d=dir(th);if(i===0){if(Math.hypot(x,y)>.3)th=ang(x,y)}else s[i-1]=Math.round((x*d[0]+y*d[1])*100)/100;draw()}});
+window.T={state:function(){return out},at:function(x,y){return[P.X(x),P.Y(y)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

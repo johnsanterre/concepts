@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A record is taken, and interference fades</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A record is taken, and interference fades</h1>
+<p>Particles pass a qubit one after another. Each leaves in the state e0 if the qubit is 0 and in e1 if it is 1, the two arrows in the lower picture. The more the arrows differ, the better the record. In the upper picture the orange line is the chance of the result 0 when the qubit is measured directly, and the blue dots are that chance when H is applied first. Drag the round tip of e1, and drag the triangle to let more particles pass.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Chance of the result 0 against the number of particles passed, for a direct measurement and for a measurement after the gate H"></canvas><canvas id="c2" aria-label="The two record states of one particle as arrows, and the density matrix of the qubit alone as four shaded cells"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Find an overlap at which the entries first fall below half their size after exactly 35 particles. Then make the record perfect and let one particle pass. Which of the two measurements can tell that anything happened? Last, start the qubit in the state 0. What can the particles take from it?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=.9,n=10,a2=.5,NM=40,out,grab=null,r2=Math.SQRT1_2;
+var P=D.plot('cv',{x:[-1.5,41.5],y:[-.17,1.06],ratio:.6,pad:[34,8,24,38]}),P2=D.plot('c2',{x:[-.12,3.02],y:[-.3,1.22],ratio:.5,equal:true,pad:[4,4,4,4]});
+function f(v){return D.fmt(v,3)}
+var SC=D.slider('ui',{id:'c',label:'Overlap c',min:0,max:1,step:.01,value:c,on:function(v){c=v;draw()}});
+var SN=D.slider('ui',{id:'n',label:'Particles',min:0,max:NM,step:1,value:n,on:function(v){n=v;draw()}});
+D.slider('ui',{id:'a',label:'Start: chance of 0',min:0,max:1,step:.05,value:a2,on:function(v){a2=v;draw()}});
+// density matrix of the qubit alone after k particles, and the chance of 0 after H, by multiplying the matrices H rho H
+function rho(k){var a=Math.sqrt(a2),b=Math.sqrt(1-a2),g=Math.pow(c,k);return[[a2,a*b*g],[a*b*g,1-a2]]}
+function afterH(R){var H=[[r2,r2],[r2,-r2]],i,j,k,l,s=0;for(j=0;j<2;j++)for(k=0;k<2;k++)s+=H[0][j]*R[j][k]*H[k][0];return s}
+function draw(){var k,R=rho(n),g=Math.pow(c,n),pH=afterH(R),pH0=afterH(rho(0)),th=Math.acos(c),half=null;
+ if(c<1)for(k=1;k<2000;k++)if(Math.pow(c,k)<.5){half=k;break}
+ P.begin().axes([0,10,20,30,40],[0,.25,.5,.75,1],'particles passed',null);P.text('chance of the result 0',-1.5,1.06,D.ink2,'left',12,-26,-12);
+ P.line([n,-.17],[n,1.06],D.line,1.5);P.line([0,a2],[NM,a2],D.orange,2.5);
+ for(k=0;k<=NM;k++)P.dot(k,afterH(rho(k)),D.blue,k==n?0:3);
+ P.dot(n,a2,D.orange,7,'s',true);P.dot(n,pH,D.blue,7.5,'o',true);P.dot(n,-.095,D.ink,9,'t');
+ P2.begin();var a=[],i;for(i=0;i<=30;i++)a.push([Math.cos(i*Math.PI/60),Math.sin(i*Math.PI/60)]);P2.path(a,D.line,1.5,null,[4,4]);
+ P2.line([c,0],[c,Math.sin(th)],D.gray,1.5,[3,3]);P2.line([0,0],[1,0],D.ink,3);P2.dot(1,0,D.ink,6,'s');P2.line([0,-.09],[c,-.09],D.green,5);
+ P2.line([0,0],[c,Math.sin(th)],D.purple,3);P2.dot(c,Math.sin(th),D.purple,8,'o',true);
+ P2.text('e0',1,0,D.ink,'left',13,11,11,true);P2.text('e1',c,Math.sin(th),D.purple,'left',13,12,-10,true);P2.text('green bar: overlap c',-.1,-.22,D.ink2,'left',12);
+ var x0=1.75,w=.56,y1=1.16;for(i=0;i<2;i++)for(k=0;k<2;k++){var v=R[i][k];P2.rect(x0+k*w,y1-(i+1)*w,x0+(k+1)*w,y1-i*w,'rgba(42,120,214,'+Math.min(1,Math.abs(v))*.7+')',D.ink2,1);P2.text(f(v),x0+(k+.5)*w,y1-(i+.5)*w,D.ink,'center',13,0,0,true)}
+ P2.text('the qubit alone',x0,-.22,D.ink2,'left',12);
+ out={c:c,n:n,a2:a2,g:g,R:R,direct:R[0][0],pH:pH,pH0:pH0,half:half,px:[P.X(n),P.Y(-.095),P.sx,P2.X(c),P2.Y(Math.sin(th)),P2.X(0),P2.Y(0),P2.X(1)]};
+ D.say('s',n==0?'No particle has passed yet, so the off-diagonal entries have their full size.':c==1?'The two record states are the same, so a particle carries away no record. The off-diagonal entries keep their full size, however many pass.':c==0?'The two record states are perpendicular, so one particle holds a perfect record. The off-diagonal entries are 0, and the qubit alone acts like a random choice between 0 and 1.':'Each particle holds a weak record: its two record states overlap by c = '+f(c)+'. After '+n+(n==1?' particle':' particles')+' the off-diagonal entries have been multiplied by '+f(c)+' for each one, '+f(g)+' in all.');
+ D.say('w',a2==0||a2==1?'This qubit started in the state '+(a2==1?'0':'1')+', which has no off-diagonal entries to lose. The particles change nothing about it.':'Measured directly, the chance of 0 is '+f(a2)+', the same as at the start. Measured after H, it '+(g==1?'is still '+f(pH0)+'.':'has fallen from '+f(pH0)+' to '+f(pH)+'.'));
+ D.say('q',half==null?'With no record there is no loss, however long the wait.':'At this overlap the off-diagonal entries first fall below half their size after '+half+(half==1?' particle.':' particles.'))}
+P.drag({points:function(){return[[n,-.095]]},move:function(i,x){n=Math.max(0,Math.min(NM,Math.round(x)));SN.set(n);draw()},press:function(x){n=Math.max(0,Math.min(NM,Math.round(x)));SN.set(n);draw()}});
+P2.drag({points:function(){return[[c,Math.sqrt(1-c*c)]]},move:function(i,x,y){var t=Math.max(0,Math.min(Math.PI/2,Math.atan2(y,x)));c=Math.round(Math.cos(t)*100)/100;SC.set(c);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

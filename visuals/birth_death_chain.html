@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What goes up over a cut must come down</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:6.6em 1fr 4.4em}</style></head><body><main>
+<h1>What goes up over a cut must come down</h1>
+<p>A help desk holds at most N callers. In each time slot one more arrives with probability p if there is room, or one leaves with probability q if anyone is there, or nothing changes. The upper picture is one run of 120 slots. The dashed line is a cut between two neighboring states, with a triangle above it at each crossing upward and a square below it at each crossing downward. The bars are the exact long-run shares π of the states, with their values printed below, and the rings are the shares in this run. The dark blocks are the parts of the two bars beside the cut that cross it in one slot.</p>
+<div class="wrap"><div><canvas id="run" aria-label="One run of the chain over 120 time slots, with a cut between two states and its crossings marked"></canvas><canvas id="bar" aria-label="Bars for the long-run share of each state, with the two bars beside the cut colored and the part that crosses the cut shown dark"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the cut and draw new runs. Can you find a run in which the triangles outnumber the squares by two? Then make p equal to q and raise the last state. What happens to every bar, and what would be left of the long-run shares if there were no last state?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=4,b=6,N=3,c=1,seed=45,TT=120,Uu,out;
+function gcd(x,y){return y?gcd(y,x%y):x}function fr(x,y){var g=gcd(x,y);return y/g==1?String(x/g):x/g+'/'+y/g}
+function gen(){var r=D.rng(seed),i;Uu=[];for(i=0;i<=TT;i++)Uu.push(r())}
+var R=D.plot('run',{x:[-3,123],y:[-.6,3.6],ratio:.58,pad:[30,8,10,36]}),B=D.plot('bar',{x:[-.7,3.7],y:[0,.6],ratio:.5,pad:[12,8,10,40]});
+D.slider('ui',{id:'p',label:'Arrive p',min:1,max:6,step:1,value:a,show:function(v){return fr(v,12)},on:function(v){a=v;draw()}});
+D.slider('ui',{id:'q',label:'Leave q',min:1,max:6,step:1,value:b,show:function(v){return fr(v,12)},on:function(v){b=v;draw()}});
+var SC,SN=D.slider('ui',{id:'n',label:'Last state N',min:2,max:8,step:1,value:N,on:function(v){N=v;if(c>N-1)c=N-1;SC.el.max=N-1;SC.set(c);draw()}});
+SC=D.slider('ui',{id:'c',label:'Cut between',min:0,max:N-1,step:1,value:c,show:function(v){return v+' and '+(v+1)},on:function(v){c=Math.min(N-1,v);draw()}});
+D.buttons('ui',['New run'],function(){seed++;gen();draw()});
+function draw(){var p=a/12,q=b/12,i,t,w=[1],tot=1,pi,path=[],u=0,d=0,sh=[],F=D.fmt,acc=0,s;
+ for(i=1;i<=N;i++){w.push(w[i-1]*p/q);tot+=w[i]}pi=w.map(function(x){return x/tot});
+ // start from the long-run law, then one slot at a time
+ for(s=0;s<N&&acc+pi[s]<Uu[0];s++)acc+=pi[s];path.push(s);for(i=0;i<=N;i++)sh.push(0);
+ for(t=1;t<=TT;t++){sh[s]+=1/TT;var x=Uu[t],up=s<N?p:0,dn=s>0?q:0;if(x<up)s++;else if(x<up+dn)s--;path.push(s)}
+ R.o.y=[-.6,N+.6];R.begin();var ys=[];for(i=0;i<=N;i++){if(N<6||i%2==0)ys.push(i);else R.line([-3,i],[123,i],D.grid,1)}R.axes([0,30,60,90,120],ys,'time slot','callers');
+ R.clip();R.line([-3,c+.5],[123,c+.5],D.ink,1.5,[6,5]);var pts=[[0,path[0]]];for(t=1;t<=TT;t++){pts.push([t,path[t-1]]);pts.push([t,path[t]])}R.path(pts,D.gray,1.6);
+ for(t=1;t<=TT;t++){if(path[t-1]==c&&path[t]==c+1){u++;R.dot(t,c+.5+6/R.sy,D.blue,4.4,'t')}else if(path[t-1]==c+1&&path[t]==c){d++;R.dot(t,c+.5-5.5/R.sy,D.orange,3.4,'s')}}R.g.restore();
+ var top=Math.max.apply(null,pi.concat(sh))*1.1;B.o.x=[-.7,N+.7];B.o.y=[0,top];B.begin();B.line([-.7,0],[N+.7,0],D.line,1);
+ var fu=pi[c]*p,fd=pi[c+1]*q;
+ for(i=0;i<=N;i++){var col=i==c?D.blue:i==c+1?D.orange:D.gray;B.rect(i-.36,0,i+.36,pi[i],i==c?'rgba(42,120,214,.28)':i==c+1?'rgba(194,87,26,.28)':'#dddcd5');if(i==c)B.rect(i-.36,0,i+.36,fu,D.blue);if(i==c+1)B.rect(i-.36,0,i+.36,fd,D.orange);
+  B.text(String(i),i,0,D.ink,'center',12,0,12,true);B.text(F(pi[i],3),i,0,D.ink2,'center',N>6?10.5:12,0,28);B.g.beginPath();B.g.arc(B.X(i),B.Y(sh[i]),4.5,0,7);B.g.strokeStyle=D.ink;B.g.lineWidth=1.8;B.g.stroke()}
+ B.line([c+.5,0],[c+.5,top],D.ink,1.5,[6,5]);
+ out={a:a,b:b,N:N,c:c,pi:pi,w:w,path:path,u:u,d:d,fu:fu,fd:fd,sh:sh,seed:seed};
+ D.say('s',u+d==0?'In these 120 slots the run never crossed the cut between '+c+' and '+(c+1)+'.':'In these 120 slots the run crossed the cut between '+c+' and '+(c+1)+' upward '+u+' time'+(u==1?'':'s')+' and downward '+d+' time'+(d==1?'':'s')+'. The crossings must alternate, so the two counts can never differ by more than 1.');
+ D.say('w','In the long run the flows over this cut are equal. Upward it is π at '+c+' times p, '+F(pi[c],3)+' × '+fr(a,12)+' = '+F(fu,4)+' per slot. Downward it is π at '+(c+1)+' times q, '+F(pi[c+1],3)+' × '+fr(b,12)+' = '+F(fd,4)+'. So each bar is p/q = '+fr(a,b)+' times the bar before it.');
+ D.say('v',a<b?'The bars shrink toward the last state. With no last state they would still add up to a finite total, so long-run shares would exist.':a==b?'Arrivals and departures are equally likely, so all '+(N+1)+' bars are equal at '+fr(1,N+1)+'. With no last state, equal bars could not add up to 1, and no long-run shares would exist.':'The bars grow toward the last state. With no last state they would grow without end, and no long-run shares would exist.')}
+function pick(y){c=Math.max(0,Math.min(N-1,Math.round(y-.5)));SC.set(c);draw()}
+R.drag({points:function(){return[]},press:function(x,y){pick(y)}});
+B.drag({points:function(){return[]},press:function(x){pick(x)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

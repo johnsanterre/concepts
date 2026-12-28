@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which differences can you throw away?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which differences can you throw away?</h1>
+<p>The bars are eight readings of a rain gauge. Each cell below them belongs to the block of readings above it. Its upper number is the half-difference of the block: the mean of its first half minus the mean of its second half, divided by 2. Its lower number is the same multiplied by the square root of the block length ℓ. The slider keeps the details whose lower numbers are largest, signs ignored, and drops the rest. Kept cells are filled and dropped cells are dashed. The orange staircase is the list rebuilt from the mean and the kept details. Drag a bar to change a reading, and the cells that use it get a thick border.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Eight bars that can be dragged, with the rebuilt list as a staircase. With the keyboard, the left and right arrows choose a bar and the up and down arrows change it."></canvas><canvas id="c2" aria-label="The mean and the seven details, one cell for each block of length 8, 4 and 2"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="t"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Change one reading. How many cells change, and where do they lie? Then make a list for which keeping two details by the lower numbers gives a smaller error than keeping two by the upper numbers. Last, take the bump, move it one place to the right, and count the details that are not 0.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var SETS=[[3,5,4,4,9,7,2,6],[2,2,2,2,10,10,2,2],[1,2,3,4,5,6,7,8]],x=SETS[0].slice(),k=3,sel=null,out,
+ P=D.plot('cv',{x:[0,8],y:[0,10.6],ratio:.56,pad:[54,10,10,46],focus:true}),Q=D.plot('c2',{x:[0,8],y:[0,4],ratio:.56,pad:[54,10,6,6]});Q.c.style.cursor='default';
+var KS=D.slider('ui',{id:'k',label:'Details kept',min:0,max:7,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['Rain gauge','One bump','Ramp'],function(i){x=SETS[i].slice();sel=null;draw()},{label:'Set the list'});
+function plural(n,w){return n+' '+w+(n==1?'':'s')}
+function f3(v){return D.fmt(v,3)}
+// averages and half-differences of neighbors, repeated on the averages. Cells come out coarse first.
+function haar(x){var cur=x.slice(),l=2,cells=[],nxt,i;while(cur.length>1){nxt=[];for(i=0;i<cur.length;i+=2){nxt.push((cur[i]+cur[i+1])/2);cells.push({l:l,j:i/2,d:(cur[i]-cur[i+1])/2})}cur=nxt;l*=2}
+ cells.sort(function(a,b){return b.l-a.l||a.j-b.j});cells.forEach(function(c){c.c=c.d*Math.sqrt(c.l)});return{mean:cur[0],cells:cells}}
+function rebuild(mean,cells,keep){var cur=[mean],l=8,nxt;while(l>=2){nxt=[];cells.forEach(function(c,i){if(c.l==l){var d=keep[i]?c.d:0;nxt.push(cur[c.j]+d,cur[c.j]-d)}});cur=nxt;l/=2}return cur}
+function topk(cells,key,k){var o=cells.map(function(c,i){return i}).sort(key),keep=cells.map(function(){return false});o.slice(0,k).forEach(function(i){keep[i]=true});return keep}
+function sqerr(a,b){var s=0;a.forEach(function(v,i){s+=(v-b[i])*(v-b[i])});return s}
+function draw(){var H=haar(x),C=H.cells,i,
+ keep=topk(C,function(a,b){return Math.abs(C[b].c)-Math.abs(C[a].c)||a-b},k),y=rebuild(H.mean,C,keep),err=sqerr(x,y),
+ plain=topk(C,function(a,b){return Math.abs(C[b].d)-Math.abs(C[a].d)||C[a].l-C[b].l||a-b},k),e2=sqerr(x,rebuild(H.mean,C,plain)),
+ gone=C.filter(function(c,i){return!keep[i]&&Math.abs(c.c)>1e-12}),drop=0,ex=0,lev={8:0,4:0,2:0};gone.forEach(function(c){drop+=c.c*c.c});x.forEach(function(v){ex+=v*v});C.forEach(function(c){lev[c.l]+=c.c*c.c});
+ var em=8*H.mean*H.mean,ec=em+lev[8]+lev[4]+lev[2];
+ P.o.ratio=P.c.clientWidth<420?.56:.5;Q.o.ratio=Q.c.clientWidth<420?.56:.42;P.begin().axes([],[],'');[0,5,10].forEach(function(v){P.line([0,v],[8,v],v?D.grid:D.line,1);P.text(String(v),0,v,D.ink2,'right',12,-8,0)});
+ x.forEach(function(v,i){P.rect(i+.13,0,i+.87,v,i===sel?'rgba(42,120,214,.55)':'rgba(42,120,214,.3)')});
+ var st=[];y.forEach(function(v,i){st.push([i,v],[i+1,v])});P.path(st,D.orange,3);
+ x.forEach(function(v,i){P.dot(i+.5,v,D.ink,i===sel?6:4.5);P.text(D.fmt(v,0),i+.5,0,D.ink,'center',13,0,14,true);P.text(D.fmt(y[i],2),i+.5,0,D.orange,'center',12,0,33)});
+ P.text('list',0,0,D.ink2,'right',12,-8,14);P.text('rebuilt',0,0,D.orange,'right',12,-8,33);
+ Q.begin();function cell(x0,x1,r,a,b,on,thick){var g=Q.g;if(!on)g.setLineDash([5,4]);Q.rect(x0+.05,r+.07,x1-.05,r+.93,on?'rgba(42,120,214,.16)':'#fff',on?D.blue:D.gray,thick?3.5:1.5);g.setLineDash([]);
+  Q.text(a,(x0+x1)/2,r+.5,on?D.ink:D.ink2,'center',13,0,-8,true);Q.text(b,(x0+x1)/2,r+.5,D.ink2,'center',11.5,0,9)}
+ cell(0,8,3,D.fmt(H.mean,3),D.fmt(H.mean*Math.sqrt(8),2),true,sel!=null);
+ C.forEach(function(c,i){var r=c.l==8?2:c.l==4?1:0,x0=c.j*c.l;cell(x0,x0+c.l,r,D.fmt(c.d,3),D.fmt(c.c,2),keep[i],sel!=null&&sel>=x0&&sel<x0+c.l)});
+ ['ℓ = 2','ℓ = 4','ℓ = 8','mean'].forEach(function(n,r){Q.text(n,0,r+.5,D.ink2,'right',12,-8,0)});
+ out={x:x.slice(),k:k,mean:H.mean,half:C.map(function(c){return c.d}),scaled:C.map(function(c){return c.c}),keep:keep,rebuilt:y,err:err,dropped:drop,plainErr:e2,squares:ex,scaledSquares:ec,sel:sel,
+  top:x.map(function(v,i){return[P.X(i+.5),P.Y(v)]}),y5:P.Y(5),y9:P.Y(9)};
+ var pre=k==0?'Only the mean is kept, so every entry is rebuilt as '+D.fmt(H.mean,3)+'.':k==7?'All 7 details are kept.':'The mean and the '+(k==1?'detail with the largest lower number, signs ignored, are kept.':k+' details with the largest lower numbers, signs ignored, are kept.'),s;
+ if(k==7)s=pre+' The list is rebuilt exactly, so nothing was lost by taking means and differences.';
+ else if(!gone.length)s=pre+' Every dropped detail is 0, so the list is still rebuilt exactly.';
+ else s=pre+' The squared error of the rebuilt list is '+f3(err)+'. That is exactly the sum of the squares of the dropped lower numbers'+(gone.length>1?': '+gone.map(function(c){return f3(c.c*c.c)}).join(' + ')+' = '+f3(drop):'')+'.';
+ D.say('s',s);
+ D.say('t','The squares of the eight readings sum to '+f3(ex)+'. The squares of the eight lower numbers sum to '+f3(ec)+' as well: '+f3(em)+' from the mean, '+f3(lev[8])+' from block length 8, '+f3(lev[4])+' from length 4 and '+f3(lev[2])+' from length 2.');
+ D.say('u',k==0||k==7?'With none or all of the details kept, their order does not matter.':'If the details were ranked by the upper numbers instead, with the shorter block first among equals, the squared error would be '+f3(e2)+(e2>err+1e-9?', which is larger. A half-difference over a long block stands for more squares.':', the same here.'))}
+function setbar(i,v){sel=i;x[i]=Math.max(0,Math.min(10,Math.round(v)));draw()}
+P.drag({points:function(){return x.map(function(v,i){return[i+.5,v]})},move:function(i,a,b){setbar(i,b)},press:function(a,b){var i=Math.floor(a);if(i>=0&&i<8&&b>=0)setbar(i,b)}});
+P.c.addEventListener('keydown',function(e){var s=sel==null?0:sel,m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!m)return;e.preventDefault();s=Math.max(0,Math.min(7,s+(sel==null?0:m[0])));setbar(s,x[s]+m[1])});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

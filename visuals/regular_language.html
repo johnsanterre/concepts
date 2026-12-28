@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How many facts must a machine remember?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How many facts must a machine remember?</h1>
+<p>A row stands for all beginnings x that get the same answers. A column is a continuation z, and a cell is filled when the string xz is in the language. Beginnings in different rows must be remembered differently, because some continuation tells them apart. The two columns on the right name the row you reach by reading one more symbol. Press a row to mark it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A table with one row for each group of beginnings, one column for each continuation, and filled cells where the joined string is in the language"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="ct"></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>At length 2 the first two languages both have five rows. Raise the length and watch each of them. For the one that keeps growing, which two beginnings does each new length add, and which continuation separates a new row from the row above it? For the other, say in words what the members of each row share, and why a machine needs nothing more.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function cnt(w,c){var k=0,i;for(i=0;i<w.length;i++)if(w[i]==c)k++;return k}
+function occ(w,p){var k=0,i;for(i=0;i+1<w.length;i++)if(w.substr(i,2)==p)k++;return k}
+function show(w){return w||'\u03b5'}
+var LANG=[{name:"As many a's as b's",short:"a's = b's",f:function(w){return cnt(w,'a')==cnt(w,'b')},fact:function(w){var d=cnt(w,'a')-cnt(w,'b');return"the number of a's minus the number of b's is "+(d<0?'\u2212'+(-d):d)}},
+{name:"As many ab's as ba's",short:"ab's = ba's",f:function(w){return occ(w,'ab')==occ(w,'ba')},fact:function(w){return w?'the first symbol is '+w[0]+' and the last symbol is '+w[w.length-1]:'nothing has been read yet'}},
+{name:"Even number of a's",short:"even a's",f:function(w){return cnt(w,'a')%2==0},fact:function(w){return"the number of a's is "+(cnt(w,'a')%2?'odd':'even')}}];
+function W(n){var a=[''],lv=[''],k,nx;for(k=1;k<=n;k++){nx=[];lv.forEach(function(w){nx.push(w+'a',w+'b')});a=a.concat(nx);lv=nx}return a}
+function sig(L,x,Z){var s='',i;for(i=0;i<Z.length;i++)s+=L.f(x+Z[i])?1:0;return s}
+// rows are the different patterns of answers; to[] is the row whose pattern the label followed by a or by b has, or -1 if no row has it
+function table(L,n){var Z=W(n),rows=[],by={};Z.forEach(function(x){var s=sig(L,x,Z);if(by[s]==null){by[s]=rows.length;rows.push({label:x,sig:s,mem:[]})}rows[by[s]].mem.push(x)});
+ rows.forEach(function(r){r.to=['a','b'].map(function(c){var k=by[sig(L,r.label+c,Z)];return k==null?-1:k})});return{Z:Z,rows:rows}}
+var NMAX=4,lang=0,n=2,x=3,y=1,turn=0,cur=table(LANG[lang],n),out,geo,counts=LANG.map(function(L){var a=[],k;for(k=0;k<=NMAX;k++)a.push(table(L,k).rows.length);return a});
+var P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.74});
+D.buttons('ui',LANG.map(function(L){return L.name}),function(k){lang=k;draw()},{pick:0,label:'Language'});
+D.slider('ui',{id:'n',label:'Length',min:0,max:NMAX,step:1,value:n,on:function(v){n=v;draw()}});
+function rl(v){var r=cur.rows[v-1];return r?show(r.label):''}
+var SX=D.slider('ui',{id:'x',label:'Square row',min:1,max:cur.rows.length,step:1,value:x+1,show:rl,on:function(v){x=v-1;draw()}});
+var SY=D.slider('ui',{id:'y',label:'Triangle row',min:1,max:cur.rows.length,step:1,value:y+1,show:rl,on:function(v){y=v-1;draw()}});
+(function(){var h='<tr><th scope="col">Rows at length</th>',k;for(k=0;k<=NMAX;k++)h+='<th scope="col">'+k+'</th>';h+='</tr>';LANG.forEach(function(L,i){h+='<tr><th scope="row" style="text-align:left;font-weight:400">'+L.short+'</th>';for(k=0;k<=NMAX;k++)h+='<td id="c'+i+k+'">'+counts[i][k]+'</td>';h+='</tr>'});D.$('ct').innerHTML=h})();
+function draw(){var L=LANG[lang];cur=table(L,n);var rows=cur.rows,R=rows.length,Z=cur.Z,C=Z.length,i,k,r;
+ x=Math.min(x,R-1);y=Math.min(y,R-1);SX.el.max=R;SY.el.max=R;SX.set(x+1);SY.set(y+1);
+ P.begin();var g=P.g,Wd=P.W,H=P.H,small=Wd<400,Lw=72,TW=small?34:44,T=46,B=24,gw=Wd-Lw-2*TW-6,cw=gw/C,base=(H-T-B)/9,rh=Math.min(base*9/R,base*1.8),gap=cw>7?1.5:.6;geo={L:Lw,T:T,rh:rh,cw:cw};
+ function tx(s,a,b,col,al,size,bold){g.font=(bold?'650 ':'')+(size||12)+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=col||D.ink2;g.textAlign=al||'left';g.textBaseline='middle';g.fillText(s,a,b)}
+ var z=-1;if(x!=y)for(i=0;i<C;i++)if(rows[x].sig[i]!=rows[y].sig[i]){z=i;break}
+ tx('length of z',Lw-8,11,D.ink2,'right',11);tx('beginning x',Lw-8,31,D.ink2,'right',11);
+ for(k=0;k<=n;k++){var st=Math.pow(2,k)-1,ct=Math.pow(2,k),a0=Lw+st*cw,a1=Lw+(st+ct)*cw;tx(String(k),(a0+a1)/2,11,D.ink2,'center',11);g.strokeStyle=D.line;g.lineWidth=1;g.beginPath();g.moveTo(a0+1.5,20.5);g.lineTo(a1-1.5,20.5);g.stroke()}
+ var fit=cw>=6.6*Math.max(1,n)+6;if(fit)Z.forEach(function(s,i){if(i!=z)tx(show(s),Lw+(i+.5)*cw,31,D.ink2,'center',11)});
+ if(z>=0){g.font='650 12px system-ui,-apple-system,"Segoe UI",sans-serif';var half=g.measureText(show(Z[z])).width/2+2,cx=Lw+(z+.5)*cw;tx(show(Z[z]),Math.max(Lw+half,Math.min(Lw+gw-half,cx)),31,D.orange,'center',12,true);g.fillStyle=D.orange;g.beginPath();g.moveTo(cx-4,T-6);g.lineTo(cx+4,T-6);g.lineTo(cx,T-.5);g.closePath();g.fill()}
+ tx('row of',Lw+gw+6+TW,11,D.ink2,'center',11);tx('xa',Lw+gw+6+TW*.5,31,D.ink2,'center',11);tx('xb',Lw+gw+6+TW*1.5,31,D.ink2,'center',11);
+ rows.forEach(function(r,j){var top=T+j*rh,yc=top+rh/2,on=j==x||j==y;for(i=0;i<C;i++){g.fillStyle=r.sig[i]=='1'?D.blue:'#eceae4';g.fillRect(Lw+i*cw+gap/2,top+1,cw-gap,rh-2)}
+  tx(show(r.label),Lw-8,yc,D.ink,'right',13,on);
+  if(j==x){g.fillStyle=D.orange;g.fillRect(5,yc-5,10,10)}if(j==y){g.fillStyle=D.purple;g.beginPath();g.moveTo(25,yc-6.5);g.lineTo(31,yc+5);g.lineTo(19,yc+5);g.closePath();g.fill()}
+  r.to.forEach(function(k,c){tx(k<0?'none':show(rows[k].label),Lw+gw+6+TW*(c+.5),yc,k<0?D.orange:D.ink2,'center',12,k<0)})});
+ if(z>=0){g.fillStyle='rgba(194,87,26,.2)';g.fillRect(Lw+z*cw,T,cw,R*rh);g.strokeStyle=D.ink;g.lineWidth=2;[x,y].forEach(function(j){g.strokeRect(Lw+z*cw,T+j*rh+1,cw,rh-2)})}
+ var by=T+R*rh+13;g.fillStyle=D.blue;g.fillRect(Lw,by-5,10,10);tx('xz is in the language',Lw+15,by,D.ink2,'left',11);g.font='11px system-ui,-apple-system,"Segoe UI",sans-serif';var q=Lw+15+g.measureText('xz is in the language').width+14;g.fillStyle='#eceae4';g.fillRect(q,by-5,10,10);g.strokeStyle=D.line;g.lineWidth=1;g.strokeRect(q+.5,by-4.5,9,9);tx('is not',q+15,by,D.ink2,'left',11);
+ // sentences
+ var open=[];rows.forEach(function(r){r.to.forEach(function(k,c){if(k<0)open.push([r.label,'ab'[c]])})});
+ var wrong=null,ALL=W(10);if(!open.length)for(i=0;i<ALL.length&&wrong==null;i++){var q=0;for(k=0;k<ALL[i].length;k++)q=rows[q].to[ALL[i][k]=='a'?0:1];if((rows[q].sig[0]=='1')!=L.f(ALL[i]))wrong=ALL[i]}
+ D.say('s','With beginnings and continuations up to length '+n+' there '+(R==1?'is one row':'are '+R+' rows')+'. '+(open.length?'Reading '+open[0][1]+' after '+show(open[0][0])+' gives answers that match none of them, so the table is not complete and a deterministic automaton for this language needs more than '+R+(R==1?' state.':' states.'):wrong!=null?'Reading a or b after any row leads back to a row, but a machine with these rows as its states answers wrongly for '+show(wrong)+'. Longer continuations will split a row.':'Reading a or b after any row leads back to a row. A machine with these '+R+' rows as its states answers correctly for all '+D.fmt(ALL.length,0)+' strings up to length 10, and no deterministic automaton for this language has fewer states.'));
+ var X=rows[x].label,Y=rows[y].label,ix=z>=0&&rows[x].sig[z]=='1',iy=z>=0&&rows[y].sig[z]=='1';
+ D.say('w',z<0?'Both marks are on one row. Move one of them to compare two rows.':'The continuation '+show(Z[z])+' separates the marked rows: '+(ix?show(X+Z[z])+' is in the language and '+show(Y+Z[z])+' is not.':show(X+Z[z])+' is not in the language and '+show(Y+Z[z])+' is.'));
+ var mem=rows[x].mem,list=mem.slice(0,4).map(show).join(', ')+(mem.length>4?' and '+(mem.length-4)+' more':'');
+ D.say('m','The square row holds '+(C==1?'the only beginning, \u03b5':mem.length+' of the '+C+' beginnings: '+list)+'. What to remember: '+L.fact(X)+'.');
+ for(i=0;i<LANG.length;i++)for(k=0;k<=NMAX;k++){var e=D.$('c'+i+k),h=i==lang&&k==n;e.style.fontWeight=h?'650':'';e.style.background=h?'#eceae4':''}
+ out={lang:lang,n:n,R:R,N:C,x:x,y:y,z:z<0?null:Z[z],inx:ix,iny:iy,closed:!open.length,wrong:wrong,counts:counts,geo:geo,rows:rows.map(function(r){return{label:r.label,size:r.mem.length,mem:r.mem,to:r.to,acc:r.sig[0]=='1'}})}}
+P.drag({points:function(){return[]},press:function(a,b){var j=Math.floor((P.H*(1-b)-geo.T)/geo.rh);if(j<0||j>=cur.rows.length)return;if(turn==0)x=j;else y=j;turn=1-turn;draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
