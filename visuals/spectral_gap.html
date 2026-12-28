@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The slowest pattern sets the speed</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The slowest pattern sets the speed</h1>
+<p>A drop of dye starts in cell 0 of a ring. At each step a share of the dye stays in its cell, and the rest goes to the two neighbors in equal parts. The top picture shows the eigenvalues of this chain. The orange ones are farthest from 0, apart from the eigenvalue 1, and the green bands show their distance to the ends. Drag across the bottom picture to move time.</p>
+<div class="wrap"><div><canvas id="c1" aria-label="Number line from minus 1 to 1 with the eigenvalues of the chain and the absolute spectral gap shaded at both ends"></canvas><canvas id="c2" aria-label="Bars for the share of dye in each cell at the chosen time, with a dashed line at the equal share"></canvas><canvas id="c3" aria-label="Distance to equal shares against time on a logarithmic scale, with the floor set by the slowest pattern"></canvas><p style="font-size:13px;margin:8px 0 0">Dashed orange line: half of |&lambda;|<sup>t</sup> for the slowest pattern. The blue distance can never go below it. The distance is the total variation distance.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Spectral gap &gamma;</th><td id="g"></td></tr><tr><th scope="row">Absolute gap &gamma;<sub>*</sub></th><td id="ga"></td></tr><tr><th scope="row">Relaxation time 1/&gamma;<sub>*</sub></th><td id="r"></td></tr><tr><th scope="row">Distance now</th><td id="d"></td></tr><tr><th scope="row">First time at &frac14; or less</th><td id="m"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep 8 cells and find the staying share that makes the relaxation time shortest. Then let nothing stay. The gap &gamma; is now at its largest, so why does the dye never even out? Does the same thing happen with 7 cells?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=8,stay=.5,t=6,TM=40,out,fl=Math.log10(.002);
+var A=D.plot('c1',{x:[-1,1],y:[0,1],ratio:.25,pad:[18,18,6,26]});
+var B=D.plot('c2',{x:[-.5,7.5],y:[0,1],ratio:.32,pad:[42,12,24,22]});
+var C=D.plot('c3',{x:[0,TM],y:[fl,0],ratio:.5,pad:[42,12,24,38],focus:true});
+D.slider('ui',{id:'stay',label:'Share staying',min:0,max:.9,step:.01,value:stay,on:function(v){stay=v;draw()}});
+D.slider('ui',{id:'n',label:'Cells',min:3,max:12,step:1,value:n,on:function(v){n=v;draw()}});
+var S=D.slider('ui',{id:'t',label:'Steps',min:0,max:TM,step:1,value:t,on:function(v){t=v;draw()}});
+function step(p){return p.map(function(q,i){return stay*q+(1-stay)/2*(p[(i+1)%n]+p[(i+n-1)%n])})}
+function dist(p){var s=0;p.forEach(function(q){s+=Math.abs(q-1/n)/2});return s}
+function draw(){var L=[],k,i,p=[],now,ds=[],mix=null;
+ for(k=1;k<n;k++)L.push(stay+(1-stay)*Math.cos(2*Math.PI*k/n));
+ var hi=Math.max.apply(null,L),lo=Math.min.apply(null,L),a=Math.max(Math.abs(hi),Math.abs(lo)),ga=1-a<1e-12?0:1-a;
+ for(i=0;i<n;i++)p.push(i?0:1);
+ for(i=0;i<=3000;i++){var d=dist(p);if(i<=TM)ds.push(d);if(i===t)now=p;if(mix===null&&d<=.25+1e-12)mix=i;if(i>=TM&&mix!==null)break;p=step(p)}
+ // eigenvalues
+ A.begin();A.rect(-1,.02,-a,.62,'#d9eadf').rect(a,.02,1,.62,'#d9eadf');A.line([-1,.3],[1,.3],D.line,1.5);
+ [-1,-.5,0,.5,1].forEach(function(v){A.line([v,.24],[v,.36],D.line,1.5);A.text(D.fmt(v),v,0,D.ink2,'center',12,0,13)});
+ A.text('Eigenvalues',-1,1,D.ink2,'left',12,0,8);
+ L.forEach(function(v){var s=Math.abs(v)>a-1e-9;if(!s)A.dot(v,.3,D.blue,5)});L.forEach(function(v){if(Math.abs(v)>a-1e-9)A.dot(v,.3,D.orange,6.5,'s')});A.dot(1,.3,D.ink,6);
+ // dye
+ var top=Math.max.apply(null,now)>.55?1:.6;B.o.x=[-.5,n-.5];B.o.y=[0,top];B.begin();[0,top/2,top].forEach(function(v){B.line([-.5,v],[n-.5,v],D.grid,1);B.text(D.fmt(v),-.5,v,D.ink2,'right',12,-5,0)});
+ now.forEach(function(q,i){B.rect(i-.36,0,i+.36,q,D.blue);B.text(String(i),i,0,D.ink2,'center',12,0,11)});B.line([-.5,1/n],[n-.5,1/n],D.ink,1.5,[5,4]);
+ B.text('Dye in each cell after '+t+(t===1?' step':' steps'),-.5,top,D.ink2,'left',12,0,-12);
+ // distance
+ C.begin();[0,10,20,30,40].forEach(function(v){C.line([v,fl],[v,0],D.grid,1);C.text(String(v),v,fl,D.ink2,'center',12,0,11)});[1,.25,.1,.01].forEach(function(v){var y=Math.log10(v);C.line([0,y],[TM,y],v===.25?D.gray:D.grid,1,v===.25?[2,3]:[]);C.text(D.fmt(v),0,y,D.ink2,'right',12,-5,0)});
+ C.text('Steps',TM,fl,D.ink2,'right',12,0,27);C.text('Distance to equal shares',0,0,D.ink2,'left',12,0,-12);
+ C.clip();C.line([t,fl],[t,0],D.line,1.5);var lg=function(v){return Math.log10(Math.max(v,1e-30))};
+ C.line([0,Math.log10(.5)],[TM,Math.log10(.5)+TM*lg(a)],D.orange,2.5,[7,5]);C.path(ds.map(function(v,i){return[i,lg(v)]}),D.blue,2);ds.forEach(function(v,i){if(v>1e-20)C.dot(i,lg(v),D.blue,2.5)});C.dot(t,lg(ds[t]),D.ink,5.5);C.g.restore();
+ out={n:n,stay:stay,t:t,hi:hi,lo:lo,gap:1-hi,abs:ga,trel:ga?1/ga:Infinity,d:ds[t],mix:mix,p:now,ds:ds,L:L};
+ function T(i,v){D.$(i).textContent=v}
+ T('g',D.fmt(1-hi,3));T('ga',D.fmt(ga,3));T('r',ga?D.fmt(1/ga,2)+' steps':'infinite');T('d',ds[t]<.0005?'below 0.0005':D.fmt(ds[t],3));T('m',mix===null?'never':mix+(mix===1?' step':' steps'));
+ var pos=Math.abs(hi-a)<1e-9&&hi>0,neg=Math.abs(lo+a)<1e-9;
+ D.say('s',!ga?'The slowest pattern has eigenvalue -1. It changes sign at every step and never shrinks, so the dye jumps between even and odd cells forever.':pos&&neg?'The two ends tie. One slowest pattern keeps its sign and another changes sign at every step. Both shrink by the factor '+D.fmt(a,3)+'.':pos?'The slowest pattern has eigenvalue '+D.fmt(hi,3)+'. It keeps its sign and shrinks by this factor at every step.':'The slowest pattern has eigenvalue '+D.fmt(lo,3)+'. It changes sign at every step, and its size shrinks by the factor '+D.fmt(a,3)+'.');
+ D.say('w',pos&&neg?'Any other staying share makes the relaxation time longer.':pos?'The positive end decides here. If more dye stayed, the relaxation time would be longer.':'The negative end decides here. If slightly more dye stayed, the relaxation time would be shorter.')}
+function go(x){t=Math.max(0,Math.min(TM,Math.round(x)));S.set(t);draw()}
+C.drag({points:function(){return[[t,Math.log10(Math.max(out.d,.002))]]},move:function(i,x){go(x)},press:go});
+C.c.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(t+(e.key==='ArrowRight'?1:-1))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

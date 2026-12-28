@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One large weight makes every step larger</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One large weight makes every step larger</h1>
+<p>Ordinary weights lie between &minus;2 and 2. Each is stored as a whole number q and read back as q times the step s. The range limit L is the largest size that can be stored, so L and the number of bits fix the step. The start is L = 20, chosen to fit one weight of size 20. Drag the orange dot along the axis.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The value read back plotted against the weight, a staircase beside a dashed diagonal line"></canvas><canvas id="zo" aria-label="A close view of the number line near the weight, with the levels as ticks and an arrow from the weight to its level"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="u"></p><p id="c"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the smallest step for which no ordinary weight is clipped. Then lower L further. Which weights pay for the smaller step? At L = 2, how few bits give about the same step as 8 bits give at L = 20?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var L=20,b=8,x=.5,out,F=D.fmt,ZW=.25;
+var P=D.plot('cv',{x:[-2,2],y:[-2.15,2.15],ratio:.76,pad:[34,14,26,38]}),Z=D.plot('zo',{x:[-1,1],y:[0,1],ratio:.27,pad:[14,14,4,4]});
+D.slider('ui',{id:'L',label:'Limit L',min:.5,max:20,step:.5,value:L,on:function(v){L=v;draw()}});
+D.slider('ui',{id:'b',label:'Bits',min:2,max:8,step:1,value:b,on:function(v){b=v;draw()}});
+var A=D.slider('ui',{id:'x',label:'Weight x',min:-2,max:2,step:.01,value:x,on:function(v){x=v;draw()}});
+function code(v,s,m){var r=Math.abs(v)/s,q=Math.floor(r+.5+1e-9);return(v<0?-1:1)*Math.min(m,q)+0}
+function n4(v){return F(v,4).replace('-','\u2212')}
+function draw(){var m=Math.pow(2,b-1)-1,s=L/m,q=code(x,s,m),y=q*s,e=y-x,i,inside=2*Math.min(m,Math.floor(2/s+1e-9))+1,clip=Math.abs(x)>L+1e-12,tie=!clip&&Math.abs(Math.abs(e)-s/2)<1e-9;
+ P.begin().axes([-2,-1,0,1,2],[-2,-1,0,1,2],'weight x');P.text('value read back',-2,2.15,D.ink2,'left',12,-26,-13);P.clip();
+ if(s>.05)for(i=-m;i<=m;i++)if(Math.abs(i*s)<2.15)P.line([-2,i*s],[2,i*s],'#dcdad0',1);
+ if(L<2){P.rect(-2,-2.15,-L,2.15,'rgba(194,87,26,.10)');P.rect(L,-2.15,2,2.15,'rgba(194,87,26,.10)')}
+ P.line([-2,-2],[2,2],D.gray,1.5,[5,5]);var pts=[],lo=Math.max(-m,-Math.ceil(2/s)-1),hi=-lo;
+ for(i=lo;i<=hi;i++){pts.push([i==-m?-9:(i-.5)*s,i*s]);pts.push([i==m?9:(i+.5)*s,i*s])}P.path(pts,D.blue,2.5);
+ P.line([x,-2.15],[x,y],D.orange,1.5,[3,3]);P.g.restore();P.dot(x,y,D.blue,5,'s',true);P.dot(x,-2.15,D.orange,8);
+ // close view, always half a unit wide
+ Z.begin();var hw=ZW,X=function(v){return(v-x)/hw};Z.line([-1,.5],[1,.5],D.line,1.5);
+ for(i=-m;i<=m;i++)if(Math.abs(X(i*s))<=1)Z.line([X(i*s),.36],[X(i*s),.64],D.blue,i==q?4:1.5);
+ var t=Math.max(-1,Math.min(1,X(y))),g=Z.g,d=t<0?-1:1;if(Math.abs(t)*Z.sx>2)Z.line([0,.5],[t,.5],D.orange,4);if(Math.abs(X(y))>1){var ax=Z.X(t),ay=Z.Y(.5);g.fillStyle=D.orange;g.beginPath();g.moveTo(ax+d*8,ay);g.lineTo(ax-d*3,ay-7);g.lineTo(ax-d*3,ay+7);g.fill()}
+ Z.dot(0,.5,D.orange,6);Z.text('Close view, 0.5 wide: levels are blue ticks',-1,.9,D.ink2,'left',12);
+ Z.text(Math.abs(X(y))>1?'level '+n4(y)+' is outside this view':'read back as '+n4(y),0,.12,D.ink2,'center',12);
+ out={L:L,b:b,x:x,m:m,s:s,q:q,y:y,e:e,inside:inside,total:2*m+1,clip:clip};
+ D.say('s','The step is s = '+n4(s)+'. The weight '+n4(x)+' is stored as q = '+String(q).replace('-','\u2212')+' and read back as '+n4(y)+'. '+(clip?'It lies beyond the limit, so it is clipped to the end level, and the error '+n4(e)+(Math.abs(e)>s/2?' is larger than half a step.':' happens to be no larger than half a step.'):Math.abs(e)<5e-9?'It lies exactly on a level, so the error is 0.':tie?'It lies halfway between two levels, so the error is exactly half a step, '+n4(Math.abs(e))+' in size.':'The error is '+n4(e)+', below half a step, '+n4(s/2)+', in size.'));
+ D.say('u',inside==2*m+1?'All '+inside+' levels lie between \u22122 and 2.':'Only '+inside+' of the '+(2*m+1)+' levels '+(inside==1?'lies':'lie')+' between \u22122 and 2. The other '+(2*m+1-inside)+' serve no ordinary weight'+(s>4?', and every ordinary weight is read back as 0.':'.'));
+ D.say('c',L<2?'Weights larger than '+F(L)+' in size are clipped (shaded). A weight of 2 is off by '+F(2-L)+', and more bits do not reduce that.':L<20?'No ordinary weight is clipped. A weight of size 20 would be read back as '+F(L)+'.':'Nothing is clipped, not even a weight of size 20.')}
+function mv(v){x=Math.round(Math.max(-2,Math.min(2,v))*100)/100;A.set(x);draw()}
+P.drag({points:function(){return[[x,-2.15]]},move:function(i,v){mv(v)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

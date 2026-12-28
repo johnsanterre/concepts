@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What do the premises force?</title><link rel="stylesheet" href="demo.css"><style>.h{margin:0 0 4px;font-weight:650;color:var(--ink)}</style></head><body><main>
+<h1>What do the premises force?</h1>
+<p>Each cell is one possible message board, and an arrow means "follows". A ring marks somebody who follows themself. All 116 boards with one, two or three people are here, and boards that differ only in names are counted once. Switch premises on and off. A board that breaks a premise fades. Of the boards that remain, green round people mean that the conclusion is true there, and orange triangles mean that it is false. Press a cell to enlarge it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of 116 small boards, marked by whether they satisfy the premises and the conclusion"></canvas><canvas id="c2" aria-label="The chosen board enlarged, with an arrow from each person to everyone that person follows"></canvas></div>
+<div><p class="h">Premises in force</p><div id="u1"></div><p class="h">Conclusion</p><div id="u2"></div><div id="u3"></div><div class="say" aria-live="polite"><p id="s" class="k"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Switch on one more premise at a time. Can a green or orange board ever come back from the faded ones? Then find a conclusion that does not follow and whose opposite does not follow either. "Passes on" means that if x follows y and y follows z, then x follows z. What happens to the small boards with all three premises, and is that the whole story?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var PN=['Everybody follows somebody','Nobody follows themself','Following passes on'],CN=['At least two people','Some two follow each other','No two follow each other','At least three people'];
+function all(n,f){for(var i=0;i<n;i++)if(!f(i))return false;return true}
+function some(n,f){return!all(n,function(i){return!f(i)})}
+// a board is {n, e} with e[x][y] true when x follows y
+var prem=[function(b){return all(b.n,function(x){return some(b.n,function(y){return b.e[x][y]})})},function(b){return all(b.n,function(x){return!b.e[x][x]})},function(b){return all(b.n,function(x){return all(b.n,function(y){return all(b.n,function(z){return!(b.e[x][y]&&b.e[y][z])||b.e[x][z]})})})}];
+function mutual(b){return some(b.n,function(x){return some(b.n,function(y){return x!=y&&b.e[x][y]&&b.e[y][x]})})}
+var con=[function(b){return b.n>=2},mutual,function(b){return!mutual(b)},function(b){return b.n>=3}];
+var perms={1:[[0]],2:[[0,1],[1,0]],3:[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]},B=[];
+[1,2,3].forEach(function(n){var L=[],c,x,y;for(c=0;c<1<<n*n;c++){var least=perms[n].every(function(q){var d=0;for(x=0;x<n;x++)for(y=0;y<n;y++)if(c>>(x*n+y)&1)d|=1<<(q[x]*n+q[y]);return d>=c});if(!least)continue;var e=[],l=0,k=0;for(x=0;x<n;x++){e.push([]);for(y=0;y<n;y++){var on=!!(c>>(x*n+y)&1);e[x].push(on);if(on){k++;if(x==y)l++}}}L.push({n:n,e:e,l:l,k:k,c:c})}L.sort(function(a,b){return a.l-b.l||a.k-b.k||a.c-b.c});L.forEach(function(b){B.push(b)})});
+B.forEach(function(b,i){b.pos=i<2?[i,0]:i<12?[i+1,0]:[(i-12)%13,1+Math.floor((i-12)/13)]});
+var on=[true,true,false],cq=1,pick=0,out,P=D.plot('cv',{x:[0,13],y:[.4,11],ratio:.83,pad:[6,6,2,6]}),Q=D.plot('c2',{x:[0,1],y:[0,1],ratio:.36});
+var U=D.buttons('u1',PN,function(k){on[k]=!on[k];auto();draw()},{label:'Premises in force'});
+D.buttons('u2',CN,function(k){cq=k;auto();draw()},{pick:cq,label:'Conclusion'});
+var K=D.slider('u3',{id:'n',label:'Board',min:1,max:B.length,step:1,value:1,on:function(v){pick=v-1;draw()}});
+function model(b){return prem.every(function(f,i){return!on[i]||f(b)})}
+// show a countermodel if there is one, otherwise a model
+function auto(){var i,m=-1;for(i=0;i<B.length;i++)if(model(B[i])){if(!con[cq](B[i])){pick=i;K.set(i+1);return}if(m<0)m=i}if(m>=0){pick=m;K.set(m+1)}}
+B.forEach(function(b){b.cy=b.pos[1]?9-b.pos[1]:9.75});
+function arrow(g,x,y,u,v,r,h,off){var d=Math.hypot(u-x,v-y),a=(u-x)/d,b=(v-y)/d;x+=-b*off+a*r;y+=a*off+b*r;u+=-b*off-a*r;v+=a*off-b*r;g.beginPath();g.moveTo(x,y);g.lineTo(u-a*h*.7,v-b*h*.7);g.stroke();g.beginPath();g.moveTo(u,v);g.lineTo(u-a*h-b*h*.5,v-b*h+a*h*.5);g.lineTo(u-a*h+b*h*.5,v-b*h-a*h*.5);g.closePath();g.fill()}
+function board(g,b,cx,cy,R,r,h,w,off,line,node,shape,names){var p=b.n==1?[[cx,cy]]:b.n==2?[[cx-R,cy],[cx+R,cy]]:[[cx,cy-R],[cx+R*.95,cy+R*.62],[cx-R*.95,cy+R*.62]],x,y;g.strokeStyle=line;g.fillStyle=line;g.lineWidth=w;
+ for(x=0;x<b.n;x++)for(y=0;y<b.n;y++)if(b.e[x][y]&&x!=y)arrow(g,p[x][0],p[x][1],p[y][0],p[y][1],r+(names?4:1),h,off);
+ p.forEach(function(q,i){if(b.e[i][i]&&!names){g.strokeStyle=line;g.beginPath();g.arc(q[0],q[1],r+2,0,7);g.stroke()}if(b.e[i][i]&&names){var s=1.25,dx=b.n==1?1:b.n==2?(i?1:-1):[1,1,-1][i],dy=0,qx=q[0]+dx*r*2*s*.95,z=r*s;g.strokeStyle=line;g.fillStyle=line;g.beginPath();g.arc(qx,q[1],z,0,7);g.stroke();var tx=q[0]+dx*r*1.55,ty=q[1]-r*1.02;g.beginPath();g.moveTo(tx-dx*4,ty+9);g.lineTo(tx+dx*9,ty+2);g.lineTo(tx-dx*4,ty-5);g.closePath();g.fill()}
+  g.fillStyle=node;g.beginPath();if(shape=='t'){g.moveTo(q[0],q[1]-r*1.3);g.lineTo(q[0]+r*1.2,q[1]+r*.9);g.lineTo(q[0]-r*1.2,q[1]+r*.9);g.closePath()}else g.arc(q[0],q[1],r,0,7);g.fill();if(names){g.fillStyle='#fff';g.font='650 14px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('abc'[i],q[0],q[1]+(shape=='t'?3:0))}})}
+var WHY=['Somebody a exists. By the first premise a follows some b, and by the second b is not a. So there are two people.','','If x and y followed each other, passing on would make x follow x, which the second premise forbids.','Somebody a follows some b, and b follows some c. Passing on makes a follow c, and nobody follows themself, so a, b and c are three different people.'];
+function draw(){U.el.forEach(function(e,k){e.setAttribute('aria-pressed',String(on[k]))});var M=B.filter(model),T=M.filter(con[cq]).length,F=M.length-T,b=B[pick];
+ P.begin();var g=P.g,big=P.sx>30;P.text('1 person',0,10.6,D.ink2,'left',12);P.text('2 people',3,10.6,D.ink2,'left',12);P.text('3 people',0,8.87,D.ink2,'left',12);
+ B.forEach(function(q,i){var m=model(q),t=con[cq](q),x=q.pos[0],y=q.cy;P.rect(x+.04,y-.46,x+.96,y+.46,m?(t?'#e6f1ea':'#fbe6da'):'#fff',i==pick?D.ink:m?(t?D.green:D.orange):D.grid,i==pick?3:1);
+  board(g,q,P.X(x+.5),P.Y(q.cy),q.n==2?P.sx*.22:P.sx*.25,big?3:2.3,big?5:3.5,1,0,m?'#55534e':'#d3d1c8',m?(t?D.green:D.orange):'#c9c7bd',m&&!t?'t':'o')});
+ var bm=model(b),bt=con[cq](b);Q.begin();board(Q.g,b,Q.W/2,b.n==3?Q.H*.53:Q.H/2,b.n==2?Math.min(70,Q.H*.42):Q.H*.33,13,10,2,5,bm?D.ink2:D.gray,bm?(bt?D.green:D.orange):'#77756d',bm&&!bt?'t':'o',true);
+ var P1=on[0],P2=on[1],P3=on[2],ent=[P1&&P2,false,P2&&P3,P1&&P2&&P3][cq],none=!M.length,opp=cq==1&&P2&&P3;
+ out={on:on.slice(),cq:cq,models:M.length,T:T,F:F,ent:ent,pick:pick,board:b,m:bm,t:bt,total:B.length};
+ var q='"'+CN[cq]+'"',s,w;
+ if(none){s=q+(ent?' follows, although no board here satisfies the premises.':' does not follow, although no board here satisfies the premises.');w='No finite board satisfies all three. An infinite one does: number the people 0, 1, 2 and so on, and let each follow everyone with a larger number. '+(ent?WHY[cq]:'No two people follow each other there, so it is a countermodel.')}
+ else if(ent){s=q+' follows from the premises.';w=(M.length==1?'The one remaining board here makes':'All '+M.length+' remaining boards here make')+' it true. That alone would not settle larger boards, but this does. '+WHY[cq]}
+ else{s=q+' does not follow. '+(F==M.length?(F==1?'The one remaining board makes':'All '+F+' remaining boards make'):F+' of the '+M.length+' remaining boards '+(F==1?'makes':'make'))+' it false, and one is enough.';w=opp?'Here the opposite does follow. '+WHY[2]:'The opposite does not follow either, because '+T+' of the remaining boards '+(T==1?'makes':'make')+' the conclusion true.'}
+ D.say('s',s);D.say('w',w);var br=PN.filter(function(p,i){return on[i]&&!prem[i](b)});
+ D.say('b','Enlarged board: '+(bm?(on.some(Boolean)?'every premise in force holds':'no premise is in force')+', and the conclusion is '+(bt?'true.':'false. It is a countermodel.'):'it breaks the premise "'+br[0]+'"'+(br.length>1?' and '+(br.length==2?'one other':'two others'):'')+', so it has no say.'))}
+P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect(),v=P.inv(e.clientX-r.left,e.clientY-r.top);B.forEach(function(b,i){if(Math.abs(v[0]-b.pos[0]-.5)<=.5&&Math.abs(v[1]-b.cy)<=.5){pick=i}});K.set(pick+1);draw()});P.c.style.cursor='pointer';Q.c.style.cursor='default';Q.c.style.touchAction='auto';
+window.T={state:function(){return out}};auto();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

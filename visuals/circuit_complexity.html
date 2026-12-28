@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How few gates will do?</title><link rel="stylesheet" href="demo.css"><style>canvas{cursor:default;touch-action:auto}#tt{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}#tt button{padding:6px 4px;font-variant-numeric:tabular-nums}</style></head><body><main>
+<h1>How few gates will do?</h1>
+<p>The eight buttons are the truth table of a function of three bits a, b, c. Each shows an input and its output, and a press flips the output. The page searches all circuits, smallest first, and draws one with the fewest gates. A gate may compute any function of at most two earlier wires. A dot marks a wire that feeds a gate.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A smallest circuit for the chosen function, with input wires at the top and one row for each gate"></canvas><canvas id="hi" aria-label="Bars showing how many of the 256 functions of three bits need 0, 1, 2, 3 or 4 gates"></canvas></div>
+<div><div id="tt" role="group" aria-label="Truth table, input abc and output"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="h"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare majority with parity. Both are 1 in four rows, so which needs fewer gates, and why? Then flip one output of parity. What happens to the count? Can you find a function with a single 1 in its table that needs more than two gates?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a function of three bits is a number from 0 to 255: bit i is the output for the input whose binary digits abc spell i
+var IN=[240,204,170],MAJ=232,PAR=150,F=MAJ,OPS=[6,1,7,9,14,8,2,4,11,13],best=[],out,cnt=[0,0,0,0,0];
+function gate(k,u,v){return((k&1?u&v:0)|(k&2?u&~v:0)|(k&4?~u&v:0)|(k&8?~u&~v:0))&255}
+// search: every circuit with 0, 1, 2, 3, then 4 gates. best[f] = list of gates [operation, wire, wire].
+(function(){
+ function note(f,G){if(!best[f]||best[f].length>G.length)best[f]=G.slice()}
+ IN.forEach(function(f){best[f]=[]});
+ function go(W,G,left,full){var n=W.length,i,j,o,f,g=[0,0,0];
+  // the last gate of a smallest circuit must use the gate before it, because nothing else can
+  for(i=0;i<n;i++)for(j=i+1;j<=n;j++){if(left==1&&G.length&&j!=n-1&&!(j==n&&i==n-1))continue;
+   var L=j==n?[12]:OPS;for(o=0;o<L.length;o++){f=j==n?~W[i]&255:gate(L[o],W[i],W[j]);if(W.indexOf(f)>=0)continue;
+    if(left==1){if(!best[f]||best[f].length>G.length+1)note(f,G.concat([[L[o],i,j==n?i:j]]))}
+    else{W.push(f);G.push([L[o],i,j==n?i:j]);go(W,G,left-1);W.pop();G.pop()}}}}
+ best[0]=[[0,0,0]];best[255]=[[15,0,0]];
+ for(var s=1;s<=4;s++)go(IN.slice(),[],s);
+ if(best[MAJ].length==4)best[MAJ]=[[6,0,1],[6,1,2],[1,3,4],[6,5,1]];if(best[PAR].length==2)best[PAR]=[[6,0,1],[6,3,2]];
+ for(var f=0;f<256;f++)cnt[best[f].length]++;
+})();
+var P=D.plot('cv',{x:[0,5],y:[-7,0],ratio:.72,pad:[22,10,6,6]}),H=D.plot('hi',{x:[-.6,4.6],y:[0,190],ratio:.34,pad:[12,12,24,34]});
+var btn=[];[0,1,2,3,4,5,6,7].forEach(function(i){var e=document.createElement('button');e.type='button';e.onclick=function(){F^=1<<i;draw()};D.$('tt').appendChild(e);btn.push(e)});
+D.buttons('ui',['Majority','Parity','a AND b AND c','Random function'],function(k){F=k==0?MAJ:k==1?PAR:k==2?128:Math.floor(Math.random()*256);draw()});
+function nm(i){return i<3?'abc'[i]:'g'+(i-2)}
+function lab(k,u,v){u=nm(u);v=nm(v);return{0:'always 0',15:'always 1',12:'NOT '+u,1:u+' AND '+v,7:u+' OR '+v,6:u+' XOR '+v,9:u+' XNOR '+v,14:u+' NAND '+v,8:u+' NOR '+v,2:u+' AND NOT '+v,4:v+' AND NOT '+u,11:u+' OR NOT '+v,13:v+' OR NOT '+u}[k]}
+function gs(n){return n+(n==1?' gate':' gates')}
+function draw(){var G=best[F],s=G.length,i,k=0,rows=3+s,small=P.c.clientWidth<400;for(i=0;i<8;i++){var on=F>>i&1;k+=on;var bits=(i>>2&1)+''+(i>>1&1)+(i&1);btn[i].textContent=bits+': '+on;btn[i].setAttribute('aria-pressed',String(!!on));btn[i].setAttribute('aria-label','input '+bits+', output '+on)}
+ P.o.y=[-rows+.45,.55];P.begin();var g=P.g,col=function(j){return 5-(s-j)*(s>2?1.02:1.5)-.75},Y=function(w){return-w},end=[];
+ for(i=0;i<rows;i++)end[i]=0;end[s?rows-1:IN.indexOf(F)]=5;
+ G.forEach(function(q,j){if(q[0]==0||q[0]==15)return;[q[1],q[2]].forEach(function(w){end[w]=Math.max(end[w],col(j+1)+.2)})});
+ // wires first, then taps, then gate boxes
+ for(i=0;i<3;i++){P.line([0,Y(i)],[Math.max(end[i],.35),Y(i)],end[i]==5?D.green:D.ink2,end[i]==5?4:2);P.text(nm(i),0,Y(i),D.ink,'right',15,-7,0,true)}
+ G.forEach(function(q,j){var w=3+j,c=col(j+1);P.line([c,Y(w)],[Math.max(end[w],c),Y(w)],w==rows-1?D.green:D.ink2,w==rows-1?4:2)});
+ G.forEach(function(q,j){if(q[0]==0||q[0]==15)return;var w=3+j,c=col(j+1),two=q[1]!=q[2];[[q[1],two?-.2:0],[q[2],.2]].slice(0,two?2:1).forEach(function(t){P.line([c+t[1],Y(t[0])],[c+t[1],Y(w)],D.blue,2);P.dot(c+t[1],Y(t[0]),D.blue,4)})});
+ G.forEach(function(q,j){var w=3+j,c=col(j+1),t='g'+(j+1)+' = '+lab(q[0],q[1],q[2]),z=small?12:14;g.font='650 '+z+'px system-ui';var tw=g.measureText(t).width+14,x1=P.X(c+.36),y=P.Y(Y(w)),h=small?22:28;g.fillStyle='#e8f0fb';g.strokeStyle=D.blue;g.lineWidth=1.5;g.fillRect(x1-tw,y-h/2,tw,h);g.strokeRect(x1-tw,y-h/2,tw,h);g.font='650 '+z+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink;g.textAlign='left';g.textBaseline='middle';g.fillText(t,x1-tw+7,y+1)});
+ P.text('output',5,Y(s?rows-1:IN.indexOf(F)),D.green,'right',13,0,small?19:21,true);
+ H.begin();H.line([-.6,0],[4.6,0],D.line,1);cnt.forEach(function(n,j){H.rect(j-.36,0,j+.36,n,j==s?D.blue:'#cfd9e6');H.text(String(n),j,n,D.ink,'center',13,0,-9,j==s);H.text(gs(j),j,0,D.ink2,'center',12,0,11)});H.text('Functions of three bits, by fewest gates (256 in all)',-.6,190,D.ink2,'left',12,0,-13);
+ out={F:F,s:s,G:G,cnt:cnt,ones:k,all:best.map(function(b){return b.length})};var rec=3*k-1;
+ D.say('s',(s==0?'This function is the input '+'abc'[IN.indexOf(F)]+' itself, so it needs no gate. ':'')+'The circuit complexity is '+s+'.'+(s?' The drawn circuit has '+gs(s)+', and the search finds no circuit with fewer.':''));
+ D.say('w',k==0?'The table has no 1, and one gate that always gives 0 does the job.':'The table has '+(k==1?'one 1':k+' ones')+'. A circuit built row by row, with an AND piece of two gates for each 1 and OR gates to join the pieces, would use '+rec+' gates.'+(rec>s?' It is correct, but its size is not the complexity.':' For this function that is already the fewest.'));
+ D.say('h',cnt[s]+' of the 256 functions need exactly '+gs(s)+'.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

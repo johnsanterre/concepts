@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The part of the bill you can avoid</title><link rel="stylesheet" href="demo.css"><style>#ui label{grid-template-columns:8.6em 1fr 3em}</style></head><body><main>
+<h1>The part of the bill you can avoid</h1>
+<p>A bus takes 3, 5 and 10 minutes to arrive on three mornings. You state one number c in advance, and each morning you are charged the square of your miss. The two bars show the same total bill, split in two ways. The dashed green line is the mean. Drag the orange line to change c, or drag a square to change what happened.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three outcomes in three rows, each with its distance to the stated number, and two bars that split the total charge"></canvas></div>
+<div><div id="ui"></div><div id="ub"></div><div class="say" aria-live="polite"><p id="s"></p><p id="m"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move c and watch the lower bar. Which part never changes, and why? Then keep c at the mean and move the last morning to 20. How many of the three outcomes are close to the best answer now?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var y=[3,5,10],c=8,out,names=['Morning 1','Morning 2','Morning 3'],col=['#2a78d6','#7fb0ea','#174f94'];
+var P=D.plot('cv',{x:[0,20],y:[0,10],ratio:.9,pad:[16,16,8,10]});
+var SC=D.slider('ui',{id:'c',label:'Stated number c',min:0,max:20,step:'any',value:c,on:function(v){c=Math.round(v*10)/10;draw()}});
+var SY=y.map(function(v,i){return D.slider('ui',{id:'y'+(i+1),label:names[i],min:0,max:20,step:.5,value:v,on:function(v){y[i]=v;draw()}})});
+D.buttons('ub',['State the mean','State the median'],function(k){c=k?med():mean();SC.set(c);draw()});
+function mean(){return(y[0]+y[1]+y[2])/3}function med(){return y.slice().sort(function(a,b){return a-b})[1]}
+function rowY(i){return 9.1-1.15*i}
+function lum(x0,x1,yb,color,txt,dark){P.rect(x0,yb,x1,yb+.75,color,'#fff',1.5);P.g.font='13px system-ui,-apple-system,"Segoe UI",sans-serif';if((x1-x0)*P.sx>P.g.measureText(txt).width+8)P.text(txt,(x0+x1)/2,yb+.375,dark?'#fff':D.ink,'center',13)}
+function draw(){var mu=mean(),q=y.map(function(v){return(v-c)*(v-c)}),tot=q[0]+q[1]+q[2],scat=0,gap=3*(mu-c)*(mu-c),i,sm;y.forEach(function(v){scat+=(v-mu)*(v-mu)});P.begin();sm=P.W<420?12:13;
+ var base=5.75;for(i=0;i<=20;i+=5){P.line([i,base],[i,9.65],D.grid,1);P.text(String(i),i,base,D.ink2,'center',12,0,15)}P.line([0,base],[20,base],D.line,1);P.text('minutes',12.5,base,D.ink2,'center',12,0,15);
+ P.line([mu,base],[mu,9.65],D.green,2.5,[6,4]);P.line([c,base],[c,9.65],D.orange,3);
+ y.forEach(function(v,i){P.line([c,rowY(i)],[v,rowY(i)],col[i],5);P.dot(v,rowY(i),col[i],8,'s',true);var right=v>=c,t='miss '+D.fmt(Math.abs(v-c),2);P.g.font=sm+'px system-ui,-apple-system,"Segoe UI",sans-serif';var w=P.g.measureText(t).width,dx=right?14:-14-w,dy=0;if(P.X(v)+dx+w>P.W-2){dx=-14-w;dy=-17}else if(P.X(v)+dx<2){dx=14;dy=-17}P.g.fillStyle='#fff';P.g.fillRect(P.X(v)+dx-2,P.Y(rowY(i))+dy-8,w+4,16);P.text(t,v,rowY(i),D.ink,'left',sm,dx,dy)});
+ P.dot(c,base+.1,D.orange,8,'t',true);
+ var top=tot<=100?100:tot<=400?400:1200,k=20/top,x=0;P.text('Your bill, by morning',0,4.35,D.ink2,'left',sm);q.forEach(function(v,i){if(v>0)lum(x,x+v*k,3.3,col[i],D.fmt(v,2),i!==1);x+=v*k});
+ P.text('The same bill, by cause',0,2.65,D.ink2,'left',sm);if(scat>0)lum(0,scat*k,1.6,D.green,D.fmt(scat,2),true);if(gap>1e-9)lum(scat*k,(scat+gap)*k,1.6,'#f0a071',D.fmt(gap,2));
+ for(i=0;i<=4;i++){P.line([5*i,1.45],[5*i,1.25],D.line,1);P.text(D.fmt(top*i/4,0),5*i,.92,D.ink2,i===4?'right':i?'center':'left',12)}
+ P.rect(0,.02,.5,.42,D.green);P.text('scatter around the mean',.75,.22,D.ink,'left',12);P.rect(10.6,.02,11.1,.42,'#f0a071');P.text(P.W<420?'3 × (mean − c)²':'3 times (mean − c) squared',11.35,.22,D.ink,'left',12);
+ var md=med(),at=function(a){return y.reduce(function(s,v){return s+(v-a)*(v-a)},0)},big=Math.max.apply(null,q),f=function(v){return D.fmt(v,2)},hit=gap<1e-9;out={y:y.slice(),c:c,mu:mu,q:q,tot:tot,scat:scat,gap:gap,med:md,atmed:at(md),top:top};
+ D.say('s',hit?'You state the mean, '+f(mu)+', and pay '+f(tot)+'. '+(scat<1e-9?'All three outcomes are equal, so nothing is charged.':'No other single number is charged less.'):'You pay '+f(tot)+'. No single number avoids the first '+f(scat)+'. The other '+f(gap)+' is the price of stating '+f(c)+' when the mean is '+f(mu)+'.');
+ D.say('m',Math.abs(md-mu)<1e-9?'Here the median equals the mean.':'The median, '+f(md)+', would cost '+f(at(md))+'.');
+ D.say('w',tot<1e-9?'':'The largest miss, '+f(Math.sqrt(big))+', makes up '+D.pct(big/tot)+' of your bill.')}
+function snap(v){return Math.max(0,Math.min(20,v))}
+P.drag({points:function(){return[[c,5.85]].concat(y.map(function(v,i){return[v,rowY(i)]}),[[c,7.4],[c,8.5]])},move:function(i,x){if(i>0&&i<4){y[i-1]=snap(Math.round(x*2)/2);SY[i-1].set(y[i-1])}else{c=snap(Math.round(x*10)/10);SC.set(c)}draw()},press:function(x,yy){if(yy<5)return;c=snap(Math.round(x*10)/10);SC.set(c);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

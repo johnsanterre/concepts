@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much can you add before 1 gets in?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How much can you add before 1 gets in?</h1>
+<p>The ideal (n) in the integers holds every multiple of n. Blue cells are in the ideal, and the grid goes on forever. Press a white number to add it, together with everything that it forces in. The lower picture shows every ideal that contains the starting one, with larger ideals higher up and the whole ring at the top. The black box is where you are now.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The integers 0 to 29 in a grid, with the members of the current ideal in blue"></canvas><canvas id="cl" aria-label="The ideals that contain the starting ideal, joined by lines from smaller to larger"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div></div></div>
+<p class="try"><b>Try this</b>From (12), take as many steps as you can without letting 1 in. Then start again and end at a different place. Is one of your two final ideals larger than the other? Last, find a start with three possible final ideals.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=12,g=12,hist=[],a=8,last=null,out;
+var P=D.plot('cv',{x:[0,10],y:[0,3],ratio:.33,pad:[6,6,6,6]}),Q=D.plot('cl',{x:[0,1],y:[0,1],ratio:.62,pad:[10,10,24,24]});
+function gcd(x,y){return y?gcd(y,x%y):x}
+function name(k){return'('+k+')'}
+function prime(k){if(k<2)return false;for(var i=2;i*i<=k;i++)if(k%i==0)return false;return true}
+function size(k){var c=0,i=2;while(k>1){if(k%i==0){k/=i;c++}else i++}return c}
+D.slider('ui',{id:'n',label:'Start with n',min:2,max:30,step:1,value:n,on:function(v){n=g=v;hist=[];last=null;draw()}});
+var S=D.slider('ui',{id:'a',label:'Number a',min:0,max:29,step:1,value:a,on:function(v){a=v;draw()}});
+var B=D.buttons('ui',['Add a','Step back','Start again'],function(k){if(k==0)add(a);else if(k==1){if(hist.length){var h=hist.pop();g=h.g;last=h.last;draw()}}else{g=n;hist=[];last=null;draw()}});
+function add(x){a=x;S.set(x);var h=gcd(g,x),from=g;hist.push({g:g,last:last});last={from:from,a:x,to:h};if(h==1&&from>1){for(var r=1;r*x%from!=1;r++);last.r=r;last.k=(r*x-1)/from}g=h;draw()}
+function layout(){var L=[],top=size(n),i;for(i=1;i<=n;i++)if(n%i==0)L.push({k:i,l:size(i)});var R={};L.forEach(function(d){(R[d.l]=R[d.l]||[]).push(d)});L.forEach(function(d){var r=R[d.l],i=r.indexOf(d);d.x=(i+1)/(r.length+1);d.y=1-d.l/top});return L}
+function draw(){var i,x,y,q;P.begin();for(i=0;i<30;i++){x=i%10;y=2-Math.floor(i/10);q=i%g==0;P.rect(x+.05,y+.05,x+.95,y+.95,q?D.blue:'#fff',i==1?D.orange:D.line,i==1?3:1);if(i==a)P.rect(x+.13,y+.13,x+.87,y+.87,null,q?'#fff':D.ink,1.5);P.text(String(i),x+.5,y+.5,q?'#fff':D.ink,'center',14,0,0,q)}
+ var L=layout();Q.begin();L.forEach(function(d){L.forEach(function(e){if(e.k>d.k&&e.k%d.k==0&&prime(e.k/d.k))Q.line([d.x,d.y],[e.x,e.y],D.line,1.5)})});
+ L.forEach(function(d){var c=d.k==g,p=prime(d.k),t=d.k==1?'(1), the whole ring':name(d.k),w=d.k==1?132:46,G=Q.g,X=Q.X(d.x)-w/2,Y=Q.Y(d.y)-14;G.fillStyle=c?D.ink:'#fff';G.strokeStyle=p?D.blue:c?D.ink:D.line;G.lineWidth=p?3.5:1.5;G.fillRect(X,Y,w,28);G.strokeRect(X,Y,w,28);Q.text(t,d.x,d.y,c?'#fff':D.ink,'center',13,0,0,c)});
+ var s,w,m,ps=L.filter(function(d){return prime(d.k)}).map(function(d){return d.k});
+ if(!last)s='The ideal '+name(g)+' holds the multiples of '+g+'. The number 1 is outside.';
+ else if(last.from==last.to)s='The number '+last.a+' was already in '+name(g)+', so nothing changed.';
+ else if(g==1)s='Adding '+last.a+' to '+name(last.from)+' lets 1 in, because 1 = '+last.r+' × '+last.a+' − '+last.k+' × '+last.from+'. Every integer is a multiple of 1, so all of them follow.';
+ else s='Adding '+last.a+' to '+name(last.from)+' gives '+name(g)+'. This ideal is larger, and 1 is still outside.';
+ if(g==1)w='The whole ring does not count as a maximal ideal. Step back to continue.';
+ else if(prime(g))w=name(g)+' is maximal. Any number you add from outside lets 1 in. So, when multiples of '+g+' count as 0, every number outside has an inverse.';
+ else w=name(g)+' is not maximal. Some number outside it can still be added without letting 1 in. That number has no inverse when multiples of '+g+' count as 0.';
+ m=ps.length==1?'The blue frame marks the only maximal ideal that contains '+name(n)+(n==ps[0]?', which is '+name(n)+' itself.':'. It is '+name(ps[0])+'.'):'The blue frames mark the '+ps.length+' maximal ideals that contain '+name(n)+': '+ps.slice(0,-1).map(name).join(', ')+' and '+name(ps[ps.length-1])+'. None of them contains another.';
+ D.say('s',s);D.say('w',w);D.say('m',m);B.el[1].disabled=!hist.length;B.el[1].style.opacity=hist.length?1:.45;
+ out={n:n,g:g,a:a,last:last,max:prime(g),ps:ps,div:L.map(function(d){return[d.k,Q.X(d.x),Q.Y(d.y)]}),cell:[P.sx,P.sy]}}
+P.drag({press:function(x,y){var c=Math.floor(x),r=2-Math.floor(y);if(c>=0&&c<10&&r>=0&&r<3)add(10*r+c)}});
+Q.drag({press:function(x,y){var b=null;layout().forEach(function(d){if(Math.abs(Q.X(d.x)-Q.X(x))<(d.k==1?68:26)&&Math.abs(Q.Y(d.y)-Q.Y(y))<20)b=d.k});if(b&&b!=g){hist.push({g:g,last:last});g=b;last=null;draw()}}});
+P.c.style.cursor=Q.c.style.cursor='pointer';window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

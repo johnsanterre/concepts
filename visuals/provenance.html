@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What rests on the wrong file?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What rests on the wrong file?</h1>
+<p>In this invented study, P comes from a clinic and Q from a pharmacy. The arrows run from each file to what was made from it. The second line in a box is its record: the versions of P and Q that it rests on. Tap a box to choose a file. Files it came from turn blue with a dashed edge, and files that rest on it turn orange.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven files joined by arrows from the originals P and Q to two tables and a figure, each with the versions it rests on"></canvas></div>
+<div><div id="ui"></div><div id="ac"></div><div class="say" aria-live="polite"><p id="s"></p><p id="o"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Correct file Q, then bring everything up to date with as few redone steps as you can. Start again, and this time redo Figure 1 before J. What does its record say afterward?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=['P','Q','P1','J','Table 1','Figure 1','Table 2'],I=[[],[],[0],[2,1],[2],[3],[1]],ST=[0,0,1,2,3,4,5],XY=[[17,90],[83,90],[17,63],[50,37],[17,10],[50,10],[83,10]],W=15,H=8,cur=1,rec,last,redo,out;
+var P=D.plot('cv',{x:[0,100],y:[0,100],ratio:1.02,pad:[4,4,4,4]});P.c.style.cursor='pointer';
+var B=D.buttons('ui',N,function(k){cur=k;draw()},{pick:cur,label:'Choose a file'}),A=D.buttons('ac',['Do it','Start again'],function(k){if(k)start();else act();draw()});
+function start(){rec=I.map(function(q,i){return i==0?[1,0]:i==1?[0,1]:null});for(var i=2;i<7;i++)rec[i]=make(i);last='';redo=0}
+function make(i){var r=[0,0];I[i].forEach(function(j){r=[Math.max(r[0],rec[j][0]),Math.max(r[1],rec[j][1])]});return r}
+function old(i){return i>1&&((rec[i][0]&&rec[i][0]<rec[0][0])||(rec[i][1]&&rec[i][1]<rec[1][1]))}
+function back(i,s){s=s||[];I[i].forEach(function(j){if(s.indexOf(j)<0){s.push(j);back(j,s)}});return s.sort()}
+function fwd(i){return N.map(function(n,j){return j}).filter(function(j){return back(j).indexOf(i)>=0})}
+function list(a){a=a.map(function(i){return N[i]});return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function act(){if(cur<2){rec[cur][cur]++;last='File '+N[cur]+' now has version '+rec[cur][cur]+'. Its forward files still rest on an earlier one.';return}
+ var was=old(cur);rec[cur]=make(cur);redo++;var bad=I[cur].filter(old);last=!was?N[cur]+' was already up to date, so redoing it changed nothing.':bad.length?'You redid '+N[cur]+' from '+list(bad)+', which is itself out of date. So '+N[cur]+' is new and still wrong.':'You redid '+N[cur]+' from inputs that are up to date, so it is repaired.'}
+function vs(r){return[r[0]?'P v'+r[0]:'',r[1]?'Q v'+r[1]:''].filter(Boolean).join(', ')}
+function draw(){var b=back(cur),f=fwd(cur),g=P.g,bad=N.map(function(n,i){return i}).filter(old);P.begin();
+ function on(i,j){return(b.concat(cur).indexOf(i)>=0&&b.concat(cur).indexOf(j)>=0)?D.blue:(f.concat(cur).indexOf(i)>=0&&f.concat(cur).indexOf(j)>=0)?D.orange:null}
+ I.forEach(function(q,j){q.forEach(function(i){var c=on(i,j),x0=P.X(XY[i][0]),y0=P.Y(XY[i][1]-H),x1=P.X(XY[j][0]),y1=P.Y(XY[j][1]+H)-2;if(i==2&&j==3){x0+=W*P.sx*.6;x1-=W*P.sx*.6}if(i==1&&j==3){x0-=W*P.sx*.6;x1+=W*P.sx*.6}
+  var d=Math.atan2(y1-y0,x1-x0);g.strokeStyle=g.fillStyle=c||D.gray;g.lineWidth=c?3:1.5;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-8*Math.cos(d),y1-8*Math.sin(d));g.stroke();g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-11*Math.cos(d-.45),y1-11*Math.sin(d-.45));g.lineTo(x1-11*Math.cos(d+.45),y1-11*Math.sin(d+.45));g.fill()})});
+ N.forEach(function(n,i){var x=XY[i][0],y=XY[i][1],B2=b.indexOf(i)>=0,F2=f.indexOf(i)>=0,z=old(i);P.rect(x-W,y-H,x+W,y+H,i==cur?'#fff':B2?'#dfeafa':F2?'#fbe5da':'#f6f5f0');
+  P.path([[x-W,y-H],[x+W,y-H],[x+W,y+H],[x-W,y+H],[x-W,y-H]],i==cur?D.ink:B2?D.blue:F2?D.orange:D.line,i==cur?3.5:2,null,B2?[5,4]:null);
+  P.text(n,x,y,D.ink,'center',14,0,z?-15:-8,true).text(vs(rec[i]),x,y,D.ink,'center',12,0,z?1:9);if(z)P.text('out of date',x,y,'#a32020','center',12,0,16,true)});
+ A.el[0].textContent=cur<2?'Correct file '+N[cur]:'Redo the step that makes '+N[cur];
+ var src=b.filter(function(i){return i<2}),two=f.length>1;out={cur:cur,back:b,fwd:f,old:bad,rec:rec.map(function(r){return r.slice()}),redo:redo};
+ D.say('s',cur<2?N[cur]+' is an original file. Going forward, '+list(f)+' rest on it and must be redone when it changes.':'Step '+ST[cur]+' made '+N[cur]+' from '+list(I[cur])+'. Going backward, an error in it may come from '+(src.length>1?'the original files P and Q':'the original file '+list(src))+(b.length>src.length?' or from '+list(b.filter(function(i){return i>1})):'')+'. '+(f.length?'Going forward, '+list(f)+(two?' rest':' rests')+' on it.':'Nothing rests on it.'));
+ D.say('o',bad.length?'Out of date: '+list(bad)+'.':'Every file rests on the latest versions of its originals.'+(redo?' You redid '+redo+(redo==1?' step.':' steps.'):''));
+ D.say('l',last)}
+P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect(),q=P.inv(e.clientX-r.left,e.clientY-r.top);XY.forEach(function(c,i){if(Math.abs(q[0]-c[0])<=W&&Math.abs(q[1]-c[1])<=H){cur=i;B.set(i);draw()}})});
+window.T={state:function(){return out},px:function(i){return[P.X(XY[i][0]),P.Y(XY[i][1])]}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-28T08:52:51-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Did the model get the length wrong, or did the grader misread it?</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s4.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Concepts</a><a href="index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Problems</a></nav><div class="top"><h1>Did the model get the length wrong, or did the grader misread it?</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>A library is testing a model that solves measurement exercises. In each of ten trials the correct total length is 6 cm. The grading software looks for exactly one line in a prescribed form, such as “Answer: 6 cm”. It compares the number and unit on that line with the key. It rejects missing or conflicting answer lines.</p>
+<p>Six responses use that form and give 6 cm. Two use it but give 5 cm and 7 cm respectively. One simply says “The total is 6 cm.” The last gives two answer lines, one saying 6 cm and the other 7 cm.</p>
+<p>What fraction can the grader read? How often are those readable answers correct? What score does the automatic system report over all ten trials, and how many responses would a person find clear and mathematically correct?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Follow each response through the grader</summary><p>A <a href="../pages/semantic_parsing.html">reader for a numeric answer</a> must identify the intended quantity before it can compare it with a key. If a response first mentions a 3 cm piece and then reports a 6 cm total, taking the first number would grade the piece.</p>
+<p>The required line appears exactly once in eight responses. Of those, six match the key. The clear sentence and the conflicting pair fail the format rule.</p>
+<p><strong>Mathematics</strong></p>
+<p>The grader reads \(8/10=80\%\). Among those it reads, \(6/8=75\%\) pass. Multiplying gives \((8/10)(6/8)=6/10=60\%\) overall. A person can also recognize the standalone sentence as correct, bringing the count to seven.</p></details><details><summary>Solution 2: Audit the four failures</summary><p>Use an <a href="../pages/error_taxonomy.html">error classification</a> to decide which failures a better grader might fix. Two final values are wrong. One response contradicts itself. One supplies the right total in the wrong form.</p>
+<p>Only the last case can be recovered without changing the answer or choosing one of two incompatible claims. The <a href="../pages/eval_llm.html">evaluation</a> therefore has seven clear correct answers out of ten, six of which meet the contract. Of the four automatic failures, two were readable, so the grader read eight and passed six of those.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> measures the software at two stages. Accuracy among readable answers excludes the two format failures.</li><li><strong>Solution 2</strong> identifies the one correct result a more flexible grader could recover. Keep the conflicting response visible, and test any revised parsing rule on fresh examples too.</li></ul></details><h4>Try a variation</h4><p>A revised extractor now correctly reads the clear missing-field answer from the example. It still refuses the conflicting answer. What are the three automatic rates on these same ten outputs?</p><details><summary>Show the answer to the variation</summary><p>Extraction is \(9/10\). Numerical accuracy among extracted outputs is \(7/9\). The end-to-end pass rate is \(7/10\). This evaluates a changed extraction procedure on the same model outputs.</p></details><details><summary>Show the code that checks the answers</summary><pre>import re
+from fractions import Fraction as F
+
+field = re.compile(r&quot;Answer: ([+-]?[0-9]+(?:\.[0-9]+)?) (cm|mm)&quot;)
+
+def extract(text):
+    lines = [line for line in text.splitlines() if line.startswith(&quot;Answer:&quot;)]
+    match = field.fullmatch(lines[0]) if len(lines) == 1 else None
+    return (F(match[1]), match[2]) if match else None
+
+assert extract(&quot;One piece is 3 cm.\nAnswer: 6 cm&quot;) == (6, &quot;cm&quot;)
+assert extract(&quot;The total is 6 cm.&quot;) is None
+assert extract(&quot;Answer: 6 cm\nAnswer: 7 cm&quot;) is None
+assert extract(&quot;Answer: 6 cm or 7 cm&quot;) is None
+def rates(parsed):
+    extracted = sum(value is not None for value in parsed)
+    passed = sum(value == (6, &quot;cm&quot;) for value in parsed)
+    return F(extracted, len(parsed)), F(passed, extracted), F(passed, len(parsed))
+
+answers = [&quot;Answer: 6 cm&quot;] * 6 + [&quot;Answer: 5 cm&quot;, &quot;Answer: 7 cm&quot;,
+                                &quot;The total is 6 cm.&quot;, &quot;Answer: 6 cm\nAnswer: 7 cm&quot;]
+original = [extract(answer) for answer in answers]
+assert rates(original) == (F(4, 5), F(3, 4), F(3, 5))
+# In the revised format, allow exactly one standalone total sentence as well.
+revised_lines = [re.sub(r&quot;^The total is ([0-9]+ cm)\.$&quot;, r&quot;Answer: \1&quot;, answer)
+                 for answer in answers]
+assert rates([extract(answer) for answer in revised_lines]) == (F(9, 10), F(7, 9), F(7, 10))
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/error_taxonomy.html">Error categories</a>, <a href="../pages/eval_llm.html">Evaluating open-ended output</a>, <a href="../pages/semantic_parsing.html">Semantic parsing</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Find the exponent without trying them all</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Find the exponent without trying them all</h1>
+<p>Each cell holds a power of g modulo p. Its exponent is the row number plus the column number, so the powers run along the rows in order. You are given h and want its exponent. The method stores only the blue top row. One giant step multiplies by g<sup>−m</sup>, where m is the row length, and that lowers the unknown exponent by m: one row up, same column. Press a cell to make its value h.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of powers in order of exponent, with the stored top row and the cells visited by the giant steps marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Read along a row and look for a rule that would tell you whether a guess is too high or too low. Then show only what is known and find the exponent of another h. With base 2 modulo 41, find an h for which the walk never ends in the top row. What does that say about h?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C=[[6,41],[2,41],[3,31],[2,101]],g,p,N,m,R,pw,f,h=2,j=1,hide=0,out,P=D.plot('cv',{x:[0,1],y:[0,1],ratio:.7,pad:[6,6,4,6]});
+D.buttons('ui',C.map(function(c){return c[0]+' mod '+c[1]}),function(k){pick(k);h=k==0?2:k==1?5:k==2?11:3;j=k==0?1:0;H.set(h);J.set(j);draw()},{pick:0,label:'Base and modulus'});
+D.buttons('ui',['Show every power','Show only what is known'],function(k){hide=k;draw()},{pick:0,label:'What is shown'});
+var H=D.slider('ui',{id:'h',label:'Given h',min:1,max:40,step:1,value:h,on:function(v){h=v;j=0;J.set(0);draw()}}),J=D.slider('ui',{id:'j',label:'Giant steps',min:0,max:5,step:1,value:j,on:function(v){j=v;draw()}});
+function pick(k){g=C[k][0];p=C[k][1];pw=[1];for(var y=g%p;y!=1;y=y*g%p)pw.push(y);N=pw.length;m=1;while(m*m<N)m++;R=Math.ceil(N/m);f=pw[(N-m%N)%N];H.el.max=p-1;J.el.max=R-1}
+function draw(){var walk=[h],met=pw.slice(0,m).indexOf(h),s,i,x,c,r;
+ // the method itself: it looks only at the stored top row
+ for(s=1;s<=j&&met<0;s++){walk.push(walk[s-1]*f%p);met=pw.slice(0,m).indexOf(walk[s])}
+ j=walk.length-1;J.set(j);var ans=met<0?null:j*m+met,pos=pw.indexOf(h),end=met<0&&j==R-1;
+ P.o.x=[-1,m];P.o.y=[-R,1];P.o.ratio=.8*(R+1)/(m+1);P.begin();var z=P.W<400&&p>100?11:P.W<400?13:15;
+ for(c=0;c<m;c++)P.text('+'+c,c+.5,.5,D.ink2,'center',12);for(r=0;r<R;r++)P.text(String(r*m),-.5,-r-.5,D.ink2,'center',12);
+ var show=pos>=0&&(!hide||met>=0),cells=[];if(show)for(s=0;s<=j;s++)cells.push(pos-s*m);
+ for(x=0;x<N;x++){r=Math.floor(x/m);c=x%m;var on=cells.indexOf(x)>=0,hit=on&&r==0,vis=!hide||r==0||on;
+  P.rect(c+.03,-r-.04,c+.97,-r-.96,hit?D.green:on?'#fbe9df':r==0?'#dfeaf8':'#fff',on?(hit?D.green:D.orange):D.grid,on?2.5:1);
+  P.text(vis?String(pw[x]):'?',c+.5,-r-.5,hit?'#fff':on?D.orange:r==0?'#1d5ba8':vis?D.ink2:D.line,'center',z,0,0,on||r==0)}
+ cells.slice(1).forEach(function(x){P.dot(x%m+.5,-Math.floor(x/m)-1,D.orange,P.W<400?4:5.5,'t')});
+ out={g:g,p:p,N:N,m:m,R:R,f:f,h:h,j:j,walk:walk,ans:ans,pos:pos,end:end,hide:hide,cells:cells};
+ D.$('r').innerHTML='Here '+g+'<sup>'+m+'</sup> is '+pw[m%N]+' modulo '+p+' and its inverse is '+f+', so each giant step multiplies by '+f+'. Values so far: '+walk.join(', ')+'.';
+ D.say('s',ans!=null?h+' is '+g+' to the power '+ans+', because '+walk[j]+' is in column +'+met+' of the top row after '+j+' giant step'+(j==1?'':'s')+': '+j+' × '+m+' + '+met+' = '+ans+'.':end?'All '+R+' values miss the top row, so '+h+' is not a power of '+g+' modulo '+p+'. It has no logarithm to this base.':walk[j]+' is not in the top row, so the exponent of '+h+' is still unknown. Take another giant step.');
+ D.say('w',ans!=null?'This used '+m+' stored values and '+(j+1)+' look-up'+(j?'s':'')+'. Trying the exponents 0, 1, 2 and so on would take '+(ans+1)+(ans?' tries.':' try.')+(m+j+1>ans+1?' For an exponent this small, the plain search is shorter.':''):'At worst the method needs '+m+' stored values and '+R+' look-ups, against '+N+' tries.');}
+P.c.addEventListener('pointerdown',function(e){var b=P.c.getBoundingClientRect(),q=P.inv(e.clientX-b.left,e.clientY-b.top),c=Math.floor(q[0]),r=Math.floor(-q[1]),x=r*m+c;if(c<0||c>=m||r<0||x>=N||(hide&&r>0))return;h=pw[x];j=0;H.set(h);J.set(0);draw()});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};pick(0);D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

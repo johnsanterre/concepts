@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The same rule, a different mix</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The same rule, a different mix</h1>
+<p>A rule sorts mushrooms into safe and poisonous. The blue square on the left is the share of safe ones that it gets right. The blue circle on the right is the same for poisonous ones. The blue line between them is its accuracy, for every possible mix. The dashed orange line is the accuracy of always naming the more common class without looking. Drag the black triangle to change the mix, or drag the square and the circle to change the rule.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Accuracy of a rule and of the majority baseline against the share of poisonous mushrooms"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Of 1,000, on average</th><th scope="col">There are</th><th scope="col">Rule is right on</th></tr><tr><th scope="row">Poisonous</th><td id="n1"></td><td id="r1"></td></tr><tr><th scope="row">Safe</th><td id="n0"></td><td id="r0"></td></tr><tr><th scope="row">All</th><td>1,000</td><td id="r"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="b"></p></div></div></div>
+<p class="try"><b>Try this</b>Without changing the rule, find a mix where it beats the dashed line. Then choose the rule that always says safe, and find the mix that gives it 99 percent accuracy. What has it learned?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=.03,a1=.9,a0=910/970,out,S={};
+var P=D.plot('cv',{x:[-.13,1.13],y:[-.08,1.05],ratio:.86,pad:[42,8,10,40]});
+function sl(id,l,st,get,put){S[id]=D.slider('ui',{id:id,label:l,min:0,max:1,step:st,value:get(),show:function(){return D.pct(get(),1)},on:function(v){put(v);sync();draw()}})}
+function sync(){S.q.set(q);S.a1.set(a1);S.a0.set(a0)}
+sl('q','Share poisonous',.01,function(){return q},function(v){q=v});
+sl('a1','Right on poisonous',.01,function(){return a1},function(v){a1=v});
+sl('a0','Right on safe',.01,function(){return a0},function(v){a0=v});
+D.buttons('ui',['Mushroom rule','Always says safe','Right on 90% and 80%'],function(i){if(!i)q=.03;a1=[.9,0,.9][i];a0=[910/970,1,.8][i];sync();draw()});
+function draw(){var acc=q*a1+(1-q)*a0,base=Math.max(q,1-q),d=acc-base,win=a1+a0>1+1e-9,lo=win?(1-a0)/(1-a0+a1):null,hi=win?a0/(1-a1+a0):null,bal=(a1+a0)/2;
+ P.begin();[0,.25,.5,.75,1].forEach(function(v){P.line([v,0],[v,1],D.grid,1);P.line([0,v],[1,v],D.grid,1);P.text(D.pct(v),v,-.08,D.ink2,'center',12,0,10);P.text(D.pct(v),-.13,v,D.ink2,'right',12,-4,0)});P.text('share of poisonous mushrooms',1.13,-.08,D.ink2,'right',12,0,27);
+ if(win)P.rect(lo,0,hi,1,'rgba(47,125,79,.10)');
+ P.path([[0,1],[.5,.5],[1,1]],D.orange,2.5,null,[8,5]);P.line([-.075,a0],[0,a0],D.blue,1.2,[2,3]).line([1,a1],[1.075,a1],D.blue,1.2,[2,3]);P.line([0,a0],[1,a1],D.blue,3.5);
+ P.line([q,-.03],[q,1],D.ink,1.2,[3,4]);P.line([q,acc],[q,base],D.ink,3);P.dot(q,base,D.orange,6,'t');P.dot(q,acc,D.blue,5.5);
+ P.dot(-.075,a0,D.blue,8,'s');P.dot(1.075,a1,D.blue,8);P.dot(q,-.035,D.ink,9,'t');
+ out={q:q,a1:a1,a0:a0,acc:acc,base:base,lo:lo,hi:hi,bal:bal};
+ function n(v){return D.fmt(1000*v,1)}function T(i,v){D.$(i).textContent=v}T('n1',n(q));T('n0',n(1-q));T('r1',n(q*a1));T('r0',n((1-q)*a0));T('r',n(acc));
+ var g=Math.abs(d),pt=100*g<.05?'less than 0.1 points':D.fmt(100*g,1)+(D.fmt(100*g,1)=='1'?' point':' points');
+ D.say('s','The accuracy is '+D.pct(acc,1)+'. Always naming the more common class would give '+D.pct(base,1)+'. '+(g<1e-9?'The two are equal.':'So the rule is '+pt+(d>0?' better':' worse')+' than one that never looks.'));
+ D.say('w',!win?'There is no mix at all in which this rule beats the one that never looks.':lo<1e-9&&hi>1-1e-9?'This rule is never wrong, so it wins in every mix that contains both kinds.':'This rule wins when the share of poisonous ones is between '+D.pct(lo,1)+' and '+D.pct(hi,1)+', the green region.');
+ D.say('b','Its balanced accuracy is '+D.pct(bal,1)+'. That is the height of the blue line at an even mix'+(Math.abs(a1-a0)<1e-9?', and here the line is level, so the mix does not matter.':'.'))}
+function r(v){return Math.max(0,Math.min(1,Math.round(v*100)/100))}
+P.drag({points:function(){return[[-.075,a0],[1.075,a1],[q,-.035]]},move:function(i,x,y){if(!i)a0=r(y);else if(i==1)a1=r(y);else q=r(x);sync();draw()},press:function(x){q=r(x);sync();draw()}});
+window.T={state:function(){return out},px:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

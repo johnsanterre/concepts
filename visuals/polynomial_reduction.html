@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A question translated without being answered</title><link rel="stylesheet" href="demo.css"><style>#tb{margin-top:12px;width:100%}#tb th,#tb td{padding:5px 3px;text-align:center}#tb th:first-child{text-align:left;font-weight:400}#tb .bad{background:#f6dccd;font-weight:650}#tb .now{border-left:2px solid #0b0b0b;border-right:2px solid #0b0b0b}</style></head><body><main>
+<h1>A question translated without being answered</h1>
+<p>Problem A asks for k vertices with no edge between any two. Problem B asks for m vertices that together touch every edge. A translator turns each question of A into a question of B by copying the graph and writing down a new number, and it never learns the answer. Tap vertices to choose them in A. In B, all the other vertices are chosen.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The same graph twice. The vertices chosen on the left are the ones left out on the right."></canvas><table id="tb"></table></div>
+<div><div id="v"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose vertices until an edge turns orange on the left. What happens to that edge on the right, and why must it? Then try the other two translations. Which of them never loses a yes, and why is it still useless?</p>
+<p>The black lines mark the number of vertices you chose. The table is found by testing every set of vertices. The translator does no such search.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=5,GR=[[[1,2],[1,3],[2,3],[3,4],[4,5]],[[1,2],[2,3],[3,4],[4,5],[1,5]],[[1,3],[2,3],[3,4],[3,5]],[[1,2],[1,3],[1,4],[1,5],[2,3],[2,4],[2,5],[3,4],[3,5],[4,5]],[],[[1,2],[3,4]]],gi=0,S={1:1,4:1},rule=0,out;
+var RN=['Ask for m = 5 - k','Ask for m = k','Always ask for m = 5'],R=[function(k){return N-k},function(k){return k},function(){return N}];
+var P=D.plot('cv',{x:[0,10],y:[0,5.4],ratio:.54,equal:true}),V=[],i;for(i=0;i<5;i++){var t=Math.PI/2+Math.PI*2/5*(1-i);V.push([2.5+1.75*Math.cos(t),2.25+1.75*Math.sin(t)])}
+var VB=D.buttons('v',['1','2','3','4','5'],function(k){flip(k+1)},{label:'Choose vertices in A'});VB.el.forEach(function(b,k){b.setAttribute('aria-label','Vertex '+(k+1));b.style.minWidth='44px'});
+D.buttons('ui',RN,function(k){rule=k;draw()},{pick:0,label:'Translation'});D.buttons('ui',['Another graph'],function(){gi=(gi+1)%GR.length;draw()});
+function flip(k){if(S[k])delete S[k];else S[k]=1;draw()}
+function sets(m){var a=[],b,j,q;for(b=0;b<32;b++){q={};var c=0;for(j=0;j<5;j++)if(b>>j&1){q[j+1]=1;c++}if(c===m)a.push(q)}return a}
+function indep(E,m){return sets(m).some(function(q){return E.every(function(e){return!(q[e[0]]&&q[e[1]])})})}
+function cover(E,m){return sets(m).some(function(q){return E.every(function(e){return q[e[0]]||q[e[1]]})})}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var E=GR[gi],on=[],off=[],k;for(k=1;k<=N;k++)(S[k]?on:off).push(k);VB.el.forEach(function(b,j){b.setAttribute('aria-pressed',String(!!S[j+1]))});
+ var bad=E.filter(function(e){return S[e[0]]&&S[e[1]]});P.begin();P.line([5,.2],[5,5.2],D.grid,1.5);
+ [0,1].forEach(function(z){var h=5*z;P.text(z?'B: the others':'A: your choice',2.5+h,4.95,D.ink,'center',13,0,0,true);
+  E.forEach(function(e){var a=V[e[0]-1],b=V[e[1]-1],x=S[e[0]]&&S[e[1]];P.line([a[0]+h,a[1]],[b[0]+h,b[1]],x?D.orange:z?D.green:D.gray,x?4:z?3:2,x&&z?[4,5]:null)});
+  V.forEach(function(q,j){var c=!!S[j+1]!==!!z,col=z?D.green:D.blue;P.dot(q[0]+h,q[1],c?col:'#fff',13,c?'s':'o',c?true:D.gray);P.text(String(j+1),q[0]+h,q[1],c?'#fff':D.ink,'center',13,0,0,true)})});
+ var A=[],B=[],M=[],dif=[];for(k=0;k<=N;k++){A.push(indep(E,k));M.push(R[rule](k));B.push(cover(E,M[k]));if(A[k]!==B[k])dif.push(k)}
+ function row(n,f,m){var h='<tr><th scope="row">'+n+'</th>';for(var k=0;k<=N;k++)h+='<td class="'+(m&&A[k]!==B[k]?'bad ':'')+(k===on.length?'now':'')+'">'+f(k)+'</td>';return h+'</tr>'}
+ function yn(b){return b?'yes':'no'}
+ D.$('tb').innerHTML=row('A: k =',function(k){return k})+row('Answer in A',function(k){return yn(A[k])})+row('B: m =',function(k){return M[k]})+row('Answer in B',function(k){return yn(B[k])},1);
+ var lost=dif.filter(function(k){return A[k]}),fake=dif.filter(function(k){return B[k]});out={g:gi,E:E,on:on,off:off,bad:bad,A:A,B:B,M:M,dif:dif,rule:rule};
+ D.say('s',!E.length?'This graph has no edges, so every choice is allowed in A and nothing has to be touched in B.':bad.length?(bad.length===1?'The edge ':'The edges ')+list(bad.map(function(e){return e.join('-')}))+(bad.length===1?' has':' have')+' both ends in your choice, so the choice is not allowed in A. The same '+(bad.length===1?'edge is':'edges are')+' not touched in B.':(on.length?'No edge has both ends in your choice of '+list(on):'With nothing chosen, no edge has both ends in your choice')+'. So every edge has an end among the others, and '+list(off)+' touch'+(off.length===1?'es':'')+' every edge in B.');
+ D.say('w',!rule?'With this translation the two answers agree for every k. A set is allowed in A exactly when the other vertices touch every edge, and that is true in any graph.':!dif.length?'On this graph the two answers agree for every k. That is not enough, because a reduction must be right on every graph.':(lost.length?'This is not a reduction. For k = '+list(lost)+' a yes becomes a no':'This is not a reduction, although every yes stays a yes')+(fake.length?(lost.length?', and for':'. For')+' k = '+list(fake)+' a no becomes a yes.':'.'))}
+function near(x,y){var b=-1,m=.75;V.forEach(function(q,j){[0,5].forEach(function(h){var d=Math.hypot(q[0]+h-x,q[1]-y);if(d<m){m=d;b=j}})});if(b>=0)flip(b+1)}
+P.drag({press:near});document.getElementById('cv').style.cursor='pointer';
+window.T={state:function(){return out},px:function(j,z){return[P.X(V[j-1][0]+5*z),P.Y(V[j-1][1])]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A fair split can be a slow split</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A fair split can be a slow split</h1>
+<p>The fast server can do 300 requests a second and the slow one 100. A balancer sends each request to one of them by a coin with a chance that you choose. Requests arrive at random moments and need random amounts of work. The slider for arrivals counts requests a second. The curve shows the mean time of a request for every split. In the gray parts one server gets more than it can do. Drag the point.</p>
+<div class="wrap"><div><canvas id="cb" aria-label="Two bars with the speed of each server and the load that it gets"></canvas><canvas id="cv" aria-label="Mean time of a request against the share sent to the fast server, with a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Start with equal shares and look for the fastest split. Is it the split that keeps both servers equally busy? Then lower the arrivals. When should the slow server get nothing at all? Raise them toward 400 and see what happens to the room for error.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var F=300,Z=100,L=180,p=.5,out;
+var B=D.plot('cb',{x:[0,450],y:[0,4],ratio:.3,pad:[12,12,4,6]}),P=D.plot('cv',{x:[0,1],y:[Math.log10(2.5),3],ratio:.66,pad:[40,22,26,40]});
+var A=D.slider('ui',{id:'p',label:'To the fast',min:0,max:1,step:.01,value:p,show:function(v){return D.pct(v)},on:function(v){p=v;draw()}});
+D.slider('ui',{id:'L',label:'Arrivals',min:20,max:440,step:5,value:L,on:function(v){L=v;draw()}});
+D.buttons('ui',['Equal shares','Shares by speed'],function(k){p=k?.75:.5;A.set(p);draw()});
+function mean(q){var x=q*L,y=L-x;if(x>=F-1e-9||y>=Z-1e-9)return Infinity;return 1000*(x/(F-x)+y/(Z-y))/L}
+// fastest split: spare capacities in the ratio of the square roots of the speeds, unless that would give the slow server a negative load
+function fastest(){if(L>=F+Z)return null;var x=F-(F+Z-L)*Math.sqrt(F)/(Math.sqrt(F)+Math.sqrt(Z));return Math.min(1,x/L)}
+function ms(t){return D.fmt(t,t<100?1:0)+' ms'}
+function hatch(P,a,b,c,d){var g=P.g,l=P.X(a),r=P.X(c),t=P.Y(d),h=P.Y(b),i;g.save();g.beginPath();g.rect(l,t,r-l,h-t);g.clip();g.strokeStyle=D.orange;g.lineWidth=1.5;for(i=l-(h-t);i<r;i+=7){g.beginPath();g.moveTo(i,h);g.lineTo(i+h-t,t);g.stroke()}g.restore();P.rect(a,b,c,d,null,D.orange,1.5)}
+function draw(){var x=p*L,y=L-x,t=mean(p),b=fastest(),tb=b==null?null:mean(b),i;
+ B.begin();[['Fast',x,F,3.55],['Slow',y,Z,1.5]].forEach(function(r){var over=r[1]>=r[2]-1e-9;B.text(r[0]+' server: '+D.fmt(r[1],1)+' of '+r[2]+' a second, '+(over?'falls behind':D.pct(r[1]/r[2])+' busy'),0,r[3],over?D.orange:D.ink,'left',13);B.rect(0,r[3]-1.15,Math.min(r[1],r[2]),r[3]-.45,'rgba(42,120,214,.45)');if(r[1]>r[2])hatch(B,r[2],r[3]-1.15,r[1],r[3]-.45);B.rect(0,r[3]-1.15,r[2],r[3]-.45,null,D.ink,1.5)});
+ P.begin();var lo=Math.max(0,1-Z/L),hi=Math.min(1,F/L),y0=P.o.y[0];if(lo>=hi)P.rect(0,y0,1,3,'#e9e8e2');else{if(lo>0)P.rect(0,y0,lo,3,'#e9e8e2');if(hi<1)P.rect(hi,y0,1,3,'#e9e8e2')}
+ P.axes([0,.25,.5,.75,1],[Math.log10(3),1,Math.log10(30),2,Math.log10(300),3],'share sent to the fast server','',function(v){return D.pct(v)},function(v){return D.fmt(Math.pow(10,v),0)});P.text('mean time in ms',0,3,D.ink2,'left',12,-34,-15);
+ if(lo<hi){var a=[];for(i=0;i<=600;i++){var q=lo+(hi-lo)*i/600,m=mean(q);if(isFinite(m))a.push([q,Math.log10(m)])}P.clip();P.path(a,D.blue,3);P.g.restore()}
+ if(lo>.42)P.text('slow server',lo/2,2.2,D.ink2,'center',13).text('falls behind',lo/2,2.2,D.ink2,'center',13,0,17);
+ P.line([.75,y0],[.75,3],D.green,1.5,[5,4]);P.text('equally busy',.75,3,D.green,'center',12,0,-11);
+ var py=isFinite(t)?Math.min(3,Math.log10(t)):2.9;P.dot(p,py,isFinite(t)?D.orange:'#fff',9,isFinite(t)?'o':'s',isFinite(t)?true:D.orange);
+ if(!isFinite(t)){var both=x>=F-1e-9&&y>=Z-1e-9,sl=y>=Z-1e-9;D.say('s',both?'Both servers get at least as much as they can do. Their lines grow without limit, so there is no mean time.':'The '+(sl?'slow':'fast')+' server gets '+D.fmt(sl?y:x,1)+' requests a second and can do '+(sl?Z:F)+'. Its line grows without limit, so there is no mean time.')}
+ else D.say('s','The mean time is '+ms(t)+'. '+(p===1?'Every request goes to the fast server.':p===0?'Every request goes to the slow server.':'A request takes '+ms(1000/(F-x))+' on average at the fast server and '+ms(1000/(Z-y))+' at the slow one.'));
+ var eq=Math.abs(p-.75)<1e-9;
+ D.say('w',b==null?'The servers together can do 400 a second, so no split can carry these arrivals.':isFinite(t)&&t<=1.01*tb?'No other split is more than 1% faster.':(eq?'Both servers are equally busy, and yet ':'')+(eq?'a ':'A ')+(b>p?'larger':'smaller')+' share for the fast server would be '+(isFinite(t)?'faster.':'better.'));
+ var c=Math.min(p>0?F/p:Infinity,p<1?Z/(1-p):Infinity);D.say('z','This split keeps up only while arrivals stay below '+D.fmt(c,0)+' a second.');
+ out={p:p,L:L,x:x,y:y,t:isFinite(t)?t:null,b:b,tb:tb,c:c,px:[P.X(p),P.Y(py)],x9:P.X(.9)}}
+P.drag({points:function(){return[[p,out.t?Math.min(3,Math.log10(out.t)):2.9]]},move:function(i,x){to(x)},press:function(x){to(x)}});function to(x){p=Math.max(0,Math.min(1,Math.round(x*100)/100));A.set(p);draw()}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

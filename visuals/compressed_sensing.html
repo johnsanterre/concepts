@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Sixty unknowns, a dozen readings</title><link rel="stylesheet" href="demo.css"><style>label{grid-template-columns:8.6em 1fr 2.4em}</style></head><body><main>
+<h1>Sixty unknowns, a dozen readings</h1>
+<p>The hidden signal x is 60 numbers, and nearly all of them are zero. The gray rings mark the ones that are not. A computer sees only m readings y = Ax and must guess x. Its guess is drawn in blue. Every guess fits the readings exactly. Add readings until the blue points land in the rings.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixty places, with rings at the true nonzero numbers and blue stems for the recovered vector"></canvas><canvas id="cu" aria-label="How many of 20 other signals are recovered, against the number of readings"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>With three nonzero numbers, about how many readings make the method work nearly every time? Double the nonzero numbers. Do you need twice as many readings, or more, or fewer? Then read single places in place of mixtures, and explain what goes wrong.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+function solve(G,b){var n=b.length,i,j,k,M=G.map(function(r,i){return r.concat([b[i]])});for(k=0;k<n;k++){var p=k;for(i=k+1;i<n;i++)if(Math.abs(M[i][k])>Math.abs(M[p][k]))p=i;var t=M[k];M[k]=M[p];M[p]=t;for(i=k+1;i<n;i++){var f=M[i][k]/M[k][k];if(f)for(j=k;j<=n;j++)M[i][j]-=f*M[k][j]}}var x=Array(n);for(k=n-1;k>=0;k--){t=M[k][n];for(j=k+1;j<n;j++)t-=M[k][j]*x[j];x[k]=t/M[k][k]}return x}
+// smallest sum of absolute values with Az=y: follow the penalized solution as the penalty falls to zero
+function least(A,y){var m=A.length,n=A[0].length,i,j,k,G=[],c=Array(n).fill(0),x=Array(n).fill(0),S=[],sg=[],L=0,L0,w=Array(m).fill(0);
+ for(i=0;i<n;i++){G.push(Array(n).fill(0));for(k=0;k<m;k++)c[i]+=A[k][i]*y[k]}for(k=0;k<m;k++)for(i=0;i<n;i++)for(j=0;j<n;j++)G[i][j]+=A[k][i]*A[k][j];
+ j=0;for(i=0;i<n;i++)if(Math.abs(c[i])>L){L=Math.abs(c[i]);j=i}if(L<1e-12)return{x:x,w:w};L0=L;S=[j];sg=[c[j]>0?1:-1];
+ for(var it=0;it<600;it++){var d=solve(S.map(function(a){return S.map(function(b){return G[a][b]})}),sg),a=Array(n).fill(0),g=L,ev=null;
+  for(i=0;i<n;i++)for(k=0;k<S.length;k++)a[i]+=G[i][S[k]]*d[k];
+  if(S.length<m)for(i=0;i<n;i++)if(S.indexOf(i)<0)[1,-1].forEach(function(q){var h=(L-q*c[i])/(1-q*a[i]);if(h>1e-10*L0&&h<g){g=h;ev=[1,i,q]}});
+  for(k=0;k<S.length;k++){var h=-x[S[k]]/d[k];if(h>1e-10*L0&&h<g){g=h;ev=[0,k]}}
+  for(k=0;k<S.length;k++)x[S[k]]+=g*d[k];for(i=0;i<n;i++)c[i]-=g*a[i];L-=g;
+  if(!ev||L<1e-9*L0){for(i=0;i<m;i++){w[i]=0;for(k=0;k<S.length;k++)w[i]+=A[i][S[k]]*d[k]}break}
+  if(ev[0]){S.push(ev[1]);sg.push(ev[2])}else{x[S[ev[1]]]=0;S.splice(ev[1],1);sg.splice(ev[1],1)}}
+ return{x:x,w:w,it:it}}
+var N=60,s=3,m=11,seed=9,how=0,meth=0,cur,out,cache={},job=0,T=20;
+var P=D.plot('cv',{x:[-1,60],y:[-2.4,2.4],ratio:.55,pad:[30,8,10,24]}),Q=D.plot('cu',{x:[0,60],y:[0,20],ratio:.42,pad:[30,12,26,38]});
+D.slider('ui',{id:'m',label:'Readings m',min:1,max:60,step:1,value:m,on:function(v){m=v;draw()}});
+D.slider('ui',{id:'n',label:'Nonzeros in x, s',min:1,max:20,step:1,value:s,on:function(v){s=v;draw();curve()}});
+D.buttons('ui',['Mix all places','Read single places'],function(k){how=k;draw();curve()},{pick:0,label:'What each reading does'});
+D.buttons('ui',['Smallest sum of |z|','Shortest z'],function(k){meth=k;draw();curve()},{pick:0,label:'Which fitting vector is chosen'});
+D.buttons('ui',['Another signal'],function(){seed++;cur=make(seed);draw()});
+function make(q){var r=D.rng(q),A=[],i,j,pos=[],v;for(i=0;i<N;i++){A.push([]);for(j=0;j<N;j++)A[i].push(r.n());pos.push(i)}r.shuffle(pos);v=pos.map(function(){return(r()<.5?-1:1)*(.5+1.5*r())});return{A:A,pos:pos,v:v,ord:r.shuffle(pos.slice())}}
+function run(q,s,m,how,meth){var x=Array(N).fill(0),i,z;for(i=0;i<s;i++)x[q.pos[i]]=q.v[i];
+ var A=how?q.ord.slice(0,m).map(function(p){var r=Array(N).fill(0);r[p]=1;return r}):q.A.slice(0,m),y=A.map(function(r){var t=0;r.forEach(function(a,j){t+=a*x[j]});return t});
+ if(how){z=Array(N).fill(0);q.ord.slice(0,m).forEach(function(p){z[p]=x[p]})}else if(m==N)z=solve(A,y);else if(meth){var w=solve(A.map(function(a){return A.map(function(b){var t=0;a.forEach(function(v,j){t+=v*b[j]});return t})}),y);z=x.map(function(_,j){var t=0;w.forEach(function(v,i){t+=v*A[i][j]});return t})}else z=least(A,y).x;
+ return{x:x,z:z,A:A,y:y,ok:x.every(function(v,j){return Math.abs(v-z[j])<1e-6})}}
+function key(){return s+'/'+how+'/'+(how?0:meth)}
+function curve(){var k=key(),id=++job;if(!cache[k])cache[k]=[];var c=cache[k];function step(){if(id!=job)return;if(c.length<N){var r=c.length+1,n=0;for(var t=0;t<T;t++)if(run(others[t],s,r,how,meth).ok)n++;c.push(n);drawCurve();setTimeout(step,0)}}setTimeout(step,60)}
+var others=[];for(var i=0;i<T;i++)others.push(make(1000+i));
+function sum(a){return a.reduce(function(t,v){return t+Math.abs(v)},0)}function len(a){return Math.sqrt(a.reduce(function(t,v){return t+v*v},0))}
+function drawCurve(){Q.begin().axes([0,10,20,30,40,50,60],[0,10,20],'m, number of readings');Q.text('Recovered, out of 20 other signals',0,20,D.ink2,'left',12,0,-14);
+ var c=cache[key()]||[];Q.path(c.map(function(v,i){return[i+1,v]}),D.blue,2.5);Q.line([m,0],[m,20],D.gray,1.5);if(c[m-1]!=null)Q.dot(m,c[m-1],D.blue,6,'o',true);out.curve=c.slice()}
+function draw(){cur=cur||make(seed);var o=run(cur,s,m,how,meth),nz=o.z.filter(function(v){return Math.abs(v)>1e-6}).length,f=function(v){return D.fmt(v,3)},sp=s==1?'1 number':s+' numbers';
+ P.begin().axes([0,10,20,30,40,50,59],[-2,-1,0,1,2],'');P.line([-1,0],[60,0],D.line,1);if(how)cur.ord.slice(0,m).forEach(function(p){P.dot(p,-2.25,D.ink2,2.6,'s')});
+ o.x.forEach(function(v,j){if(v){P.g.beginPath();P.g.arc(P.X(j),P.Y(v),8,0,7);P.g.strokeStyle=D.gray;P.g.lineWidth=2.5;P.g.stroke()}});
+ o.z.forEach(function(v,j){if(Math.abs(v)>1e-6){P.line([j,0],[j,v],D.blue,1.8);P.dot(j,v,D.blue,4)}});
+ var missed=o.x.filter(function(v,j){return v&&!o.z[j]}).length,a=m==1?'1 reading of 60 unknowns':m+' readings of 60 unknowns';
+ out={m:m,s:s,how:how,meth:meth,x:o.x,z:o.z,A:o.A,y:o.y,ok:o.ok,nz:nz,ord:cur.ord,curve:[]};
+ D.say('s',(o.ok?'The signal is recovered exactly from ':'The signal is not recovered from ')+a+'. '+(m<N?'Infinitely many vectors fit them.':'Only one vector fits them.'));
+ D.say('w',how?(missed?missed+' of the '+s+' nonzero '+(s==1?'number sits':'numbers sit')+' in places that were never read, so nothing in the data shows '+(missed==1?'it':'them')+'.':m<N?'By luck, every nonzero number was in a place that was read. Nothing in the data proves that the unread places hold zeros.':'Every place was read.')
+  :o.ok?(m<N?'The '+(meth?'shortest vector':'vector with the smallest sum of absolute values')+' among them is the signal.':'With as many readings as unknowns, no guess is needed.')
+  :meth?'The shortest of them has length '+f(len(o.z))+', and the signal has length '+f(len(o.x))+'. The shortest one spreads over '+nz+' places.':'The guess has the smaller sum of absolute values, '+f(sum(o.z))+' against '+f(sum(o.x))+' for the signal. So the method prefers a wrong vector.');
+ D.say('u',m==N?'':how?'While any place is unread, some signal with one nonzero number gives only zeros.':m<2*s?'Here m is below 2s = '+2*s+'. Some two signals with at most '+sp+' that are not zero then give the same readings, so no method can be right for all of them.':'Here m is at least 2s = '+2*s+'. For random mixtures, only one vector with at most '+sp+' that '+(s==1?'is':'are')+' not zero fits the readings.'+(o.ok?'':' The data settle the answer, but this quick method misses it.'));
+ drawCurve()}
+Q.drag({points:function(){return[]},press:function(x){var v=Math.max(1,Math.min(60,Math.round(x)));D.$('m').value=v;D.$('m').dispatchEvent(new Event('input'))}});D.$('cv').style.cursor='default';D.$('cv').style.touchAction='auto';D.$('cu').style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);curve();
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

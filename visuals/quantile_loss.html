@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Five days pull on one number</title><link rel="stylesheet" href="demo.css"><style>#t{width:100%}#t th:first-child{text-align:left}#ui label{margin-bottom:6px}</style></head><body><main>
+<h1>Five days pull on one number</h1>
+<p>Each orange dot is a past day and the doses it needed. The thin V above it is that day's loss for every possible prediction q. A dose too few costs &tau;, and a dose too many costs 1 &minus; &tau;. The thick blue curve adds the five losses. Drag the large point to change q, or drag a day along the bottom. A number inside a dot counts days with the same need.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Five thin V shapes, one for each day, and the thick curve of their sum, with a movable point at the chosen prediction"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="t"><tr><th scope="col">Days</th><th scope="col">Number</th><th scope="col">If q rises, each</th></tr><tr><th scope="row">At or below q</th><td id="n1"></td><td id="e1"></td></tr><tr><th scope="row">Above q</th><td id="n2"></td><td id="e2"></td></tr></table><p id="a" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move q until no other value is better, and explain the place by counting days. Then drag the largest day much further to the right. Does the best q follow it? Which other change would move the best q?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var Y=[4,6,7,9,14],q=7,t=.75,out;
+var P=D.plot('cv',{x:[0,20],y:[0,40],ratio:.88,pad:[34,14,12,42]});
+var Q=D.slider('ui',{id:'q',label:'Prediction q',min:0,max:20,step:.5,value:q,on:function(v){q=v;draw()}});
+var K=D.slider('ui',{id:'tau',label:'Level \u03c4',min:.05,max:.95,step:.05,value:t,on:function(v){t=Math.round(v*100)/100;draw()}});
+var Z=D.slider('ui',{id:'d5',label:'Fifth day needs',min:0,max:20,step:1,value:14,on:function(v){Y[4]=v;draw()}});
+D.buttons('ui',['Start again'],function(){Y=[4,6,7,9,14];q=7;t=.75;K.set(t);Q.set(q);Z.set(14);draw()});
+function one(y,q){return y>=q?t*(y-q):(1-t)*(q-y)}function tot(q){return Y.reduce(function(s,y){return s+one(y,q)},0)}
+function draw(){var s=Y.slice().sort(function(a,b){return a-b}),hi=Math.max(tot(0),tot(20)),top=[10,20,40,60,80,100].filter(function(v){return v>=hi-1e-9})[0],i,le=0,lt=0,sh=0,ov=0,k=5*t,r=Math.round(k),best=Math.abs(k-r)<1e-9?[s[r-1],s[r]]:[s[Math.ceil(k)-1],s[Math.ceil(k)-1]];
+ Y.forEach(function(y){if(y<=q)le++;if(y<q)lt++;sh+=Math.max(y-q,0);ov+=Math.max(q-y,0)});var up=le*(1-t)-(5-le)*t,dn=lt*(1-t)-(5-lt)*t,is=q>=best[0]&&q<=best[1],v=tot(q);if(Math.abs(up)<1e-9)up=0;
+ P.o.y=[0,top];P.begin().axes([0,5,10,15,20],[0,1,2,3,4].map(function(i){return i*top/4}),'Doses');P.text('Loss',20,top,D.ink2,'right',12,-4,9);
+ P.line([q,0],[q,v],D.line,1.5);Y.forEach(function(y){P.path([[0,one(y,0)],[y,0],[20,one(y,20)]],'rgba(194,87,26,.5)',1.3)});
+ P.path([[0,tot(0)]].concat(s.map(function(y){return[y,tot(y)]}),[[20,tot(20)]]),D.blue,3.5);
+ var c={};Y.forEach(function(y){c[y]=(c[y]||0)+1});for(var y in c){P.dot(+y,0,D.orange,c[y]>1?9:7,'o','#fff');if(c[y]>1)P.text(c[y],+y,0,'#fff','center',12,0,1,1)}
+ P.dot(q,v,is?D.green:D.ink,10,is?'s':'o','#fff');
+ out={q:q,t:t,Y:Y.slice(),sh:sh,ov:ov,total:v,up:up,dn:dn,best:best,is:is,le:le};
+ D.$('n1').textContent=le;D.$('n2').textContent=5-le;D.$('e1').textContent='costs '+D.fmt(1-t)+' more';D.$('e2').textContent='costs '+D.fmt(t)+' less';
+ D.say('a','Total loss: '+D.fmt(t)+' \u00d7 '+D.fmt(sh)+' short + '+D.fmt(1-t)+' \u00d7 '+D.fmt(ov)+' over = '+D.fmt(v,3)+'.');
+ D.say('s',up>0?'If q rises a little, the days at or below it win. The total goes up by '+D.fmt(up)+' per dose.':up<0?'If q rises a little, the days above it win. The total goes down by '+D.fmt(-up)+' per dose.':'If q rises a little, the two sides balance and the total stays the same.');
+ D.say('w',is?(best[0]<best[1]?'No prediction is better than this one, and every value from '+best[0]+' to '+best[1]+' is equally good.':'This is the best prediction. '+D.pct(lt/5)+' of the days lie below it and '+D.pct(le/5)+' at or below it, and the level '+D.pct(t)+' is between those shares.'):(q<best[0]?'A larger':'A smaller')+' prediction would have a lower total.')}
+P.drag({points:function(){return[[q,tot(q)]].concat(Y.map(function(y){return[y,0]}))},move:function(i,x){if(i==0){q=Math.round(2*x)/2;Q.set(q)}else{Y[i-1]=Math.round(x);if(i==5)Z.set(Y[4])}draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

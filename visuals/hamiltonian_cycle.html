@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The guide's round tour</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The guide's round tour</h1>
+<p>Every two rooms that share a wall have a door between them. The guide wants to visit every room exactly once and step back into the first. Tap a room to walk there from the last one, or use the arrow keys on the picture. The numbers give the order of the rooms, and the ring marks the first. With "Close rooms" you look for a proof that no round tour exists: tap rooms to close them, and count the pieces that remain.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A museum plan with dark and light rooms, doors, and the walk so far"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="f"></p></div></div></div>
+<p class="try"><b>Try this</b>Find a round tour in the 3 by 4 museum. In the 3 by 3 museum, close 4 rooms so that 5 pieces remain. How do you choose them? Then find the shortest proof you can for the two wings, where dark and light rooms are equal in number.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+// a plan is a list of rows; # is a room. Row 1 is at the top, as on the page.
+var plans=[['###','###','###'],['####','####','####'],['######','##..##']],pn=['3 by 3','3 by 4','Two wings'],pl=0,mode=0,cells,ix,nb,walk=[],closed=[],cur=0,found=null,out;
+var P=D.plot('cv',{x:[0,3],y:[0,3],ratio:.76,equal:true,pad:[10,10,10,10],focus:true});
+D.buttons('ui',pn,function(k){load(k);draw()},{pick:0,label:'Choose a museum'});
+D.buttons('ui',['Walk','Close rooms'],function(k){mode=k;found=null;draw()},{pick:0,label:'Choose what a tap does'});
+var act=D.buttons('ui',['Take back','Start again','Search every way'],function(k){if(k==2)found=search();else{var l=mode?closed:walk;if(k)l.length=0;else l.pop();found=null}draw()});
+function load(k){pl=k;cells=[];ix={};plans[k].forEach(function(r,i){r.split('').forEach(function(c,j){if(c=='#'){ix[i+','+j]=cells.length;cells.push([i,j])}})});nb=cells.map(function(c){return[[0,1],[1,0],[0,-1],[-1,0]].map(function(d){return ix[(c[0]+d[0])+','+(c[1]+d[1])]}).filter(function(v){return v!=null})});walk=[];closed=[];cur=0;found=null;P.o.x=[0,plans[k][0].length];P.o.y=[0,plans[k].length]}
+function dark(i){return(cells[i][0]+cells[i][1])%2==0}function loop(){return walk.length==cells.length+1}
+// follow every way to go on from the walk so far, and count the finished round tours
+function search(){var n=cells.length,w=(loop()?walk.slice(0,-1):walk.length?walk:[0]),on={},steps=0,c=0;w.forEach(function(v){on[v]=1});(function go(v,k){if(k==n){if(nb[v].indexOf(w[0])>=0)c++;return}nb[v].forEach(function(u){if(!on[u]){steps++;on[u]=1;go(u,k+1);delete on[u]}})})(w[w.length-1],w.length);return{count:c,steps:steps}}
+function pieces(){var p=[],n=0;cells.forEach(function(c,i){if(p[i]!=null||closed.indexOf(i)>=0)return;var st=[i];p[i]=n;while(st.length)nb[st.pop()].forEach(function(u){if(p[u]==null&&closed.indexOf(u)<0){p[u]=n;st.push(u)}});n++});return{of:p,n:n}}
+function tap(i){found=null;if(mode){var k=closed.indexOf(i);if(k>=0)closed.splice(k,1);else closed.push(i);cur=i;return draw()}
+ var l=walk[walk.length-1];if(!walk.length)walk.push(i);else if(loop()){if(i==walk[0])walk.pop()}else if(i==l)walk.pop();else if(nb[l].indexOf(i)>=0&&(walk.indexOf(i)<0||(walk.length==cells.length&&i==walk[0])))walk.push(i);draw()}
+function X(i){return cells[i][1]+.5}function Y(i){return plans[pl].length-cells[i][0]-.5}
+function many(n,s){return n+' '+s+(n==1?'':'s')}
+function draw(){P.begin();var g=P.g,u=P.sx,n=cells.length,pc=pieces(),D1=cells.filter(function(c,i){return dark(i)}).length,L1=n-D1,end=loop(),v=end?walk.slice(0,-1):walk;
+ cells.forEach(function(c,i){var x=X(i),y=Y(i),cl=mode&&closed.indexOf(i)>=0;P.rect(x-.46,y-.46,x+.46,y+.46,cl?'#fff':dark(i)?'#c9c5b6':'#f3f1e8',cl?D.line:D.gray,cl?1:2)});
+ cells.forEach(function(c,i){nb[i].forEach(function(k){if(k<i||mode&&(closed.indexOf(i)>=0||closed.indexOf(k)>=0))return;var a=(X(i)+X(k))/2,b=(Y(i)+Y(k))/2,h=X(i)!=X(k);P.rect(a-(h?.06:.14),b-(h?.14:.06),a+(h?.06:.14),b+(h?.14:.06),mode?'#dbe8f8':'#e4e1d5')})});
+ if(!mode){P.path(walk.map(function(i){return[X(i),Y(i)]}),end?D.green:D.blue,5);v.forEach(function(i,k){P.dot(X(i),Y(i),end?D.green:D.blue,k==0||(k==v.length-1&&!end)?8:5);P.text(String(k+1),X(i)-.34,Y(i)+.32,D.ink,'center',13,0,0,true)});if(v.length){g.strokeStyle=D.ink;g.lineWidth=2.5;g.beginPath();g.arc(P.X(X(v[0])),P.Y(Y(v[0])),13,0,7);g.stroke()}}
+ else cells.forEach(function(c,i){if(closed.indexOf(i)>=0){P.dot(X(i),Y(i),D.orange,Math.min(12,.2*u),'x')}else P.text(String(pc.of[i]+1),X(i),Y(i),D.ink,'center',17,0,0,true);if(i==cur&&document.activeElement==P.c)P.rect(X(i)-.4,Y(i)-.4,X(i)+.4,Y(i)+.4,null,D.blue,2)});
+ act.el[2].disabled=!!mode;act.el[2].style.opacity=mode?.4:1;
+ var l=v[v.length-1],free=v.length?nb[l].filter(function(k){return v.indexOf(k)<0}).length:0,s,w,f='',proof=false;
+ if(mode){var k=closed.length;proof=k>0&&pc.n>k;s=k?'You closed '+many(k,'room')+'. '+(pc.n?'The open rooms form '+many(pc.n,'piece')+', and each piece has its own number.':'No room is open.'):'All rooms are open and connected, so there is 1 piece. Close a room.';
+  w=!k?'':proof?'A round tour with '+many(k,'room')+' taken out would fall into at most '+many(k,'piece')+'. So this museum has no round tour, whatever the guide tries.':'There are not more pieces than closed rooms, so this choice proves nothing.'}
+ else{var d=v.filter(dark).length;s=end?'This is a Hamiltonian cycle. It visits all '+n+' rooms once and ends where it began, as anyone can check by following the line.':!v.length?'Tap a room to begin.':v.length==n?(nb[l].indexOf(v[0])>=0?'All '+n+' rooms are visited, and a door leads back to the first. Tap the ringed room.':'All '+n+' rooms are visited once, but the last has no door to the first. This is a Hamiltonian path and not a cycle.'):free?'The walk has '+many(v.length,'room')+' of '+n+'. The guide can go on to '+many(free,'new room')+'.':'The guide is stuck after '+many(v.length,'room')+' of '+n+'. No door leads to a new room.';
+  w='The walk has '+d+' dark and '+(v.length-d)+' light. The museum has '+D1+' dark and '+L1+' light. Every door leads from one color to the other'+(D1==L1?'.':', so a round tour would need equal numbers.');
+  if(found)f='From '+(v.length?'here':'the top left room')+', the search took '+many(found.steps,'step')+' and found '+(found.count?many(found.count,'way')+' to finish a round tour.':'no way to finish a round tour.')}
+ D.say('s',s);D.say('w',w);D.say('f',f);out={plan:pl,mode:mode,cells:cells,walk:walk.slice(),closed:closed.slice(),pieces:pc.n,proof:proof,end:end,free:free,found:found}}
+P.drag({press:function(x,y){var i=ix[(plans[pl].length-1-Math.floor(y))+','+Math.floor(x)];if(i!=null)tap(i)}});
+P.c.addEventListener('keydown',function(e){var d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(mode&&(e.key==' '||e.key=='Enter')){e.preventDefault();return tap(cur)}if(!d)return;e.preventDefault();if(!mode&&!walk.length)return tap(0);var a=cells[mode?cur:walk[walk.length-1]],k=ix[(a[0]+d[0])+','+(a[1]+d[1])];if(k==null)return;if(mode){cur=k;draw()}else tap(k)});
+['focus','blur'].forEach(function(n){P.c.addEventListener(n,function(){if(mode)draw()})});P.c.style.cursor='pointer';
+window.T={state:function(){return out},px:function(i){return[P.X(X(i)),P.Y(Y(i))]}};load(0);walk=[0,1,2,5,4,3,6,7,8];D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

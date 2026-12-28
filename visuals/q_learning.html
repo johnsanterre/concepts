@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A careless agent learns the best play</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A careless agent learns the best play</h1>
+<p>Each game begins at S. Entering the goal G pays 8 and entering the pit pays &minus;8, and both end the game. All other moves pay 0, and a move into a wall leaves the agent where it is. The discount is 0.9. Each open cell holds four entries of the table, one for each move, and a dark arrow points along the largest if there is only one. Press on a cell to look at it closely.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A grid of five by three cells with a start, a pit and a goal. Each open cell shows four action values and an arrow along the largest"></canvas>
+<p id="u" style="margin-top:8px"></p><p>The step size is one half at the first try of a move and shrinks each time that the same move is tried again.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="h" class="k"></p><table><thead><tr><th scope="col">Move</th><th scope="col">Table now</th><th scope="col">Best play</th><th scope="col">Careless play</th></tr></thead><tbody id="t"></tbody></table><p id="s" style="margin-top:8px"></p><p id="g"></p><p id="f"></p></div></div></div>
+<p style="margin-top:10px">Best play is the exact value of the move if everything after it is done as well as possible. Careless play is the exact value of the move if the chosen share of later moves is random and the others are as good as they can be with that handicap.</p>
+<p class="try"><b>Try this</b>Keep every move random and run many steps. Which exact column does the table approach? Now let the target use the next move really taken. What changes, although the behavior is the same kind? Then set the random moves to 20% and compare the two routes from S. Why would a careless agent want the longer one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NX=5,NY=3,GA=.9,DX=[0,1,0,-1],DY=[1,0,-1,0],MV=['up','right','down','left'],eps=1,rule=0,n=1050,cell=6,A,EX,out,MAX=2000000;
+function end(s){return s===4?8:s>0&&s<4?-8:0}
+function go(s,a){var x=s%NX+DX[a],y=Math.floor(s/NX)+DY[a];return x<0||x>=NX||y<0||y>=NY?s:y*NX+x}
+var OPEN=[],s;for(s=0;s<NX*NY;s++)if(!end(s))OPEN.push(s);
+// exact values by repeated application of the equation: e is the share of random moves after the first one
+function exact(e){var Q=[],i,s,a;for(s=0;s<15;s++)Q.push([0,0,0,0]);for(i=0;i<400;i++)Q=Q.map(function(q,s){return end(s)?q:q.map(function(v,a){var t=go(s,a),w=Q[t];return end(t)?end(t):GA*((1-e)*Math.max.apply(0,w)+e*(w[0]+w[1]+w[2]+w[3])/4)})});return Q}
+function agent(rule){var o={rule:rule,Q:[],N:[],s:0,a:0,last:null,fell:[],games:0,n:0,r:D.rng(11)},i;for(i=0;i<15;i++){o.Q.push([0,0,0,0]);o.N.push([0,0,0,0])}o.a=choose(o,0);return o}
+function choose(o,s){var q=o.Q[s],u=o.r(),v=o.r(),m,c=[],i;if(u<eps)return Math.floor(4*v);m=Math.max(q[0],q[1],q[2],q[3]);for(i=0;i<4;i++)if(q[i]===m)c.push(i);return c[Math.floor(c.length*v)]}
+function run(o,k){while(k-->0){var s=o.s,a=o.a,t=go(s,a),r=end(t),b=0,nx=0,q=o.Q[t],old=o.Q[s][a],al,y;if(!r){b=choose(o,t);nx=o.rule?q[b]:Math.max(q[0],q[1],q[2],q[3])}
+  y=r+GA*nx;al=1/(1+Math.pow(++o.N[s][a],.7));o.Q[s][a]=old+al*(y-old);o.n++;if(k===0)o.last={s:s,a:a,t:t,r:r,b:b,nx:nx,y:y,al:al,old:old,now:o.Q[s][a]};
+  if(r){o.fell[o.games%100]=r<0?1:0;o.games++;o.s=0;o.a=choose(o,0)}else{o.s=t;o.a=b}}}
+function start(){EX=[exact(0),exact(eps)];A=[agent(0),agent(1)];run(A[0],n);run(A[1],n)}
+function more(k){k=Math.min(k,MAX-n);n+=k;run(A[0],k);run(A[1],k);draw()}
+function best(q){var m=Math.max.apply(0,q),i,c=[];for(i=0;i<4;i++)if(q[i]>m-1e-12)c.push(i);return c.length===1?c[0]:-1}
+function route(Q){var s=0,p=[0],a;for(var i=0;i<15;i++){a=best(Q[s]);if(a<0)return{end:'tie',p:p};s=go(s,a);p.push(s);if(end(s))return{end:end(s)>0?'goal':'pit',p:p}}return{end:'loop',p:p}}
+function name(s){return s===0?'S':'cell '+(OPEN.indexOf(s)+1)}
+function num(v,d){return D.fmt(v,d).replace('-','\u2212')}
+var P=D.plot('cv',{x:[0,5],y:[0,3],ratio:.76,pad:[6,6,6,6]});
+D.buttons('ui',['Target uses the best next move','Target uses the next move really taken'],function(k){rule=k;draw()},{pick:0,label:'Learning rule'});
+D.slider('ui',{id:'e',label:'Random moves',min:0,max:1,step:.05,value:eps,show:function(v){return Math.round(100*v)+'%'},on:function(v){eps=v;start();draw()}});
+var C=D.slider('ui',{id:'c',label:'Cell',min:1,max:11,step:1,value:OPEN.indexOf(cell)+1,show:function(v){return v==1?'S':String(v)},on:function(v){cell=OPEN[v-1];draw()}});
+D.buttons('ui',['1 step','1,000 steps','100,000 steps','Start over'],function(k){if(k===3){n=0;start();draw()}else more([1,1000,100000][k])});
+function tri(x,y,a,f){var c=[[x,y+1],[x+1,y+1],[x+1,y],[x,y]];P.path([c[a],c[(a+1)%4],[x+.5,y+.5],c[a]],'#fff',1.5,f)}
+function draw(){var o=A[rule],Q=o.Q,z=P.begin()&&P.W<420,small=z?10.5:12.5,gap=[0,0],no=0,i,a,L=o.last,R=route(Q),h='';
+ for(i=0;i<15;i++){var x=i%5,y=Math.floor(i/5);if(end(i)){P.rect(x,y,x+1,y+1,i===4?'#dcebe0':'#3b3a37','#fff',1.5);P.text(i===4?'G':'pit',x+.5,y+.5,i===4?D.ink:'#fff','center',i===4?18:14,0,i===4?-7:0,1);if(i===4)P.text('+8',x+.5,y+.5,D.ink,'center',13,0,11);continue}
+  for(a=0;a<4;a++){var v=Q[i][a],t=Math.min(1,Math.abs(v)/8)*.6;tri(x,y,a,v>=0?'rgba(42,120,214,'+(.03+t)+')':'rgba(214,110,50,'+(.03+t)+')');gap[0]=Math.max(gap[0],Math.abs(v-EX[0][i][a]));gap[1]=Math.max(gap[1],Math.abs(v-EX[1][i][a]));if(!o.N[i][a])no++}
+  for(a=0;a<4;a++)P.text(o.N[i][a]?num(Q[i][a],1):'0',x+.5+DX[a]*.32,y+.5+DY[a]*.36,o.N[i][a]?D.ink:D.gray,'center',small);
+  a=best(Q[i]);if(a>=0){var c=[x+.5,y+.5],k=z?.1:.09,X=DX[a],Y=DY[a];P.path([[c[0]+X*k,c[1]+Y*k],[c[0]-X*k+Y*k,c[1]-Y*k+X*k],[c[0]-X*k-Y*k,c[1]-Y*k-X*k]],null,1,D.ink)}
+ }
+ for(i=1;i<5;i++)P.line([i,0],[i,3],'#fff',3);P.line([0,1],[5,1],'#fff',3);P.line([0,2],[5,2],'#fff',3);
+ P.text('S',0,1,D.ink,'left',14,7,13,1);P.rect(0,0,5,3,null,D.line,1);var cx=cell%5,cy=Math.floor(cell/5);P.rect(cx+.02,cy+.02,cx+.98,cy+.98,null,D.ink,2.5);
+ D.say('h',(cell===0?'S':'Cell '+(OPEN.indexOf(cell)+1))+' after '+D.fmt(n,0)+(n===1?' step':' steps')+(n===MAX?', the most that this page runs':''));
+ for(a=0;a<4;a++)h+='<tr><th scope="row">'+MV[a]+'</th><td>'+(o.N[cell][a]?num(Q[cell][a],2):'0, untried')+'</td><td>'+num(EX[0][cell][a],2)+'</td><td>'+num(EX[1][cell][a],2)+'</td></tr>';D.$('t').innerHTML=h;
+ D.say('u',!L?'No step has been taken, so every entry is still 0.':'Last step: '+MV[L.a]+' from '+name(L.s)+'. '+(L.r?'The game ended, so the target is the reward, '+num(L.r,0)+'.':'The reward was 0. The '+(rule?'next move taken, '+MV[L.b]+',':'best next entry')+' has '+num(L.nx,2)+', so the target is 0 + 0.9 \u00d7 '+(L.nx<0?'('+num(L.nx,2)+')':num(L.nx,2))+' = '+num(L.y,2)+'.')+' With step size '+(L.al<.0005?'below 0.001':D.fmt(L.al,3))+', the entry went from '+num(L.old,2)+' to '+num(L.now,2)+'.');
+ var m=R.p.length-1,up=!R.p.some(function(s){return s>5&&s<9});
+ D.say('s',R.end==='goal'?'From S, the arrows reach the goal in '+m+' moves'+(m===6?', the fewest possible, right along the edge of the pit.':up?', by a route that keeps away from the pit.':'.'):R.end==='pit'?'From S, the arrows still lead into the pit.':R.end==='tie'?'The arrows do not yet give a route from S, because a cell on the way has no single largest entry.':'From S, the arrows go around without reaching the goal.');
+ D.say('g','The largest gap between the table and the values of best play is '+D.fmt(gap[0],2)+'.'+(eps>0?' The largest gap to the values of careless play is '+D.fmt(gap[1],2)+'.':' With no random moves, the two rules do the same thing.')+(no?' '+no+(no===1?' of the 44 moves has':' of the 44 moves have')+' never been tried.':''));
+ var k=Math.min(100,o.games),fl=o.fell.reduce(function(a,b){return a+b},0);D.say('f',k?'In the last '+(k===1?'game':k+' games')+', the agent itself fell into the pit '+fl+(fl===1?' time.':' times.'):'No game has ended yet.');
+ out={rule:rule,eps:eps,n:n,Q:Q,N:o.N,EX:EX,gap:gap,no:no,last:L,route:R,cell:cell,other:A[1-rule].Q,fell:fl,games:o.games}}
+P.drag({points:function(){return[]},press:function(x,y){var s=Math.max(0,Math.min(2,Math.floor(y)))*5+Math.max(0,Math.min(4,Math.floor(x)));if(!end(s)){cell=s;C.set(OPEN.indexOf(s)+1);draw()}}});D.$('cv').style.cursor='pointer';
+window.T={state:function(){return out}};start();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

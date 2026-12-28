@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>No forecast, and still a warning</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>No forecast, and still a warning</h1>
+<p>Each dot is one day of a series with mean 0 and variance 1: yesterday's value across, today's value up. The blue line is the exact mean of today's value for each value of yesterday, and the shaded band reaches one standard deviation to each side. Drag the triangle to choose yesterday's value. A few dots can lie outside the frame.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Today's value against yesterday's value, with the exact mean and a band of one standard deviation"></canvas><canvas id="cr" aria-label="Sample autocorrelations of the values and of their squares at lags 1 to 10, with dashed limits"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="m"></p></div><p>In the lower picture, blue bars are the sample autocorrelations of the values, and narrow orange bars are those of the squared values. The black marks are the true numbers. The dashed limits are at 1.96/√n to each side of 0.</p></div></div>
+<p class="try"><b>Try this</b>Compare the first two series. Which picture tells them apart, and which bars do not? Then draw new samples and count how often a blue bar passes the limits although its true number is 0. What does a longer series change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var kind=1,v=2.1,n=400,seed=2,H=10,X,out;
+var P=D.plot('cv',{x:[-4,4],y:[-4,4],ratio:.77,pad:[34,10,24,40]}),Q=D.plot('cr',{x:[.4,10.6],y:[-.4,.7],ratio:.42,pad:[34,10,10,38]});
+D.buttons('ui',['Independent draws','Products of neighbors','Half of yesterday kept'],function(k){kind=k;gen();draw()},{pick:kind,label:'Kind of series'});
+var S=D.slider('ui',{id:'v',label:'Yesterday',min:-3.1,max:3.1,step:.2,value:v,on:function(x){v=snap(x);draw()}});
+D.slider('ui',{id:'n',label:'Days n',min:50,max:2000,step:50,value:n,on:function(x){n=x;gen();draw()}});
+D.buttons('ui',['New sample'],function(){seed++;gen();draw()});
+function snap(x){return Math.round((Math.max(0,Math.min(31,Math.round((x+3.1)/.2)))*.2-3.1)*10)/10}
+function gen(){var r=D.rng(seed),z=[],i;for(i=0;i<=2000;i++)z.push(r.n());X=[];if(kind==2){X.push(z[0]);for(i=1;i<n;i++)X.push(.5*X[i-1]+Math.sqrt(.75)*z[i])}else for(i=1;i<=n;i++)X.push(kind?z[i]*z[i-1]:z[i])}
+// For X = Z(t)Z(t-1), the mean of Z(t-1) squared given yesterday's product u is |u| K1(|u|)/K0(|u|), with K the modified Bessel functions
+function spread(u){u=Math.abs(u);if(kind==0)return 1;if(kind==2)return Math.sqrt(.75);if(u<1e-6)return 0;var a=0,b=0,t,e;for(t=0;t<=18;t+=.05){e=Math.exp(-u*(Math.cosh(t)-1))*(t?1:.5);a+=e;b+=e*Math.cosh(t)}return Math.sqrt(u*b/a)}
+function mean(u){return kind==2?u/2:0}
+function acf(x){var m=x.reduce(function(a,b){return a+b},0)/x.length,y=x.map(function(q){return q-m}),d=0,r=[],h,i,s;y.forEach(function(q){d+=q*q});for(h=1;h<=H;h++){s=0;for(i=h;i<y.length;i++)s+=y[i]*y[i-h];r.push(s/d)}return r}
+function draw(){var i,h,up=[],lo=[],sd=spread(v),mu=mean(v);for(i=-80;i<=80;i++){var u=i/20,q=spread(u);up.push([u,mean(u)+q]);lo.unshift([u,mean(u)-q])}
+ P.begin().axes([-4,-2,0,2,4],[-4,-2,0,2,4],'yesterday\'s value','');P.clip();P.path(up.concat(lo),null,0,'rgba(194,87,26,.17)');P.g.globalAlpha=n>800?.35:.55;for(i=1;i<n;i++)P.dot(X[i-1],X[i],D.ink2,1.8);P.g.globalAlpha=1;P.path(up,D.orange,2);P.path(lo,D.orange,2);P.line([-4,mean(-4)],[4,mean(4)],D.blue,3);P.line([v,mu-sd],[v,mu+sd],D.ink,4);P.dot(v,mu,D.blue,7,'s','#fff');P.g.restore();P.dot(v,-3.75,D.ink,9,'t');P.text('today\'s value',-4,4,D.ink2,'left',12,0,-12);
+ var r=acf(X),r2=acf(X.map(function(x){return x*x})),L=1.96/Math.sqrt(n),t=[],t2=[];for(h=1;h<=H;h++){t.push(kind==2?Math.pow(.5,h):0);t2.push(kind==2?Math.pow(.25,h):kind==1&&h==1?.25:0)}
+ Q.begin().axes([1,2,3,4,5,6,7,8,9,10],[-.4,-.2,0,.2,.4,.6],'lag in days','');Q.clip();for(h=1;h<=H;h++){Q.rect(h-.32,0,h+.04,r[h-1],D.blue);Q.rect(h+.12,0,h+.3,r2[h-1],D.orange)}Q.line([.4,0],[10.6,0],D.ink2,1);[L,-L].forEach(function(y){Q.line([.4,y],[10.6,y],D.ink2,1.5,[5,4])});for(h=1;h<=H;h++){Q.line([h-.36,t[h-1]],[h+.08,t[h-1]],D.ink,3);Q.line([h+.1,t2[h-1]],[h+.34,t2[h-1]],D.ink,3)}Q.g.restore();
+ var c=r.filter(function(x){return Math.abs(x)>L}).length;
+ D.say('s','If yesterday\'s value was '+D.fmt(v,1)+', the mean of today\'s value is '+D.fmt(mu,2)+' and its standard deviation is '+D.fmt(sd,2)+'. '+['Both stay the same whatever yesterday was.','The mean stays 0 whatever yesterday was, but the standard deviation grows with the size of yesterday\'s value.','The mean moves with yesterday\'s value.'][kind]);
+ D.say('w',['Each value is a fresh normal draw. This series is white noise, and its values are independent. The past does not help at all.','Each value is the normal draw of that day times the draw of the day before. This series is white noise, because no value is correlated with an earlier one. Its values are not independent: the squares of neighbors have correlation 0.25.','Each value is half of the one before plus a fresh normal draw. This series is not white noise. Neighbors have correlation 0.5, so half of yesterday\'s value is a better forecast than 0.'][kind]);
+ D.say('m',(c==0?'In this sample no blue bar passes':c==1?'In this sample 1 of the 10 blue bars passes':'In this sample '+c+' of the 10 blue bars pass')+' the limits of ±'+D.fmt(L,3)+'. '+(kind==2?'The true numbers behind them are 0.5, 0.25 and so on, halved at each lag.':'The true number behind every blue bar is 0.'));
+ out={kind:kind,v:v,n:n,mu:mu,sd:sd,r:r,r2:r2,L:L,c:c,X:X.slice(),pt:[P.X(v),P.Y(-3.75)],u:P.sx}}
+function go(x){v=snap(x);S.set(v);draw()}
+P.drag({points:function(){return[[v,-3.75]]},move:function(i,x){go(x)},press:go});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

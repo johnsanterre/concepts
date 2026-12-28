@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Cut the bar, note by note</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Cut the bar, note by note</h1>
+<p>A model writes tunes of three notes, each high (H) or low (L). Its only numbers are the chances that the next note is H, given the notes so far. Note 1 cuts a bar of width 1 into two blocks. Each later note cuts every block again. Read a tune from top to bottom: the width of its last block is its probability. Drag a triangle to move a cut.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three rows of blocks. Each row cuts the blocks of the row above into H and L, and the widths are probabilities"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move any cuts you like and watch the total. Why does it never need a correction? Then ask about note 1, note 2 and note 3 in turn. Why does the question get harder for a later note? Last, suppose that you hear only that note 3 was H. Which blocks would tell you the chance that note 1 was H?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var C={'':.5,H:.8,L:.3,HH:.9,HL:.4,LH:.7,LL:.2},K=['','H','L','HH','HL','LH','LL'],T=['HHH','HHL','HLH','HLL','LHH','LHL','LLH','LLL'],cur='HL',tune='HLH',ask=0,out,B;
+var P=D.plot('cv',{x:[0,1],y:[0,3],ratio:.8,pad:[50,12,8,42]});
+function pick(id,label,vals,names,v,on){var l=document.createElement('label'),s=document.createElement('span'),e=document.createElement('select');l.className='pick';s.textContent=label;e.id=id;vals.forEach(function(x,i){var o=document.createElement('option');o.value=x;o.textContent=names[i];e.appendChild(o)});e.value=v;e.addEventListener('input',function(){on(e.value)});l.appendChild(s);l.appendChild(e);D.$('ui').appendChild(l);return e}
+var A=D.buttons('ui',['One tune','Note 1 is H','Note 2 is H','Note 3 is H'],function(k){ask=k;draw()},{pick:0,label:'What to ask'});
+var S=pick('tune','Tune',T,T,tune,function(v){tune=v;ask=0;A.set(0);draw()});
+var U=pick('cut','Notes so far',K,K.map(function(k){return k||'none'}),cur,function(v){cur=v;R.set(C[v]);draw()});
+var R=D.slider('ui',{id:'ch',label:'Chance of H',min:0,max:1,step:.05,value:C[cur],on:function(v){C[cur]=Math.round(v*100)/100;draw()}});
+function f(a,b){return b=='H'?C[a]:1-C[a]}
+function num(v){return D.fmt(v,6)}
+function val(v){return D.fmt(v,2)}
+// every block: its notes, its left end and its width
+function blocks(){var a=[{k:'',x:0,w:1}],all=[],i;for(i=0;i<3;i++){var n=[];a.forEach(function(b){var h=b.w*C[b.k];n.push({k:b.k+'H',x:b.x,w:h},{k:b.k+'L',x:b.x+h,w:b.w*(1-C[b.k])})});all.push(n);a=n}return all}
+function parent(k){if(!k)return{x:0,w:1};return B[k.length-1].filter(function(b){return b.k==k})[0]}
+function cuts(){return K.filter(function(k){return parent(k).w>1e-9}).map(function(k){var p=parent(k);return{k:k,x:p.x+p.w*C[k],y:2-k.length+.13}})}
+function on(k){return ask?k.length==ask&&k[ask-1]=='H':tune.slice(0,k.length)==k}
+function draw(){B=blocks();P.begin();var g=P.g;
+ B.forEach(function(row,i){var y0=2-i+.27,y1=3-i;P.text('Note '+(i+1),0,(y0+y1)/2,D.ink2,'right',12,-8,0);
+  row.forEach(function(b){if(b.w<1e-9)return;var h=b.k[i]=='H',q=on(b.k);P.rect(b.x,y0,b.x+b.w,y1,q?(h?D.blue:D.orange):(h?'#dbe8f8':'#f6e6da'),'#fff',1.5);if(b.w*P.sx>=10)P.text(b.k[i],b.x+b.w/2,(y0+y1)/2,q?'#fff':D.ink,'center',b.w*P.sx>24?15:b.w*P.sx>=13?12:11,0,0,q)})});
+ cuts().forEach(function(c){P.dot(c.x,c.y,c.k==cur?D.ink:D.gray,c.k==cur?8:6,'t')});
+ [0,.25,.5,.75,1].forEach(function(v){P.line([v,0],[v,-.05],D.line,1);P.text(D.fmt(v),v,0,D.ink2,v==1?'right':'center',12,v==1?6:0,14)});P.line([0,0],[1,0],D.line,1);P.text('probability, as width',.5,0,D.ink2,'center',12,0,31);
+ var leaf=B[2],tot=leaf.reduce(function(s,b){return s+b.w},0),t,p;
+ if(!ask){var fs=[0,1,2].map(function(i){return f(tune.slice(0,i),tune[i])});p=fs[0]*fs[1]*fs[2];t='The probability of '+tune+' is '+fs.map(val).join(' × ')+' = '+num(p)+'. Three factors are enough, one for each note.'}
+ else{var ts=B[ask-1].filter(function(b){return on(b.k)}).map(function(b){return b.w});p=ts.reduce(function(a,b){return a+b},0);
+  t=ask==1?'The chance that note 1 is H is '+num(p)+'. The model holds this number, so nothing has to be added.':'The chance that note '+ask+' is H is '+ts.map(num).join(' + ')+' = '+num(p)+'. The model does not hold this number. It is a sum with one term for each of the '+ts.length+' beginnings'+(ask==3?', and for note 21 there would be 1,048,576 of them.':'.')}
+ D.say('s',t);
+ var n=Math.pow(2,3-cur.length);D.say('c',cur?'The black triangle is the cut after '+cur+'. Moving it can change only the '+n+' tunes that begin with '+cur+'.':'The black triangle is the first cut. Moving it can change all 8 tunes.');
+ D.say('w','The 8 tunes add up to '+D.fmt(tot,6)+'. A cut divides a block and never changes the total width.');
+ out={C:Object.assign({},C),cur:cur,tune:tune,ask:ask,p:p,tot:tot,leaf:leaf.map(function(b){return b.w}),cuts:cuts().map(function(c){return{k:c.k,x:P.X(c.x),y:P.Y(c.y)}}),mid:leaf.map(function(b){return[b.k,P.X(b.x+b.w/2),P.Y(.63)]})}}
+var held=null;function choose(k){cur=k;U.value=k;R.set(C[k])}
+P.drag({points:function(){return cuts().map(function(c){return[c.x,c.y]})},move:function(i,x){if(held==null){held=cuts()[i].k;choose(held)}var p=parent(held);C[held]=Math.round(20*Math.max(0,Math.min(1,(x-p.x)/p.w)))/20;R.set(C[held]);draw()},done:function(){held=null},
+ press:function(x,y){if(y<0||y>1||x<0||x>1)return;var b=B[2].filter(function(b){return b.w>1e-9&&x>=b.x&&x<=b.x+b.w})[0];if(b){tune=b.k;S.value=tune;ask=0;A.set(0);draw()}}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

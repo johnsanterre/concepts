@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Draw the big farm more often, and undo it</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Draw the big farm more often, and undo it</h1>
+<p>Farms A, B and C harvest 5, 14 and 24 tons, unless you change them. A survey visits one pair and must estimate the total. The bar shows how likely each pair is. Drag its two handles. Below it, each stem stands at the estimate that one pair would give, and its height is the chance of that pair. The triangle marks the average estimate, and the dashed line marks the true total.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A bar with the chances of the three pairs, and two rows of stems with the possible estimates, their averages and the true total"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Farm</th><th scope="col">Chance &pi;</th><th scope="col">Weight 1/&pi;</th></tr><tr><th scope="row">A</th><td id="pA"></td><td id="wA"></td></tr><tr><th scope="row">B</th><td id="pB"></td><td id="wB"></td></tr><tr><th scope="row">C</th><td id="pC"></td><td id="wC"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="q"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the harvests to 10, 15 and 25. Can you choose the chances so that the weighted estimate is the same whichever pair is drawn? Then set all three harvests to the same number. Is that design still a good one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var y=[5,14,24],p=[20,30,50],U=[[0,1],[0,2],[1,2]],N=['AB','AC','BC'],F='ABC',col=[D.blue,D.orange,D.green],out;
+var P=D.plot('cv',{x:[0,1],y:[0,100],ratio:1.02,pad:[16,16,6,22]});
+function pr(v){return D.fmt(v/100,2)}
+var a=D.slider('ui',{id:'ab',label:'Chance AB',min:0,max:100,step:5,value:20,show:pr,on:function(v){p[0]=v;p[1]=Math.min(p[1],100-v);fix()}}),
+ b=D.slider('ui',{id:'ac',label:'Chance AC',min:0,max:100,step:5,value:30,show:pr,on:function(v){p[1]=v;p[0]=Math.min(p[0],100-v);fix()}});
+['A','B','C'].forEach(function(n,i){D.slider('ui',{id:'y'+n,label:'Harvest '+n,min:1,max:30,step:1,value:y[i],show:function(v){return v+' t'},on:function(v){y[i]=v;draw()}})});
+function fix(){p[2]=100-p[0]-p[1];a.set(p[0]);b.set(p[1]);draw()}
+function law(e){var m=0,v=0;e.forEach(function(x,k){if(p[k])m+=p[k]/100*x});e.forEach(function(x,k){if(p[k])v+=p[k]/100*(x-m)*(x-m)});return{m:m,v:v}}
+function row(title,e,L,base,max,T){var h=17,X=function(v){return v/max},g=[],o;
+ P.line([X(T),base],[X(T),base+h+4],D.ink,1.5,[5,4]);P.line([0,base],[1,base],D.line,1);
+ [0,1,2].filter(function(k){return p[k]}).sort(function(i,j){return e[i]-e[j]||i-j}).forEach(function(k){var l=g[g.length-1];if(l&&Math.abs(l.x-e[k])<1e-9){l.p+=p[k];l.n.push(N[k])}else g.push({x:e[k],p:p[k],n:[N[k]],k:k})});
+ g.forEach(function(s){P.line([X(s.x),base],[X(s.x),base+h*s.p/100],s.n.length>1?D.purple:col[s.k],6)});
+ var labels=[];g.forEach(function(s){var l=labels[labels.length-1],x=P.X(X(s.x)),wd=14*s.n.length;if(l&&x-l.r<wd+4){l.n=l.n.concat(s.n);l.r=x+wd;l.top=Math.max(l.top,s.p)}else labels.push({l:x-wd,r:x+wd,n:s.n.slice(),top:s.p})});
+ P.g.font='13px system-ui';labels.forEach(function(l){var t=l.n.join(', '),w=P.g.measureText(t).width/2+3,c=Math.max(P.X(0)+w,Math.min(P.X(1)-w,(l.l+l.r)/2)),yy=base+h*l.top/100;P.g.fillStyle='#fff';P.g.fillRect(c-w,P.Y(yy)-18,2*w,15);P.text(t,0,yy,D.ink,'center',13,c-P.X(0),-10)});
+ P.dot(X(L.m),base-9/P.sy,D.ink,7,'t');P.text(title,0,base+h+10,D.ink,'left',13,0,0,true)}
+function draw(){var pi=[p[0]+p[1],p[0]+p[2],p[1]+p[2]].map(function(v){return v/100}),T=y[0]+y[1]+y[2],
+ ht=U.map(function(u,k){return p[k]?y[u[0]]/pi[u[0]]+y[u[1]]/pi[u[1]]:0}),pl=U.map(function(u){return 1.5*(y[u[0]]+y[u[1]])}),H=law(ht),Q=law(pl);
+ var top=Math.max(T,Math.max.apply(0,ht),Math.max.apply(0,pl.filter(function(v,k){return p[k]}))),max=[4,8,20,40,80,160,400,800].filter(function(m){return m>=top*1.04})[0];
+ P.begin();P.text('Chance of each pair',0,96.5,D.ink,'left',13,0,0,true);var x=0;[0,1,2].forEach(function(k){var w=p[k]/100;if(w){P.rect(x,81,x+w,91,col[k]);if(w*P.sx>62)P.text(N[k]+' '+pr(p[k]),x+w/2,86,'#fff','center',13,0,0,true)}x+=w});
+ [p[0]/100,(p[0]+p[1])/100].forEach(function(c){P.line([c,77],[c,92.5],'#fff',7).line([c,77],[c,92.5],D.ink,3);P.dot(c,77,D.ink,8)});
+ [0,1,2,3,4].forEach(function(i){P.line([i/4,8],[i/4,28],D.grid,1).line([i/4,43],[i/4,63],D.grid,1);P.text(D.fmt(max*i/4),i/4,8,D.ink2,i?i<4?'center':'right':'left',12,0,27)});
+ row('Weighted: add up harvest / \u03c0',ht,H,43,max,T);row('Plain: average harvest \u00d7 3',pl,Q,8,max,T);P.text('tons',.125,8,D.ink2,'center',12,0,27);
+ 'ABC'.split('').forEach(function(n,i){D.say('p'+n,D.fmt(pi[i],2));D.say('w'+n,pi[i]?D.fmt(1/pi[i],2):'none')});
+ var z=pi[0]==0?0:pi[1]==0?1:pi[2]==0?2:-1,d=Q.m-T,near=Math.abs(d)<1e-9;out={p:p.slice(),y:y.slice(),pi:pi,T:T,ht:ht,H:H,Q:Q,max:max,z:z};
+ D.say('s',z<0?'The weighted estimate averages '+D.fmt(H.m,2)+' tons, exactly the true total. Moving the handles cannot change that while every farm has some chance.':'Farm '+F[z]+' can never be drawn. The weighted estimate averages '+D.fmt(H.m,2)+' tons and misses the '+y[z]+' of farm '+F[z]+', out of a true '+T+'.');
+ D.say('q','The plain estimate averages '+D.fmt(Q.m,2)+' tons, '+(near?'which is right for these settings.':'which is too '+(d>0?'high':'low')+' by '+D.fmt(Math.abs(d),2)+'.'));
+ D.say('v',H.v<1e-9?(z<0?'Every pair that can be drawn gives the same weighted estimate, so it does not vary.':'Only one pair can be drawn, so neither estimate varies.'):'The variance is '+D.fmt(H.v,1)+' for the weighted estimate and '+D.fmt(Q.v,1)+' for the plain one.')}
+P.drag({points:function(){return[[p[0]/100,77],[(p[0]+p[1])/100,77]]},move:function(i,x){var v=Math.round(x*20)*5,c=[p[0],p[0]+p[1]];c[i]=v;if(i==0&&v>c[1])c[1]=v;if(i==1&&v<c[0])c[0]=v;p=[c[0],c[1]-c[0],100-c[1]];fix()}});
+window.T={state:function(){return out},px:function(i){var c=[p[0],p[0]+p[1]][i]/100;return[P.X(c),P.Y(77),P.sx]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

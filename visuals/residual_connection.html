@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Three blocks, eight paths</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Three blocks, eight paths</h1>
+<p>Each block adds its output to its input, so a signal can go through the block or along the shortcut under it. That makes eight paths through three blocks. A path has the product of the slopes of the blocks on it, and a path that skips every block has slope 1. The lower picture adds the eight paths, each bar starting where the last one ended. Drag the round handle in a block to change its slope, or click a row to see its path.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three blocks in a row, each with a shortcut under it and a movable handle for its slope, with one path drawn thick"></canvas><canvas id="cw" aria-label="Eight bars, one for each path, added one after another, with their total at the bottom"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">With shortcuts, (1+a)(1+b)(1+c)</th><td id="r"></td></tr><tr><th scope="row">Plain stack, abc</th><td id="p"></td></tr></table><p id="m" style="margin-top:8px"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Set one slope to 0, so that its block does nothing. Which rows vanish, and what is left of each kind of stack? Then find a slope for one block that lets nothing through the stack with shortcuts, whatever the other two do.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var v=[.1,-.2,.3],N=['a','b','c'],sets=[[],[0],[1],[2],[0,1],[0,2],[1,2],[0,1,2]],pick=7,out,S=[];
+var P=D.plot('cv',{x:[0,3],y:[0,1],ratio:.42,pad:[8,8,4,4]}),Q=D.plot('cw',{x:[0,1],y:[0,9],ratio:.66,pad:[44,58,8,26]});
+function r1(x){return Math.round(x*10)/10}function f(x){return D.fmt(x,3)}
+N.forEach(function(q,i){S.push(D.slider('ui',{id:q,label:'Slope '+q,min:-1.5,max:1.5,step:.1,value:v[i],show:function(x){return D.fmt(x,1)},on:function(x){v[i]=r1(x);draw()}}))});
+var T=D.slider('ui',{id:'path',label:'Thick path',min:1,max:8,step:1,value:8,show:function(k){return name(k-1)},on:function(k){pick=k-1;draw()}});
+D.buttons('ui',['All slopes 0','Start values'],function(k){v=k?[.1,-.2,.3]:[0,0,0];S.forEach(function(s,i){s.set(v[i])});draw()});
+function name(k){return sets[k].map(function(i){return N[i]}).join('')||'1'}
+function hy(x){return .61+x*.18}
+function draw(){var c=sets.map(function(s){return s.reduce(function(p,i){return p*v[i]},1)}),run=[0],i,on=sets[pick];c.forEach(function(x){run.push(run[run.length-1]+x)});var tot=(1+v[0])*(1+v[1])*(1+v[2]),pl=v[0]*v[1]*v[2];
+ // the network
+ P.begin();var gy=.12;for(i=0;i<3;i++){var o=on.indexOf(i)>=0,A=i+.1,B=i+.9,l=i+.24,r=i+.76;
+  function up(col,w){P.path([[A,gy],[A,.61],[l,.61]],col,w);P.path([[r,.61],[B,.61],[B,gy]],col,w)}function low(col,w){P.line([A,gy],[B,gy],col,w)}
+  if(o){low(D.line,1.5);up(D.purple,5)}else{up(D.line,1.5);low(D.purple,5)}
+  P.line([i,gy],[A,gy],D.purple,5);P.line([B,gy],[i+1,gy],D.purple,5);
+  P.rect(l,.3,r,.92,'#fff',o?D.purple:D.line,o?3:1.5);P.line([i+.5,hy(-1.5)],[i+.5,hy(1.5)],D.line,2);[-1,0,1].forEach(function(t){P.line([i+.46,hy(t)],[i+.54,hy(t)],D.line,1.5);P.text(D.fmt(t),i+.5,hy(t),D.ink2,'right',11,-12)});
+  P.text(N[i],i+.7,.61,D.ink,'center',15,0,0,true);P.dot(i+.5,hy(v[i]),D.ink,P.W<400?7:8);
+  P.dot(B,gy,'#fff',9,'o',D.ink);P.text('+',B,gy,D.ink,'center',14,0,0,true)}
+ // the sum over paths
+ var lo=Math.min.apply(0,run.concat(tot)),hi=Math.max.apply(0,run.concat(tot)),sp=hi-lo,st=[.5,1,2,5].filter(function(s){return sp/s<=6})[0]||5,tk=[],t;lo-=sp*.04;hi+=sp*.04;Q.o.x=[lo,hi];for(t=Math.ceil(lo/st);t*st<=hi;t++)tk.push(t*st);
+ Q.begin();Q.rect(lo,8-pick,hi,9-pick,'#efe8f4');Q.axes(tk,[]);Q.line([0,0],[0,9],D.gray,1.5);Q.line([lo,1],[hi,1],D.line,1);
+ c.forEach(function(x,k){var y=8-k;Q.rect(run[k],y+.2,run[k+1],y+.8,x<0?D.orange:D.blue);Q.line([run[k],y+.2],[run[k],y+.8],x<0?D.orange:D.blue,2);if(k<7)Q.line([run[k+1],y+.2],[run[k+1],y-.2],D.gray,1);Q.text(name(k),lo,y+.5,D.ink,'right',13,-10,0,k==pick);Q.text(f(x),hi,y+.5,D.ink,'left',12,7,0,k==pick)});
+ Q.rect(0,.2,tot,.8,D.ink);Q.line([0,.2],[0,.8],D.ink,2);Q.text('sum',lo,.5,D.ink,'right',13,-10,0,true);Q.text(f(tot),hi,.5,D.ink,'left',12,7,0,true);
+ D.say('r',f(tot));D.say('p',f(pl));
+ function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+ var nm=on.map(function(i){return N[i]}),sk=N.filter(function(q){return nm.indexOf(q)<0});
+ D.say('m',(nm.length?'The thick path goes through '+list(nm)+(sk.length?' and skips '+list(sk):''):'The thick path skips every block')+'. Its slope is '+f(c[pick])+'.'+(pick==7?' It is the only path of a plain stack.':''));
+ var short=run[4],far=Math.abs(tot-short),z=N.filter(function(q,i){return v[i]===0}),k=N.filter(function(q,i){return v[i]===-1});
+ D.say('s','Paths through at most one block add up to '+f(short)+', and the longer ones add '+f(tot-short)+'. '+(far<=.1*Math.abs(tot)+1e-12?'Here the short paths carry nearly all of the slope.':'Here the longer paths matter too.'));
+ D.say('w',k.length?'Block '+k[0]+' has slope -1 and cancels its own shortcut: the four paths through it cancel the four that skip it, and nothing passes.':z.length==3?'All three blocks do nothing. The stack with shortcuts passes its input on unchanged, and the plain stack passes nothing.':z.length?(z.length==1?'Block '+z[0]+' does':'Blocks '+list(z)+' do')+' nothing. The plain stack passes no slope, but the paths that skip '+(z.length==1?'it':'both')+' are untouched.':Math.abs(tot)>Math.abs(pl)+1e-9?'The stack with shortcuts passes the larger slope here.':Math.abs(tot)<Math.abs(pl)-1e-9?'The plain stack passes the larger slope here, so shortcuts do not guarantee a large one.':'Both stacks pass a slope of the same size here.');
+ out={v:v.slice(),c:c,run:run,tot:tot,plain:pl,pick:pick,short:short}}
+P.drag({points:function(){return v.map(function(x,i){return[i+.5,hy(x)]})},move:function(i,x,y){v[i]=Math.max(-1.5,Math.min(1.5,r1((y-.61)/.18)));S[i].set(v[i]);draw()}});
+Q.drag({press:function(x,y){var k=8-Math.floor(y);if(k>=0&&k<8){pick=k;T.set(k+1);draw()}}});
+window.T={state:function(){return out},h:function(i,x){return[P.X(i+.5),P.Y(hy(x))]},row:function(k){return[60,Q.Y(8.5-k)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

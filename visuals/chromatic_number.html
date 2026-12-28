@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Squeeze the number from below</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Squeeze the number from below</h1>
+<p>Seven guests sit around a table, and a line joins two who refuse to share a room. The letter in each circle is a room, and the page has found a plan with the fewest rooms, &chi;. Why can no plan use fewer? The bars show two possible reasons. Tap two guests to add or remove the line between them.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Guests in a circle, with lines for refusals and letters for rooms, above bars for the clique bound, the class bound and the chromatic number"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="c"></p><p id="i"></p></div></div></div>
+<p class="try"><b>Try this</b>Choose the ring and change the number of guests. For which numbers does the clique bound fall short? Then look for a graph with seven guests in which both bounds fall short of &chi;.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=7,kind=0,E={},a=0,b=2,pend=false,out,cols=['#2a78d6','#c2571a','#2f7d4f','#783ca0','#0b7285','#a61e4d','#6b5b00','#495057'];
+var P=D.plot('cv',{x:[0,100],y:[0,114],ratio:1.14});P.c.style.cursor='pointer';
+function id(i,j){return Math.min(i,j)+'-'+Math.max(i,j)}
+function build(){E={};for(var i=0;i<n;i++)for(var j=i+1;j<n;j++){var d=j-i,near=d==1||d==n-1;if(kind==0&&!near||kind==1&&near)E[id(i,j)]=1}}
+var K=D.buttons('ui',['Only neighbors share','Ring of lines','No lines'],function(k){kind=k;pend=false;build();draw()},{label:'Start from'});
+D.slider('ui',{id:'n',label:'Guests',min:3,max:8,step:1,value:n,on:function(v){n=v;pend=false;[A,B].forEach(function(s){s.el.max=n-1});a=Math.min(a,n-1);b=Math.min(b,n-1);A.set(a);B.set(b);build();draw()}});
+var A=D.slider('ui',{id:'a',label:'One guest',min:0,max:6,step:1,value:a,on:function(v){a=v;pend=false;draw()}}),B=D.slider('ui',{id:'b',label:'Another',min:0,max:6,step:1,value:b,on:function(v){b=v;pend=false;draw()}});
+var T=D.buttons('ui',['Line'],function(){flip();draw()});
+function flip(){if(a==b)return;var k=id(a,b);if(E[k])delete E[k];else E[k]=1}
+// exact answers: every subset for the clique and the independent set, a full search for the coloring
+function solve(){var M=[],i,j,w=0,al=0,s,m,c,ok1,ok0;for(i=0;i<n;i++){M.push(0);for(j=0;j<n;j++)if(i!=j&&E[id(i,j)])M[i]|=1<<j}
+ function size(x){for(c=0;x;x&=x-1)c++;return c}
+ for(s=1;s<1<<n;s++){ok1=ok0=true;for(i=0;i<n;i++)if(s>>i&1){m=s&~(1<<i);if((M[i]&m)!=m)ok1=false;if(M[i]&m)ok0=false}if(ok1&&size(s)>size(w))w=s;if(ok0&&size(s)>size(al))al=s}
+ function go(v,k,C){if(v==n)return C;var top=Math.max.apply(0,[-1].concat(C));for(var x=0;x<=Math.min(k-1,top+1);x++){var free=true;for(var u=0;u<v;u++)if(M[v]>>u&1&&C[u]==x)free=false;if(free){var r=go(v+1,k,C.concat(x));if(r)return r}}return null}
+ var k=0,C=null;while(!C)C=go(0,++k,[]);function mem(x){var r=[];for(var i=0;i<n;i++)if(x>>i&1)r.push(i);return r}return{chi:k,C:C,W:mem(w),I:mem(al)}}
+function pos(i){var t=Math.PI/2-2*Math.PI*i/n;return[50+30*Math.cos(t),76+30*Math.sin(t)]}
+function set(a){return'{'+a.join(', ')+'}'}
+function draw(){var R=solve(),chi=R.chi,w=R.W.length,al=R.I.length,q=n/al,cb=Math.ceil(q-1e-9),i,j;P.begin();
+ for(i=0;i<n;i++)for(j=i+1;j<n;j++)if(E[id(i,j)]){var th=R.W.indexOf(i)>=0&&R.W.indexOf(j)>=0;P.line(pos(i),pos(j),th?D.ink:D.line,th?4.5:1.6)}
+ for(i=0;i<n;i++){var p=pos(i);if(R.I.indexOf(i)>=0){P.g.setLineDash([4,4]);P.dot(p[0],p[1],'#fff',23.5,'o',D.orange);P.g.setLineDash([])}if(pend?i==a:(i==a||i==b))P.dot(p[0],p[1],'#fff',18.5,'o',D.ink);P.dot(p[0],p[1],cols[R.C[i]],16);P.text('ABCDEFGH'[R.C[i]],p[0],p[1],'#fff','center',15,0,-4,true);P.text(String(i),p[0],p[1],'#fff','center',11,0,8.5)}
+ var X=function(v){return 45+v*6.3};for(i=0;i<=8;i++){P.line([X(i),7],[X(i),35],D.grid,1);if(i)P.text(String(i),X(i),4,D.ink2,'center',12)}
+ P.rect(X(0),28,X(w),33,D.ink);P.rect(X(0),19,X(cb),24,'#f3d3c1');P.rect(X(0),19,X(q),24,D.orange);P.rect(X(0),10,X(chi),15,D.blue);P.line([X(chi),7],[X(chi),35],D.blue,1.5,[4,4]);
+ P.text('Clique bound \u03c9 = '+w,2,30.5,D.ink,'left',12).text('Class bound n/\u03b1 = '+D.fmt(q),2,21.5,D.ink,'left',12).text('Fewest rooms \u03c7 = '+chi,2,12.5,D.ink,'left',12,0,0,true);
+ T.el[0].textContent=a==b?'Choose two different guests':(E[id(a,b)]?'Remove':'Add')+' the line '+Math.min(a,b)+' to '+Math.max(a,b);
+ out={n:n,E:Object.keys(E),chi:chi,C:R.C,W:R.W,I:R.I,cb:cb,a:a,b:b};
+ var y1=w==chi,y2=cb==chi,r=chi+(chi==1?' room':' rooms');
+ D.say('s','The plan uses '+r+'. '+(chi==1?'One room is the least there can be.':y1&&y2?'Each of the two bounds proves that fewer cannot work.':y1?'The clique bound proves that fewer cannot work. The class bound alone would not.':y2?'The class bound proves that fewer cannot work. The clique bound alone would not.':'Both bounds fall short of '+chi+'. So the page tried every plan with '+(chi-1)+(chi==2?' room':' rooms')+', and none works.'));
+ D.say('c',w>1?'Thick lines: the guests '+set(R.W)+' all refuse one another, so they need '+w+' different rooms.':'No guest refuses another, so the clique bound is 1.');
+ D.say('i','Dashed rings: '+(al>1?set(R.I)+' is a largest group that could share one room':'nobody can share with anybody')+'. So one room holds at most '+al+', and '+n+'/'+al+(cb==q?' is '+cb+'.':' rounds up to '+cb+'.'))}
+P.c.addEventListener('pointerdown',function(e){var r=P.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(var i=0;i<n;i++){var p=pos(i);if(Math.hypot(P.X(p[0])-x,P.Y(p[1])-y)<24){if(!pend){a=i;A.set(i);pend=true}else{pend=false;b=i;B.set(i);flip()}draw();return}}});
+window.T={state:function(){return out},px:function(i){var p=pos(i);return[P.X(p[0]),P.Y(p[1])]}};build();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

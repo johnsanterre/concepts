@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>From a point in the world to a pixel</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>From a point in the world to a pixel</h1>
+<p>The first drawing looks down on the world. The camera is the blue triangle, and it sees what lies between the two dashed lines. The second drawing is its picture, 640 by 480 pixels, with two rails on the ground 1.5 meters below the camera. Drag the orange point or the camera. The purple arrow runs from the camera to the world origin.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The world seen from above, with a camera, a point and the world origin"></canvas><canvas id="im" aria-label="The picture taken by the camera, with the pixel of the point and two rails"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr><tr><th scope="row">Point, in the world</th><td id="a0"></td><td id="a1"></td><td id="a2"></td></tr><tr><th scope="row">Camera center C</th><td id="c0"></td><td id="c1"></td><td id="c2"></td></tr><tr><th scope="row">Translation t</th><td id="t0"></td><td id="t1"></td><td id="t2"></td></tr><tr><th scope="row">Point, from the camera</th><td id="p0"></td><td id="p1"></td><td id="p2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Turn the camera without moving it. Which rows of the table change? What do the numbers in t measure? Then turn it back, and find a second place for the point that gives the same pixel.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=[1.5,-.25,4],c=[1,0,0],deg=0,f=800,out,B;
+var P=D.plot('cv',{x:[-7,7],y:[-1,9],ratio:.76,equal:true,pad:[30,10,10,34]}),Q=D.plot('im',{x:[0,640],y:[480,0],ratio:.775,pad:[34,10,10,34]});
+var S={};function sl(id,l,a,b,st,get,put){S[id]=D.slider('ui',{id:id,label:l,min:a,max:b,step:st,value:get(),show:function(){return D.fmt(get(),2)+(id=='turn'?'°':'')},on:function(v){put(v);sync();draw()}})}
+function sync(){for(var k in S)S[k].set({turn:deg,f:f,cx:c[0],cz:c[2],px:q[0],pz:q[2]}[k])}
+sl('turn','Turn right',-60,60,5,function(){return deg},function(v){deg=v});
+sl('f','Focal f',400,1600,100,function(){return f},function(v){f=v});
+sl('cx','Camera X',-5,5,.1,function(){return c[0]},function(v){c[0]=v});
+sl('cz','Camera Z',-.5,6,.1,function(){return c[2]},function(v){c[2]=v});
+sl('px','Point X',-6.5,6.5,.1,function(){return q[0]},function(v){q[0]=v});
+sl('pz','Point Z',-.5,8.5,.1,function(){return q[2]},function(v){q[2]=v});
+function along(k){return q.map(function(v,i){return c[i]+k*(v-c[i])})}
+function fits(r){var d=Math.hypot(r[0]-c[0],r[1]-c[1],r[2]-c[2]);return Math.abs(r[0])<=6.5&&r[2]>=-.5&&r[2]<=8.5&&d>.2}
+B=D.buttons('ui',['Twice as far on the ray','Half as far on the ray'],function(i){var r=along(i?.5:2);if(fits(r)){q=r;sync();draw()}});
+function rot(a,b,d){var r=deg*Math.PI/180,C=Math.cos(r),s=Math.sin(r);return[C*a-s*d,b,s*a+C*d]}
+function cam(x){return rot(x[0]-c[0],x[1]-c[1],x[2]-c[2])}
+function n(v){return D.fmt(v,2).replace('-','\u2212')}
+function tri(v){return'('+v.map(n).join(', ')+')'}
+function seg(a,b,col,w){a=cam(a);b=cam(b);var e=.05,k,t;if(a[2]<e&&b[2]<e)return;if(a[2]<e||b[2]<e){t=(e-a[2])/(b[2]-a[2]);k=a.map(function(v,i){return v+t*(b[i]-v)});if(a[2]<e)a=k;else b=k}Q.line([f*a[0]/a[2]+320,f*a[1]/a[2]+240],[f*b[0]/b[2]+320,f*b[1]/b[2]+240],col,w)}
+function draw(){
+ var p=cam(q),t=rot(-c[0],-c[1],-c[2]),z=Math.abs(p[2])<1e-9?0:p[2],u=z?f*p[0]/z+320:null,v=z?f*p[1]/z+240:null,seen=z>0,inside=seen&&u>=0&&u<=640&&v>=0&&v<=480,r=deg*Math.PI/180,i;
+ out={q:q.slice(),C:c.slice(),deg:deg,f:f,t:t,p:p,u:u,v:v,seen:seen,inside:inside};
+ P.begin().axes([-6,-4,-2,0,2,4,6],[0,2,4,6,8],'world X, meters');P.text('world Z',-7,9,D.ink2,'left',12,6,8);P.clip();
+ [-1,1].forEach(function(x){P.line([x,-1],[x,9],D.line,3)});
+ function dir(k){return[c[0]+30*(Math.sin(r)+k*Math.cos(r)),c[2]+30*(Math.cos(r)-k*Math.sin(r))]}
+ var h=320/f;P.path([[c[0],c[2]],dir(-h),dir(h)],null,0,'rgba(42,120,214,.08)');P.line([c[0],c[2]],dir(-h),D.blue,1.2,[5,5]);P.line([c[0],c[2]],dir(h),D.blue,1.2,[5,5]);
+ if(seen){P.line([c[0],c[2]],[c[0]+20*(q[0]-c[0]),c[2]+20*(q[2]-c[2])],'rgba(194,87,26,.55)',1.5)}
+ var L=Math.hypot(c[0],c[2]);if(L>.05){P.line([c[0],c[2]],[0,0],D.purple,3);var g=P.g,X=P.X(0),Y=P.Y(0),an=Math.atan2(P.Y(0)-P.Y(c[2]),P.X(0)-P.X(c[0]));g.beginPath();g.moveTo(X,Y);g.lineTo(X-11*Math.cos(an-.45),Y-11*Math.sin(an-.45));g.lineTo(X-11*Math.cos(an+.45),Y-11*Math.sin(an+.45));g.closePath();g.fillStyle=D.purple;g.fill()}
+ var g2=P.g,cx=P.X(c[0]),cy=P.Y(c[2]);g2.save();g2.translate(cx,cy);g2.rotate(r);g2.beginPath();g2.moveTo(0,-13);g2.lineTo(9,8);g2.lineTo(-9,8);g2.closePath();g2.fillStyle=D.blue;g2.fill();g2.restore();
+ P.dot(0,0,L>.05?D.purple:D.ink,4,'s');P.g.restore();
+ P.dot(q[0],q[2],D.orange,8,'o',seen?null:D.ink);
+ function tag(s,x,y,col,left,dy){var g=P.g,X=P.X(x)+(left?-14:14),Y=P.Y(y)+(dy||0),w;g.font='650 13px system-ui,-apple-system,"Segoe UI",sans-serif';w=g.measureText(s).width;g.fillStyle='rgba(255,255,255,.85)';g.fillRect(left?X-w-2:X-2,Y-8,w+4,16);P.text(s,x,y,col,left?'right':'left',13,left?-14:14,dy||0,true)}
+ tag('origin',0,0,D.purple,c[0]>=0);tag('camera',c[0],c[2],D.blue,c[0]<0);tag('point',q[0],q[2],D.orange,q[0]>4||q[0]<c[0]&&q[0]>-5);
+ Q.begin();Q.clip();[-1,1].forEach(function(x){seg([x,1.5,-2],[x,1.5,3000],D.gray,2.5)});for(i=0;i<=40;i++)seg([-1.3,1.5,i],[1.3,1.5,i],D.line,1);Q.g.restore();
+ Q.line([0,240],[640,240],D.grid,1).line([320,0],[320,480],D.grid,1);[0,320,640].forEach(function(a){Q.text(D.fmt(a),a,480,D.ink2,a==640?'right':'center',12,0,10)});[0,240,480].forEach(function(a){Q.text(D.fmt(a),0,a,D.ink2,'right',12,-5,a==0?6:a==480?-4:0)});Q.path([[0,0],[640,0],[640,480],[0,480],[0,0]],D.line,1);Q.text('u, pixels',480,480,D.ink2,'center',12,0,24);Q.text('v',0,120,D.ink2,'right',12,-8,0);
+ if(inside)Q.dot(u,v,D.orange,7);else Q.text(seen?'The point is outside the picture':z<0?'The point is behind the camera':'The point is level with the camera',320,30,D.orange,'center',14,0,0,true);
+ [['a',q],['c',c],['t',t],['p',p]].forEach(function(e){e[1].forEach(function(v,i){D.$(e[0]+i).textContent=n(v)})});
+ var px='('+D.fmt(u,0)+', '+D.fmt(v,0)+')';px=px.replace(/-/g,'\u2212');
+ D.say('s',!z?'The point has depth 0 from the camera. There is nothing to divide by, so it has no pixel.':z<0?'The depth is '+n(z)+', so the point is behind the camera. The formula still returns '+px+', but the camera does not see the point.':'u = '+f+' × '+n(p[0])+' / '+n(z)+' + 320 and v = '+f+' × '+n(p[1])+' / '+n(z)+' + 240. The pixel is '+px+(inside?'.':', which is outside the picture.'));
+ var o='The world origin, seen from the camera, is at t = '+tri(t)+'. ';
+ D.say('w',L<1e-9?'The camera stands at the world origin, so t is zero however the camera turns.':o+(deg?'The camera is turned, so t is not the opposite of C.':'The camera is not turned, so t is the opposite of C.'));
+ B.el[0].disabled=!fits(along(2));B.el[1].disabled=!fits(along(.5))}
+function r1(v,a,b){return Math.max(a,Math.min(b,Math.round(v*10)/10))}
+P.drag({points:function(){return[[q[0],q[2]],[c[0],c[2]]]},move:function(i,x,y){if(i){c[0]=r1(x,-5,5);c[2]=r1(y,-.5,6)}else{q[0]=r1(x,-6.5,6.5);q[2]=r1(y,-.5,8.5)}sync();draw()}});
+window.T={state:function(){return out},px:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

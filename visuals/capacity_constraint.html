@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which roofs get the visits?</title><link rel="stylesheet" href="demo.css"><style>td,th{padding:3px 7px}tr.on td,tr.on th{font-weight:650;background:#e8f0fb}</style></head><body><main>
+<h1>Which roofs get the visits?</h1>
+<p>Each roof stands at its chance of a leak p and the loss L that a visit would prevent. A visit has a net benefit of p times L minus its cost. Filled circles are visited, and open squares are left out. The shaded side of the solid line is where a roof wins a visit today. On the dashed curve a visit only pays its own cost. Drag any roof.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six roofs placed by chance of a leak and by loss, with the cut between visited roofs and roofs left out"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<div class="wrap" style="margin-top:14px"><table><thead><tr><th scope="col">Roof</th><th scope="col">p</th><th scope="col">L</th><th scope="col">Net</th><th scope="col">Visit</th></tr></thead><tbody id="tb"></tbody></table>
+<div id="u2"></div></div>
+<p class="try"><b>Try this</b>Keep three visits and compare the two rankings. Which roof is most likely to leak, and why does it lose its place? Then move one roof until both rankings choose the same three. Add visits one at a time. When does another visit stop being worth anything?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDEF'.split(''),R=[[.9,100],[.5,400],[.4,300],[.3,1000],[.2,200],[.1,1500]],k=3,c=60,by=0,cur=0,out;
+var P=D.plot('cv',{x:[0,1],y:[0,1600],ratio:.8,pad:[42,14,26,38]});
+D.buttons('ui',['Rank by chance','Rank by net benefit'],function(i){by=i;draw()},{pick:0,label:'Ranking'});
+D.slider('ui',{id:'k',label:'Visits k',min:0,max:6,step:1,value:k,on:function(v){k=v;draw()}});
+D.slider('ui',{id:'c',label:'Visit cost',min:0,max:200,step:10,value:c,on:function(v){c=v;draw()}});
+var l=document.createElement('label'),sp=document.createElement('span'),se=document.createElement('select');l.className='pick';sp.textContent='Move roof';se.id='r';N.forEach(function(n,i){var o=document.createElement('option');o.value=i;o.textContent=n;se.appendChild(o)});l.appendChild(sp);l.appendChild(se);D.$('u2').appendChild(l);se.oninput=function(){pick(+se.value);draw()};
+var sp1=D.slider('u2',{id:'p',label:'Chance p',min:0,max:1,step:.05,value:.9,on:function(v){R[cur][0]=v;draw()}}),sl=D.slider('u2',{id:'l',label:'Loss L',min:0,max:1600,step:50,value:100,on:function(v){R[cur][1]=v;draw()}});
+function pick(i){cur=i;se.value=i;sp1.set(R[i][0]);sl.set(R[i][1])}
+function net(i){return Math.round((R[i][0]*R[i][1]-c)*1e6)/1e6}
+function order(m){return[0,1,2,3,4,5].sort(function(a,b){return(m?net(b)-net(a):R[b][0]-R[a][0])||a-b})}
+function plan(m){var o=order(m).slice(0,k);return m?o.filter(function(i){return net(i)>0}):o}
+function sum(a){return Math.round(a.reduce(function(s,i){return s+net(i)},0)*1e6)/1e6}
+function names(a){a=a.map(function(i){return N[i]});return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function vis(n){return n+(n==1?' visit':' visits')}
+function curve(q){var a=[],x;for(x=0;x<=200;x++)a.push([x/200,x?Math.min(9000,q/(x/200)):(q>0?9000:0)]);return a}
+function draw(){var o=order(by),S=plan(by),B=plan(1),T=sum(S),M=sum(B),left=o.filter(function(i){return S.indexOf(i)<0}),nx=left[0],cut=null,tie=false,wl=order(1).filter(function(i){return B.indexOf(i)<0})[0],more=wl==null?0:Math.max(0,net(wl));
+ P.begin();
+ if(S.length||(by&&k)){if(by){if(nx==null)cut=0;else if(net(nx)<=0)cut=0;else{cut=(net(nx)+net(S[S.length-1]))/2;tie=net(nx)==net(S[S.length-1])}}
+  else if(nx==null)cut=-1;else{cut=(R[nx][0]+R[S[S.length-1]][0])/2;tie=R[nx][0]==R[S[S.length-1]][0]}}
+ P.clip();if(cut!=null){if(by)P.path(curve(cut+c).concat([[1,9000]]),null,0,'#e4eefb');else P.rect(Math.max(0,cut),0,1,1600,'#e4eefb')}P.g.restore();
+ P.axes([0,.2,.4,.6,.8,1],[0,400,800,1200,1600],'chance of a leak, p');P.text('loss a visit prevents, L',0,1600,D.ink2,'left',12,-38,-14);
+ P.clip();P.path(curve(c),D.ink2,1.5,null,[6,5]);if(cut!=null&&cut>=0){if(by)P.path(curve(cut+c),D.blue,2.5);else P.line([cut,0],[cut,1600],D.blue,2.5)}P.g.restore();
+ var z=N.map(function(n,i){return i}).filter(function(i){return i!=cur}).concat([cur]);
+ z.forEach(function(i){var on=S.indexOf(i)>=0;if(on)P.dot(R[i][0],R[i][1],D.blue,11,'o',i==cur?D.ink:null);else P.dot(R[i][0],R[i][1],'#fff',11,'s',i==cur?D.ink:D.orange);P.text(N[i],R[i][0],R[i][1],on?'#fff':D.ink,'center',13,0,1,true)});
+ var tb=D.$('tb');tb.textContent='';o.forEach(function(i){var tr=document.createElement('tr'),on=S.indexOf(i)>=0;if(on)tr.className='on';[N[i],D.fmt(R[i][0]),D.fmt(R[i][1]),D.fmt(net(i),1),on?'yes':'no'].forEach(function(t,j){var e=document.createElement(j?'td':'th');if(!j)e.scope='row';e.textContent=t;tr.appendChild(e)});tb.appendChild(tr)});
+ var a;if(!k)a='There are no visits, so nothing is prevented and the total is 0.';
+ else if(by){a=S.length?(S.length<k?'Only '+S.length+' of the '+vis(k)+(S.length==1?' is':' are')+' used, on ':'The '+vis(k)+(k==1?' goes to ':' go to '))+names(S)+', for a total net benefit of '+D.fmt(T,1)+'.':'No visit is worth its cost, so the best plan uses none.';
+  if(S.length)a+=' No plan with '+vis(k)+' does better.'}
+ else{a='Ranking by chance sends '+(k==1?'the visit':'the '+k+' visits')+' to '+names(S)+', for a total net benefit of '+D.fmt(T,1)+'. '+(M-T>1e-9?'The best plan'+(B.length?', '+names(B)+', gives '+D.fmt(M,1):' makes no visit and gives 0')+', which is '+D.fmt(M-T,1)+' more.':'No plan with '+vis(k)+' does better.')}
+ if(tie)a+=' Two roofs tie at the cut, and the earlier letter goes first.';
+ D.say('s',a);
+ D.say('w',more>0?'In the best plan, one more visit would go to '+N[wl]+' and add '+D.fmt(more,1)+'.':'In the best plan, one more visit would add nothing, because '+(wl==null?'no roof is left.':'no roof left out has a positive net benefit.'));
+ out={R:R.map(function(r){return r.slice()}),k:k,c:c,by:by,S:S.map(function(i){return N[i]}).join(''),B:B.map(function(i){return N[i]}).join(''),T:T,M:M,more:more,cut:cut,xy:R.map(function(r){return[P.X(r[0]),P.Y(r[1])]}),unit:[P.sx,P.sy]}}
+P.drag({points:function(){return R},move:function(i,x,y){R[i]=[Math.round(x*20)/20,Math.round(y/50)*50];pick(i);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

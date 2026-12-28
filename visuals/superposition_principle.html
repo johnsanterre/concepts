@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Solve the pieces, or solve it all at once</title><link rel="stylesheet" href="demo.css"><style>.sw{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}#tb th{text-align:left;font-weight:400}#tb{margin-bottom:10px}</style></head><body><main>
+<h1>Solve the pieces, or solve it all at once</h1>
+<p>The equation is y″ + 4y + ky³ = 4at + 4b, with start y(0) = c and y′(0) = 4c. The wide blue curve solves all of it at once. The three thin curves solve one piece each: the input 4t from rest, the input 4 from rest, and the start alone with zero input. They are multiplied by a, b and c, and the dashed curve is their sum. Drag the triangle to read the values at one time.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three thin curves for the separate pieces, a dashed curve for their sum, and a wide curve for the equation solved all at once, against time"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="tb"></table><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With k = 0, look for values of a, b and c that pull the dashed curve away from the blue one. Then set k = 0.2 and look for settings where the two still agree. Why do those settings not show that the equation is linear?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var TT=4,N=1600,h=TT/N,a=2,b=3,c=1,k=0,at=2,out;
+var P=D.plot('cv',{x:[0,TT],y:[-8,16],ratio:.9,pad:[34,12,12,38]});
+// fourth-order Runge-Kutta for y'' = input(t) - 4y - k y^3
+function solve(p,q,y,v){var Y=[y],i,t,f=function(t,y){return 4*p*t+4*q-4*y-k*y*y*y};for(i=0;i<N;i++){t=i*h;var a1=f(t,y),v2=v+h/2*a1,a2=f(t+h/2,y+h/2*v),v3=v+h/2*a2,a3=f(t+h/2,y+h/2*v2),v4=v+h*a3,a4=f(t+h,y+h*v3);y+=h/6*(v+2*v2+2*v3+v4);v+=h/6*(a1+2*a2+2*a3+a4);Y.push(y)}return Y}
+D.slider('ui',{id:'a',label:'a, input 4t',min:-3,max:3,step:.5,value:a,on:function(v){a=v;draw()}});
+D.slider('ui',{id:'b',label:'b, input 4',min:-3,max:3,step:.5,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'c',label:'c, the start',min:-3,max:3,step:.5,value:c,on:function(v){c=v;draw()}});
+D.slider('ui',{id:'k',label:'Cubic k',min:0,max:1,step:.1,value:k,on:function(v){k=v;draw()}});
+var A=D.slider('ui',{id:'t',label:'Time t',min:0,max:TT,step:.1,value:at,on:function(v){at=v;draw()}});
+function row(col,st,n,v){return'<tr><th scope="row"><span class="sw" style="border-color:'+col+';border-top-style:'+st+'"></span>'+n+'</th><td>'+D.fmt(v,2)+'</td></tr>'}
+function draw(){var y1=solve(1,0,0,0),y2=solve(0,1,0,0),y3=solve(0,0,1,4),all=solve(a,b,c,4*c),sum=y1.map(function(v,i){return a*v+b*y2[i]+c*y3[i]}),gap=0,gi=0,m=0,i;
+ for(i=0;i<=N;i++){var g=Math.abs(sum[i]-all[i]);if(g>gap){gap=g;gi=i}m=Math.max(m,Math.abs(sum[i]),Math.abs(all[i]),Math.abs(a*y1[i]),Math.abs(b*y2[i]),Math.abs(c*y3[i]))}
+ var R=[4,8,16,24,32].filter(function(r){return r>=m*1.12})[0]||40;P.o.y=[-R,R];P.begin().axes([0,1,2,3,4],[-R,-R/2,0,R/2,R],'time t');P.line([0,0],[TT,0],D.line,1.2);P.line([at,-R],[at,R],D.line,1.5);
+ function pts(Y,q){var o=[];for(var i=0;i<=N;i+=8)o.push([i*h,q*Y[i]]);return o}
+ P.path(pts(y1,a),D.green,1.8);P.path(pts(y2,b),D.purple,1.8,null,[2,3]);P.path(pts(y3,c),D.gray,1.8,null,[9,3,2,3]);P.path(pts(all,1),'rgba(42,120,214,.45)',8);P.path(pts(sum,1),D.orange,2.6,null,[7,5]);
+ var j=Math.round(at/h);P.dot(at,all[j],D.blue,6);P.dot(at,sum[j],D.orange,4,'s');P.dot(at,-R*.93,D.ink,9,'t');
+ D.$('tb').innerHTML=row(D.green,'solid','a times response to 4t',a*y1[j])+row(D.purple,'dotted','b times response to 4',b*y2[j])+row(D.gray,'dashed','c times response to the start',c*y3[j])+row(D.orange,'dashed','<b>Sum of the pieces</b>',sum[j])+row('#94bbea','solid','<b>Solved all at once</b>',all[j]);
+ var one=(a!=0)+(b!=0)+(c!=0)<=1&&Math.abs(a)+Math.abs(b)+Math.abs(c)<=1;
+ one=one&&Math.abs(a)+Math.abs(b)+Math.abs(c)!==.5;
+ out={a:a,b:b,c:c,k:k,t:at,p:[a*y1[j],b*y2[j],c*y3[j]],sum:sum[j],all:all[j],gap:gap,gt:gi*h,one:one};
+ D.say('s',k==0?'With k = 0 the equation is linear, so the sum of the pieces is the solution at every time.':one?(a||b||c?'The curves agree, but only one piece is present, used once with a plus or minus sign, so nothing has been added.':'Every multiplier is 0, so both curves are 0.'):'With the cubic term the sum of the pieces is not the solution. The largest gap up to t = 4 is '+(gap<.01?'less than 0.01':D.fmt(gap,2)+', near t = '+D.fmt(gi*h,1))+'.');
+ D.say('w',k==0?(a==2&&b==3&&c==1?'These settings give y = 2t + 3 − 2 cos 2t + sin 2t.':'This holds for every choice of a, b and c.'):one?'Agreement here says nothing about linearity. A second piece or another multiple would test it.':'The cube of a sum is not the sum of the cubes, and the cube of a multiple is not the same multiple of the cube.')}
+function mv(x){at=Math.max(0,Math.min(TT,Math.round(x*10)/10));A.set(at);draw()}
+P.drag({points:function(){return[[at,P.o.y[0]*.93]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

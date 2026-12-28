@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Where does Z hide?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Where does Z hide?</h1>
+<p>Each spin in a chain is up or down. Every neighbor pair that agrees multiplies the weight of the state by w, and every pair that disagrees multiplies it by 1/w, where w = e<sup>J</sup>. Z is the sum of the weights of all states. The blue bars show how the states are shared out by their number of agreeing pairs. The orange outline shows how Z is shared out. The black marks below show where 1,000 states fell that were drawn blindly, with all states equally likely. Drag the triangle to pick a group of states.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Blue bars for the share of states and an orange outline for the share of Z, by number of agreeing pairs, with marks for the sampled states"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="r"></p><p id="s"></p><p id="e"></p><p id="g"></p></div></div></div>
+<p class="try"><b>Try this</b>Lengthen the chain slowly and draw new states a few times at each length. At what length does the estimate from random states stop being any use, and what do you see in the picture then? Which w makes blind sampling perfect?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,w=2,k=2,seed=1,M=1000,S,out,P=D.plot('cv',{x:[-.6,2.6],y:[0,1],ratio:.78,pad:[44,12,26,74]});
+D.slider('ui',{id:'n',label:'Spins n',min:2,max:100,step:1,value:n,on:function(v){var top=k===n-1;n=v;k=top?n-1:Math.min(k,n-1);K.el.max=n-1;K.set(k);gen();draw()}});
+D.slider('ui',{id:'w',label:'Weight w',min:1,max:4,step:.25,value:w,on:function(v){w=v;draw()}});
+var K=D.slider('ui',{id:'k',label:'Agreeing pairs',min:0,max:2,step:1,value:k,on:function(v){k=v;draw()}});
+D.buttons('ui',['Draw 1,000 new states'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(1000*seed+n),i,j,a,b,c;S=[];for(i=0;i<n;i++)S.push(0);for(i=0;i<M;i++){a=r()<.5;c=0;for(j=1;j<n;j++){b=r()<.5;if(a===b)c++;a=b}S[c]++}}
+function sup(e){return String(e).split('').map(function(c){return c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]}).join('')}
+function num(v){if(v>=1e6||v<.001){var e=Math.floor(Math.log10(v)),m=v/Math.pow(10,e);if(+m.toFixed(1)>=10){m/=10;e++}return m.toFixed(1).replace('.0','')+' × 10'+sup(e)}return v>=1000?D.fmt(v,0):v>=1?D.fmt(v,3):String(+v.toPrecision(3))}
+function ab(v){var t=num(v);return(/×/.test(t)||Math.abs(+t.replace(/,/g,'')-v)>1e-9*v?'about ':'')+t}
+function time(s){if(s<1e-6)return'less than a microsecond';if(s<1)return'less than a second';if(s<120)return'about '+D.fmt(s,0)+(s<1.5?' second':' seconds');if(s<7200)return'about '+D.fmt(s/60,0)+' minutes';if(s<172800)return'about '+D.fmt(s/3600,0)+' hours';if(s<2*31557600)return'about '+D.fmt(s/86400,0)+' days';var y=s/31557600,u=[[1e12,' trillion'],[1e9,' billion'],[1e6,' million'],[1,'']].filter(function(q){return y>=q[0]})[0];return'about '+D.fmt(+(y/u[0]).toPrecision(2),1)+u[1]+' years'}
+function draw(){var m=n-1,q=w*w/(1+w*w),a=[],b=[],i,lc=0,Z=2*Math.pow(w+1/w,m),N=Math.pow(2,n),est=0,rho=Math.pow(2*(w*w+1/w/w)/Math.pow(w+1/w,2),m),top,g=P.g;
+ for(i=0;i<=m;i++){a.push(Math.exp(lc-m*Math.LN2));b.push(Math.exp(lc+i*Math.log(q)+(m-i)*Math.log(1-q)));est+=S[i]/M*Math.pow(w,2*i-m);lc+=Math.log((m-i)/(i+1))}est*=N;var err=Math.sqrt(Math.max(0,rho-1)/M);
+ var wt=Math.pow(w,2*k-m),cnt=Math.round(N*a[k]);out={n:n,w:w,k:k,a:a,b:b,Z:Z,N:N,est:est,err:err,S:S,p:wt/Z,cnt:cnt,wt:wt};
+ top=Math.max(Math.max.apply(null,a),Math.max.apply(null,b))*1.08;P.o.x=[-.6,m+.6];P.o.y=[0,top];P.begin();
+ var st=[.01,.02,.05,.1,.2,.5].filter(function(s){return top/s<=5.5})[0],ys=[];for(i=0;i*st<=top;i++)ys.push(i*st);P.axes([],ys,'','',null,function(v){return D.pct(v)});
+ a.forEach(function(v,i){P.rect(i-.4,0,i+.4,v,i===k?D.blue:'#a9c8ef')});
+ var o=[[-.5,0]];b.forEach(function(v,i){o.push([i-.5,v],[i+.5,v])});o.push([m+.5,0]);P.path(o,D.orange,2.2);
+ var y0=P.Y(0);S.forEach(function(c,i){if(c){var W=Math.max(2,Math.min(12,P.sx*.6));g.fillStyle=D.ink;g.fillRect(P.X(i)-W/2,y0+5,W,7)}});
+ var s=[1,2,5,10,20].filter(function(s){return m/s<=7})[0];for(i=0;i<=m;i+=s)P.text(String(i),i,0,D.ink2,'center',12,0,42);g.beginPath();var x=P.X(k),y=y0+17;g.moveTo(x,y);g.lineTo(x+8,y+13);g.lineTo(x-8,y+13);g.closePath();g.fillStyle=D.blue;g.fill();
+ P.text('Agreeing neighbor pairs',P.o.x[1],0,D.ink2,'right',12,0,62);P.text('Share',P.o.x[0],top,D.ink2,'left',12,-36,-13);
+ D.say('r',n+' spins have '+ab(N)+' states, and Z is '+ab(Z)+'.');
+ D.say('s','Listing the states at a billion per second would take '+time(N/1e9)+'. The chain is a lucky case. Summing one spin at a time gives Z = 2 × '+D.fmt(w+1/w,4)+(m===1?'':sup(m))+' at once.');
+ D.say('e',w===1?'Every state has the same weight, so even one random state gives Z exactly.':'The 1,000 random states estimate Z as '+ab(est)+', which is '+(est/Z<.001?'less than 0.1%':ab100(est/Z))+' of the true value. '+(err<.1?'Such an estimate is usually close.':err<1?'Such an estimate is rough, because fewer and fewer draws land where the weight is.':'Such an estimate cannot be trusted, because the states that hold most of Z are almost never drawn.'));
+ D.say('g','The marked group has '+ab(cnt)+' states with '+k+' of '+m+(m===1?' pair':' pairs')+' agreeing. Each has weight '+ab(wt)+' and probability '+ab(wt/Z)+'.')}
+function ab100(r){return D.pct(r,1)}
+function mv(x){k=Math.max(0,Math.min(n-1,Math.round(x)));K.set(k);draw()}
+P.drag({points:function(){return[[k,-22/P.sy]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

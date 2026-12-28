@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The other drivers write the prior</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>The other drivers write the prior</h1>
+<p>A bus company counts the minor accidents of each driver last year. The lower picture estimates each driver's yearly rate, which is what to expect next year. The estimate for one driver uses everybody's counts. Drag the top of a bar to change how many drivers had that count, and watch the estimate for the driver you follow.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Bars for the number of drivers with 0, 1, 2, 3 and 4 accidents"></canvas><canvas id="cw" aria-label="Estimated yearly rate for a driver with each count: the gamma estimate, the direct estimate, and a dashed line for the driver's own count"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="z"></p></div></div></div>
+<p class="try"><b>Try this</b>Follow a driver with 0 accidents. Leave that driver's record alone, and change the other drivers until the gamma estimate is above 1. Then make it almost 0. Which bars have an effect on the gamma estimate, and which on the direct one?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N0=[500,300,120,60,20],N=N0.slice(),y=0,out,W=['no accidents','1 accident','2 accidents','3 accidents','4 accidents'];
+var P=D.plot('cv',{x:[-.5,4.5],y:[0,860],ratio:.46,pad:[36,10,8,24]}),Q=D.plot('cw',{x:[-.5,4.5],y:[-.4,5.3],ratio:.62,pad:[36,10,8,40]});
+var F=D.buttons('ui',['0','1','2','3','4'],function(k){y=k;draw()},{pick:0,label:'Follow a driver with this many accidents'});
+var cap=document.createElement('span');cap.textContent='Follow a driver with';cap.style.cssText='width:100%;color:var(--ink2)';F.el[0].parentNode.prepend(cap);
+var R=N.map(function(n,i){return D.slider('ui',{id:'n'+i,label:'Had '+i,min:0,max:800,step:10,value:n,on:function(v){N[i]=v;draw()}})});
+D.buttons('ui',['Start again','All drivers alike','Two kinds of driver'],function(k){N=[N0,[450,360,140,40,10],[600,0,0,200,200]][k].slice();R.forEach(function(r,i){r.set(N[i])});draw()});
+function draw(){var n=0,m=0,q=0,i;N.forEach(function(c,i){n+=c;m+=c*i;q+=c*i*i});m=n?m/n:0;var v=n?q/n-m*m:0,w=v>m+1e-12?1-m/v:0; // weight on the driver's own count: 1/(1+b), with b = m/(v-m)
+ var G=N.map(function(c,i){return w*i+(1-w)*m}),Z=N.map(function(c,i){return c?(i+1)*(i<4?N[i+1]:0)/c:null});
+ P.begin().axes([0,1,2,3,4],[0,400,800]);P.text('drivers',-.5,860,D.ink2,'left',12,6,8);
+ for(i=0;i<5;i++){P.rect(i-.32,0,i+.32,N[i],i===y?'rgba(42,120,214,.55)':'rgba(42,120,214,.22)',D.blue,i===y?2.5:1);P.line([i-.16,N[i]],[i+.16,N[i]],D.ink,4);P.text(String(N[i]),i,N[i],D.ink,'center',12,0,-10)}
+ Q.begin();if(n)Q.rect(y-.42,-.4,y+.42,4.6,'#f1f0ea');Q.axes([0,1,2,3,4],[0,1,2,3,4],'accidents last year');Q.line([0,0],[4,4],D.gray,1.5,[6,4]);
+ if(n){Q.line([-.4,Math.max(0,w*-.4+(1-w)*m)],[4.4,w*4.4+(1-w)*m],D.blue,1.5);for(i=0;i<5;i++){if(Z[i]!=null){if(Z[i]<=4.3)Q.dot(i,Z[i],D.orange,5.5,'x');else{Q.dot(i,4.35,D.orange,6,'t');Q.text(D.fmt(Z[i],1),i,4.35,D.orange,'left',12,10,0,true)}}Q.dot(i,G[i],D.blue,i===y?8:5.5,'o',i===y)}}
+ Q.dot(-.35,5,D.blue,5);Q.text('gamma',-.2,5,D.ink2,'left',12);Q.dot(1.05,5,D.orange,5,'x');Q.text('direct',1.2,5,D.ink2,'left',12);Q.line([2.3,5],[2.7,5],D.gray,1.5,[6,4]);Q.text('own count',2.8,5,D.ink2,'left',12);
+ if(!n){D.say('s','There are no drivers, so there is nothing to estimate.');D.say('w','');D.say('z','')}else{
+ D.say('s','For a driver with '+W[y]+', the gamma estimate is '+D.fmt(G[y],2)+' a year. It puts '+D.pct(w)+' of the weight on the driver\'s own count and '+D.pct(1-Math.round(100*w)/100)+' on the mean of all drivers, '+D.fmt(m,2)+'.');
+ D.say('w',w>0?'The variance of the counts, '+D.fmt(v,2)+', is above their mean, so the rates of the drivers seem to differ.':'The variance of the counts, '+D.fmt(v,2)+', is not above their mean. Nothing here shows that drivers differ, no gamma prior fits, and everybody gets the mean.');
+ var fall=-1;for(i=0;i<4;i++)if(Z[i]!=null&&Z[i+1]!=null&&Z[i+1]<Z[i]-1e-9){fall=i;break}
+ D.say('z',(Z[y]==null?'The direct formula has no answer, because no driver had '+W[y].replace('no accidents','0 accidents')+'.':'The direct formula gives '+(y+1)+' \u00d7 '+(y<4?N[y+1]:0)+' / '+N[y]+' = '+D.fmt(Z[y],2)+'.')+(fall>=0?' It falls from '+D.fmt(Z[fall],2)+' to '+D.fmt(Z[fall+1],2)+' between '+fall+' and '+(fall+1)+' accidents, which no true posterior mean can do.':''))}
+ out={N:N.slice(),y:y,m:m,v:v,w:w,G:G,Z:Z,n:n,top:N.map(function(c,i){return[P.X(i),P.Y(c)]}),at600:P.Y(600)}}
+P.drag({points:function(){return N.map(function(c,i){return[i,c]})},move:function(i,x,v){N[i]=Math.max(0,Math.min(800,Math.round(v/10)*10));R[i].set(N[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

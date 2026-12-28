@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which factor does the rough guess miss?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which factor does the rough guess miss?</h1>
+<p>The rough guess for n! is (n/e)<sup>n</sup>. Repair it with two more factors: guess = c &middot; n<sup>p</sup> &middot; (n/e)<sup>n</sup>. The curve shows the ratio n! / guess for n from 1 to 1,000. A perfect guess would lie on the dashed line at 1. Drag the orange square up or down to change the power p, and drag the triangle to choose n. Both axes are spaced by factors of ten.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The ratio of n factorial to the guess, as a curve over n, with a dashed line at ratio 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">n!</th><td id="t1"></td></tr><tr><th scope="row">Guess</th><td id="t2"></td></tr><tr><th scope="row">Ratio</th><td id="t3"></td></tr><tr><th scope="row">Difference</th><td id="t4"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="d"></p></div></div></div>
+<p class="try"><b>Try this</b>First find the power p that makes the curve level off. Only then use c to bring it to the dashed line. With the best p and c, move n from 10 to 1,000 and watch the ratio and the difference. Do they tell the same story?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R2=Math.sqrt(2*Math.PI),C=[],N=[],LF=[0,0],i,p=0,ci,ni,out,x;for(i=5;i<=40;i++){C.push(i/10);if(i==25)C.push(R2)}
+for(i=2;i<=1000;i++)LF[i]=LF[i-1]+Math.log(i);
+for(i=0;i<=60;i++){x=Math.round(Math.pow(10,i/20));if(x>=20)x=x<100?Math.round(x/5)*5:x<200?Math.round(x/10)*10:Math.round(x/50)*50;if(N.indexOf(x)<0)N.push(x)}
+ci=C.indexOf(1);ni=N.indexOf(10);
+var P=D.plot('cv',{x:[0,3],y:[-2.5,2.5],ratio:.9,pad:[46,22,12,40]});
+var A=D.slider('ui',{id:'p',label:'Power p',min:0,max:1,step:.05,value:p,on:function(v){p=v;draw()}}),
+ B=D.slider('ui',{id:'c',label:'Factor c',min:0,max:C.length-1,step:1,value:ci,show:function(v){return C[v]==R2?'\u221a(2\u03c0)':D.fmt(C[v],1)},on:function(v){ci=v;draw()}}),
+ M=D.slider('ui',{id:'n',label:'n',min:0,max:N.length-1,step:1,value:ni,show:function(v){return D.fmt(N[v],0)},on:function(v){ni=v;draw()}});
+D.buttons('ui',['Rough guess','Stirling\u2019s formula'],function(k){p=k?.5:0;ci=C.indexOf(k?R2:1);A.set(p);B.set(ci);draw()});
+function lr(n){return LF[n]-Math.log(C[ci])-(p+n)*Math.log(n)+n} // ln(n!/guess)
+var SU='\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079';
+function big(l){if(l<Math.log(1e9)){var v=Math.exp(l);return v>=100?D.fmt(v,0):D.fmt(v,v<1?4:3)}var t=l/Math.LN10,e=Math.floor(t),m=Math.pow(10,t-e).toFixed(3);if(m=='10.000'){m='1.000';e++}return m+' \u00d7 10'+String(e).split('').map(function(q){return SU[+q]}).join('')}
+function rat(v){return v>=100?D.fmt(v,1):v>=1.1||v<.9?D.fmt(v,3):D.fmt(v,6)}
+function draw(){var n=N[ni],c=C[ci],r=lr(n),R=Math.exp(r),half=Math.abs(p-.5)<1e-9,st=half&&c==R2,df=LF[n]+Math.log(Math.abs(-Math.expm1(-r))),pts=[],k;
+ P.begin();P.axes([0,1,2,3],[-2,-1,0,1,2],'n','ratio n! / guess',function(v){return D.fmt(Math.pow(10,v),0)},function(v){return D.fmt(Math.pow(10,v),2)});
+ P.line([0,0],[3,0],D.ink,1.5,[7,5]);var X=Math.log10(n);P.line([X,-2.5],[X,r/Math.LN10],D.line,1.5);
+ for(k=1;k<=1000;k+=k<30?1:k<200?5:20)pts.push([Math.log10(k),lr(k)/Math.LN10]);pts.push([3,lr(1000)/Math.LN10]);P.path(pts,D.blue,3);
+ P.dot(X,r/Math.LN10,D.blue,6);P.dot(X,-2.36,D.ink,9,'t');P.dot(3,lr(1000)/Math.LN10,D.orange,9,'s');
+ out={p:p,c:c,n:n,R:R,lnfact:LF[n],lndiff:df,limit:half?R2/c:null};
+ D.say('t1',big(LF[n]));D.say('t2',big(LF[n]-r));D.say('t3',rat(R));D.say('t4',big(df));
+ D.say('s',st?'With p = 0.5 and c = \u221a(2\u03c0) the ratio tends to 1. This is Stirling\u2019s formula.':half?'With p = 0.5 the ratio levels off, at '+D.fmt(R2/c,3)+'. The power is right, and the constant c is too '+(c<R2?'small.':'large.'):p<.5?'The power p is too small. As n grows, the ratio grows without bound, whatever c is.':'The power p is too large. As n grows, the ratio sinks toward 0, whatever c is.');
+ D.say('d',st?'At n = '+D.fmt(n,0)+' the guess is '+D.fmt(100*(1-1/R),n<100?2:4)+'% too low. In plain numbers it misses by '+big(df)+', and that difference grows with n.':'At n = '+D.fmt(n,0)+' the true value is '+rat(R)+' times the guess.')}
+function setN(x){var b=0;N.forEach(function(v,k){if(Math.abs(Math.log10(v)-x)<Math.abs(Math.log10(N[b])-x))b=k});ni=b;M.set(b)}
+P.drag({points:function(){return[[3,lr(1000)/Math.LN10],[Math.log10(N[ni]),-2.36]]},move:function(k,x,y){if(k)setN(x);else{var q=p+(lr(1000)/Math.LN10-y)/3;p=Math.max(0,Math.min(1,Math.round(q*20)/20));A.set(p)}draw()}});
+window.T={state:function(){return out},N:N,C:C,px:function(k){return k?[P.X(Math.log10(N[ni])),P.Y(-2.36),P.sx]:[P.X(3),P.Y(lr(1000)/Math.LN10),P.sy]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

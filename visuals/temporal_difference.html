@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Correcting a guess with the next guess</title><link rel="stylesheet" href="demo.css"><style>td,th{padding:3px 8px}th[scope=row]{text-align:left;font-weight:400}</style></head><body><main>
+<h1>Correcting a guess with the next guess</h1>
+<p>A game goes from Start to Middle to the end. The first move pays 1, and the second pays 5 on average. The blue circles are the present guesses V of the pay still to come (here &gamma; = 1), and the green bars are the true values. One step has just been seen. Its target, the orange triangle, stands at the pay plus the next guess. The open circle shows where the correction will move the guess. Drag a circle to begin again from another guess.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The guesses for Start and Middle, their true values, and the target built from the pay of one step and the next guess"></canvas><canvas id="cw" aria-label="The guess for Start after each game, for temporal difference learning and for waiting until the end"></canvas><p style="margin-top:8px">Below: V(Start) after each game. Solid blue is temporal difference (TD) learning, dashed purple waits for the whole return (Monte Carlo), and the green line is the true value.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w" class="k"></p><table><thead><tr><th></th><th scope="col">Start</th><th scope="col">Middle</th></tr></thead><tbody><tr><th scope="row">TD guess</th><td id="t0"></td><td id="t1"></td></tr><tr><th scope="row">Monte Carlo guess</th><td id="m0"></td><td id="m1"></td></tr><tr><th scope="row">True value</th><td>6</td><td>5</td></tr></tbody></table><p id="n" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Set the guess for Middle far too high, and leave Start near its true value. What does the first correction do to Start, and what repairs it later? Then choose the uncertain pay and play many games. Do the guesses ever come to rest? What does a smaller &alpha; change?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var TR=[6,5],I=[4,4],V,U,s,gm,r2,al=.5,coin=0,rng,hist,out,a0,a1;
+var P=D.plot('cv',{x:[-.45,2.45],y:[0,14],ratio:.68,pad:[30,8,12,30]}),Q=D.plot('cw',{x:[0,30],y:[0,14],ratio:.32,pad:[30,12,10,34]});
+D.buttons('ui',['Correct the guess','Play 10 games','Start again'],function(i){if(!i)step();else if(i==1){for(var g=gm+10;gm<g;)step()}else{I=[4,4];sync();reset()}draw()});
+D.buttons('ui',['Last pay: always 5','Last pay: 0 or 10'],function(i){coin=i;reset();draw()},{pick:0,label:'Last pay'});
+D.slider('ui',{id:'al',label:'Step \u03b1',min:0,max:1,step:.05,value:al,on:function(v){al=v;draw()}});
+a0=D.slider('ui',{id:'v0',label:'Start from',min:0,max:12,step:.5,value:4,on:function(v){I[0]=v;reset();draw()}});a1=D.slider('ui',{id:'v1',label:'Middle from',min:0,max:12,step:.5,value:4,on:function(v){I[1]=v;reset();draw()}});
+function sync(){a0.set(I[0]);a1.set(I[1])}function pay(){r2=coin?(rng()<.5?0:10):5}
+function reset(){V=I.slice();U=I.slice();s=0;gm=0;rng=D.rng(11);hist=[[0,V[0],U[0]]];pay()}
+function tar(){return s?r2:1+V[1]}
+function step(){V[s]+=al*(tar()-V[s]);if(s){U[0]+=al*(1+r2-U[0]);U[1]+=al*(r2-U[1]);gm++;hist.push([gm,V[0],U[0]]);s=0;pay()}else s=1}
+function f(v){return D.fmt(v,2)}
+function draw(){var T=tar(),r=s?r2:1,nx=s?0:V[1],d=T-V[s],nv=V[s]+al*d,N=['Start','Middle'];
+ P.begin().axes([],[0,2,4,6,8,10,12,14]);['Start','Middle','end'].forEach(function(t,i){P.text(t,i,0,D.ink,'center',13,0,15,i==s)});
+ TR.forEach(function(v,i){P.line([i-.3,v],[i+.3,v],D.green,4)});
+ var q=s+.62;P.line([s+1-.06,nx],[q,nx],D.ink2,1.5,[5,4]);if(r)P.line([q,nx],[q,T],D.orange,4);P.line([q,T],[s+.24,T],D.ink2,1.5,[5,4]);
+ if(r)P.text('+ '+r,q,T,D.orange,'right',14,4,-12,true);
+ if(Math.abs(d*al)>.005)P.dot(s-.2,nv,'#fff',7,'o',D.blue);
+ P.dot(s+.18,T,D.orange,8,'t');P.dot(2,0,D.ink2,6,'s');V.forEach(function(v,i){P.dot(i,v,D.blue,9,'o',i==s?D.ink:null)});
+ var lo=Math.max(0,gm-30);Q.o.x=[lo,lo+30];Q.begin().axes([0,10,20,30].map(function(v){return v+lo}),[0,6,12],'games');Q.line([lo,6],[lo+30,6],D.green,2);var h=hist.slice(lo);Q.path(h.map(function(a){return[a[0],a[2]]}),D.purple,2,null,[5,4]);Q.path(h.map(function(a){return[a[0],a[1]]}),D.blue,2.5);Q.dot(gm,U[0],D.purple,5,'s');Q.dot(gm,V[0],D.blue,4);
+ D.say('s',(s?'This step left Middle, paid '+r+' and ended the game. The target is '+r+' + 0 = '+f(T):'This step left Start, paid 1 and reached Middle, where the guess is '+f(V[1])+'. The target is 1 + '+f(V[1])+' = '+f(T))+'. The TD error is '+f(T)+' \u2212 '+f(V[s])+' = '+f(d).replace('-','\u2212')+', so V('+N[s]+') will go from '+f(V[s])+' to '+f(nv)+'.');
+ var b=Math.abs(V[s]-TR[s]),e=Math.abs(nv-TR[s]),w;
+ if(Math.abs(d)<.005)w=b<.005?'The error is zero, and the guess is right.':'The error is zero although V('+N[s]+') is wrong, because it agrees with '+(s?'this one payment.':'a wrong guess for Middle.');
+ else if(al==0)w='With \u03b1 = 0 the error is ignored, and no guess ever moves.';
+ else if(b<.005&&s)w='The guess was right, and the error is still not zero. At the true value the errors are zero only on average.';
+ else if(e<b-1e-9)w='This brings V('+N[s]+') closer to its true value.';
+ else w='This brings V('+N[s]+') no closer to its true value, because '+(s?'this one payment was not the average one.':'the guess for Middle is wrong.');
+ D.say('w',w);[0,1].forEach(function(i){D.say('t'+i,f(V[i]));D.say('m'+i,f(U[i]))});D.say('n',gm+(gm==1?' game':' games')+' finished. Monte Carlo changes nothing until a game ends.');
+ out={V:V.slice(),U:U.slice(),s:s,gm:gm,r2:r2,T:T,d:d,nv:nv,al:al,coin:coin,hist:hist.length,xy:[P.X(0),P.Y(V[0]),P.X(1),P.Y(V[1]),P.sy]}}
+P.drag({points:function(){return[[0,V[0]],[1,V[1]]]},move:function(i,x,y){var o=V[1-i];I[i]=Math.min(12,Math.round(2*y)/2);I[1-i]=Math.max(0,Math.min(12,Math.round(2*o)/2));sync();reset();draw()}});
+window.T={state:function(){return out}};reset();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

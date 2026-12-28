@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which totals can be built from the group lines?</title><link rel="stylesheet" href="demo.css"><style>td,th{padding:3px 6px}th[scope=row]{text-align:left;font-weight:400}tr.no td:nth-child(n+4){color:#a8430f;font-weight:650}#tb+*{margin-top:8px}</style></head><body><main>
+<h1>Which totals can be built from the group lines?</h1>
+<p>Five deliveries belong to route N (circles) or route S (squares). Grouping gives one line of summaries for each route. Suppose only those lines are kept. The table compares what they give when combined with what all the rows give. Drag a delivery up or down to change its minutes, or across to change its route.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Deliveries by minutes in two columns, one for each route, and all of them together in a third column with two lines for the two averages"></canvas>
+<p style="margin-top:8px">In the third column, the solid line is the mean of all rows, and the dashed line is the average of the route means. The bars in the first two columns are the route means.</p></div>
+<div><table><thead><tr><th></th><th scope="col">N</th><th scope="col">S</th><th scope="col">From lines</th><th scope="col">From rows</th></tr></thead><tbody id="tb"></tbody></table>
+<div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div><div id="ui" style="margin-top:12px"></div></div></div>
+<p class="try"><b>Try this</b>Put more copies of the N rows into the table. Which entries of the N line stay the same, and which entries of the last column change all the same? What does that say about any rule that uses only the two means? Then find two different ways to make the two lines in the third column meet.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var V=[10,30,20,30,50],G=[0,1,0,0,1],C=[1,1],cur=0,out,nm=['N','S'];
+var P=D.plot('cv',{x:[0,3],y:[0,60],ratio:.72,pad:[34,10,28,14]});
+D.slider('ui',{id:'cn',label:'Copies of N',min:1,max:4,step:1,value:1,on:function(v){C[0]=v;draw()}});
+D.slider('ui',{id:'cs',label:'Copies of S',min:1,max:4,step:1,value:1,on:function(v){C[1]=v;draw()}});
+var R=D.slider('ui',{id:'r',label:'Delivery',min:1,max:5,step:1,value:1,on:function(v){cur=v-1;M.set(V[cur]);draw()}}),M=D.slider('ui',{id:'m',label:'Its minutes',min:0,max:60,step:5,value:10,on:function(v){V[cur]=v;draw()}});
+D.buttons('ui',['Move it to the other route'],function(){G[cur]=1-G[cur];draw()});
+function rows(g){var a=[];V.forEach(function(v,i){if(g==null||G[i]==g)for(var c=0;c<C[G[i]];c++)a.push(v)});return a.sort(function(a,b){return a-b})}
+function sm(a){var n=a.length,t=a.reduce(function(s,v){return s+v},0);return n?{n:n,sum:t,max:a[n-1],mean:t/n,med:(a[(n-1)>>1]+a[n>>1])/2}:null}
+function f(v){return D.fmt(v,2)}
+function draw(){var A=sm(rows(0)),B=sm(rows(1)),T=sm(rows()),one=!A||!B,O=one?(A||B):{n:A.n+B.n,sum:A.sum+B.sum,max:Math.max(A.max,B.max),mean:(A.mean+B.mean)/2,med:(A.med+B.med)/2};
+ P.begin().axes([],[0,10,20,30,40,50,60]);P.rect(2,0,3,60,'#f6f5f1');[0,10,20,30,40,50,60].forEach(function(y){P.line([2,y],[3,y],D.grid,1)});P.line([1,0],[1,60],D.line,1);P.line([2,0],[2,60],D.line,1);
+ ['route N','route S','all rows'].forEach(function(t,i){P.text(t,i+.5,60,D.ink,'center',13,0,-13,true)});P.text('min',0,60,D.ink2,'right',12,-5,-13);
+ [A,B].forEach(function(q,g){if(q)P.line([g+.04,q.mean],[g+.96,q.mean],g?D.orange:D.blue,3);else P.text('no rows',g+.5,30,D.ink2,'center',13)});
+ P.line([2.03,T.mean],[2.97,T.mean],D.ink,3);P.line([2.03,O.mean],[2.97,O.mean],D.purple,3,[7,5]);
+ var r=P.W<400?4.5:7,st=P.W<400?2.5:4;V.forEach(function(v,i){[G[i],2].forEach(function(col){for(var c=C[G[i]]-1;c>=0;c--){var x=col+.12+.19*i+c*st/P.sx,s=G[i]?'s':'o';P.dot(x,v,G[i]?D.orange:D.blue,r,s,c||(i==cur&&col<2)?(c?'#fff':D.ink):null)}})});
+ var tb=D.$('tb'),d={};tb.textContent='';[['n','count'],['sum','sum'],['max','maximum'],['mean','mean'],['med','median']].forEach(function(k){var tr=document.createElement('tr'),bad=Math.abs(O[k[0]]-T[k[0]])>1e-9;d[k[0]]=bad;if(bad)tr.className='no';[k[1],A?f(A[k[0]]):'none',B?f(B[k[0]]):'none',f(O[k[0]]),f(T[k[0]])+(bad?' \u2260':' =')].forEach(function(t,j){var e=document.createElement(j?'td':'th');if(!j)e.scope='row';e.textContent=t;tr.appendChild(e)});tb.appendChild(tr)});
+ var s,w;if(one){s='Route '+(A?'S':'N')+' has no rows, so it gets no line at all, not even a zero. The one line that is left already describes all the rows.';w='Give both routes a delivery to have something to combine.'}
+ else{s=d.mean?'The average of the two route means is '+f(O.mean)+', but the mean of all '+T.n+' rows is '+f(T.mean)+'. The '+(A.n>B.n?'N':'S')+' line stands for more rows and should weigh more.':A.n==B.n?'The average of the two route means is right here, because both routes have '+A.n+(A.n==1?' row.':' rows.'):'The average of the two route means is right here only because the two means are equal.';
+  w='The pairs (sum, count) always work: ('+A.sum+', '+A.n+') and ('+B.sum+', '+B.n+') add to ('+T.sum+', '+T.n+'), and '+T.sum+' / '+T.n+(Math.abs(+f(T.mean)-T.mean)<1e-9?' = ':' \u2248 ')+f(T.mean)+'. '+(d.med?'The middle of the two medians is '+f(O.med)+', and the median of all rows is '+f(T.med)+'.':'The middle of the two medians happens to equal the median of all rows.')}
+ D.say('s',s);D.say('w',w);out={V:V.slice(),G:G.slice(),C:C.slice(),A:A,B:B,T:T,O:O,d:d,xy:V.map(function(v,i){return[P.X(G[i]+.12+.19*i),P.Y(v)]}),u:[P.sx,P.sy]}}
+P.drag({points:function(){return V.map(function(v,i){return[G[i]+.12+.19*i,v]})},move:function(i,x,y){V[i]=Math.round(y/5)*5;G[i]=x<1?0:1;cur=i;R.set(i+1);M.set(V[i]);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

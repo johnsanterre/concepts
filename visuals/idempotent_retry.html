@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When is it safe to send it again?</title><link rel="stylesheet" href="demo.css"><style>#ui .row{margin-bottom:8px}.h{font-weight:650;color:var(--ink);margin:0 0 4px}td,th{padding:3px 7px}th:first-child{text-align:left}</style></head><body><main>
+<h1>When is it safe to send it again?</h1>
+<p>Two requests, r1 and r2, reach a server, and late copies of them may arrive too. One server only does what it is told. The other keeps a table of request identifiers with the replies it gave. Add deliveries with the buttons, or press a column of the picture to change its request.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The state after each delivery for a server without identifiers and a server with identifiers, and the wanted final state"></canvas></div>
+<div><div id="ui"><p class="h">What the two requests ask</p></div><div class="say"><table id="t"></table><div aria-live="polite"><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div></div>
+<p class="try"><b>Try this</b>Every "set to" request is idempotent. Find an order of deliveries where a copy still leaves the wrong temperature, and one where it does no harm. Then look for such an order with "raise the record".</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var K=[{start:100,n:['withdraw 30','deposit 50'],f:[function(s){return s-30},function(s){return s+50}],y:[-100,400],t:[-100,0,100,200,300,400]},
+{start:19,n:['set to 20','set to 17'],f:[function(){return 20},function(){return 17}],y:[15.5,21.5],t:[16,17,18,19,20,21]},
+{start:10,n:['raise to 20','raise to 17'],f:[function(s){return Math.max(s,20)},function(s){return Math.max(s,17)}],y:[8,22],t:[10,15,20]}];
+var k=0,same=true,L=[0,1,0],MAX=6,out,O={x:[-.45,6.45],y:K[0].y,ratio:.92,pad:[36,8,74,46]},P=D.plot('cv',O);
+D.buttons('ui',['Withdraw 30, deposit 50','Set to 20, set to 17','Raise the record to 20, to 17'],function(i){k=i;draw()},{pick:0,label:'What the two requests ask'});
+var h=document.createElement('p');h.className='h';h.textContent='What a copy carries';D.$('ui').appendChild(h);
+D.buttons('ui',['The same identifier','A new identifier'],function(i){same=i===0;draw()},{pick:0,label:'What a copy carries'});
+h=document.createElement('p');h.className='h';h.textContent='Deliveries';D.$('ui').appendChild(h);
+var B=D.buttons('ui',['Deliver r1','Deliver r2','Remove the last'],function(i){if(i<2&&L.length<MAX)L.push(i);if(i===2&&L.length>1)L.pop();draw()});
+function n(v){return D.fmt(v,0).replace('-','\u2212')}
+function run(ids){var s=K[k].start,seen={},R=[];L.forEach(function(r,i){var id=same?r:i;if(ids&&id in seen){R.push({s:s,reply:seen[id],skip:true});return}s=K[k].f[r](s);seen[id]=s;R.push({s:s,reply:s,skip:false})});return R}
+function wanted(){var s=K[k].start;L.filter(function(r,i){return L.indexOf(r)===i}).forEach(function(r){s=K[k].f[r](s)});return s}
+function path(R){var a=[[0,K[k].start]],s=K[k].start;R.forEach(function(r,i){a.push([i+1,s]);s=r.s;a.push([i+1,s])});a.push([L.length+.4,s]);return a}
+function draw(){var A=run(false),C=run(true),w=wanted(),rep=L.length-new Set(L).size,a=A[A.length-1].s,c=C[C.length-1].s,g=P.g;
+ var tight=k===0&&A.concat(C).every(function(r){return r.s>=50&&r.s<=150}),yt=tight?[50,75,100,125,150]:K[k].t;O.y=tight?[50,150]:K[k].y;P.begin().axes([],yt,'','',null,n);P.line([-.45,w],[6.45,w],D.green,2,[7,5]);
+ P.path(path(C),'rgba(42,120,214,.38)',9);P.path(path(A),D.orange,2.5);
+ P.dot(0,K[k].start,D.ink,5);C.forEach(function(r,i){P.dot(i+1,r.s,D.blue,9,'o')});A.forEach(function(r,i){P.dot(i+1,r.s,D.orange,5.5,'s','#fff')});
+ P.text('start',0,O.y[0],D.ink2,'center',12,0,14);L.forEach(function(r,i){P.text('r'+(r+1),i+1,O.y[0],D.ink,'center',13,0,14,true);if(L.indexOf(r)<i)P.text('again',i+1,O.y[0],D.ink2,'center',12,0,31)});
+ var x0=P.X(-.45)+8;function key(y,t,m){m(y);g.font='13px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink;g.textAlign='left';g.textBaseline='middle';g.fillText(t,x0+20,y)}
+ key(14,'with identifiers',function(y){g.fillStyle=D.blue;g.beginPath();g.arc(x0+4,y,7,0,7);g.fill()});key(34,'without identifiers',function(y){g.fillStyle=D.orange;g.fillRect(x0-1,y-5,10,10)});key(54,'wanted at the end',function(y){g.strokeStyle=D.green;g.lineWidth=2;g.setLineDash([7,5]);g.beginPath();g.moveTo(x0-6,y);g.lineTo(x0+14,y);g.stroke();g.setLineDash([])});
+ B.el[0].disabled=B.el[1].disabled=L.length>=MAX;B.el[2].disabled=L.length<2;B.el.forEach(function(e){e.style.opacity=e.disabled?.45:1});
+ D.$('t').innerHTML='<tr><th scope="col">Delivered</th><th scope="col">Without</th><th scope="col">With</th><th scope="col">Its reply</th></tr>'+L.map(function(r,i){return'<tr><th scope="row">r'+(r+1)+' '+K[k].n[r]+'</th><td>'+n(A[i].s)+'</td><td>'+n(C[i].s)+'</td><td>'+n(C[i].reply)+'</td></tr>'}).join('');
+ out={k:k,same:same,L:L.slice(),without:A.map(function(r){return r.s}),with:C.map(function(r){return r.s}),reply:C.map(function(r){return r.reply}),inside:A.concat(C).every(function(r){return r.s>=O.y[0]&&r.s<=O.y[1]}),wanted:w,copies:rep};
+ D.say('s','If each request takes effect once, the state ends at '+n(w)+'. '+(a===c?'Both servers end at '+n(a)+(a===w?', which is right.':', which is wrong.'):'Without identifiers it ends at '+n(a)+', and with identifiers at '+n(c)+'.'));
+ var t;if(!rep)t='No request has been delivered twice yet, so the identifiers have nothing to do.';
+ else if(!same)t='Each copy carries a new identifier, so the server takes it for a new request and the table protects nothing.'+(k===2?' It is not needed here, because raising a record is idempotent and the two requests commute.':a===w?' The end is right here only because the last delivery is also the last wish.':'');
+ else if(k===0)t='A withdrawal or a deposit is not idempotent, so without identifiers every copy moves money again. With them, a copy only gets the first reply back.';
+ else if(k===2)t='Raising a record is idempotent, and the two requests commute. Copies do no harm in any order, even without identifiers.';
+ else t=a===w?'The copies do no harm at the end here, because the last delivery is also the last wish. In another order they can.':'Each request is idempotent, yet the late copy of "'+K[1].n[L[L.length-1]]+'" has undone the newer wish. The two requests do not commute.';
+ D.say('w',t)}
+P.drag({press:function(x){var i=Math.round(x)-1;if(i>=0&&i<L.length){L[i]=1-L[i];draw()}}});D.$('cv').style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

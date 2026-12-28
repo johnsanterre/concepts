@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Can this square still be finished?</title><link rel="stylesheet" href="demo.css"><style>#gr{display:grid;grid-template-columns:3.2em repeat(4,minmax(0,64px));gap:5px;align-items:center;margin-bottom:12px;font-size:13px;color:var(--ink2)}#gr div{text-align:center}#gr div.r{text-align:left}#gr button{height:52px;padding:0;font-size:20px;font-weight:650}#gr button.none{border:2px dashed #c2571a;color:#c2571a}</style></head><body><main>
+<h1>Can this square still be finished?</h1>
+<p>Rows are drivers, columns are days, and the number in a cell is the tire. Every row and every column must contain 1, 2, 3 and 4 once. Tap a cell to go through the symbols that its row and column still allow, and then back to empty. The page counts all ways to finish. The lower picture shows, for the first row that is not full, which symbols each column can still take. If a whole row is possible, one is drawn thick.</p>
+<div class="wrap"><div><div id="gr"></div><canvas id="cv" aria-label="The four columns joined to the symbols that they can still take in one row, with one complete choice drawn thick if there is one"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Empty the square and tap single cells until it can no longer be finished, although no symbol is repeated. How few cells do you need? Then empty it again and fill whole rows in any way you like. Can you get stuck now? Use the number of lines at each column and at each symbol to explain why.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N=4,G0=[[1,2,3,4],[2,1,4,3],[0,0,0,0],[0,0,0,0]],G=copy(G0),r=D.rng(7),out,ce=[],PM=[],CL=[null,D.blue,D.orange,D.green,D.purple];
+function copy(g){return g.map(function(a){return a.slice()})}
+(function f(a){if(a.length===N){PM.push(a);return}for(var v=1;v<=N;v++)if(a.indexOf(v)<0)f(a.concat(v))})([]);
+var box=D.$('gr'),i,j;function lab(t,c){var e=document.createElement('div');e.textContent=t;e.className=c||'';box.appendChild(e)}
+lab('');for(j=0;j<N;j++)lab('col '+(j+1));for(i=0;i<N;i++){lab('row '+(i+1),'r');ce.push([]);for(j=0;j<N;j++)(function(i,j){var b=document.createElement('button');b.type='button';b.onclick=function(){tap(i,j)};box.appendChild(b);ce[i].push(b)})(i,j)}
+var P=D.plot('cv',{x:[-.15,4.15],y:[0,3],ratio:.44,pad:[4,4,2,2]});
+var BF=D.buttons('ui',['Fill the next row'],function(){var k=next(),c=rows(k);if(c.length){G[k]=c[r.i(c.length)].slice();draw()}});
+D.buttons('ui',['Empty the square','First two rows again'],function(k){G=k?copy(G0):G0.map(function(){return[0,0,0,0]});draw()});
+function allowed(i,j){var a=[],v,k,ok;for(v=1;v<=N;v++){ok=1;for(k=0;k<N;k++)if((k!==j&&G[i][k]===v)||(k!==i&&G[k][j]===v))ok=0;if(ok)a.push(v)}return a}
+function tap(i,j){var a=[0].concat(allowed(i,j));G[i][j]=a[(a.indexOf(G[i][j])+1)%a.length];draw()}
+function next(){for(var k=0;k<N;k++)if(G[k].indexOf(0)>=0)return k;return-1}
+// all full rows that agree with row k as filled so far and repeat nothing in any column
+function rows(k){return PM.filter(function(p){return p.every(function(v,j){if(G[k][j]&&G[k][j]!==v)return false;for(var i=0;i<N;i++)if(i!==k&&G[i][j]===v)return false;return true})})}
+function count(){var k=next();if(k<0)return 1;var keep=G[k],c=rows(k),t=0;c.forEach(function(p){G[k]=p;t+=count()});G[k]=keep;return t}
+function why(){var i,j,v,a;for(i=0;i<N;i++)for(j=0;j<N;j++)if(!G[i][j]&&!allowed(i,j).length)return'The cell in row '+(i+1)+', column '+(j+1)+' has no symbol left.';
+ for(v=1;v<=N;v++){for(i=0;i<N;i++){if(G[i].indexOf(v)>=0)continue;a=0;for(j=0;j<N;j++)if(!G[i][j]&&allowed(i,j).indexOf(v)>=0)a=1;if(!a)return'The symbol '+v+' has no place left in row '+(i+1)+'.'}
+  for(j=0;j<N;j++){a=0;for(i=0;i<N;i++)if(G[i][j]===v||(!G[i][j]&&allowed(i,j).indexOf(v)>=0))a=1;if(!a)return'The symbol '+v+' has no place left in column '+(j+1)+'.'}}
+ return'Every empty cell still has a symbol that fits, but the cells cannot all be served together.'}
+function draw(){var c=count(),k=next(),full=0,part=0,i,j;G.forEach(function(a){var z=a.filter(Boolean).length;if(z===N)full++;else if(z)part++});
+ for(i=0;i<N;i++)for(j=0;j<N;j++){var b=ce[i][j],v=G[i][j],no=!v&&!allowed(i,j).length;b.textContent=v||(no?'x':'');b.className=no?'none':'';b.style.color=v?CL[v]:'';b.style.background=i===k?'#efeee9':'#fff';b.setAttribute('aria-label','Row '+(i+1)+', column '+(j+1)+': '+(v||(no?'nothing fits':'empty')))}
+ var q=k<0?N-1:k,M=rows(q),m=M[0];P.begin();P.text(k<0?'Row 4 is full':'Row '+(q+1)+': what each column can take',-.15,2.8,D.ink2,'left',12,2);
+ for(j=0;j<N;j++){(G[q][j]?[G[q][j]]:allowed(q,j)).forEach(function(v){if(!m||m[j]!==v)P.line([j+.5,2.1],[v-.5,.42],D.gray,1.5)});if(m)P.line([j+.5,2.1],[m[j]-.5,.42],D.ink,4)}
+ for(j=0;j<N;j++){P.rect(j+.15,2.1,j+.85,2.52,'#fff',D.line,1);P.text('col '+(j+1),j+.5,2.31,D.ink,'center',12);P.dot(j+.5,.38,CL[j+1],13,'s');P.text(String(j+1),j+.5,.38,'#fff','center',14,0,0,true)}
+ BF.el[0].disabled=k<0||!m;BF.el[0].style.opacity=BF.el[0].disabled?.45:1;out={G:copy(G),count:c,next:k,rows:M.length,full:full,part:part};
+ D.say('s',k<0?'The square is finished. Every symbol appears once in every row and once in every column.':c?'There '+(c===1?'is exactly 1 way':'are '+D.fmt(c,0)+' ways')+' to finish this square.':'This square cannot be finished, although no symbol is repeated in a row or a column. '+why());
+ D.say('w',k<0?'':part?(part===1?'One row is':part+' rows are')+' filled only in part, so there is no promise that the square can be finished.'+(!m?' Here row '+(q+1)+' has no complete choice.':''):full?'Every row is full or empty. Each column still misses '+(N-full)+' symbol'+(N-full>1?'s':'')+', and each symbol is still missing in '+(N-full)+' column'+(N-full>1?'s':'')+'. With such equal numbers a next row always exists.':'The first row can be any of the 24 orders of the four symbols.')}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

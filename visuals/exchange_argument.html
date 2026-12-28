@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Swap your way to the rule</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Swap your way to the rule</h1>
+<p>One bench does the jobs one after another. Each lane shows when one job runs, and the triangle marks the hour for which it is promised. Orange shows the hours by which it is late. The rule is to do the earliest promise first. Tap a job to swap it with the job that runs right after it, or use the buttons. The dashed outline shows where a job stood before the last swap.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One lane for each job on a time axis, with a block while the job runs, a triangle at its promised hour and an orange bar for the hours it is late"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="r"></p><p id="s"></p><p id="w"></p><table id="h"></table></div></div></div>
+<p class="try"><b>Try this</b>Swap only neighbors in the wrong order, where the job that runs first has the later promise. Can the largest lateness rise? Can it stay the same? Then find a swap in the other direction that does harm.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var J,O,prev,last,hist,best,seed=2,N,out,P=D.plot('cv',{x:[0,10],y:[0,3],ratio:.62,pad:[26,66,8,40]});
+var B=D.buttons('ui',['a','b','c','d'],function(k){swap(k)},{label:'Swap two neighbors'});
+D.buttons('ui',['First example','Five new jobs'],function(k){if(k){five()}else first();draw()});
+function first(){N=['X','Y','Z'];J=[[3,9],[2,4],[4,6]];begin()}
+function five(){var r=D.rng(++seed),i,t=0,m;do{t=0;J=[];for(i=0;i<5;i++){J.push([1+r.i(4),0]);t+=J[i][0]}for(i=0;i<5;i++)J[i][1]=2+r.i(t-1);N=['A','B','C','D','E'];begin()}while(hist[0][1]<3||hist[0][0]<=best)}
+function begin(){O=J.map(function(j,i){return i});prev=null;last=null;hist=[[big(O),wrong(O)]];best=1e9;perm([],O.slice(),function(o){best=Math.min(best,big(o))});P.o.x=[0,J.reduce(function(a,j){return a+j[0]},0)+1];P.o.y=[0,J.length]}
+function perm(a,b,f){if(!b.length)f(a);b.forEach(function(x,i){perm(a.concat(x),b.filter(function(y,k){return k!==i}),f)})}
+function ends(o){var t=0,e=[];o.forEach(function(i){t+=J[i][0];e[i]=t});return e}
+function big(o){var e=ends(o);return Math.max.apply(null,o.map(function(i){return e[i]-J[i][1]}))}
+function after(i,j){return J[i][1]>J[j][1]||J[i][1]===J[j][1]&&i>j} // the rule wants i after j; equal promises go in the order of the letters
+function wrong(o){var c=0;o.forEach(function(i,a){o.slice(a+1).forEach(function(j){if(after(i,j))c++})});return c}
+function swap(k){var i=O[k],j=O[k+1];if(j==null)return;prev=ends(O);last={i:i,j:j,good:after(i,j)};O=O.slice();O[k]=j;O[k+1]=i;hist.push([big(O),wrong(O)]);draw()}
+function L(v){return v>0?v+' late':v<0?-v+' early':'on time'}
+function H(v){return v>0?v+(v===1?' hour late':' hours late'):v<0?-v+(v===-1?' hour early':' hours early'):'on time'}
+function M(v){return String(v).replace('-','\u2212')}
+function draw(){var e=ends(O),n=J.length,X=P.o.x[1],m=big(O),t=[],st=X>14?5:X>11?2:1;for(var q=0;q<=X;q+=st)t.push(q);
+ P.begin();P.axes(t,[],'hour');J.forEach(function(j,i){var y=n-1-i,l=e[i]-j[1],h=l===m;if(i)P.line([0,y+1],[X,y+1],D.grid,1);
+  P.rect(e[i]-j[0],y+.32,e[i],y+.72,'#9dc0ea',D.blue,1.5);if(l>0)P.rect(j[1],y+.14,e[i],y+.25,D.orange);
+  if(prev&&prev[i]!==e[i]){P.g.setLineDash([4,4]);P.rect(prev[i]-j[0],y+.32,prev[i],y+.72,null,D.ink,1.5);P.g.setLineDash([])}
+  P.line([j[1],y+.1],[j[1],y+.8],D.ink,1.5);P.dot(j[1],y+.86,D.ink,5,'t');P.text(N[i],0,y+.52,D.ink,'right',14,-9,0,true);P.text(L(l),X,y+.52,h?D.ink:D.ink2,'left',12.5,6,0,h)});
+ B.el.forEach(function(b,k){b.style.display=k<n-1?'':'none';if(k<n-1)b.textContent='Swap '+N[O[k]]+' and '+N[O[k+1]]});
+ var c=hist[hist.length-1],p=hist[hist.length-2];out={J:J,O:O,ends:e,hist:hist,best:best,last:last};
+ D.say('r','Order '+O.map(function(i){return N[i]}).join(', ')+'. The largest lateness is '+M(m)+'.');
+ if(!last)D.say('s','No swap yet. '+(c[1]===1?'One pair of jobs stands':c[1]+' pairs of jobs stand')+' in the wrong order.');else{var i=last.i,j=last.j,a=prev[j]-J[j][1],b=e[i]-J[i][1],A=N[i],Z=N[j],tie=J[i][1]===J[j][1];
+  D.say('s',last.good?A+' now ends at hour '+e[i]+', just when '+Z+' ended before. '+(tie?'Both have the same promise, so '+A+' is now '+H(b)+', exactly as '+Z+' was.':A+' has the later promise, so it fares better there: '+H(b)+', where '+Z+' was '+H(a)+'.')+(c[0]<p[0]?' The largest lateness fell.':' The largest lateness did not change, and the proof needs no more.')
+   :'This swap goes away from the rule'+(tie?', which puts '+A+' first when promises are equal. The':', because '+Z+' has the later promise and now runs first. The')+' largest lateness '+(c[0]>p[0]?'rose.':'did not change this time.'))}
+ D.say('w',c[1]===0?'No pair is in the wrong order. This is the order of the rule, and no order does better.':c[0]===best?'This order is already as good as the rule, although it is a different order.':'Some other order does better.');
+ var s=Math.max(0,hist.length-6),w=hist.slice(s);D.$('h').innerHTML=[['Swaps made',function(x,k){return s+k}],['Largest lateness',function(x){return M(x[0])}],['Wrong pairs',function(x){return x[1]}]].map(function(z){return'<tr><th scope="row" style="text-align:left">'+z[0]+'</th>'+w.map(function(x,k){return'<td>'+z[1](x,k)+'</td>'}).join('')+'</tr>'}).join('')}
+P.drag({press:function(x,y){var i=J.length-1-Math.floor(y),e=ends(O),d=.3;if(J[i]&&x>e[i]-J[i][0]-d&&x<e[i]+d)swap(O.indexOf(i))}});
+window.T={state:function(){return out}};first();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

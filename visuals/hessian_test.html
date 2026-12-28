@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When the test speaks, and when it is silent</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When the test speaks, and when it is silent</h1>
+<p>The ground f(x, y) = &frac12;(Ax&sup2; + 2Bxy + Cy&sup2;) + extra is level at the point P in the center, and its Hessian there has the entries A, B, B, C. On the map, blue is higher than P and orange is lower. The two lower pictures cut the ground along the solid line and the dashed line, where the curvature is largest and smallest. Each cut has its own height scale.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Map of the ground around the level point, blue where it is higher and orange where it is lower, with a solid and a dashed line through the point"></canvas><canvas id="cw" aria-label="Two cuts through the ground, one along the solid line and one along the dashed line"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="d" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>A and C are both positive here, so why is P not a minimum? Lower B until the test falls silent, and then try each extra term. Next, lower B a little more and try the extra terms again. Look closer with the window each time. What has changed?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A=2,B=4,C=2,e=0,k=1,out,NM=['','x\u2074 + y\u2074','\u2212x\u2074 \u2212 y\u2074','x\u00b3 + 2y\u00b3'];
+var P=D.plot('cv',{x:[-1.25,1.25],y:[-1,1],ratio:.8,pad:[2,2,2,2]}),Q=D.plot('cw',{x:[0,2.1],y:[-1.15,1.15],ratio:.4,pad:[8,8,28,8]});P.c.style.cursor=Q.c.style.cursor='default';
+D.slider('ui',{id:'A',label:'A = f_xx',min:-4,max:4,step:.5,value:A,on:function(v){A=v;draw()}});
+D.slider('ui',{id:'B',label:'B = f_xy',min:-4,max:4,step:.5,value:B,on:function(v){B=v;draw()}});
+D.slider('ui',{id:'C',label:'C = f_yy',min:-4,max:4,step:.5,value:C,on:function(v){C=v;draw()}});
+D.slider('ui',{id:'k',label:'Look closer',min:0,max:9,step:1,value:k,show:function(v){return'\u00d7'+Math.pow(2,v)},on:function(v){k=v;draw()}});
+D.buttons('ui',['No extra','+ x\u2074 + y\u2074','\u2212 x\u2074 \u2212 y\u2074','+ x\u00b3 + 2y\u00b3'],function(i){e=i;draw()},{pick:0,label:'Extra term'});
+['A','B','C'].forEach(function(n,i){D.$(n).parentNode.firstChild.innerHTML=n+' = f<sub>'+['xx','xy','yy'][i]+'</sub>'});
+function sig(v){return String(+v.toPrecision(3))}
+function X(x,y){return e===1?x*x*x*x+y*y*y*y:e===2?-x*x*x*x-y*y*y*y:e===3?x*x*x+2*y*y*y:0}
+function f(x,y){return .5*(A*x*x+2*B*x*y+C*y*y)+X(x,y)}
+function eig(){var m=(A+C)/2,h=Math.hypot((A-C)/2,B),t=h?.5*Math.atan2(2*B,A-C):0;return{hi:m+h,lo:m-h,u:[Math.cos(t),Math.sin(t)],v:[-Math.sin(t),Math.cos(t)]}}
+function edge(d){return Math.min(1.25/Math.max(1e-12,Math.abs(d[0])),1/Math.max(1e-12,Math.abs(d[1])))}
+function draw(){var r=2/Math.pow(2,k),E=eig(),d=A*C-B*B,i,j,n=60,m=48,top=0,V=[],g=P.g;
+ P.begin();for(i=0;i<n;i++)for(j=0;j<m;j++){var v=f((-1.25+2.5*(i+.5)/n)*r,(-1+2*(j+.5)/m)*r);V.push(v);top=Math.max(top,Math.abs(v))}
+ for(i=0;i<n;i++)for(j=0;j<m;j++){v=V[i*m+j];if(Math.abs(v)<=1e-13*top||!top)continue;var a=.14+.62*Math.sqrt(Math.abs(v)/top),x0=Math.round(P.X(-1.25+2.5*i/n)),x1=Math.round(P.X(-1.25+2.5*(i+1)/n)),y0=Math.round(P.Y(-1+2*(j+1)/m)),y1=Math.round(P.Y(-1+2*j/m));g.fillStyle=(v>0?'rgba(42,120,214,':'rgba(194,87,26,')+a+')';g.fillRect(x0,y0,x1-x0,y1-y0)}
+ P.line([-1.25,0],[1.25,0],'rgba(82,81,78,.45)',1).line([0,-1],[0,1],'rgba(82,81,78,.45)',1);
+ var L=[[E.u,E.hi,'solid line'],[E.v,E.lo,'dashed line']];L.forEach(function(l,i){var s=edge(l[0]);P.line([-s*l[0][0],-s*l[0][1]],[s*l[0][0],s*l[0][1]],D.ink,2.2,i?[7,6]:null)});P.dot(0,0,'#fff',6,'o',true);
+ function tag(t,x,y,al,dx,dy){g.font='12px system-ui';var w=g.measureText(t).width+6,px=P.X(x)+dx-(al==='right'?w-3:al==='center'?w/2:3);g.fillStyle='rgba(255,255,255,.85)';g.fillRect(px,P.Y(y)+dy-8,w,16);P.text(t,x,y,D.ink,al,12,dx,dy)}
+ tag('x = '+sig(1.25*r),1.25,0,'right',-6,12);tag('y = '+sig(r),0,1,'center',0,12);
+ Q.begin();var cuts=L.map(function(l,i){var s=edge(l[0])*r,p=[],t,h=0,o=i*1.1;for(j=-80;j<=80;j++){t=j/80*s;v=f(t*l[0][0],t*l[0][1]);p.push([o+.5+.5*j/80,v]);h=Math.max(h,Math.abs(v))}
+  if(h<1e-13*top||h<1e-300)h=0;p.forEach(function(z){z[1]=h?z[1]/h:0});Q.rect(o,-1.15,o+1,1.15,null,D.grid,1);Q.line([o,0],[o+1,0],D.line,1);Q.path(p,D.ink,2.5,null,i?[7,5]:null);Q.dot(o+.5,0,'#fff',5,'o',true);
+  Q.text(l[2]+', curvature '+D.fmt(l[1],2),o+.5,1.15,D.ink,'center',P.W<400?11:13,0,-13);return p.map(function(z){return z[1]})});
+ // on any ray the sign of f/t^2 is monotone in t, so the rim of the window and the center tell everything
+ var lo=Infinity,hi=-Infinity;for(i=0;i<4000;i++){var q=(i%1000)/500-1,z=i<1000?[1.25*q,1]:i<2000?[1.25*q,-1]:i<3000?[1.25,q]:[-1.25,q];v=f(z[0]*r,z[1]*r);lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ var zero=!A&&!B&&!C,psd=d===0&&!zero&&A+C>0,nsd=d===0&&!zero&&A+C<0,kind,s,w;
+ if(d>0)kind=A>0?'min':'max';else if(d<0)kind='saddle';else if(e===0)kind=zero?'flat':psd?'weakmin':'weakmax';else if(e===3)kind='neither';else if(e===1)kind=nsd?'neither':'min';else kind=psd?'neither':'max';
+ var any=e?', whatever the extra term is':'';
+ if(d>0){s='D is positive and A is '+(A>0?'positive':'negative')+', so P is a strict local '+(A>0?'minimum':'maximum')+any+'.';w=(A>0?lo<=0:hi>=0)?'In this window some places are still '+(A>0?'lower':'higher')+' than P, because the extra term is strong so far out. Look closer.':'In this window every other place is '+(A>0?'higher':'lower')+' than P.'}
+ else if(d<0){s='D is negative, so P is a saddle'+any+'.';w=(A>0&&C>0?'The ground curves upward along both axes, and still it falls along the dashed line. ':A<0&&C<0?'The ground curves downward along both axes, and still it rises along the solid line. ':'')+'Every window, however small, has both higher and lower places.'}
+ else{s='D is zero, so the test says nothing.';var K={min:'a strict local minimum',max:'a strict local maximum',neither:'neither a minimum nor a maximum'};
+  w=kind==='flat'?'Here the ground is completely level.':kind==='weakmin'||kind==='weakmax'?'Without an extra term, the ground is level along the whole '+(psd?'dashed':'solid')+' line and '+(psd?'higher':'lower')+' everywhere else.':(zero?'All curvatures are 0':'The curvature is 0 along the '+(psd?'dashed':'solid')+' line')+', so the extra term decides there at every distance. It makes P '+K[kind]+'.'}
+ function sg(v){return v<0?'('+D.fmt(v,1)+')':D.fmt(v,1)}
+ D.say('d','D = AC \u2212 B\u00b2 = '+sg(A)+' \u00d7 '+sg(C)+' \u2212 '+sg(B)+'\u00b2 = '+D.fmt(d,2));D.say('s',s);D.say('w',w);
+ out={A:A,B:B,C:C,e:e,r:r,D:d,kind:kind,lo:lo,hi:hi,l:[E.hi,E.lo],u:E.u,v:E.v,cuts:cuts}}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

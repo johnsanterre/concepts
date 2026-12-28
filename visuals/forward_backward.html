@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Later evidence about an earlier moment</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Later evidence about an earlier moment</h1>
+<p>A server is healthy (H) or degraded (D), and only its response times are recorded. A response is fast with chance 0.8 when the server is healthy and 0.4 when it is degraded. Each bar is the chance of D at that time, given the whole record. The dashed orange line is the chance given only the record up to that time. Tap a response to change it, and tap a bar to choose a time. The forward value α covers the record up to that time, and the backward value β covers the rest.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="One bar for each time with the chance that the server was degraded, a dashed line for the chance without later responses, and the record of fast and slow responses below"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table style="font-size:14px"><tr><th scope="col" id="h" style="white-space:nowrap"></th><th scope="col">&alpha;</th><th scope="col">&beta;</th><th scope="col">&alpha;&beta;</th><th scope="col">share</th></tr><tr><th scope="row">H</th><td id="a0"></td><td id="b0"></td><td id="p0"></td><td id="g0"></td></tr><tr><th scope="row">D</th><td id="a1"></td><td id="b1"></td><td id="p1"></td><td id="g1"></td></tr><tr><th scope="row">Sum</th><td></td><td></td><td id="z"></td><td>1</td></tr></table><p id="s" class="k" style="margin-top:8px"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Change only the last response and watch the bars and the dashed lines at earlier times. Which of them move? At which time do bar and line always agree? Then choose one time after another and compare the sum of the products. What does that number mean?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[0,1,0,0,1,1],T=3,t=1,a=.8,E=[[.8,.2],[.4,.6]],out;
+var P=D.plot('cv',{x:[0,3],y:[-.52,1],ratio:.78,pad:[38,10,26,8],focus:true});
+var TS=D.slider('ui',{id:'t',label:'Time t',min:1,max:3,step:1,value:2,on:function(v){t=v-1;draw()}});
+D.slider('ui',{id:'n',label:'Responses',min:2,max:6,step:1,value:T,on:function(v){T=v;t=Math.min(t,T-1);TS.el.max=T;TS.set(t+1);draw()}});
+D.slider('ui',{id:'a',label:'State stays',min:.5,max:1,step:.05,value:a,on:function(v){a=v;draw()}});
+D.buttons('ui',['Change the response at time t','Change the last response'],function(k){flip(k?T-1:t)});
+function flip(i){R[i]=1-R[i];draw()}
+function run(){var A=[[a,1-a],[1-a,a]],al=[],be=[],i,k;for(i=0;i<T;i++)al.push([0,1].map(function(j){return(i?al[i-1][0]*A[0][j]+al[i-1][1]*A[1][j]:.5)*E[j][R[i]]}));be[T-1]=[1,1];for(k=T-2;k>=0;k--)be[k]=[0,1].map(function(i){return A[i][0]*E[0][R[k+1]]*be[k+1][0]+A[i][1]*E[1][R[k+1]]*be[k+1][1]});return{al:al,be:be}}
+function draw(){var M=run(),f=M.al.map(function(v){return v[1]/(v[0]+v[1])}),z=M.al.map(function(v,i){return v[0]*M.be[i][0]+v[1]*M.be[i][1]}),g=M.al.map(function(v,i){return v[1]*M.be[i][1]/z[i]}),i;
+ P.o.x=[0,T];P.begin();P.text('Chance of degraded (D)',0,1,D.ink2,'left',12,0,-14);[0,.25,.5,.75,1].forEach(function(v){P.line([0,v],[T,v],D.grid,1);P.text(D.fmt(v),0,v,D.ink2,'right',12,-5,0)});P.line([0,0],[T,0],D.line,1);
+ var hw=.28;for(i=0;i<T;i++){var c=i+.5;P.rect(c-hw,0,c+hw,g[i],i===t?D.blue:'#a9c8ee');P.line([c-hw-.1,f[i]],[c+hw+.1,f[i]],D.orange,3,[6,4]);P.text('t = '+(i+1),c,-.06,D.ink,'center',13,0,0,i===t);
+  P.rect(c-.38,-.27,c+.38,-.12,R[i]?'#f6e3d8':'#fff',D.line,1);P.text(R[i]?'slow':'fast',c,-.195,D.ink,'center',13,0,0,!!R[i])}
+ P.rect(t+.06,-.28,t+.94,1,null,D.ink,1.5);
+ P.line([.12,-.34],[t+.88,-.34],D.orange,5);P.text(t>0?'forward α':'α',.12,-.42,D.ink2,'left',12);if(t<T-1){P.line([t+1.12,-.34],[T-.12,-.34],D.green,5,[8,4]);P.text(t<T-2||T<4?'backward β':'β',T-.12,-.42,D.ink2,'right',12)}
+ var n=function(v){return D.fmt(v,6)};D.say('h','t = '+(t+1));[0,1].forEach(function(k){D.say('a'+k,n(M.al[t][k]));D.say('b'+k,n(M.be[t][k]));D.say('p'+k,n(M.al[t][k]*M.be[t][k]));D.say('g'+k,D.fmt(k?g[t]:1-g[t],3))});D.say('z',n(z[t]));
+ var F=D.fmt(f[t],3),G=D.fmt(g[t],3),d=g[t]-f[t],tie=Math.abs(d)<1e-9,b=M.be[t];
+ D.say('s',t===T-1?'At time '+(t+1)+' the chance of D is '+G+'. No response comes later, so both ways of asking give the same answer.':'From the record up to time '+(t+1)+', the chance of D is '+F+'. The '+(T-t===2?'response that comes later ':'responses that come later ')+(tie?(T-t===2?'leaves':'leave')+' it unchanged.':(d>0?(T-t===2?'raises':'raise'):(T-t===2?'lowers':'lower'))+' it to '+G+'.'));
+ D.say('w',t===T-1?'The backward value is 1 for both states, because nothing remains to be explained.':a===.5?'With a staying chance of 0.5 the next state does not depend on this one, so later responses say nothing about this time.':tie?'The backward value is the same for both states, so it changes nothing.':'The backward value is larger for '+(d>0?'D':'H')+': what came later is more probable if the server was '+(d>0?'degraded':'healthy')+' at time '+(t+1)+'.');
+ D.say('q','The sum '+n(z[t])+' is the chance of this whole record.');
+ out={R:R.slice(0,T),T:T,t:t,a:a,al:M.al,be:M.be,f:f,g:g,z:z}}
+P.drag({press:function(x,y){var i=Math.max(0,Math.min(T-1,Math.floor(x)));if(y<-.09&&y>-.3)flip(i);else if(y>=-.09){t=i;TS.set(t+1);draw()}}});
+P.c.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();t=Math.max(0,Math.min(T-1,t+(e.key==='ArrowRight'?1:-1)));TS.set(t+1);draw()}else if(e.key===' '){e.preventDefault();flip(t)}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

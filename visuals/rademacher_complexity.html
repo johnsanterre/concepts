@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How well can the rules fit coin tosses?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How well can the rules fit coin tosses?</h1>
+<p>Each point on the line has a label that a fair coin chose, +1 or -1. A rule says -1 at the far left and may switch sign a limited number of times on the way to the right. The black line is a best rule for these coins. A hollow mark is a coin that it misses. The lower picture does the same for every possible outcome of the coins. Click a point to flip its coin.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Points with coin labels plus one or minus one, and the best rule as a line with steps"></canvas><canvas id="cw" aria-label="Bars for the share of all coin outcomes that give each best score, with their average marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="row">Patterns the rules can make</th><td id="p"></td></tr><tr><th scope="row">Best score for these coins</th><td id="b"></td></tr><tr><th scope="row">Average over all coins, the complexity</th><td id="r"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With one switch, step through all eight outcomes of three coins. Which ones can a rule match completely? Then allow more switches, and find when the complexity reaches 1. Go back to one switch and add points. What happens to the complexity, and why is that good news for learning?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var n=3,c=1,code=5,toss=D.rng(11),out;// bit i of the code is 1 when coin i shows +1
+var P=D.plot('cv',{x:[-.3,3],y:[-1.75,1.75],ratio:.42,pad:[38,10,6,6]}),Q=D.plot('cw',{x:[-1.15,1.15],y:[0,1],ratio:.5,pad:[44,10,24,38]});
+var A=D.slider('ui',{id:'n',label:'Points n',min:1,max:10,step:1,value:n,on:function(v){n=v;code%=1<<n;draw()}});
+D.slider('ui',{id:'c',label:'Switches',min:0,max:10,step:1,value:c,on:function(v){c=v;draw()}});
+var O=D.slider('ui',{id:'o',label:'Outcome',min:1,max:1024,step:1,value:code+1,show:function(v){return D.fmt(v,0)},on:function(v){code=v-1;draw()}});
+D.buttons('ui',['Toss the coins'],function(){code=toss.i(1<<n);draw()});
+function sg(k,i){return k>>i&1?1:-1}
+// best total agreement when at most c switches are allowed; the rule says -1 after an even number of switches
+function best(k,want){var C=Math.min(c,n),f=[],i,j,from=[];for(j=0;j<=C;j++)f.push(j?-1e9:0);for(i=0;i<n;i++){var g=[],b=[];for(j=0;j<=C;j++){var sw=j&&f[j-1]>f[j];g.push((sw?f[j-1]:f[j])+sg(k,i)*(j%2?1:-1));b.push(sw?1:0)}f=g;from.push(b)}
+ var top=0;for(j=1;j<=C;j++)if(f[j]>f[top])top=j;if(!want)return f[top];var r=[],J=top;for(i=n-1;i>=0;i--){r[i]=J%2?1:-1;if(from[i][J])J--}return{t:f[top],r:r}}
+function draw(){var N=1<<n,h={},k,sum=0,i,B=best(code,1),pat=0,ch=1;O.el.max=N;O.set(code+1);for(k=0;k<N;k++){var t=best(k);sum+=t;h[t]=(h[t]||0)+1}for(i=0;i<=Math.min(c,n);i++){pat+=ch;ch=ch*(n-i)/(i+1)}var R=sum/N/n,sc=B.t/n,hit=(n+B.t)/2;
+ P.o.x=[-.3,n];P.begin();P.line([-.3,1],[n,1],D.grid,1).line([-.3,-1],[n,-1],D.grid,1);P.text('+1',-.3,1,D.ink2,'right',13,-8,0);P.text('-1',-.3,-1,D.ink2,'right',13,-8,0);
+ var pts=[[-.3,-1]],now=-1;for(i=0;i<n;i++){if(B.r[i]!=now){pts.push([i,now],[i,B.r[i]]);now=B.r[i]}}pts.push([n,now]);P.path(pts,D.ink,3);
+ var q=Math.min(9,Math.max(6,P.sx*.2));for(i=0;i<n;i++){var y=sg(code,i),ok=y==B.r[i];if(!ok)P.line([i+.5,y],[i+.5,-y],D.gray,1.5,[3,4]);P.dot(i+.5,y,ok?(y>0?D.blue:D.orange):'#fff',q,y>0?'s':'o',y>0?D.blue:D.orange)}
+ var top=Math.max.apply(0,Object.keys(h).map(function(k){return h[k]/N}));Q.o.y=[0,top<=.5?.5:1];Q.begin();Q.axes([-1,-.5,0,.5,1],top<=.5?[0,.25,.5]:[0,.5,1],'best score','',null,function(v){return D.pct(v)});
+ var wd=Math.min(.16,.62/n);Object.keys(h).forEach(function(k){var x=k/n;Q.rect(x-wd/2,0,x+wd/2,h[k]/N,+k==B.t?D.purple:'rgba(120,60,160,.3)')});
+ Q.line([R,0],[R,Q.o.y[1]],D.ink,2.5,[6,4]);Q.text('average '+D.fmt(R,3),R,Q.o.y[1],D.ink,R>.4?'right':R<-.4?'left':'center',13,R>.4?14:0,-12,true);
+ D.say('p',D.fmt(pat,0)+' of '+D.fmt(N,0));D.say('b',D.fmt(sc,3));D.say('r',D.fmt(R,3));
+ D.say('s','The black rule agrees with '+hit+' of '+n+(n==1?' coin':' coins')+', so its score is ('+hit+'\u00a0-\u00a0'+(n-hit)+')/'+n+' = '+D.fmt(sc,3)+'. '+(pat==1?'No other rule is available.':'No rule in the class does better.')+' This score comes up in '+D.fmt(h[B.t],0)+' of the '+D.fmt(N,0)+' outcomes.');
+ D.say('w',pat==1?'With a single rule there is nothing to choose after the coins fall. Its good and bad scores cancel, and the complexity is 0.':pat==N?'These rules can match any outcome of the coins completely. A perfect fit to the true labels would prove nothing by itself.':'Even though the labels mean nothing, the best rule agrees with '+D.fmt(50*(1+R),1)+'% of them on average. A fit to the true labels that is no better than this would prove little.');
+ out={n:n,c:c,code:code,sg:Array.from({length:n},function(_,i){return sg(code,i)}),rule:B.r,score:sc,R:R,pat:pat,share:h[B.t]/N}}
+P.drag({press:function(x,y){var i=Math.floor(x);if(i>=0&&i<n){code^=1<<i;draw()}}});
+window.T={state:function(){return out},p:function(i){return[P.X(i+.5),P.Y(0)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

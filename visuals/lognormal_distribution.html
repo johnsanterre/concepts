@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Lopsided on one ruler, symmetric on another</title><link rel="stylesheet" href="demo.css"><style>.say th{text-align:left;font-weight:400}</style></head><body><main>
+<h1>Lopsided on one ruler, symmetric on another</h1>
+<p>In an invented model, the blood level of a medicine varies between patients. It is lognormal with median 40 units. Both pictures show the same patients. On the upper ruler equal steps add the same amount, and on the lower ruler equal steps multiply by the same factor. Drag a triangle: one mark is c times the median, and the other is the median divided by c.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The lopsided density of the blood level on an ordinary ruler, with the median, the mean and two movable marks"></canvas><canvas id="cw" aria-label="The symmetric density of the logarithm of the blood level, drawn on a ruler of equal factors, with the same marks"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="a"></p><table><tr><th scope="row">Highest point, upper picture</th><td id="mo"></td></tr><tr><th scope="row">Median</th><td>40</td></tr><tr><th scope="row">Mean</th><td id="me"></td></tr><tr><th scope="row">Patients below the mean</th><td id="q"></td></tr></table><p id="m" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Make the spread larger. The median stays where it is, so why does the mean move away from it, and to which side? The two shaded parts look very unequal in the upper picture. How can they hold the same share of patients?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=40,sg=.5,c=2,out,L=Math.log(32),P=D.plot('cv',{x:[0,200],y:[0,1.4],ratio:.56,pad:[12,15,6,46]}),Q=D.plot('cw',{x:[-L,L],y:[0,1.55],ratio:.56,pad:[12,15,6,46]});
+D.slider('ui',{id:'sg',label:'Spread \u03c3',min:.1,max:1.2,step:.05,value:sg,on:function(v){sg=v;draw()}});
+var SC=D.slider('ui',{id:'c',label:'Factor c',min:1,max:5,step:.1,value:c,on:function(v){c=v;draw()}});
+// chance that a standard normal value exceeds z, by the series for the area from 0 to z
+function up(z){if(z<0)return 1-up(-z);var t=z,s=z,k=1;while(t>s*1e-17&&k<2000){t*=z*z/(2*k+1);s+=t;k++}return Math.max(0,.5-s*Math.exp(-z*z/2)/Math.sqrt(2*Math.PI))}
+function above(x){return x<=0?1:up(Math.log(x/M)/sg)}
+function pc(v){return v<.0005?'less than 0.1%':v>.9995&&v<1?'more than 99.9%':D.pct(v,1)}
+function draw(){var mode=M*Math.exp(-sg*sg),mean=M*Math.exp(sg*sg/2),hi=M*c,lo=M/c,A=above(hi),B=1-above(lo),add=2*M-hi,C=add>0?1-above(add):0;out={sg:sg,c:c,mode:mode,mean:mean,hi:hi,lo:lo,above:A,below:B,belowMean:up(-sg/2),sub:add,belowSub:C};
+ function f(x){return x<=0?0:mode/x*Math.exp((sg*sg)/2-Math.pow(Math.log(x/M),2)/(2*sg*sg))}function g(y){return Math.exp(-y*y/(2*sg*sg))}
+ function fill(R,h,a,b,col){if(b<=a)return;var p=[[a,0]],i;for(i=0;i<=160;i++){var x=a+(b-a)*i/160;p.push([x,h(x)])}p.push([b,0]);R.path(p,null,0,col)}
+ function ruler(R,ts,name,to,lab){ts.forEach(function(v){R.line([to(v),0],[to(v),R.o.y[1]-.22],D.grid,1);R.text(D.fmt(v),to(v),0,D.ink2,'center',12,0,19)});R.line([R.o.x[0],0],[R.o.x[1],0],D.line,1.5);R.text(name,R.o.x[1],0,D.ink2,'right',12,0,36)}
+ function marks(R,to,T){R.line([to(M),0],[to(M),T],D.ink,2);R.line([to(mean),0],[to(mean),T],D.purple,2,[6,4]);R.text('median 40',to(M),T,D.ink,'right',12,2,-9,true);R.text('mean '+D.fmt(mean,1),to(mean),T,D.purple,'left',12,-2+Math.max(0,8-(R.X(to(mean))-R.X(to(M)))),-9,true)}
+ function hand(R,to){R.dot(to(lo),0,D.blue,9,'t',true);R.dot(to(hi),0,D.orange,9,'t',true)}
+ var id=function(x){return x},lg=function(x){return Math.log(x/M)};
+ P.begin();ruler(P,[0,40,80,120,160,200],'equal steps add 40 units',id);fill(P,f,0,lo,'rgba(42,120,214,.45)');fill(P,f,hi,200,'rgba(194,87,26,.5)');P.fn(f,D.ink,2.5);marks(P,id,1.2);P.text('above '+D.fmt(hi,1)+': '+pc(A),200,.85,D.orange,'right',13,0,0,true);if(above(200)>.001)P.text('the tail goes on past 200',200,.68,D.ink2,'right',12);hand(P,id);
+ Q.begin();ruler(Q,[2.5,10,40,160,640],'equal steps multiply by 4',lg);fill(Q,g,-L,lg(lo),'rgba(42,120,214,.45)');fill(Q,g,lg(hi),L,'rgba(194,87,26,.5)');Q.fn(g,D.ink,2.5);marks(Q,lg,1.35);Q.text('below '+D.fmt(lo,1)+':',-L,1.02,D.blue,'left',13,0,0,true).text(pc(B),-L,.87,D.blue,'left',13,0,0,true);Q.text('above '+D.fmt(hi,1)+':',L,1.02,D.orange,'right',13,0,0,true).text(pc(A),L,.87,D.orange,'right',13,0,0,true);hand(Q,lg);
+ D.say('s',c==1?'Both marks are at the median. Half of the patients are above it and half are below.':'Being more than '+D.fmt(c,1)+' times the median and being less than the median divided by '+D.fmt(c,1)+' have the same chance: '+pc(A)+'.');
+ D.say('a',c==1?'Move a mark to compare multiplying with adding.':'Adding and subtracting are different. Go '+D.fmt(hi-M)+' units above the median, and '+pc(A)+' of patients are still higher. Go '+D.fmt(hi-M)+' units below it, and '+(add<=1e-9?'you are '+(add<-1e-9?'below 0':'at 0')+', where no patient can be.':'you are at '+D.fmt(add)+', with '+pc(C)+' of patients still lower.'));
+ D.$('mo').textContent=mode.toFixed(1);D.$('me').textContent=mean.toFixed(1);D.$('q').textContent=D.pct(out.belowMean,1);
+ D.say('m','The mean is '+D.fmt(mean/M,2)+' times the median. '+(out.belowMean>.55?'A few high levels pull it up, so clearly more than half of the patients are below average.':'With so little spread, the two almost agree and the upper picture is nearly symmetric.'))}
+function setc(v){c=Math.max(1,Math.min(5,Math.round(v*10)/10));SC.set(c);draw()}
+P.drag({points:function(){return[[M/c,0],[M*c,0]].slice(c==1?1:0)},move:function(i,x){setc(i==0&&c>1&&x<M?M/Math.max(x,1):x/M)}});
+Q.drag({points:function(){return[[Math.log(1/c),0],[Math.log(c),0]]},move:function(i,x){setc(Math.exp(i?x:-x))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

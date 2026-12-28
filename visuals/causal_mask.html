@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A weight of zero can still leak</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A weight of zero can still leak</h1>
+<p>Three positions of a text start with the values 4, 8 and 12. Each row of the table shows how one position weights the others. Position 2 must not learn anything about position 3, which comes later. The pull of position 3 on position 2 is e<sup>S</sup>, where S is its score. Drag the point in the lower picture to change the pull. A flat line means that output 2 cannot notice.</p>
+<div class="wrap"><div><canvas id="c1" aria-label="Table of attention weights for three positions, with the sum of each row and its output"></canvas><canvas id="c2" aria-label="Output of position 2 against the pull of position 3, for the three ways of masking"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="e" class="k"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Compare the three buttons while you move the pull. Which line is flat, and why is the line for zeros after the softmax not flat? Then change the value at position 3. Which way of masking still leaks when only the value changes?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var mode=1,x=5,v3=12,out,NM=['No mask','Zeros after softmax','Mask before softmax'],COL=[D.blue,D.orange,D.green],DASH=[[9,4],[3,3],[]];
+var P=D.plot('c1',{x:[0,6],y:[0,4],ratio:.44,pad:[4,4,22,4]}),Q=D.plot('c2',{x:[0,20],y:[0,20],ratio:.56,pad:[34,14,44,38],focus:true});
+D.buttons('ui',NM,function(k){mode=k;draw()},{pick:1,label:'Way of masking'});
+var A=D.slider('ui',{id:'x',label:'Pull of 3',min:0,max:20,step:.5,value:x,on:function(v){x=v;draw()}});
+D.slider('ui',{id:'v3',label:'Value at 3',min:0,max:20,step:1,value:v3,on:function(v){v3=v;draw()}});
+function weights(m,x){return[[1,2,1],[1,1,x],[1,1,2]].map(function(r,i){var t=0;r.forEach(function(e,j){if(m<2||j<=i)t+=e});return r.map(function(e,j){return m>0&&j>i?0:e/t})})}
+function val(r){return r[0]*4+r[1]*8+r[2]*v3}
+function f(m,x){return val(weights(m,x)[1])}
+function draw(){var W=weights(mode,x),O=W.map(val),S=W.map(function(r){return r[0]+r[1]+r[2]}),i,j;
+ P.begin();P.text('Weights with '+NM[mode].toLowerCase(),0,4,D.ink2,'left',12,2,-11);['on 1','on 2','on 3','Sum','Output'].forEach(function(t,j){P.text(t,j+1.5,3.5,D.ink2,'center',12)});
+ for(i=0;i<3;i++){P.text('Row '+(i+1),.5,2.5-i,D.ink,'center',13,0,0,i===1);for(j=0;j<3;j++){var no=mode>0&&j>i;P.rect(j+1.04,2.05-i,j+1.96,2.95-i,no?'#e9e8e2':'rgba(42,120,214,'+(.62*W[i][j])+')',D.line,1);P.text(D.fmt(W[i][j],3),j+1.5,2.5-i,D.ink,'center',14)}
+  P.text(D.fmt(S[i],3),4.5,2.5-i,S[i]<.9995?D.orange:D.ink,'center',14,0,0,S[i]<.9995);P.text(D.fmt(O[i],2),5.5,2.5-i,D.ink,'center',14,0,0,true)}
+ P.rect(.05,1,5.95,2,null,D.ink,2);
+ Q.begin().axes([0,5,10,15,20],[0,5,10,15,20],'Pull of position 3 on position 2');Q.text('Output of position 2',0,20,D.ink2,'left',12,0,-32);
+ var kx=0,g=Q.g;NM.forEach(function(n,m){var X=Q.X(0)+kx,Y=Q.Y(20)-14;g.strokeStyle=COL[m];g.lineWidth=2.5;g.setLineDash(DASH[m]);g.beginPath();g.moveTo(X,Y);g.lineTo(X+18,Y);g.stroke();g.setLineDash([]);var s=['no mask','zeros after','mask before'][m];Q.text(s,0,20,D.ink2,'left',12,kx+22,-14);kx+=g.measureText(s).width+34});
+ [0,1,2].filter(function(m){return m!==mode}).concat(mode).forEach(function(m){Q.fn(function(u){return f(m,u)},COL[m],m===mode?4:1.8,DASH[m])});
+ Q.line([x,0],[x,O[1]],D.line,1.5);Q.dot(x,O[1],COL[mode],8,'o',true);
+ var pull=D.fmt(x,1),o=D.fmt(O[1],2),rest='(4·1 + 8·1'+(mode===0?' + '+v3+'·'+pull:mode===1?' + '+v3+'·0':'')+') / '+D.fmt(mode===2?2:2+x,1);
+ D.say('e','Output 2 = '+rest+' = '+o);
+ D.say('s',mode===2?'The mask removes position 3 before the division, so the denominator is 1 + 1 = 2 and the weights add to 1.':x===0?'A pull of 0 is a score of minus infinity. Position 3 gets weight 0, and the denominator is 1 + 1 = 2, exactly as with the mask.':mode===1?'The weight on 3 was set to 0, but its pull is still in the denominator: 1 + 1 + '+pull+' = '+D.fmt(2+x,1)+'. The weights that remain add to only '+D.fmt(S[1],3)+'.':'Position 3 gets weight '+D.fmt(W[1][2],3)+' in row 2. The denominator is 1 + 1 + '+pull+' = '+D.fmt(2+x,1)+'.');
+ D.say('w',mode===2?'Output 2 is 6 for every pull and every value at position 3. Nothing leaks.':mode===1?'The value at position 3 cannot reach output 2, but the pull can. Output 2 still tells something about a later position.':v3===6?'Position 3 holds the value 6, the average of 4 and 8, so its pull happens not to matter. Any other value would show up in output 2.':x===0?'At this one setting output 2 does not depend on the value at position 3. With any pull above 0 it does.':'Both the pull and the value of position 3 change output 2. The position reads a later one.');
+ out={mode:mode,x:x,v3:v3,W:W,O:O,S:S,f:[f(0,x),f(1,x),f(2,x)]}}
+function go(u){x=Math.round(Math.max(0,Math.min(20,u))*2)/2;A.set(x);draw()}
+Q.drag({points:function(){return[[x,out.O[1]]]},move:function(i,u){go(u)},press:go});
+Q.c.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(x+(e.key==='ArrowRight'?.5:-.5))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

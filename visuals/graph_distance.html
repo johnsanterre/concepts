@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The longest of the shortest routes</title><link rel="stylesheet" href="demo.css"><style>#tb{width:100%;margin-bottom:10px}#tb td,#tb th{padding:4px 5px;text-align:center}#tb th[scope=row]{text-align:left;font-weight:400}#tb td.m{font-weight:700;background:#dff0e5}</style></head><body><main>
+<h1>The longest of the shortest routes</h1>
+<p>Six stations are joined by lines. The number beside each station is its distance from the start, the orange circle. One shortest route to the blue square is drawn thick. Tap a station to make it the start. Drag from one station to another to add a line, or to remove the line that is there.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six stations in a ring, with lines between them, the distance of each from the start, and one shortest route drawn thick"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="tb"></table><p id="s"></p><p id="d"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Remove the line between 1 and 4. Which changes, the radius or the diameter? Can one line added to the ring of six bring the diameter down to 2? Can two? How few lines in all can give six stations a diameter of 2?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var A,s=2,t=5,out,mv=null,V=[1,2,3,4,5,6],INF='\u221e';
+var P=D.plot('cv',{x:[-1.5,1.5],y:[-1.45,1.45],ratio:.92,equal:true});
+function pos(v){var a=Math.PI/2-(v-1)*Math.PI/3;return[Math.cos(a),Math.sin(a)]}
+function load(E){A={};V.forEach(function(v){A[v]={}});E.forEach(function(e){A[e[0]][e[1]]=A[e[1]][e[0]]=true})}
+var ring=[[1,2],[2,3],[3,4],[4,5],[5,6],[6,1]];
+var S1=D.slider('ui',{id:'from',label:'Start',min:1,max:6,step:1,value:s,on:function(v){s=v;draw()}});
+var T1=D.slider('ui',{id:'to',label:'Goal',min:1,max:6,step:1,value:t,on:function(v){t=v;draw()}});
+var B=D.buttons('ui',['Add or remove the line from start to goal'],function(){toggle(s,t)});
+D.buttons('ui',['Ring with line 1 to 4','Ring only','Chain 1 to 6'],function(k){load(k==0?ring.concat([[1,4]]):k==1?ring:ring.slice(0,5));draw()});
+function toggle(a,b){if(a==b)return;if(A[a][b]){delete A[a][b];delete A[b][a]}else A[a][b]=A[b][a]=true;draw()}
+function bfs(a){var d={},q=[a],i,v;d[a]=0;for(i=0;i<q.length;i++){v=q[i];V.forEach(function(w){if(A[v][w]&&d[w]===undefined){d[w]=d[v]+1;q.push(w)}})}return d}
+function longest(){var best=0;function go(v,seen,n){if(n>best)best=n;V.forEach(function(w){if(A[v][w]&&!seen[w]){seen[w]=1;go(w,seen,n+1);seen[w]=0}})}V.forEach(function(v){var o={};o[v]=1;go(v,o,0)});return best}
+function edges(n){return n+(n==1?' edge':' edges')}
+function draw(){var dd={},ecc={},con=true,i;V.forEach(function(v){dd[v]=bfs(v);var m=0;V.forEach(function(w){if(dd[v][w]===undefined){m=99;con=false}else m=Math.max(m,dd[v][w])});ecc[v]=m});
+ var es=V.map(function(v){return ecc[v]}),Dm=Math.max.apply(0,es),r=Math.min.apply(0,es),d=dd[s],route=[],c;
+ if(d[t]!==undefined){c=t;route=[t];while(c!=s){c=V.filter(function(w){return A[c][w]&&d[w]==d[c]-1})[0];route.unshift(c)}}
+ P.begin();V.forEach(function(a){V.forEach(function(b){if(a<b&&A[a][b])P.line(pos(a),pos(b),D.line,2.5)})});
+ for(i=1;i<route.length;i++)P.line(pos(route[i-1]),pos(route[i]),D.ink,6);
+ if(mv)P.line(pos(mv.i),[mv.x,mv.y],D.orange,2,[5,5]);
+ V.forEach(function(v){var p=pos(v);P.dot(p[0],p[1],'#fff',19);if(con&&ecc[v]==r){P.g.strokeStyle=D.green;P.g.lineWidth=3;P.g.beginPath();P.g.arc(P.X(p[0]),P.Y(p[1]),20,0,7);P.g.stroke()}
+  if(v==s)P.dot(p[0],p[1],D.orange,15);else if(v==t)P.dot(p[0],p[1],D.blue,14,'s');else P.dot(p[0],p[1],'#fff',14,'o',D.ink);
+  P.text(String(v),p[0],p[1],v==s||v==t?'#fff':D.ink,'center',15,0,1,true);
+  P.text(d[v]===undefined?INF:String(d[v]),p[0]*1.29,p[1]*1.27,D.ink,'center',18,0,0,true)});
+ function f(x){return x===undefined||x==99?INF:x}
+ D.$('tb').innerHTML='<tr><th scope="row">Station</th>'+V.map(function(v){return'<th scope="col">'+v+'</th>'}).join('')+'</tr><tr><th scope="row">Distance from '+s+'</th>'+V.map(function(v){return'<td>'+f(d[v])+'</td>'}).join('')+'</tr><tr><th scope="row">Eccentricity</th>'+V.map(function(v){return'<td'+(con&&ecc[v]==r?' class="m"':'')+'>'+f(ecc[v])+'</td>'}).join('')+'</tr>';
+ B.el[0].disabled=s==t;var L=longest(),cen=V.filter(function(v){return ecc[v]==r});
+ out={s:s,t:t,E:[].concat.apply([],V.map(function(a){return V.filter(function(b){return a<b&&A[a][b]}).map(function(b){return[a,b]})})),dist:V.map(function(v){return V.map(function(w){return dd[v][w]===undefined?-1:dd[v][w]})}),D:con?Dm:-1,r:con?r:-1,L:L,route:route,center:con?cen:[]};
+ D.say('s',s==t?'Start and goal are the same station, so the distance is 0.':d[t]===undefined?'No route leads from '+s+' to '+t+', so their distance is infinite.':'The distance from '+s+' to '+t+' is '+d[t]+'.'+(con?' The farthest that any station lies from '+s+' is '+ecc[s]+', the eccentricity of '+s+'.':''));
+ D.say('d',!con?'The graph is not connected, so every eccentricity is infinite, and so is the diameter.':'The largest eccentricity is the diameter, '+Dm+'. The smallest is the radius, '+r+'. '+(cen.length==6?'All stations are equally central.':(cen.length==1?'The center is station ':'The center is stations ')+cen.join(', ')+', ringed in green.'));
+ D.say('l','The longest path that repeats no station has '+edges(L)+(!con?'.':L==Dm?', and here the diameter is as large.':'. The diameter is smaller, because it counts only shortest routes.'))}
+P.drag({points:function(){return V.map(pos)},move:function(i,x,y){mv={i:i+1,x:x,y:y};draw()},done:function(i){var a=i+1,b=a,m=mv;mv=null;if(m){b=0;V.forEach(function(v){var p=pos(v);if(Math.hypot(p[0]-m.x,p[1]-m.y)<.32)b=v})}
+ if(b==a){s=a;S1.set(s)}else if(b){s=a;t=b;S1.set(s);T1.set(t);toggle(a,b);return}draw()}});
+window.T={state:function(){return out}};load(ring.concat([[1,4]]));D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

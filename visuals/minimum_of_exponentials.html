@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which phone rings first?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which phone rings first?</h1>
+<p>Three phone lines wait for their next calls, independently of each other, with rates in calls an hour. Each mark is one of 300 simulated races. It stands at the time of the first ring, in the band of the line that rang. The height of a band is the exact chance of that line, given that the first ring comes at that time. The height of a mark inside its band means nothing. Drag the black triangle to split the races into early and late.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three level bands, one for each line, with 300 simulated races placed by the time of the first ring, and a movable time"></canvas><canvas id="si" aria-label="Chance of silence up to each time, for each line alone and for all three lines"></canvas><p style="margin-top:6px">Second drawing: the chance that there is still no ring. The thin curves are for each line alone. The thick black curve is for all three together, and at every time it is the product of the other three.</p></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">First to ring</th><th scope="col">Exact</th><th scope="col">Early races</th><th scope="col">Late races</th></tr><tr><th scope="row"><span style="color:#2a78d6">●</span> Line 1</th><td id="e0"></td><td id="a0"></td><td id="b0"></td></tr><tr><th scope="row"><span style="color:#c2571a">■</span> Line 2</th><td id="e1"></td><td id="a1"></td><td id="b1"></td></tr><tr><th scope="row"><span style="color:#2f7d4f">▲</span> Line 3</th><td id="e2"></td><td id="a2"></td><td id="b2"></td></tr><tr><th scope="row">Races</th><td id="e3"></td><td id="a3"></td><td id="b3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="o"></p></div></div></div>
+<p class="try"><b>Try this</b>You hear that the first ring came very early. Does that make the busiest line more likely? Compare the early and late columns for several times and several sets of races. Then find rates for which the mean first wait is 5 minutes.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var R=[1,2,3],t=10,seed=3,N=300,U,out,col=[D.blue,D.orange,D.green],tint=['rgba(42,120,214,.16)','rgba(194,87,26,.16)','rgba(47,125,79,.17)'],sh=['o','s','t'];
+var P=D.plot('cv',{x:[0,60],y:[0,1],ratio:.62,pad:[44,12,24,38]}),Q=D.plot('si',{x:[0,60],y:[0,1],ratio:.5,pad:[44,12,12,38]});
+R.forEach(function(r,i){D.slider('ui',{id:'r'+i,label:'Rate, line '+(i+1),min:1,max:4,step:.5,value:r,on:function(v){R[i]=v;draw()}})});
+var A=D.slider('ui',{id:'t',label:'Split, min',min:1,max:59,step:1,value:t,on:function(v){t=v;draw()}});
+D.buttons('ui',['300 new races'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed*7919),m;U=[];for(m=0;m<N;m++)U.push([1-r(),1-r(),1-r(),r()])}
+function draw(){var L=R[0]+R[1]+R[2],i,lo=0,far=0,c=[[0,0,0],[0,0,0]],n=[0,0],base=[0,R[0],R[0]+R[1]];
+ P.begin();for(i=0;i<3;i++)P.rect(0,base[i]/L,60,(base[i]+R[i])/L,tint[i]);P.axes([0,10,20,30,40,50,60],[0,.25,.5,.75,1],'time of the first ring, minutes','',null,D.pct);
+ for(i=1;i<3;i++)P.line([0,base[i]/L],[60,base[i]/L],D.ink2,1.5);
+ U.forEach(function(u){var w=0,T=u.slice(0,3).map(function(v,i){return-60*Math.log(v)/R[i]});for(i=1;i<3;i++)if(T[i]<T[w])w=i;var m=T[w],k=m<=t?0:1;c[k][w]++;n[k]++;if(m>60){far++;return}P.dot(m,(base[w]+R[w]*(.1+.8*u[3]))/L,col[w],P.W<400?2.6:3.4,sh[w])});
+ P.line([t,0],[t,1],D.ink,1.5,[6,4]);if(t>=7)P.text('early',t,1,D.ink,'right',13,-8,-12,true);if(t<=53)P.text('late',t,1,D.ink,'left',13,8,-12,true);P.dot(t,.045,D.ink,9,'t');
+ Q.begin().axes([0,10,20,30,40,50,60],[0,.25,.5,.75,1],'minutes','',null,D.pct);R.forEach(function(r,i){Q.fn(function(x){return Math.exp(-r*x/60)},col[i],1.8)});Q.fn(function(x){return Math.exp(-L*x/60)},D.ink,3.5);Q.line([t,0],[t,1],D.ink,1.2,[6,4]);R.forEach(function(r,i){Q.dot(t,Math.exp(-r*t/60),col[i],5,sh[i])});Q.dot(t,Math.exp(-L*t/60),D.ink,6);
+ var pr=R.map(function(r){return r/L}),q=1-Math.exp(-L*t/60);out={sil:R.map(function(r){return Math.exp(-r*t/60)}),R:R.slice(),t:t,L:L,mean:60/L,p:pr,early:q,c:c,n:n,far:far};
+ for(i=0;i<3;i++){D.$('e'+i).textContent=D.pct(pr[i],1);D.$('a'+i).textContent=n[0]?D.pct(c[0][i]/n[0]):'none';D.$('b'+i).textContent=n[1]?D.pct(c[1][i]/n[1]):'none'}D.$('e3').textContent=N;D.$('a3').textContent=n[0];D.$('b3').textContent=n[1];
+ var mx=Math.max.apply(0,R);
+ D.say('s','The rates add up to '+D.fmt(L)+' calls an hour, so the mean wait for the first ring is '+D.fmt(60/L,1)+' minutes. '+(Math.min.apply(0,R)==mx?'Each line alone has':'The busiest line alone has')+' a mean wait of '+D.fmt(60/mx,1)+' minutes.');
+ D.say('w','The first ring comes within '+t+(t==1?' minute':' minutes')+' with chance '+D.pct(q,1)+'. Whether it comes before or after that time, the chance that it is line 3 is '+D.pct(pr[2],1)+'.');
+ D.say('o',(far?far+(far==1?' race has its first ring':' races have their first ring')+' after 60 minutes, beyond the edge of the picture. ':'')+'The shares in the races differ from the exact ones only by the luck of the draw.')}
+function mv(x){t=Math.max(1,Math.min(59,Math.round(x)));A.set(t);draw()}
+P.drag({points:function(){return[[t,.045]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out},px:function(a,b){return[P.X(a),P.Y(b)]}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

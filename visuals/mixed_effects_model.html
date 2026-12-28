@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How much is a pupil worth?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How much is a pupil worth?</h1>
+<p>Each column is a school, and each small mark is the score of one pupil: 50, plus an effect shared by the whole school, plus a personal amount. The short black line is the average of the school. Drag the triangle to give school 1 a different effect. In the lower picture, drag the diamond to test more or fewer pupils in every school.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Scores of pupils in columns, one column for each school, with the average of each school and the average of all"></canvas><canvas id="c2" aria-label="Standard error against the number of pupils per school, by the careless formula and by the mixed effects model"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">Standard error</th><th scope="col">Points</th></tr></thead><tbody><tr><th scope="row"><span style="color:#c2571a">- - </span>All pupils taken as independent</th><td id="e0"></td></tr><tr><th scope="row"><span style="color:#2a78d6">&#9644; </span>Mixed effects model</th><td id="e1"></td></tr><tr><th scope="row"><span style="color:#0b0b0b">&#9670; </span>Seen in 1,000 simulated studies</th><td id="e2"></td></tr></tbody></table><p id="s" style="margin-top:8px"></p><p id="g"></p><p id="w"></p></div></div></div>
+<p style="margin-top:10px">Scores are simulated. The variance of one score is always 40, and the correlation says which share of it belongs to the school. The variances are treated as known. In a real study they must be estimated too.</p>
+<p class="try"><b>Try this</b>You may test 200 pupils. Compare 5 schools of 40 with 10 schools of 20. Which gives the smaller error for the overall mean, and why? Then set the correlation to 0.5 and ask about two methods, where each method is given to half of every school. On which side does the careless formula miss now, and why does moving school 1 not matter?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var MU=50,DF=3,V=40,m=5,n=20,rho=.1,q=0,z1=1.4,seed=3,E=[],B=[],sim,out,i,j,r=D.rng(29);
+for(j=0;j<20;j++){B.push(r.n());E.push([]);for(i=0;i<100;i++)E[j].push(r.n())}
+var P=D.plot('cv',{x:[.4,5.6],y:[22,78],ratio:.56,pad:[34,8,8,36]}),R=D.plot('c2',{x:[0,102],y:[0,3],ratio:.56,pad:[34,12,10,36]});
+D.buttons('ui',['Overall mean','Difference of two methods'],function(k){q=k;go()},{pick:0,label:'What is estimated'});
+var M=D.slider('ui',{id:'m',label:'Schools',min:2,max:20,step:1,value:m,on:function(v){m=v;go()}});
+var S=D.slider('ui',{id:'n',label:'Pupils per school',min:2,max:100,step:2,value:n,on:function(v){n=v;go()}});
+D.slider('ui',{id:'rho',label:'Correlation inside',min:0,max:.9,step:.05,value:rho,on:function(v){rho=v;U.set(z1);go()}});
+var U=D.slider('ui',{id:'b1',label:'Effect of school 1',min:-2.5,max:2.5,step:.1,value:z1,show:function(v){return sg(v*Math.sqrt(rho*V))},on:function(v){z1=v;draw()}});
+function sg(v){return(v>.049?'+':v<-.049?'\u2212':'')+Math.abs(v).toFixed(1)}
+function careless(n){return Math.sqrt((q?4:1)*V/(m*n))}
+function model(n){return q?Math.sqrt(4*V*(1-rho)/(m*n)):Math.sqrt(rho*V/m+(1-rho)*V/(m*n))}
+// simulate whole studies, pupil by pupil, and measure how far the estimate lands from the truth
+function go(){var r=D.rng(124),sb=Math.sqrt(rho*V),se=Math.sqrt((1-rho)*V),a,i,j,b,t=0,T=0;for(a=0;a<1000;a++){t=0;for(j=0;j<m;j++){b=sb*r.n();for(i=0;i<n;i++)t+=(b+se*r.n())*(q?(i%2?2:-2):1)}t/=m*n;T+=t*t/1000}sim=Math.sqrt(T);draw()}
+function draw(){var sb=Math.sqrt(rho*V),se=Math.sqrt((1-rho)*V),y=[],av=[],all=0,df=0,i,j,b,c0=careless(n),c1=model(n),r0=n>50?1.8:n>24||m>12?2.4:3.4,w=.36;P.o.x=[.4,m+.6];
+ for(j=0;j<m;j++){b=(j?B[j]:z1)*sb;y.push([]);av.push(0);for(i=0;i<n;i++){y[j].push(MU+b+se*E[j][i]+(q&&i%2?DF:0));av[j]+=y[j][i]/n;df+=y[j][i]*(i%2?2:-2)/(m*n)}all+=av[j]/m}
+ P.begin().axes([],[30,40,50,60,70],'','');for(j=1;j<=m;j++)if(m<=10||j===1||j%5===0)P.text(String(j),j,22,D.ink2,'center',12,0,11);P.text('school',m+.6,22,D.ink2,'right',12,0,27);
+ P.rect(.52,22,1.48,78,'#f4f2ea');P.line([.4,all],[m+.6,all],D.green,1.5,[6,4]);
+ for(j=0;j<m;j++)for(i=0;i<n;i++)if(q){var h=n/2,k=Math.floor(i/2);P.dot(j+1+(i%2?.06:-.4)+.34*(k+.5)/h,y[j][i],i%2?D.orange:D.blue,r0*.9,i%2?'s':'o')}else P.dot(j+1-w+2*w*(i+.5)/n,y[j][i],D.blue,r0);
+ for(j=0;j<m;j++)P.line([j+.56,av[j]],[j+1.44,av[j]],D.ink,3);
+ P.dot(1,24.6,D.ink,8,'t');
+ var top=1.12*Math.max(careless(2),model(2)),st=top>4?2:top>2?1:top>1?.5:.25,ty=[];R.o.y=[0,top];for(i=0;i<=top;i+=st)ty.push(i);
+ R.begin().axes([2,20,40,60,80,100],ty,'pupils per school','');R.text('standard error, points',102,top,D.ink2,'right',12,-2,8);
+ var f0=[],f1=[];for(i=2;i<=100;i++){f0.push([i,careless(i)]);f1.push([i,model(i)])}
+ var fl=q?0:sb/Math.sqrt(m);if(fl){R.line([0,fl],[102,fl],D.gray,1.2,[2,4])}
+ R.path(f1,D.blue,3);R.path(f0,D.orange,2.5,null,[7,5]);R.line([n,0],[n,Math.max(c0,c1)],D.line,1);R.dot(n,c0,D.orange,5,'s');R.dot(n,c1,D.blue,6);
+ var X=R.X(n),Y=R.Y(sim),g=R.g;g.beginPath();g.moveTo(X,Y-8);g.lineTo(X+8,Y);g.lineTo(X,Y+8);g.lineTo(X-8,Y);g.closePath();g.strokeStyle=D.ink;g.lineWidth=2.5;g.stroke();
+ D.$('e0').textContent=c0.toFixed(2);D.$('e1').textContent=c1.toFixed(2);D.$('e2').textContent=sim.toFixed(2);
+ var N=m*n,K=N/(1+(n-1)*rho),x=b1();
+ D.say('s',q?'Orange squares had the second method, which adds 3 points here. '+(rho?'Both halves of a school share its effect, so it cancels in the comparison. The careless error is '+D.fmt(1/Math.sqrt(1-rho),2)+' times as large as it should be.':'With no correlation inside schools, the two formulas agree.'):(rho?'For the overall mean, these '+D.fmt(N,0)+' pupils are worth about '+D.fmt(K,K<10?1:0)+' independent ones. The careless error is too small.':'With no correlation inside schools, the '+D.fmt(N,0)+' pupils are independent, and the two formulas agree.'));
+ D.say('g',q?'More pupils bring this error toward zero, even in the same '+m+' schools.':rho?'More pupils in the same '+m+' schools can never bring the error below '+D.fmt(fl,2)+' (dotted line). Only more schools can.':'More pupils bring this error toward zero.');
+ D.say('w',rho?'School 1 has the effect '+sg(x)+'. All '+n+' of its pupils feel it, and it moves the '+(q?'difference between the methods by 0.':'average of all scores (green line) by '+sg2(x/m)+'.'):'School effects are all 0 here, so school 1 cannot differ.');
+ out={m:m,n:n,rho:rho,q:q,b1:x,c0:c0,c1:c1,sim:sim,all:all,df:df,K:K,fl:fl,y:y}}
+function sg2(v){return(v>.0049?'+':v<-.0049?'\u2212':'')+Math.abs(v).toFixed(2)}
+function b1(){return z1*Math.sqrt(rho*V)}
+var y0=0,z0=0;P.c.addEventListener('pointerdown',function(e){y0=P.inv(0,e.clientY-P.c.getBoundingClientRect().top)[1];z0=z1},true);
+P.drag({points:function(){return[[1,24.6]]},move:function(i,x,y){var s=Math.sqrt(rho*V);if(!s)return;z1=Math.max(-2.5,Math.min(2.5,Math.round(10*(z0+(y-y0)/s))/10));U.set(z1);draw()}});
+function setn(x){n=Math.max(2,Math.min(100,2*Math.round(x/2)));S.set(n);go()}
+R.drag({points:function(){return[[n,sim],[n,model(n)],[n,careless(n)]]},move:function(i,x){setn(x)},press:setn});
+window.T={state:function(){return out}};go();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

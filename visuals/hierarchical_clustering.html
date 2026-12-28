@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same items, different trees</title><link rel="stylesheet" href="demo.css"><style>#tb{width:100%;margin-bottom:10px}#tb th[scope=row]{text-align:left;font-weight:400}#tb tr.on th,#tb tr.on td{font-weight:700;background:#eef3fa}</style></head><body><main>
+<h1>Same items, different trees</h1>
+<p>The items lie on the bottom line. The tree above them records every join of the two closest groups, drawn at the height of their distance. Drag the dashed cut up or down by its triangle. The joins at or below it are kept, and the pieces are the groups. Drag an item to move it, or choose another rule for the distance between groups. With more than four groups, colors and shapes repeat.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Items on a line, the tree of their joins above them, and a movable horizontal cut"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="n"></p><table id="tb"></table><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>For the items 0, 2, 5 and 9, cut the single and the complete tree so that two groups remain. Which item changes sides, and why? Then take the chain of eight. Its last join comes early under one rule and late under the others. What does that say about the ends of the chain?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var E4=[0,2,5,9],E8=[0,1,2.1,3.3,4.6,6,7.5,9.1],X=E4.slice(),rule=0,h=3.5,it=2,out,R=['Single','Complete','Average'],COL=[D.blue,D.orange,D.green,D.purple],SH=['o','s','t','x'];
+var P=D.plot('cv',{x:[-.5,11.3],y:[-.55,10.3],ratio:.88,pad:[34,6,24,42]});
+var B=D.buttons('ui',R,function(k){rule=k;draw()},{pick:0,label:'Linkage rule'});
+var H=D.slider('ui',{id:'h',label:'Cut height',min:0,max:10,step:.1,value:h,on:function(v){h=v;draw()}});
+var I=D.slider('ui',{id:'i',label:'Item',min:1,max:4,step:1,value:3,on:function(v){it=v-1;A.set(X[it]);draw()}});
+var A=D.slider('ui',{id:'p',label:'Its place',min:0,max:10,step:.1,value:X[2],on:function(v){place(it,v)}});
+D.buttons('ui',['Items 0, 2, 5, 9','Chain of eight'],function(k){X=(k?E8:E4).slice();it=2;I.el.max=X.length;I.set(3);A.set(X[2]);draw()});
+// items keep their order and stay at least half a unit apart, so that they can be seen and dragged
+function place(i,v){var lo=i?X[i-1]+.5:0,hi=i<X.length-1?X[i+1]-.5:10;X[i]=Math.round(Math.max(lo,Math.min(hi,v))*10)/10;it=i;I.set(i+1);A.set(X[i]);draw()}
+function dist(a,b,r){var m=r==0?1e9:0,s=0;a.forEach(function(i){b.forEach(function(j){var d=Math.abs(X[i]-X[j]);s+=d;m=r==0?Math.min(m,d):Math.max(m,d)})});return r==2?s/a.length/b.length:m}
+function tree(r){var G=X.map(function(x,i){return{m:[i],x:x,h:0}}),J=[],i,j,d,b,tie=false;while(G.length>1){b=null;for(i=0;i<G.length;i++)for(j=i+1;j<G.length;j++){d=dist(G[i].m,G[j].m,r);if(!b||d<b.d-1e-9)b={d:d,i:i,j:j,tie:false};else if(Math.abs(d-b.d)<1e-9)b.tie=true}
+ var p=G[b.i],q=G[b.j],n={m:p.m.concat(q.m).sort(function(a,c){return a-c}),x:(p.x+q.x)/2,h:b.d,a:p,b:q,tie:b.tie};if(b.tie)tie=true;G.splice(b.j,1);G.splice(b.i,1,n);J.push(n)}J.tie=tie;return J}
+function groups(J){var g=X.map(function(x,i){return i});J.forEach(function(n){if(n.h<=h+1e-9){var k=Math.min.apply(0,n.m.map(function(i){return g[i]}));n.m.forEach(function(i){g[i]=k})}});var L=[],id={};g.forEach(function(k,i){if(!(k in id)){id[k]=L.length;L.push([])}L[id[k]].push(i)});return L}
+function set(m){return'{'+m.map(function(i){return D.fmt(X[i],1)}).join(', ')+'}'}
+function draw(){var T=[0,1,2].map(tree),J=T[rule],L=groups(J),of=[],next=J.filter(function(n){return n.h>h+1e-9})[0];L.forEach(function(g,k){g.forEach(function(i){of[i]=k})});
+ P.begin();[0,2,4,6,8,10].forEach(function(v){P.line([-.5,v],[11.3,v],D.grid,1);P.text(String(v),-.5,v,D.ink2,'right',12,-6,0);P.text(String(v),v,-.55,D.ink2,'center',12,0,12)});P.text('height of join',-.5,10.3,D.ink2,'left',12,-26,-12);P.text('place of item',11.3,-.55,D.ink2,'right',12,0,29);
+ J.forEach(function(n){var keep=n.h<=h+1e-9,c=keep?COL[of[n.m[0]]%4]:D.gray,w=keep?3.5:1.75;[n.a,n.b].forEach(function(q){P.line([q.x,q.h],[q.x,n.h],c,w)});P.line([n.a.x,n.h],[n.b.x,n.h],c,w)});
+ P.line([-.5,h],[10.9,h],D.ink,1.5,[7,5]);P.dot(10.9,h,D.ink,9,'t');
+ P.g.lineWidth=1;X.forEach(function(x,i){if(i==it&&of[i]%4==3)P.dot(x,0,'#fff',12,'o',D.ink);P.dot(x,0,COL[of[i]%4],7,SH[of[i]%4],i==it?D.ink:null)});
+ out={X:X.slice(),rule:rule,h:h,heights:T.map(function(t){return t.map(function(n){return n.h})}),groups:L.map(function(g){return g.map(function(i){return X[i]})}),n:T.map(function(t){return groups(t).length}),tie:J.tie};
+ var G=L.map(set);D.say('s',R[rule]+' linkage, cut at height '+D.fmt(h,1)+': '+(L.length==1?'one group, ':L.length+' groups, ')+(G.length>1?G.slice(0,-1).join(', ')+' and '+G[G.length-1]:G[0])+'.');
+ if(next){var a=next.a.m,b=next.b.m,cl=[X[a[a.length-1]],X[b[0]]],fa=[X[a[0]],X[b[b.length-1]]],q=rule==0?cl:fa;D.say('n','The next join comes at height '+D.fmt(next.h)+', between '+set(a)+' and '+set(b)+'. '+(rule==2?'That is '+(a.length*b.length==1?'the distance of the only pair.':'the mean distance over all '+a.length*b.length+' pairs.'):'That is the distance of the '+(rule?'farthest':'closest')+' pair, '+D.fmt(q[0],1)+' and '+D.fmt(q[1],1)+'.'))}
+ else D.say('n','The cut lies at or above every join, so nothing is separated.');
+ D.$('tb').innerHTML='<tr><th scope="row">Rule</th><th scope="col">Groups at this cut</th><th scope="col">Last join</th></tr>'+R.map(function(r,k){return'<tr'+(k==rule?' class="on"':'')+'><th scope="row">'+r+'</th><td>'+out.n[k]+'</td><td>'+D.fmt(T[k][T[k].length-1].h)+'</td></tr>'}).join('');
+ D.say('t',J.tie?'Some distances were tied during the joining, and the leftmost pair was joined first. Another choice can give another tree.':'')}
+P.drag({points:function(){return[[10.9,h]].concat(X.map(function(x){return[x,0]}))},move:function(i,x,y){if(i==0){h=Math.round(Math.max(0,Math.min(10,y))*10)/10;H.set(h);draw()}else place(i-1,x)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

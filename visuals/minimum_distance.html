@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The closest pair sets the guarantee</title><link rel="stylesheet" href="demo.css"><style>#m td,#m th{text-align:center;min-width:2.6em}#m td.c{background:#0b0b0b;color:#fff;font-weight:650}</style></head><body><main>
+<h1>The closest pair sets the guarantee</h1>
+<p>A, B, C and D are the four words of a code. Tap a bit to flip it and change the code. The frames show where a closest pair differs. Below, the first word of that pair is sent, and noise flips those very bits one after another. At a round point the nearest word is the sent one, at a square it is the other one, and at a triangle there is a tie.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four codewords as rows of bits, the received word below them, and the steps from one codeword of the closest pair to the other"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="m"><caption style="text-align:left;white-space:nowrap;padding:0 0 4px">Differing positions for each pair</caption><tbody id="tb"></tbody></table><p id="s" style="margin-top:10px"></p><p id="w"></p><p id="l"></p></div></div></div>
+<p class="try"><b>Try this</b>Flip one bit so that only one pair becomes closer, and leave the other words far apart. What happens to the guarantee? Start again and add the parity bit. Which kind of point appears in the middle of the walk, and what can the receiver do there that was impossible before?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var S0=['00000','10110','01101','11011'],C,par=0,e=1,cur=[0,0],key=false,out,NM='ABCD';
+var o={x:[0,7.2],y:[0,8.7],ratio:1.08,pad:[4,4,4,4],focus:true},P=D.plot('cv',o);
+function reset(){C=S0.map(function(w){return w.split('').map(Number)})}reset();
+var SE=D.slider('ui',{id:'e',label:'Bits flipped',min:0,max:3,step:1,value:1,on:function(v){e=v;draw()}});
+var BP=D.buttons('ui',['No parity bit','Add a parity bit'],function(k){par=k;draw()},{pick:0,label:'Parity bit'});
+D.buttons('ui',['Start again'],function(){reset();par=0;e=1;BP.set(0);draw()});
+function sum(w){return w.reduce(function(a,b){return a+b},0)}
+function dist(u,v){var s=0;u.forEach(function(b,i){s+=b!==v[i]?1:0});return s}
+function solve(){var W=C.map(function(w){return par?w.concat(sum(w)%2):w.slice()}),n=W[0].length,d=99,pr,T={},cnt=0,i,j,same=null;
+ for(i=0;i<4;i++)for(j=i+1;j<4;j++){var q=dist(W[i],W[j]);T[NM[i]+NM[j]]=q;if(q<d){d=q;pr=[i,j];cnt=0}if(q==d)cnt++}
+ var ex=Math.min(e,d),pos=[],r=W[pr[0]].slice(),fl;W[pr[0]].forEach(function(b,k){if(b!==W[pr[1]][k])pos.push(k)});fl=pos.slice(0,ex);fl.forEach(function(k){r[k]=1-r[k]});
+ var ds=W.map(function(w){return dist(w,r)}),mn=Math.min.apply(null,ds),near=[];ds.forEach(function(q,k){if(q==mn)near.push(k)});
+ var ws=W.map(sum).filter(function(x){return x>0}),set={};W.forEach(function(w){set[w.join('')]=1});var lin=d>0&&W.every(function(u){return W.every(function(v){return set[u.map(function(b,k){return b^v[k]}).join('')]})});
+ return{W:W.map(function(w){return w.join('')}),n:n,d:d,t:Math.floor((d-1)/2),pair:pr,count:cnt,T:T,e:ex,pos:pos,flipped:fl,r:r.join(''),near:near,wmin:Math.min.apply(null,ws),lin:lin}}
+function bits(k){return k==1?'1 bit':k+' bits'}
+function cell(x,y,b,frame,soft){P.rect(x+.05,y-.44,x+.95,y+.44,b=='1'?'#235a9f':'#f3f2ec',b=='1'?'#235a9f':D.line,1);if(frame)P.rect(x+.09,y-.4,x+.91,y+.4,null,D.orange,3.5);P.text(b,x+.5,y,b=='1'?'#fff':D.ink,'center',15,0,0,true)}
+function draw(){out=solve();var O=out,a=NM[O.pair[0]],b=NM[O.pair[1]],i,k;SE.el.max=Math.max(1,O.d);SE.el.disabled=O.d==0;SE.set(O.e);P.begin();
+ for(i=0;i<4;i++){var on=O.pair.indexOf(i)>=0;P.text(NM[i],.55,8.15-i,on?D.ink:D.gray,'center',16,0,0,on);for(k=0;k<O.n;k++)cell(1+k,8.15-i,O.W[i][k],on&&O.pos.indexOf(k)>=0)}
+ if(par)P.text('parity',6.5,4.4,D.ink2,'center',12);
+ if(key&&document.activeElement===P.c)P.rect(1+cur[1],8.15-cur[0]-.5,2+cur[1],8.15-cur[0]+.5,null,'#2a78d6',3);
+ if(O.d){P.text(a+' is sent. Received'+(O.e?', with '+bits(O.e)+' flipped:':':'),1.05,3.85,D.ink2,'left',13);for(k=0;k<O.n;k++)cell(1+k,3.05,O.r[k],O.flipped.indexOf(k)>=0);
+  var X=function(k){return 1.1+5*k/O.d};P.line([X(0),1.35],[X(O.d),1.35],D.line,3);
+  for(k=0;k<=O.d;k++){var z=2*k-O.d;P.dot(X(k),1.35,z<0?D.blue:z>0?D.orange:D.gray,9,z<0?'o':z>0?'s':'t');P.text(String(k),X(k),.75,k==O.e?D.ink:D.ink2,'center',13,0,0,k==O.e)}
+  P.g.beginPath();P.g.arc(P.X(X(O.e)),P.Y(1.35),16,0,7);P.g.strokeStyle=D.ink;P.g.lineWidth=2.5;P.g.stroke();
+  P.text(a,X(0),2.02,D.ink,'center',15,0,0,true);P.text(b,X(O.d),2.02,D.ink,'center',15,0,0,true);P.text('bits flipped on the way from '+a+' to '+b,3.6,.25,D.ink2,'center',12)}
+ else{P.text(a+' and '+b+' are the same word.',3.6,2.6,D.ink,'center',14,0,0,true)}
+ var h='<tr><th></th><th scope="col">B</th><th scope="col">C</th><th scope="col">D</th></tr>';for(i=0;i<3;i++){h+='<tr><th scope="row">'+NM[i]+'</th>';for(k=1;k<4;k++){var q=k>i?O.T[NM[i]+NM[k]]:'';h+='<td'+(q===O.d?' class="c"':'')+'>'+q+'</td>'}h+='</tr>'}if(D.$('tb').innerHTML!==h)D.$('tb').innerHTML=h;
+ var m,w='',l='';if(!O.d)m='Two rows hold the same word, so two messages can never be told apart. A code needs different words before it has a minimum distance.';
+ else{m='The minimum distance is d = '+O.d+(O.count>1?', reached by '+O.count+' pairs.':', set by '+a+' and '+b+' alone.')+' '+(O.d==1?'One flipped bit can turn a word into another, so not even one error is certain to be noticed.':(O.d==2?'One flipped bit':'Any 1 to '+(O.d-1)+' flipped bits')+(O.d==2?' is':' are')+' certain to be detected. '+(O.t==1?'One flipped bit is certain to be corrected.':O.t?'Up to '+O.t+' flipped bits are certain to be corrected.':'Not even one is certain to be corrected.'));
+ w=O.e==0?'Nothing has been flipped, and the receiver reads '+a+'.':O.e==O.d?'The received word is '+b+' itself. The receiver cannot notice anything.':2*O.e<O.d?'The received word is not in the code, so the damage is seen. The nearest word is '+a+', so correcting works.':2*O.e==O.d?'The received word is not in the code, so the damage is seen. It is equally near to '+a+' and '+b+', so there is no single nearest word to choose.':'The received word is not in the code, so the damage is seen. But the nearest word is '+b+', so correcting gives the wrong word.';
+ l=O.lin?'Adding any two of these words, bit by bit modulo 2, gives a word of the code, so the code is linear, and its smallest nonzero weight is also '+O.d+'.':'This code is not linear. Its smallest nonzero weight is '+O.wmin+(O.wmin==O.d?', which happens to equal d.':', which is not d.')}
+ D.say('s',m);D.say('w',w);D.say('l',l)}
+function flip(i,k){C[i][k]=1-C[i][k];draw()}
+P.drag({points:function(){return out.d?[[1.1+5*out.e/out.d,1.35]]:[]},move:function(i,x){e=Math.max(0,Math.min(out.d,Math.round((x-1.1)/5*out.d)));draw()},press:function(x,y){key=false;var k=Math.floor(x-1),i=Math.round(8.15-y);if(i>=0&&i<4&&k>=0&&k<5)flip(i,k);else if(y<2.3&&out.d){e=Math.max(0,Math.min(out.d,Math.round((x-1.1)/5*out.d)));draw()}}});
+P.c.addEventListener('keydown',function(ev){var m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[ev.key];if(m){key=true;cur=[(cur[0]+m[0]+4)%4,(cur[1]+m[1]+5)%5];draw();ev.preventDefault()}else if(ev.key==' '||ev.key=='Enter'){key=true;flip(cur[0],cur[1]);ev.preventDefault()}});
+P.c.addEventListener('blur',function(){key=false;draw()});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What are 1,000 interviews worth?</title><link rel="stylesheet" href="demo.css"><style>#ui label{grid-template-columns:8.6em 1fr 3em}</style></head><body><main>
+<h1>What are 1,000 interviews worth?</h1>
+<p>A survey visits m schools and asks M pupils in each a yes or no question. Half of all pupils would say yes. Answers from one school have correlation &rho;, and different schools are independent. The effective sample size is the number of separately chosen pupils that would give the same precision. Drag the round dot to change M.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Interviews done and effective sample size plotted against the number of pupils asked in each school, with a movable dot"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Separate pupils</th><th scope="col">This survey</th></tr><tr><th scope="row">Interviews done</th><td id="n1"></td><td id="n2"></td></tr><tr><th scope="row">Standard error</th><td id="e1"></td><td id="e2"></td></tr><tr><th scope="row">Design effect</th><td>1</td><td id="d"></td></tr><tr><th scope="row">Effective size</th><td id="f1"></td><td id="f2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Stay at 40 schools and try to reach an effective size of 500 by asking more pupils in each. What stops you? Then compare 20 schools of 50 with 100 schools of 10 at &rho; = 0.05. Both make 1,000 interviews.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=40,M=25,rho=.1,out;
+var P=D.plot('cv',{x:[0,50],y:[0,2000],ratio:.86,pad:[46,14,66,40]});
+D.slider('ui',{id:'m',label:'Schools m',min:10,max:100,step:10,value:m,on:function(v){m=v;draw()}});
+var S=D.slider('ui',{id:'M',label:'Pupils in each, M',min:1,max:50,step:1,value:M,on:function(v){M=v;draw()}});
+D.slider('ui',{id:'rho',label:'Correlation \u03c1',min:0,max:1,step:.01,value:rho,on:function(v){rho=v;draw()}});
+function deff(k){return 1+(k-1)*rho}function worth(a,k){return a*k/deff(k)}
+function draw(){var n=m*M,d=deff(M),e=worth(m,M),top=m<=20?1000:m<=40?2000:m<=60?3000:m<=80?4000:5000,cap=rho>0?m/rho:Infinity,c=[],i,sm,ys=[];P.o.y[1]=top;for(i=0;i<=4;i++)ys.push(top*i/4);
+ var g=P.begin().g;sm=P.W<420?12:13;P.axes([1,10,20,30,40,50],ys,'Pupils asked in each school, M',null,null,function(v){return D.fmt(v,0)});
+ for(i=1;i<=50;i+=.25)c.push([i,worth(m,i)]);
+ if(cap<=top)P.line([0,cap],[50,cap],D.orange,2,[2,4]);
+ P.line([1,m],[50,50*m],D.ink2,2,[7,5]);P.path(c,D.blue,3.5);
+ if(n-e>1e-9)P.line([M,e],[M,n],D.gray,1.5);P.line([M,0],[M,e],'rgba(42,120,214,.45)',7);P.dot(M,n,D.ink2,6,'s');P.dot(M,e,D.blue,9,'o',true);
+ // the key sits above the plot, so that no words lie on a line
+ [[D.ink2,[7,5],'interviews done: '+D.fmt(n,0)],[D.blue,[],'effective sample size: '+D.fmt(e,0)],[D.orange,[2,4],rho>0?'limit for '+m+' schools, m/\u03c1: '+D.fmt(cap,0)+(cap>top?' (above the picture)':''):'no limit when \u03c1 is 0']].forEach(function(k,j){var y=12+18*j;g.strokeStyle=k[0];g.lineWidth=k[1].length?2:3.5;g.setLineDash(k[1]);g.beginPath();g.moveTo(10,y);g.lineTo(42,y);g.stroke();g.setLineDash([]);g.font=sm+'px system-ui,-apple-system,"Segoe UI",sans-serif';g.fillStyle=D.ink;g.textAlign='left';g.textBaseline='middle';g.fillText(k[2],50,y)});
+ var s0=Math.sqrt(.25/n),s1=s0*Math.sqrt(d);out={m:m,M:M,rho:rho,n:n,d:d,e:e,cap:cap,s0:s0,s1:s1};
+ D.$('n1').textContent=D.$('n2').textContent=D.$('f1').textContent=D.fmt(n,0);D.$('f2').textContent=D.fmt(e,0);D.$('e1').textContent=D.fmt(s0,4);D.$('e2').textContent=D.fmt(s1,4);D.$('d').textContent=D.fmt(d,2);
+ D.say('s',d===1?'The design effect is 1, so these '+D.fmt(n,0)+' interviews are worth as much as '+D.fmt(n,0)+' separately chosen pupils. '+(rho===0?'Pupils of one school are no more alike than strangers.':'With one pupil in each school, nobody shares a school.'):'The variance is '+D.fmt(d,2)+' times what a count of '+D.fmt(n,0)+' suggests, and the standard error is '+D.fmt(Math.sqrt(d),2)+' times. The interviews are worth about '+D.fmt(e,0)+' separate pupils.');
+ var a=worth(m,2*M),b=worth(2*m,M);
+ D.say('w','Asking '+2*M+' in each school would double the interviews and '+(rho===1?'add nothing.':rho===0?'also double the effective size.':(a-e<1?'raise the effective size by less than 1.':'raise the effective size from '+D.fmt(e,0)+' to '+D.fmt(a,0)+'.'))+' Visiting '+2*m+' schools would cost the same number of interviews and raise it to '+D.fmt(b,0)+'.')}
+P.drag({points:function(){return[[M,worth(m,M)],[M,m*M]]},move:function(i,x){M=Math.max(1,Math.min(50,Math.round(x)));S.set(M);draw()},press:function(x){M=Math.max(1,Math.min(50,Math.round(x)));S.set(M);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

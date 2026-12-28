@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which states can be merged?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which states can be merged?</h1>
+<p>This machine reads a binary number and keeps its remainder modulo m. Only remainder 0 accepts. Each row is one state, with the state it moves to on a 0 and on a 1, and the letter of the group that state is in. Rows in one box may turn out to be the same state. A box splits when its rows lead to different letters. Press two rows to compare them.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The states of the machine in groups, with the state and group reached on 0 and on 1"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="g"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Move the round to its end for several values of m. For which m can nothing be merged? For which m does the machine shrink the most? Then take m = 12 and find two states that end in one box although their rows are different. Why is it safe to merge them?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var m=4,k=0,a=1,b=3,last=0,R,out,order=[],tops=[],o={x:[0,1],y:[0,1],ratio:1},P=D.plot('cv',o),RH=32,GAP=12,HD=34;
+var tint=['#dbe8f8','#f8e3d6','#dcefe2','#ebdff2','#f6efc9','#d9eeee','#f7dde4','#e6e5df','#e0e2fa','#e9f2cf','#fbe7c3','#d8e6ea'];
+D.slider('ui',{id:'m',label:'Modulus m',min:2,max:12,step:1,value:m,on:function(v){m=v;k=0;setup();draw()}});
+var K=D.slider('ui',{id:'k',label:'Round',min:0,max:5,step:1,value:k,on:function(v){k=v;draw()}});
+var SA=D.slider('ui',{id:'a',label:'State p',min:0,max:11,step:1,value:a,on:function(v){a=v;draw()}}),SB=D.slider('ui',{id:'b',label:'State q',min:0,max:11,step:1,value:b,on:function(v){b=v;draw()}});
+function go(r,d){return(2*r+d)%m}
+function name(sig){var ids={},n=0;return sig.map(function(x){if(!(x in ids))ids[x]=n++;return ids[x]})}
+function sigs(g){return g.map(function(x,r){return x+','+g[go(r,0)]+','+g[go(r,1)]})}
+function count(g){return Math.max.apply(0,g)+1}
+function setup(){var g=[],r;for(r=0;r<m;r++)g.push(r?1:0);R=[g];for(;;){var h=name(sigs(g));if(count(h)==count(g))break;R.push(h);g=h}K.el.max=R.length-1;K.set(k);SA.el.max=SB.el.max=m-1;a=Math.min(a,m-1);b=Math.min(b,m-1);if(a==b)b=a?a-1:1;SA.set(a);SB.set(b)}
+// shortest string that tells p from q, by breadth-first search over pairs
+function tell(p,q){var seen={},Q=[[p,q,'']],i,c,d;for(i=0;i<Q.length;i++){c=Q[i];if((c[0]==0)!=(c[1]==0))return c;for(d=0;d<2;d++){var x=go(c[0],d),y=go(c[1],d),t=x+','+y;if(!seen[t]){seen[t]=1;Q.push([x,y,c[2]+d])}}}return null}
+function draw(){k=Math.min(k,R.length-1);var g=R[k],sg=sigs(g),n=count(g),L='ABCDEFGHIJKL',i,r,H=HD+m*RH+(n-1)*GAP+10,W=Math.max(120,P.c.clientWidth),mixed=[];
+ o.ratio=H/W;P.begin();var c=P.g,y=HD,x1=W*.4,x2=W*.7,F='px system-ui,-apple-system,"Segoe UI",sans-serif';
+ function t(s,x,yy,col,al,bold,sz){c.font=(bold?'650 ':'')+(sz||14)+F;c.fillStyle=col;c.textAlign=al||'center';c.textBaseline='middle';c.fillText(s,x,yy)}
+ function box(x,yy,w,h,f,s,lw){if(f){c.fillStyle=f;c.fillRect(x,yy,w,h)}if(s){c.strokeStyle=s;c.lineWidth=lw||1;c.strokeRect(x,yy,w,h)}}
+ t('group',30,16,D.ink2,'center',0,12);t('state',78,16,D.ink2,'center',0,12);t('on 0',x1+24,16,D.ink2,'center',0,12);t('on 1',x2+24,16,D.ink2,'center',0,12);
+ order=[];tops=[];
+ for(i=0;i<n;i++){var rows=[];for(r=0;r<m;r++)if(g[r]==i)rows.push(r);var parts=name(rows.map(function(r){return sg[r]})),np=count(parts),z=rows.map(function(r,j){return[parts[j],r]}).sort(function(u,v){return u[0]-v[0]||u[1]-v[1]}),h=rows.length*RH;if(np>1)mixed.push(i);
+  box(8,y,W-16,h,tint[i]);t(L[i],30,y+h/2,D.ink,'center',1,17);
+  z.forEach(function(q,j){var r=q[1],yy=y+j*RH;order.push(r);tops.push(yy);if(j&&z[j-1][0]!=q[0]){c.strokeStyle=D.orange;c.lineWidth=2.5;c.setLineDash([7,5]);c.beginPath();c.moveTo(50,yy);c.lineTo(W-9,yy);c.stroke();c.setLineDash([])}
+   c.beginPath();c.arc(78,yy+RH/2,11.5,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=D.ink;c.lineWidth=1.3;c.stroke();if(!r){c.beginPath();c.arc(78,yy+RH/2,8.7,0,7);c.stroke()}t(String(r),78,yy+RH/2+.5,D.ink,'center',1,r?13:11);
+   [x1,x2].forEach(function(x,d){var e=go(r,d);t(String(e),x+12,yy+RH/2,D.ink,'center');box(x+28,yy+6,22,RH-12,tint[g[e]],D.ink2,1);t(L[g[e]],x+39,yy+RH/2+.5,D.ink,'center',1,13)});
+   if(r==a||r==b)box(52,yy+2,W-64,RH-4,null,D.ink,2)});
+  box(8,y,W-16,h,null,np>1?D.orange:D.line,np>1?2:1);y+=h+GAP}
+ var fin=k==R.length-1;
+ D.say('s','Round '+k+' has '+n+' groups. States in one group agree on '+(k?'every string of at most '+k+(k==1?' digit.':' digits.'):'the empty string, which means that both accept or both do not.'));
+ D.say('g',fin?'No group splits any more. '+(n<m?'So '+n+' states are enough for divisibility by '+m+', and no complete deterministic machine does it with fewer.':'Nothing can be merged, so all '+m+' states are needed.'):(mixed.length==1?'Group '+L[mixed[0]]+' splits':'Groups '+mixed.map(function(i){return L[i]}).join(' and ')+' split')+' next, along the dashed '+(count(R[k+1])-n==1?'line':'lines')+'.');
+ var T=a==b?null:tell(a,b),w;if(a==b)w='Choose two different states to compare them.';else if(!T)w='No string tells states '+a+' and '+b+' apart. Whatever is read next, both give the same answer, so they can be merged.';else if(T[2]=='')w='States '+a+' and '+b+' are apart from round 0, because only '+(a==0?a:b)+' accepts.';else{var v=function(e){return e==0?', which accepts':', which rejects'};w='The string '+T[2]+' tells states '+a+' and '+b+' apart. From '+a+' it leads to '+T[0]+v(T[0])+'. From '+b+' it leads to '+T[1]+v(T[1])+'.'}
+ D.say('w',w);out={m:m,k:k,g:g.slice(),rounds:R.length,a:a,b:b,tell:T&&T[2],mixed:mixed,final:fin,order:order,tops:tops}}
+P.c.style.cursor='pointer';P.c.style.touchAction='manipulation';P.c.addEventListener('click',function(e){var y=e.clientY-P.c.getBoundingClientRect().top;tops.forEach(function(t,i){if(y>=t&&y<t+RH){var r=order[i];if(r==a||r==b)return;if(last){a=r;SA.set(a)}else{b=r;SB.set(b)}last=1-last;draw()}})});
+window.T={state:function(){return out}};setup();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

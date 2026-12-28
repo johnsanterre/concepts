@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>When does multiplying stop helping?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>When does multiplying stop helping?</h1>
+<p>The matrix A is diagonal. Start with b and multiply by A again and again. The blue shape is the Krylov space K<sub>k</sub>, everything that the first k vectors can be combined into. The dashed green arrow points to the solution x of Ax = b. While it is outside, a gray line joins its tip to the nearest point of the blue shape. Every arrow is drawn with length 1, because only directions matter here. Drag the picture to turn it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three-dimensional view of the vectors b, A b and so on, the space they span, and the direction of the solution"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="x"></p><p id="w"></p><p id="q"></p></div></div></div>
+<p class="try"><b>Try this</b>Raise k one step at a time until the solution is in the blue shape. Then make a₂ and a₃ different and do it again. Can you find a matrix and a start b for which one vector is enough? Could k = 4 ever bring something new?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var BS=[[1,1,1],[0,1,1],[1,2,-1],[1,0,0]],a=[1,2,2],b=BS[0],k=1,yaw=2.1,out,ST,SU=['','A','A²','A³','A⁴'];
+var P=D.plot('cv',{x:[-1.22,1.22],y:[-1.22,1.22],ratio:.94,equal:true});
+D.slider('ui',{id:'k',label:'Vectors k',min:1,max:5,step:1,value:k,on:function(v){k=v;draw()}});
+['₁','₂','₃'].forEach(function(n,i){D.slider('ui',{id:'a'+i,label:'Entry a'+n,min:1,max:6,step:1,value:a[i],on:function(v){a[i]=v;draw()}})});
+ST=D.slider('ui',{id:'yaw',label:'Turn',min:0,max:360,step:5,value:320,show:function(v){return v+'°'},on:function(v){yaw=v*Math.PI/180;draw()}});yaw=320*Math.PI/180;
+D.buttons('ui',BS.map(function(v){return'b = '+vec(v)}),function(i){b=BS[i];draw()},{pick:0,label:'Start vector'});
+function num(v,d){return D.fmt(v,d==null?3:d).replace('-','\u2212')}function vec(v){return'('+v.map(function(q){return num(q)}).join(', ')+')'}
+function dot(p,q){return p[0]*q[0]+p[1]*q[1]+p[2]*q[2]}function unit(p){var l=Math.sqrt(dot(p,p));return p.map(function(q){return q/l})}function sub(p,q,c){return p.map(function(x,i){return x-c*q[i]})}
+function deg(p,q){return Math.acos(Math.max(-1,Math.min(1,dot(unit(p),unit(q)))))*180/Math.PI}
+// the coefficients c with c0 + c1 t + ... = 1/t at the listed numbers t, by solving the small linear system
+function interp(L){var n=L.length,M=L.map(function(t){var r=[];for(var j=0;j<n;j++)r.push(Math.pow(t,j));r.push(1/t);return r}),i,j,c;for(c=0;c<n;c++){for(i=c;Math.abs(M[i][c])<1e-12;i++);j=M[c];M[c]=M[i];M[i]=j;for(i=0;i<n;i++)if(i!=c){var m=M[i][c]/M[c][c];for(j=c;j<=n;j++)M[i][j]-=m*M[c][j]}}return M.map(function(r,i){return r[n]/r[i]})}
+function draw(){var V=[],i,L=[],x=b.map(function(q,i){return q/a[i]}),g;for(i=0;i<k;i++)V.push(b.map(function(q,j){return q*Math.pow(a[j],i)}));a.forEach(function(t,i){if(b[i]&&L.indexOf(t)<0)L.push(t)});L.sort();g=L.length;var d=Math.min(k,g),E=[];
+ // an orthonormal basis; the first d vectors are independent because d is at most the grade
+ for(i=0;i<d;i++){var r=V[i].slice();E.forEach(function(e){r=sub(r,e,dot(r,e))});E.forEach(function(e){r=sub(r,e,dot(r,e))});E.push(unit(r))}
+ var rest=x.slice();E.forEach(function(e){rest=sub(rest,e,dot(rest,e))});var off=k>=g?0:Math.asin(Math.min(1,Math.sqrt(dot(rest,rest)/dot(x,x))))*180/Math.PI,c=Math.cos(yaw),s=Math.sin(yaw),G=P.begin().g;
+ function pr(p){return[p[0]*c-p[1]*s,p[2]*.914+(p[0]*s+p[1]*c)*.407]}
+ var o=[],t,q;if(d==3){for(i=0;i<=72;i++){t=i*Math.PI/36;o.push([Math.cos(t),Math.sin(t)])}P.path(o,D.blue,1.5,'rgba(42,120,214,.12)');o=[];for(i=0;i<=72;i++){t=i*Math.PI/36;o.push([Math.cos(t),Math.sin(t)*.407])}P.path(o,D.blue,1,null,[3,4])}else if(d==2){for(i=0;i<=72;i++){t=i*Math.PI/36;o.push(pr([0,1,2].map(function(j){return Math.cos(t)*E[0][j]+Math.sin(t)*E[1][j]})))}P.path(o,D.blue,1.5,'rgba(42,120,214,.16)')}else P.line(pr(E[0].map(function(z){return-z})),pr(E[0]),'rgba(42,120,214,.35)',7);
+ var ax=[];[0,1,2].forEach(function(i){var e=[0,0,0];e[i]=1.05;q=pr(e);P.line([0,0],q,D.line,1);ax.push([String(i+1),P.X(q[0]*1.07),P.Y(q[1]*1.07)])});
+ function arrow(p,col,dash,w){q=pr(unit(p));var X=P.X(0),Y=P.Y(0),u=P.X(q[0]),v=P.Y(q[1]),l=Math.hypot(u-X,v-Y),h=Math.atan2(v-Y,u-X),z=Math.min(11,l*.6);if(l>3){P.line([0,0],[q[0]*(1-z*.8/l),q[1]*(1-z*.8/l)],col,w,dash);G.fillStyle=col;G.beginPath();G.moveTo(u,v);G.lineTo(u-z*Math.cos(h-.42),v-z*Math.sin(h-.42));G.lineTo(u-z*Math.cos(h+.42),v-z*Math.sin(h+.42));G.fill()}return q}
+ if(off>0){var ux=unit(x),lx=Math.sqrt(dot(x,x));q=pr(ux.map(function(z,i){return z-rest[i]/lx}));P.line(pr(ux),q,D.ink2,1.5).dot(q[0],q[1],D.ink2,4)}
+ var lab=[];V.forEach(function(p,i){q=arrow(p,i==k-1?D.orange:D.blue,null,3);lab.push([SU[i]+'b',q,i==k-1?D.orange:D.blue])});q=arrow(x,D.green,[6,4],3);lab.push(['x',q,D.green]);
+ // place each label near its tip, clear of every arrow and of the other labels; a label with no room is left out, and the table still lists its vector
+ var put=[],tips=lab.map(function(l){return[P.X(l[1][0]),P.Y(l[1][1])]}),X0=P.X(0),Y0=P.Y(0);lab.reverse();var mv=lab.splice(1,1)[0];lab.splice(1,0,mv);G.font='650 14px system-ui,-apple-system,"Segoe UI",sans-serif';
+ function free(u,v,w){return u>w+3&&u<P.W-w-3&&v>10&&v<P.H-10&&put.every(function(z){return Math.abs(z[0]-u)>w+z[2]+3||Math.abs(z[1]-v)>17})&&tips.every(function(t){for(var n=0;n<=40;n++)if(Math.abs(X0+(t[0]-X0)*n/40-u)<w+3&&Math.abs(Y0+(t[1]-Y0)*n/40-v)<11)return false;return true})}
+ lab.forEach(function(l){var X=P.X(l[1][0]),Y=P.Y(l[1][1]),h=Math.atan2(Y-Y0,X-X0),w=G.measureText(l[0]).width/2,j,m,u,v;for(j=0;j<2;j++)for(m=0;m<7;m++){var t=h+(m%2?1:-1)*Math.ceil(m/2)*.2,R=12+w*Math.abs(Math.cos(t))+j*9;u=X+R*Math.cos(t);v=Y+R*Math.sin(t);if(!free(u,v,w))continue;put.push([u,v,w]);var z=P.inv(u,v);P.text(l[0],z[0],z[1],l[2],'center',14,0,0,true);return}});
+ ax.forEach(function(e){if(put.every(function(z){return Math.abs(z[0]-e[1])>z[2]+7||Math.abs(z[1]-e[2])>15})&&tips.every(function(t){return Math.hypot(t[0]-e[1],t[1]-e[2])>9})){var z=P.inv(e[1],e[2]);P.text(e[0],z[0],z[1],D.ink2,'center',12)}});
+ var tb=D.$('tb');tb.textContent='';function row(n,v,col){var r=document.createElement('tr'),h=document.createElement('th'),e=document.createElement('td');h.scope='row';h.textContent=n;if(col)h.style.color=col;e.textContent=v;r.appendChild(h);r.appendChild(e);tb.appendChild(r)}V.forEach(function(p,i){row(SU[i]+'b',vec(p),i==k-1?D.orange:D.blue)});row('Solution x',vec(x),D.green);
+ var co=interp(L),sum='';co.forEach(function(q,i){if(Math.abs(q)<1e-12)return;sum+=(sum?(q<0?' \u2212 ':' + '):(q<0?'\u2212':''))+num(Math.abs(q))+' '+SU[i]+'b'});
+ var many=k==1?'One vector gives':k+' vectors give',dim=d==1?'a line':d==2?'a plane':'the whole space';
+ D.say('s',k<g?many+' '+dim+', and the solution is outside it. The angle between them is '+num(off,1)+' degrees.':k==g?many+' '+dim+', and the solution lies in it. From here on, A maps this space into itself.':'The space stopped growing at k = '+g+'. '+(k-g==1?'The last vector lies':'The last '+(k-g)+' vectors lie')+' in the space that the first '+(g==1?'one gives':g+' give')+', which is '+dim+'.');
+ D.say('x',k<g?'':'x = '+sum);
+ D.say('w',g==1?'Here b is an eigenvector of A, so the grade of b is 1.':'The start b uses '+g+' different eigenvalues, '+(g==2?L.join(' and '):L[0]+', '+L[1]+' and '+L[2])+'. That number is the grade of b.');
+ var an=k>1?deg(V[k-1],V[k-2]):0;D.say('q',k>1?'The last two vectors differ in direction by '+num(an,1)+' degrees.':'');
+ out={k:k,a:a.slice(),b:b,V:V,x:x,g:g,d:d,off:off,co:co,an:an,yaw:yaw}}
+(function(){var x0=null,y0;P.c.addEventListener('pointerdown',function(e){x0=e.clientX;y0=yaw;P.c.setPointerCapture(e.pointerId)});P.c.addEventListener('pointermove',function(e){if(x0==null)return;var d=(y0+(e.clientX-x0)*.01)*180/Math.PI;d=((d%360)+360)%360;yaw=d*Math.PI/180;ST.set(Math.round(d/5)*5);draw()});['pointerup','pointercancel'].forEach(function(n){P.c.addEventListener(n,function(){x0=null})})})();
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

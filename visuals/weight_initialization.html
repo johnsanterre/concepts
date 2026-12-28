@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The starting weights set the volume</title><link rel="stylesheet" href="demo.css"><style>.h{margin:0 0 4px;font-weight:650;color:var(--ink)}</style></head><body><main>
+<h1>The starting weights set the volume</h1>
+<p>A signal with mean square 1 enters a network that has not been trained. Every layer has n units, and its weights are drawn at random with mean 0 and spread s. Each thin blue line is one of 30 such networks and shows the mean square after each layer. The dashed line is the exact average over all possible draws. Each step up the axis is a multiplication.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Mean square of the signal after each layer on a logarithmic scale, for thirty random networks and for the exact average"></canvas></div>
+<div><p class="h">After each layer</p><div id="u1"></div><p class="h">Spread of the weights</p><div id="u2"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="r"></p><p id="s" class="k"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Find the rule that keeps the dashed line level with ReLU, and then without it. Next keep s fixed and change only the width. What happens to a spread that was right? Finally use the right rule with a width of 4 or 8. The dashed line is level, so why is one network still a gamble?</p>
+<p>The weights are normal. Then, given the layer before, the sums h in a layer are independent normal numbers with variance s² times the sum of the squared inputs, so the page draws those sums directly.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var M=30,LM=50,n=100,L=20,relu=1,rule=0,s=.1,seed=1,q,out;
+var P=D.plot('cv',{x:[0,20],y:[-3,3],ratio:.86,pad:[46,14,22,38]});P.c.style.touchAction='auto';P.c.style.cursor='default';
+D.buttons('u1',['No curve','ReLU, max(0, h)'],function(k){relu=k;gen();draw()},{pick:1,label:'After each layer'});
+var U=D.buttons('u2',['s² = 1/n','s² = 2/n','s fixed'],function(k){rule=k;set();draw()},{pick:0,label:'Spread of the weights'});
+var A=D.slider('ui',{id:'sp',label:'Spread s',min:.01,max:.8,step:.001,value:s,show:function(v){return D.fmt(v,3)},on:function(v){s=v;rule=2;U.set(2);draw()}});
+D.slider('ui',{id:'n',label:'Width n',min:4,max:200,step:4,value:n,on:function(v){n=v;gen();set();draw()}});
+D.slider('ui',{id:'L',label:'Layers',min:1,max:LM,step:1,value:L,on:function(v){L=v;draw()}});
+D.buttons('ui',['Draw 30 new networks'],function(){seed++;gen();draw()});
+function set(){if(rule<2){s=Math.sqrt((rule+1)/n);A.set(s)}}
+// q[m][l]: mean over the units of layer l of h squared (after the curve), for sums h with variance 1
+function gen(){var r=D.rng(7919*seed+n),m,l,i,a,z;q=[];for(m=0;m<M;m++){q.push([]);for(l=0;l<LM;l++){a=0;for(i=0;i<n;i++){z=r.n();if(!relu||z>0)a+=z*z}q[m].push(a/n)}}}
+function sup(k){return String(k).replace(/-/,'⁻').replace(/\d/g,function(c){return'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]})}
+// a number given by its base-ten logarithm
+function num(g){if(g>=-2&&g<4)return D.fmt(Math.pow(10,g),g<0?3:2);var k=Math.floor(g),a=(Math.pow(10,g-k)).toFixed(1);if(a=='10.0'){a='1.0';k++}return a+' × 10'+sup(k)}
+function draw(){var f=n*s*s*(relu?.5:1),lf=Math.abs(f-1)<1e-9?0:Math.log10(f),W=q.map(function(a){var g=0,o=[0];for(var l=0;l<L;l++){g+=a[l]>0?Math.log10(n*s*s*a[l]):-Infinity;o.push(g)}return o}),m=Math.abs(lf*L);
+ W.forEach(function(o){o.forEach(function(v){if(isFinite(v))m=Math.max(m,Math.abs(v))})});var R=[2,4,6,12,24,48,96].filter(function(r){return r>=m*1.04})[0]||120,st=R/2;
+ P.o.x=[0,L];P.o.y=[-R,R];var dx=L<=6?1:L<=12?2:L<=25?5:10,tx=[];for(var i=0;i<=L;i+=dx)tx.push(i);P.begin().axes(tx,[-R,-st,0,st,R],'layer',null,null,function(v){return v==0?'1':'10'+sup(v)});P.text('mean square of the signal',0,R,D.ink2,'left',12,0,-11);
+ var dead=0,lo=0,hi=0;W.forEach(function(o){var pts=[],l;for(l=0;l<=L&&isFinite(o[l]);l++)pts.push([l,o[l]]);P.path(pts,'rgba(42,120,214,.42)',1.4);if(l<=L){dead++;P.dot(l-1,o[l-1],D.orange,4,'x')}var e=o[L];if(e<-1)lo++;if(e>1)hi++});
+ P.line([0,0],[L,lf*L],D.ink,3,[8,6]);P.dot(L,lf*L,D.ink,5);
+ var E=W.map(function(o){return o[L]}).sort(function(a,b){return a==b?0:a<b?-1:1}),mid=E[15]==-Infinity||E[14]==-Infinity?-Infinity:(E[14]+E[15])/2,mt=mid==-Infinity?'0':num(mid);
+ out={n:n,L:L,s:s,relu:relu,rule:rule,f:f,end:lf*L,E:E,mid:mid,dead:dead,lo:lo,hi:hi};
+ D.say('r','A layer multiplies the mean square by ns² = '+n+' × '+D.fmt(s*s,5)+' = '+D.fmt(n*s*s,4)+(relu?', and the ReLU keeps half of it':'')+'. The average factor per layer is '+D.fmt(f,4)+'.');
+ D.say('s',lf==0?'On average the signal keeps its size through all layers.':'On average the signal '+(lf<0?'shrinks':'grows')+' to '+num(lf*L)+' after '+L+' layer'+(L==1?'':'s')+'.');
+ D.say('w','The middle one of the 30 networks ends at '+mt+'. '+(lo+hi==0?'All 30 end within a factor of ten of the input.':lo+' of the 30 end below a tenth of the input, and '+(hi||'none')+' above ten times it.')+(dead?' In '+dead+', marked by a cross, every unit of some layer was switched off and the signal became 0.':'')+(lf==0&&lo+hi>2?' The level average is no promise about any one network.':''))}
+window.T={state:function(){return out}};gen();set();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

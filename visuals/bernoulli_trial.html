@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Does the order of hits matter?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Does the order of hits matter?</h1>
+<p>A player throws four times, and every throw is a hit with probability p. Each bar is the probability of one exact sequence. The column of marks below a bar shows its four throws from top to bottom, a filled circle for a hit and a cross for a miss. Tap a bar, or change single throws with the buttons. The link is the chance that a throw simply copies the one before it instead of being a fresh try.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Sixteen bars, one for each sequence of four hits and misses, grouped by the number of hits, with the chosen sequence in orange"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p class="k" id="r"></p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With no link, compare the bars inside one group. Then add a small link. Which sequences with two hits gain, and which lose? Could you notice the link by watching only third throws?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.8,c=0,q=[1,1,0,1],Q=[],XS=[],out,x=0,k,m;for(k=0;k<=4;k++){for(m=15;m>=0;m--){var a=[m>>3&1,m>>2&1,m>>1&1,m&1];if(a[0]+a[1]+a[2]+a[3]===k){Q.push(a);XS.push(x);x++}}x+=.9}
+var P=D.plot('cv',{x:[-.9,x-.9],y:[0,.5],ratio:.8,pad:[40,8,10,104]});
+var T=D.buttons('ui',['1','2','3','4'],function(i){q=q.slice();q[i]=1-q[i];draw()},{label:'Change a throw'});
+D.slider('ui',{id:'p',label:'Hit chance p',min:0,max:1,step:.05,value:p,on:function(v){p=v;draw()}});
+D.slider('ui',{id:'c',label:'Link',min:0,max:1,step:.05,value:c,on:function(v){c=v;draw()}});
+var W=['none','one','two','three','four'];
+function fac(s){return s.map(function(v,i){var f=v?p:1-p;return i?(v===s[i-1]?c:0)+(1-c)*f:f})}
+function pr(s){return fac(s).reduce(function(a,b){return a*b},1)}
+function num(v){return v===0?'0':v<.001?String(+v.toPrecision(2)).indexOf('e')<0?String(+v.toPrecision(2)):v.toFixed(9).replace(/0+$/,''):D.fmt(v,4)}
+function draw(){var v=Q.map(pr),M=Math.max.apply(null,v),top=[.1,.2,.4,.6,.8,1].filter(function(t){return t>=M-1e-12})[0],n=q[0]+q[1]+q[2]+q[3],g=P.g,o=P.o,i;o.y=[0,top*1.04];
+ var z=v.filter(function(b,i){return Q[i][0]+Q[i][1]+Q[i][2]+Q[i][3]===n}),lo=Math.min.apply(null,z),hi=Math.max.apply(null,z),me=pr(q);out={p:p,c:c,q:q,Q:Q,v:v,me:me,lo:lo,hi:hi};
+ P.begin().axes([],[0,top/4,top/2,3*top/4,top],'','',null,function(t){return D.fmt(t,3)});
+ Q.forEach(function(s,i){var on=s.join()===q.join(),X=XS[i],r=Math.min(4.2,P.sx*.3);if(on){g.fillStyle='#fbeadf';g.fillRect(P.X(X-.5),P.Y(0)+4,P.sx,62)}P.rect(X-.4,0,X+.4,v[i],on?D.orange:'#7fb0e8');
+  s.forEach(function(h,j){var a=P.X(X),b=P.Y(0)+13+j*15;g.beginPath();if(h){g.arc(a,b,r,0,7);g.fillStyle=D.ink;g.fill()}else{g.moveTo(a-r*.8,b-r*.8);g.lineTo(a+r*.8,b+r*.8);g.moveTo(a+r*.8,b-r*.8);g.lineTo(a-r*.8,b+r*.8);g.strokeStyle=D.gray;g.lineWidth=1.6;g.stroke()}})});
+ for(i=0;i<=4;i++){var w=XS.filter(function(x,j){return Q[j][0]+Q[j][1]+Q[j][2]+Q[j][3]===i}),mid=(w[0]+w[w.length-1])/2;P.text(String(i),mid,0,D.ink,'center',13,0,78,true)}P.text('Number of hits',o.x[1],0,D.ink2,'right',12,0,95);
+ T.el.forEach(function(b,i){b.textContent=(i+1)+' '+(q[i]?'hit':'miss');b.setAttribute('aria-pressed',String(!!q[i]))});
+ D.say('r','P('+q.map(function(h){return h?'hit':'miss'}).join(', ')+') = '+fac(q).map(function(f){return D.fmt(f,4)}).join(' × ')+(Math.abs(+num(me)-me)<1e-12?' = ':' ≈ ')+num(me));
+ var many=z.length>1;
+ D.say('s',p===0||p===1?'With p = '+p+' nothing is left to chance. Every throw is a '+(p?'hit':'miss')+', and only one sequence can happen.':c===0?(many?'All '+z.length+' orders with '+W[n]+(n===1?' hit':' hits')+' are equally probable. The number of hits is all that enters.':'Only one sequence has '+(n?'four hits':'no hits')+'. With no link, its probability is '+(n?'p':'1 − p')+' multiplied by itself four times.'):c===1?'Every throw copies the first one, so only four hits or four misses can happen.':many?'The link makes the order matter. The '+z.length+' orders with '+W[n]+(n===1?' hit':' hits')+' now range from '+num(lo)+' to '+num(hi)+'.':'The link raises the probability of '+(n?'four hits':'four misses')+' from '+num(Math.pow(n?p:1-p,4))+' to '+num(me)+'.');
+ D.say('w','Any single throw, watched alone, has average '+D.fmt(p)+' and variance '+D.fmt(p*(1-p),4)+'. '+(c===0?'The throws are independent, so these are Bernoulli trials.':p===0||p===1?'The link changes nothing, because all throws agree anyway.':'The link does not show there, but the throws are not independent.'))}
+P.drag({press:function(x){var b=0;XS.forEach(function(v,i){if(Math.abs(v-x)<Math.abs(XS[b]-x))b=i});q=Q[b].slice();draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

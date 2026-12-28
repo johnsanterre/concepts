@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Same average, very different lists</title><link rel="stylesheet" href="demo.css"><style>td,th{padding:3px 8px}th:first-child{text-align:left}#ui .row{margin:8px 0 0}</style></head><body><main>
+<h1>Same average, very different lists</h1>
+<p>Each dot is one random list of a team's shares of wins, draws and losses, which add to 1. The nearer a dot is to a corner, the larger that share is. The orange ring marks the mean of the law. Drag the ring to move the mean, and change the total A of the three parameters. Beyond a dashed line, the share of the nearest corner is over one half.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A triangle whose corners are win, draw and loss, with 500 random lists of shares as dots and a movable mean"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">Share</th><th scope="col">&alpha;</th><th scope="col">Mean</th><th scope="col">Std. dev.</th><th scope="col">P(over &frac12;)</th></tr></thead><tbody id="tb"></tbody></table><p id="s" style="margin-top:8px"></p><p id="g"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Keep the ring still and lower the total A step by step. Does a small total mean that all lists are about equally likely? Find the total for which they are, with the ring in the middle.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var T=[.3,.5,1,2,3,5,10,20,50,100,300],N=['win','draw','loss'],ti=6,m=[12,18,30],seed=7,M=500,out,h=Math.sqrt(3)/2; // means are kept in 60ths
+var P=D.plot('cv',{x:[-.1,1.1],y:[-.1,.97],ratio:.88,equal:true,pad:[4,4,4,4]});
+var A=D.slider('ui',{id:'A',label:'Total A',min:0,max:10,step:1,value:ti,show:function(v){return D.fmt(T[v],1)},on:function(v){ti=v;draw()}});
+function sixty(v){return D.fmt(v/60)}
+var W=D.slider('ui',{id:'m0',label:'Mean win',min:3,max:54,step:1,value:m[0],show:sixty,on:function(v){mean(v,m[1])}}),Q=D.slider('ui',{id:'m1',label:'Mean draw',min:3,max:54,step:1,value:m[1],show:sixty,on:function(v){mean(Math.min(m[0],57-v),v)}});
+var PR=[[2,3,5],[1,1,1],[.1,.1,.1],[100,100,100]];D.buttons('ui',['2, 3, 5','1, 1, 1','0.1 each','100 each'],function(i){ti=[6,4,0,10][i];m=i?[20,20,20]:[12,18,30];A.set(ti);W.set(m[0]);Q.set(m[1]);draw()},{label:'Parameters to try'});
+D.buttons('ui',['New random lists'],function(){seed++;draw()});
+function mean(a,b){a=Math.max(3,Math.min(54,Math.round(a)));b=Math.max(3,Math.min(57-a,Math.round(b)));m=[a,b,60-a-b];W.set(a);Q.set(b);draw()}
+// logarithm of a gamma variable (Marsaglia and Tsang), so that very small shapes do not underflow
+function lgam(a,r){var add=0;if(a<1){add=Math.log(1-r())/a;a+=1}var d=a-1/3,c=1/Math.sqrt(9*d),x,v;for(;;){x=r.n();v=Math.pow(1+c*x,3);if(v>0&&Math.log(1-r())<x*x/2+d-d*v+d*Math.log(v))return Math.log(d*v)+add}}
+function draws(al){var o=[],i;for(i=0;i<M;i++){var r=D.rng(seed*100003+i*7919),L=al.map(function(a){return lgam(a,r)}),t=Math.max.apply(0,L),E=L.map(function(l){return Math.exp(l-t)}),s=E[0]+E[1]+E[2];o.push(E.map(function(e){return e/s}))}return o}
+function lg(x){var c=[676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7],s=.99999999999980993,i;if(x<.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lg(1-x);x--;for(i=0;i<8;i++)s+=c[i]/(x+i+1);var t=x+7.5;return .5*Math.log(2*Math.PI)+(x+.5)*Math.log(t)-t+Math.log(s)}
+// chance that a beta variable is below x, by the continued fraction
+function cdf(x,a,b){if(x>(a+1)/(a+b+2))return 1-cdf(1-x,b,a);var f=Math.exp(lg(a+b)-lg(a)-lg(b)+a*Math.log(x)+b*Math.log(1-x))/a,c=1,d=1-(a+b)*x/(a+1),k,e,q;d=1/d;q=d;for(k=1;k<400;k++){e=k*(b-k)*x/((a+2*k-1)*(a+2*k));d=1/(1+e*d);c=1+e/c;q*=c*d;e=-(a+k)*(a+b+k)*x/((a+2*k)*(a+2*k+1));d=1/(1+e*d);c=1+e/c;q*=c*d;if(Math.abs(c*d-1)<1e-13)break}return f*q}
+function xy(p){return[p[1]+p[2]/2,p[2]*h]}
+function pct(v){return v<.005?'fewer than 1 percent':v>.995?'more than 99 percent':D.fmt(100*v,0)+' percent'}
+function names(L){return L.length===1?L[0]:L[0]+' and '+L[1]}
+function draw(){var t=T[ti],al=m.map(function(v){return t*v/60}),S=draws(al),g=P.begin().g,half,nine=0,sd=m.map(function(v){return Math.sqrt(v/60*(1-v/60)/(t+1))});
+ P.path([[0,0],[1,0],[.5,h],[0,0]],D.gray,1.5,'#f8f7f3');[[[.5,0],[.25,h/2]],[[.5,0],[.75,h/2]],[[.25,h/2],[.75,h/2]]].forEach(function(l){P.line(l[0],l[1],D.gray,1.2,[5,4])});
+ S.forEach(function(p){var q=xy(p);P.dot(q[0],q[1],'rgba(42,120,214,.4)',2.6)});
+ P.text('win',0,0,D.ink,'center',14,0,17,true).text('draw',1,0,D.ink,'center',14,0,17,true).text('loss',.5,h,D.ink,'center',14,0,-15,true);
+ var c=xy(m.map(function(v){return v/60})),X=P.X(c[0]),Y=P.Y(c[1]);[['#fff',7],[D.orange,3.5]].forEach(function(z){g.strokeStyle=z[0];g.lineWidth=z[1];g.beginPath();g.arc(X,Y,10,0,7);g.stroke()});
+ half=al.map(function(a){return 1-cdf(.5,a,t-a)});al.forEach(function(a){nine+=1-cdf(.9,a,t-a)});
+ out={A:t,al:al,m:m.slice(),sd:sd,half:half,nine:nine,S:S};
+ D.$('tb').innerHTML=al.map(function(a,i){return'<tr><th scope="row">'+N[i]+'</th><td>'+D.fmt(a,3)+'</td><td>'+D.fmt(m[i]/60)+'</td><td>'+D.fmt(sd[i])+'</td><td>'+D.fmt(half[i])+'</td></tr>'}).join('');
+ var lo=N.filter(function(n,i){return al[i]<1-1e-9}),hi=al.filter(function(a){return a>1+1e-9}).length;
+ D.say('s',lo.length===3?'All three parameters are below 1, so the density grows without bound toward every edge and corner.':lo.length?'The density grows without bound where the share of '+names(lo)+' goes to 0, because '+(lo.length>1?'those parameters are':'that parameter is')+' below 1.':hi===0?'All three parameters are 1. Every list of shares is equally likely, and this is the only such case.':hi===3?'All three parameters are above 1, so the density has one peak inside the triangle.':'No parameter is below 1, so the density stays bounded.');
+ D.say('g','One of the shares is over 0.9 in '+pct(nine)+' of lists.');
+ D.say('w','The mean depends only on the ratios of the parameters. The total A sets the spread, and a larger total pulls the dots toward the ring.')}
+P.drag({points:function(){return[xy(m.map(function(v){return v/60}))]},move:function(i,x,y){var l=y/h;mean(60*(1-l-(x-l/2)),60*(x-l/2))},press:function(x,y){var l=y/h;mean(60*(1-l-(x-l/2)),60*(x-l/2))}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

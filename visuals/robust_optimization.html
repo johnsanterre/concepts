@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One lighting plan for every possible draw</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One lighting plan for every possible draw</h1>
+<p>A large lamp gives brightness 5 and a small one gives 4. There are 12 sockets and 60 units of power. A small lamp draws 4 units. A large lamp is labeled 6, but its true draw may be off by up to d, and the plan is hung before anyone knows by how much. Drag the plan in the first picture. The second picture shows the power it needs at each true draw.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Plans by number of large and small lamps, with the region that is safe for every draw and the region that is safe only for some draws, and a movable plan"></canvas><canvas id="cu" aria-label="Power needed by the plan as a line over the true draw of a large lamp, with the supply of 60 and the set of possible draws marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="k1" style="margin-bottom:2px"><span style="color:#2f7d4f">&#9632;</span> Green plans work at every draw in the set.</p><p id="k2"><span style="color:#c2571a">&#9632;</span> Orange plans work at some draws in the set and fail at others. The dashed line is the limit at the label draw of 6.</p><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With d at 2, find the brightest plan that stays green. Which kind of lamp does it give up, and why that one? Then change d. Does the plan have to be tested at every draw, or is one draw enough?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var x=6,y=6,d=2,out,EPS=1e-9,F=D.fmt;
+var P=D.plot('cv',{x:[0,12.6],y:[0,12.6],ratio:.84,pad:[34,10,12,40]}),Q=D.plot('cu',{x:[2.5,9.5],y:[0,125],ratio:.5,pad:[34,10,12,40]});
+var A=D.slider('ui',{id:'x',label:'Large lamps',min:0,max:12,step:.5,value:x,show:function(){return F(x)},on:function(v){x=v;y=Math.min(y,12-x);draw()}});
+var B=D.slider('ui',{id:'y',label:'Small lamps',min:0,max:12,step:.5,value:y,show:function(){return F(y)},on:function(v){y=v;x=Math.min(x,12-y);draw()}});
+var C=D.slider('ui',{id:'d',label:'Error d',min:0,max:3,step:.5,value:d,on:function(v){d=v;draw()}});
+D.buttons('ui',['Best plan for the label','Best plan for the whole set'],function(k){var b=best(k?6+d:6);x=b[0];y=b[1];draw()});
+// corners of {a x + 4 y <= 60, x + y <= 12, x, y >= 0}; the best brightness is at one of them
+function corners(a){var c=[[0,0],[0,12]];if(a>5){c.push([12/(a-4),12-12/(a-4)]);c.push([60/a,0])}else c.push([12,0]);return c}
+function best(a){return corners(a).reduce(function(p,c){return 5*c[0]+4*c[1]>5*p[0]+4*p[1]+EPS?c:p})}
+function pw(u){return u*x+4*y}
+function draw(){A.set(x);B.set(y);var lo=6-d,hi=6+d,W=pw(hi),L=pw(lo),br=5*x+4*y,b=best(hi),top=5*b[0]+4*b[1],nom=best(6),nt=5*nom[0]+4*nom[1],safe=W<=60+EPS,some=L<=60+EPS;
+ P.begin().axes([0,2,4,6,8,10,12],[0,2,4,6,8,10,12],'large lamps x');P.text('small lamps y',12.6,12.6,D.ink2,'right',12,-4,10);
+ P.path(corners(lo),null,0,'rgba(194,87,26,.22)');P.path(corners(hi),null,0,'#fff');P.path(corners(hi),null,0,'rgba(47,125,79,.24)');
+ P.line([0,12],[12,0],D.gray,1.5);P.clip();P.line([0,15],[10,0],D.ink2,1.5,[6,5]);P.line([0,15],[60/hi,0],D.green,3);P.g.restore();
+ P.dot(x,y,safe?D.green:D.orange,9,safe?'o':'s',true);
+ Q.begin();Q.rect(lo,0,hi,125,'rgba(138,136,127,.16)');Q.axes([3,4,5,6,7,8,9],[0,30,60,90,120],'true draw of a large lamp');
+ Q.text('power needed',2.5,125,D.ink2,'left',12,6,9);Q.line([2.5,60],[9.5,60],D.ink,1.5,[6,5]);Q.text('supply 60',2.5,60,D.ink,'left',12,5,-9);
+ var cut=x>EPS?(60-4*y)/x:99;
+ Q.line([2.5,pw(2.5)],[9.5,pw(9.5)],D.line,2);if(d>0){if(cut>lo)Q.line([lo,L],[Math.min(cut,hi),pw(Math.min(cut,hi))],D.green,5);if(cut<hi-EPS)Q.line([Math.max(cut,lo),pw(Math.max(cut,lo))],[hi,W],D.orange,5)}
+ Q.dot(hi,W,safe?D.green:D.orange,7,safe?'o':'s',true);
+ var isB=safe&&br>top-1e-6;out={x:x,y:y,d:d,worst:W,br:br,top:top,price:nt-top,safe:safe,some:some,isBest:isB,cut:cut};
+ var set=d?'the set of draws from '+F(lo)+' to '+F(hi):'the one draw 6';
+ D.say('s','This plan has brightness '+F(br)+'. '+(d?'The worst draw in the set is '+F(hi)+(x>EPS?'':' (it makes no difference here, with no large lamps)')+', and there':'With no error allowed, the draw is 6, and')+' the plan needs '+F(W)+' of the 60 units. '+(safe?'It works for '+set+'.':some?'It works only for draws up to '+F(cut)+'.':'It fails for '+set+'.'));
+ D.say('w',!safe?'A plan that must work whatever the draw turns out to be cannot be this one.':isB?'No other plan that is safe for the set is brighter. '+(d?'The best plan for the label alone has '+F(nt)+', so the price of robustness is '+F(nt-top)+'.':'With no error to survive, there is no price of robustness.'):'It is safe, but a brighter plan that is also safe exists.')}
+function put(a,b){x=Math.max(0,Math.min(12,Math.round(2*a)/2));y=Math.max(0,Math.min(12,Math.round(2*b)/2));if(x+y>12){var t=Math.round((x-y+12))/2;x=Math.max(0,Math.min(12,t));y=12-x}draw()}
+P.drag({points:function(){return[[x,y]]},move:function(i,a,b){put(a,b)},press:put});
+window.T={state:function(){return out},px:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

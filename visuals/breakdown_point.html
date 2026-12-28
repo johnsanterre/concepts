@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>How far can the opponent push it?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How far can the opponent push it?</h1>
+<p>Seven sensors report a pressure. An opponent takes over some of them and makes them report anything. The estimate cuts the same number of values at each end of the sorted list and averages the rest, so it runs from the mean, which cuts none, to the median, which cuts three. Each bar shows every result that the opponent can force. Tap a row to choose the number of bad values, or drag a good value.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Seven good values on a line, and below them one bar for each number of bad values, showing all results the opponent can force"></canvas><canvas id="c2" aria-label="The sorted list after the opponent's strongest push, with the cut values in gray"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Which cut survives the most bad values? Go to the last row before the bars lose their ends. Must the estimate still be close to its value with no bad data? Then move the good values about. What changes, and what does not?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var X0=[2,3,5,6,8,9,12],X=X0.slice(),g=3,m=3,up=1,seed=1,N=7,out,F=D.fmt;
+var P=D.plot('cv',{x:[-1.6,15.6],y:[-.7,9.6],ratio:.8,pad:[50,12,8,40]}),Q=D.plot('c2',{x:[0,7],y:[0,1.9],ratio:.27,pad:[8,8,4,4]});
+D.slider('ui',{id:'g',label:'Cut at each end',min:0,max:3,step:1,value:g,on:function(v){g=v;draw()}});
+var B=D.slider('ui',{id:'m',label:'Bad values',min:0,max:7,step:1,value:m,on:function(v){m=v;draw()}});
+D.buttons('ui',['Push up','Push down'],function(k){up=!k;draw()},{pick:0,label:'Direction of the push'});
+D.buttons('ui',['New good values','First good values'],function(k){if(k)X=X0.slice();else{var r=D.rng(++seed+40);X=X0.map(function(){return r.i(29)/2})}draw()});
+function sorted(){return X.slice().sort(function(a,b){return a-b})}
+// the strongest push up replaces the k smallest values by a huge one; the estimate is infinite when a huge value is kept
+function attack(k,u){var s=sorted();return u?s.slice(k).concat(Array(k).fill(Infinity)):Array(k).fill(-Infinity).concat(s.slice(0,N-k))}
+function T(s){var a=s.slice(g,N-g);return a.reduce(function(p,c){return p+c},0)/a.length}
+function y(k){return 7-k}
+function draw(){var nm=g==0?'mean':g==3?'median':'trimmed mean',R=[],k,t=T(sorted());for(k=0;k<=N;k++)R.push([T(attack(k,0)),T(attack(k,1))]);
+ P.begin().axes([0,2,4,6,8,10,12,14],[],'pressure');P.rect(-1.6,y(m)-.45,15.6,y(m)+.45,'#efeee9');P.line([t,-.7],[t,8],D.ink2,1.2,[4,4]);
+ P.text('good',-1.6,9,D.ink2,'right',12,-6);P.line([-1.6,8.1],[15.6,8.1],D.line,1);
+ for(k=0;k<=N;k++){P.text(k+' bad',-1.6,y(k),k==m?D.ink:D.ink2,'right',12,-6,0,k==m);var r=R[k],c=isFinite(r[1])?D.blue:D.orange;
+  if(!isFinite(r[1])){P.line([-1.1,y(k)],[15.1,y(k)],c,5);[[-1.55,-1],[15.55,1]].forEach(function(e){P.path([[e[0],y(k)],[e[0]-e[1]*.7,y(k)+.32],[e[0]-e[1]*.7,y(k)-.32]],null,0,c)})}
+  else if(r[1]-r[0]<1e-9)P.dot(r[0],y(k),c,6);else{P.line([r[0],y(k)],[r[1],y(k)],c,7);[0,1].forEach(function(e){P.line([r[e],y(k)-.3],[r[e],y(k)+.3],c,3)})}}
+ var seen={};X.forEach(function(v){seen[v]=(seen[v]||0)+1;P.dot(v,9-.27*(seen[v]-1),D.green,7,'o','#fff')});
+ var L=attack(m,up);Q.begin();Q.text(m?'Sorted list after the strongest push '+(up?'up':'down'):'Sorted list with no bad values',0,1.9,D.ink2,'left',12,0,9);
+ L.forEach(function(v,i){var cut=i<g||i>=N-g,bad=!isFinite(v);Q.rect(i+.05,.42,i+.95,1.35,cut?'#efeee9':bad?D.orange:D.blue,cut?D.line:null,1);Q.text(bad?(up?'huge':'-huge'):F(v,1),i+.5,.885,cut?D.ink2:'#fff','center',Q.W<400?12:14,0,0,!cut);Q.text(cut?'cut':'kept',i+.5,.18,D.ink2,'center',12)});
+ var r=R[m],fin=isFinite(r[1]),far=Math.max(r[1]-t,t-r[0]);B.set(m);out={X:X.slice(),g:g,m:m,t:t,R:R.map(function(r){return isFinite(r[1])?r:null}),L:L.map(String),star:g+1,far:fin?far:null};
+ D.say('s',!m?'With no bad values the '+nm+' is '+F(t)+'.':!fin?'With '+m+' of 7 values bad there is no limit. The opponent can carry the '+nm+' as far as they please in either direction.':far<1e-9?'With '+m+' of 7 values bad, the opponent still cannot move the '+nm+' at all, because the good values that count are all equal.':'With '+m+' of 7 values bad, the opponent can force the '+nm+' to any result from '+F(r[0])+' to '+F(r[1])+', and no farther. It was '+F(t)+', so it can be moved by '+F(far)+' without breaking down.');
+ D.say('w','This '+nm+' loses its limit at '+(g+1)+' bad value'+(g?'s':'')+', so its breakdown point is '+(g+1)+'/7, about '+F((g+1)/7)+'.')}
+P.drag({points:function(){return X.map(function(v){return[v,9]})},move:function(i,a){X[i]=Math.max(0,Math.min(14,Math.round(2*a)/2));draw()},press:function(a,b){if(b<7.5){m=Math.max(0,Math.min(7,Math.round(7-b)));draw()}}});
+window.T={state:function(){return out},px:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

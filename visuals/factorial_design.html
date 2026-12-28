@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Every tray answers every question</title><link rel="stylesheet" href="demo.css"><style>.pu{color:#783ca0}</style></head><body><main>
+<h1>Every tray answers every question</h1>
+<p>Two plans use the same number of seedling trays. The factorial plan grows all four combinations of light and water. The other plan changes one factor at a time, so no tray gets both. Choose a question and see which trays help to answer it: blue squares are compared with orange circles, and hollow trays do not help. The slider named Both sets the true mean height with more light and more water. Heights are invented, and single trays differ by chance with a standard deviation of 5 cm.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The trays of both plans, sorted by light and water, marked by how the chosen question uses them"></canvas><canvas id="cw" aria-label="The spread of the estimates from both plans, with the results of twenty simulated experiments each"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Factorial</th><th scope="col" class="pu">One at a time</th></tr><tr><th scope="row">Trays that help</th><td id="u1"></td><td id="u2"></td></tr><tr><th scope="row">Aims at</th><td id="t1"></td><td id="t2"></td></tr><tr><th scope="row">Typical error (SD)</th><td id="e1"></td><td id="e2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Ask about light, then about water, and watch one tray change sides. Then move the slider named Both until the two plans aim at the same number. What does the interaction have to be? Last, ask about the interaction. How many trays make its typical error as small as that of light with 24 trays?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var SG=5,N=24,m11=24,q=0,seed=3,out,sg=[[-1,1,-1,1],[-1,-1,1,1],[1,-1,-1,1]];// cells: neither, light only, water only, both
+var P=D.plot('cv',{x:[0,10],y:[0,5],ratio:.56,pad:[4,4,6,6]}),Q=D.plot('cw',{x:[-20,28],y:[-.75,1.2],ratio:.46,pad:[16,10,6,38]});
+D.buttons('ui',['Light','Water','Interaction'],function(k){q=k;draw()},{pick:0,label:'Question'});
+D.slider('ui',{id:'N',label:'Trays N',min:12,max:120,step:12,value:N,on:function(v){N=v;draw()}});
+var B=D.slider('ui',{id:'both',label:'Both, cm',min:10,max:28,step:1,value:m11,on:function(v){m11=v;draw()}});
+D.buttons('ui',['20 new experiments'],function(){seed++;draw()});
+function mu(){return[10,14,12,m11]}
+function est(m,k){return k==0?((m[1]-m[0])+(m[3]-m[2]))/2:k==1?((m[2]-m[0])+(m[3]-m[1]))/2:m[3]-m[2]-m[1]+m[0]}
+function sim(){var r=D.rng(seed*7919),F=[],O=[],e,c,i,s,m;for(e=0;e<20;e++){m=mu().map(function(u){for(s=0,i=0;i<N/4;i++)s+=u+SG*r.n();return s/(N/4)});F.push(est(m,q));m=mu().slice(0,3).map(function(u){for(s=0,i=0;i<N/3;i++)s+=u+SG*r.n();return s/(N/3)});O.push(m[q==0?1:2]-m[0])}return[F,O]}
+function panel(x0,per,name,col,one){var c,i,sm=P.W<400;P.text(name,x0+2.87,4.82,col,'center',sm?12:14,0,0,true);
+ ['usual light','more light'].forEach(function(t,k){P.text(t,x0+1.89+1.95*k,.12,D.ink2,'center',sm?10:12)});['usual','more'].forEach(function(t,k){P.text(t,x0+.87,1.38+2*k,D.ink2,'right',sm?10:12,0,-7);P.text('water',x0+.87,1.38+2*k,D.ink2,'right',sm?10:12,0,7)});
+ for(c=0;c<4;c++){var a=x0+.95+1.95*(c%2),b=.42+2.0*(c>>1);P.rect(a,b,a+1.88,b+1.92,'#fff',D.line,1);if(one&&c==3){P.text('no trays',a+.94,b+.96,D.ink2,'center',sm?10:12);continue}
+  var s=one?(q==2?0:c==0?-1:c==q+1?1:0):sg[q][c],n=Math.ceil(Math.sqrt(N/3)),h=1.8/n,R=Math.min(sm?5:7,.33*h*P.sx);for(i=0;i<per;i++){var x=a+.04+(i%n+.5)*h,y=b+1.88-(Math.floor(i/n)+.5)*h;if(s>0)P.dot(x,y,D.blue,R+.4,'s');else if(s<0)P.dot(x,y,D.orange,R,'o');else P.dot(x,y,'#fff',R-.5,'o'),P.g.strokeStyle=D.gray,P.g.lineWidth=1.2,P.g.stroke()}}}
+function draw(){var t1=est(mu(),q),t2=q==2?null:q==0?4:2,v1=(q==2?16:4)*SG*SG/N,v2=q==2?null:6*SG*SG/N,I=est(mu(),2),S=sim();
+ P.begin();panel(0,N/4,'Factorial',D.ink,false);panel(5.1,N/3,'One at a time',D.purple,true);
+ Q.begin();Q.axes([-20,-10,0,10,20],[],q==2?'estimated interaction, cm':'estimated effect, cm');Q.line([-20,0],[28,0],D.line,1);
+ function curve(t,v,h,col,dash){var a=[],i,x;for(i=0;i<=240;i++){x=-20+48*i/240;a.push([x,h*Math.exp(-(x-t)*(x-t)/2/v)])}Q.path(a,col,2.5,null,dash)}
+ function X(x){return Math.max(-20,Math.min(28,x))}
+ curve(t1,v1,1,D.ink);S[0].forEach(function(x){Q.dot(X(x),-.28,'rgba(11,11,11,.5)',4.5,'s')});
+ if(q<2){curve(t2,v2,Math.sqrt(v1/v2),D.purple,[7,4]);S[1].forEach(function(x){Q.dot(X(x),-.55,'rgba(120,60,160,.5)',4.5,'o')})}
+ Q.dot(t1,0,D.ink,9,'t');if(q<2)Q.dot(t2,0,D.purple,6,'t','#fff');
+ function f(x){return D.fmt(x,2)}D.say('u1',N+' of '+N);D.say('u2',(q==2?0:2*N/3)+' of '+N);D.say('t1',f(t1)+' cm');D.say('t2',q==2?'nothing':f(t2)+' cm');D.say('e1',f(Math.sqrt(v1))+' cm');D.say('e2',q==2?'no estimate':f(Math.sqrt(v2))+' cm');
+ var a=['light','water'][q],b=['water','light'][q];
+ D.say('s',q==2?'The same '+N+' trays are sorted a third way: neither and both count as plus, light only and water only as minus. The typical error is twice that of light or water, because nothing is halved. With no tray that gets both, the other plan cannot answer at all.':'The factorial plan compares '+N/2+' trays with more '+a+' against '+N/2+' without. In the other plan the '+N/3+' trays with only more '+b+' do not help, and it would need '+3*N/2+' trays to match this precision.');
+ D.say('w',q==2?(I==0?'The true interaction is 0, so light and water simply add.':'The true interaction is '+f(I)+' cm: more light adds '+f(m11-12)+' cm with more water and 4 cm without.'):I==0?'Both plans aim at the same number here, because light and water simply add.':'The plans aim at different numbers. With usual '+b+', more '+a+' adds '+f(t2)+' cm. With more '+b+' it '+(function(z){return z<0?'takes away '+f(-z):'adds '+f(z)})(2*t1-t2)+' cm, and the factorial plan averages the two.');
+ out={q:q,N:N,m11:m11,t1:t1,t2:t2,e1:Math.sqrt(v1),e2:v2&&Math.sqrt(v2),F:S[0],O:S[1],I:I}}
+Q.drag({points:function(){return[[out.t1,0]]},move:function(i,x){m11=Math.max(10,Math.min(28,Math.round(q==0?2*x+8:q==1?2*x+12:x+16)));B.set(m11);draw()}});
+window.T={state:function(){return out},p:function(x){return[Q.X(x),Q.Y(0)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

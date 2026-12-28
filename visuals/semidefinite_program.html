@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>One matrix condition, endless straight cuts</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>One matrix condition, endless straight cuts</h1>
+<p>The correlation of measurements 1 and 2 is 0.8, and that of 2 and 3 is known. How small can the correlation c of 1 and 3 be? The table X must satisfy v<sup>T</sup>Xv &ge; 0 for every vector v, and each v gives one straight cut. Drag the point to any matrix. If it is not allowed, cut it off. The dashed curve is the edge of the allowed region, blue is what the cuts have left, and the triangle is the least c that they still permit.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="A square of possible values for the known correlation and the unknown one, the allowed region inside a dashed curve, the straight cuts made so far, and a movable point"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table id="m"></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Cut off the point, go to the lowest point left, and repeat. How many cuts does it take before the proven bound and the true least value agree to three decimals? Then change the known correlation. Why do the old cuts still hold there?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var r=.8,a=.6,c=-.6,cuts=[],out;
+var P=D.plot('cv',{x:[-1.08,1.08],y:[-1.08,1.08],ratio:1,pad:[36,14,12,40]});
+var A=D.slider('ui',{id:'a',label:'2 with 3',min:-1,max:1,step:.05,value:a,on:function(v){a=v;draw()}});
+var C=D.slider('ui',{id:'c',label:'1 with 3 (c)',min:-1,max:1,step:.01,value:c,on:function(v){c=v;draw()}});
+var B=D.buttons('ui',['Cut off this point','Go to the lowest point left','Remove all cuts'],function(k){if(k==0){var e=eig(a,c);if(e.l<-1e-7)cuts.push(e.v)}else if(k==1){c=low(a);C.set(c)}else cuts=[];draw()});
+// smallest eigenvalue and its vector, by Jacobi rotations
+function eig(a,c){var M=[[1,r,c],[r,1,a],[c,a,1]],V=[[1,0,0],[0,1,0],[0,0,1]],n,k;for(n=0;n<30;n++)[[0,1],[0,2],[1,2]].forEach(function(z){var p=z[0],q=z[1];if(Math.abs(M[p][q])<1e-16)return;var h=(M[q][q]-M[p][p])/(2*M[p][q]),t=(h<0?-1:1)/(Math.abs(h)+Math.sqrt(h*h+1)),co=1/Math.sqrt(t*t+1),s=t*co;for(k=0;k<3;k++){var x=M[k][p],y=M[k][q];M[k][p]=co*x-s*y;M[k][q]=s*x+co*y}for(k=0;k<3;k++){x=M[p][k];y=M[q][k];M[p][k]=co*x-s*y;M[q][k]=s*x+co*y}for(k=0;k<3;k++){x=V[k][p];y=V[k][q];V[k][p]=co*x-s*y;V[k][q]=s*x+co*y}});
+ var b=0;for(k=1;k<3;k++)if(M[k][k]<M[b][b])b=k;var v=[V[0][b],V[1][b],V[2][b]];if(v[1]>0||(v[1]===0&&v[0]<0))v=v.map(function(x){return-x});return{l:M[b][b],v:v}}
+// v'Xv = k + p a + q c
+function lin(v){return{k:v[0]*v[0]+v[1]*v[1]+v[2]*v[2]+2*r*v[0]*v[1],p:2*v[1]*v[2],q:2*v[0]*v[2]}}
+function low(a){var L=-1;cuts.forEach(function(v){var z=lin(v);if(z.q>1e-12)L=Math.max(L,-(z.k+z.p*a)/z.q)});return Math.min(L,least(a))}
+function least(a){return r*a-Math.sqrt((1-r*r)*Math.max(0,1-a*a))}
+function clip(poly,z){var o=[],i,n=poly.length;function f(p){return z.k+z.p*p[0]+z.q*p[1]}for(i=0;i<n;i++){var s=poly[i],e=poly[(i+1)%n],u=f(s),w=f(e);if(u>=0)o.push(s);if((u>=0)!==(w>=0)){var t=u/(u-w);o.push([s[0]+t*(e[0]-s[0]),s[1]+t*(e[1]-s[1])])}}return o}
+function num(x){return D.fmt(x,3)}
+function draw(){var e=eig(a,c),okay=e.l>=-1e-7,L=low(a),T=least(a),poly=[[-1,-1],[1,-1],[1,1],[-1,1]],i,E=[];
+ P.begin();P.rect(-1,-1,1,1,'#e9e8e2');cuts.forEach(function(v){poly=clip(poly,lin(v))});P.path(poly.concat([poly[0]]),null,1,'#dbe8f8');
+ P.axes([-1,-.5,0,.5,1],[-1,-.5,0,.5,1],'known correlation of 2 and 3');P.text('c',-1.08,.75,D.ink,'right',14,-8,0,true);
+ P.clip();for(i=0;i<=120;i++){var th=2*Math.PI*i/120;E.push([Math.cos(th),r*Math.cos(th)+Math.sqrt(1-r*r)*Math.sin(th)])}
+ cuts.forEach(function(v,j){var z=lin(v),n=Math.hypot(z.p,z.q),x0=-z.k*z.p/n/n,y0=-z.k*z.q/n/n,dx=-z.q/n,dy=z.p/n;P.line([x0-4*dx,y0-4*dy],[x0+4*dx,y0+4*dy],j===cuts.length-1?D.orange:D.gray,j===cuts.length-1?2.5:1.2)});
+ P.path(E,D.green,2.5,null,[6,4]);P.g.restore();P.line([a,-1],[a,1],D.ink2,1);
+ P.dot(a,L,'#fff',7,'t',D.blue);P.dot(a,c,okay?D.green:D.orange,8,okay?'o':'s',true);
+ var X=[[1,r,c],[r,1,a],[c,a,1]];D.$('m').innerHTML='<caption style="text-align:left;color:var(--ink2);padding-bottom:4px">The matrix X at the point</caption>'+X.map(function(w,i){return'<tr>'+w.map(function(x,j){return'<td'+(i+j===2&&i!==j?' style="font-weight:650"':'')+'>'+num(x)+'</td>'}).join('')+'</tr>'}).join('');
+ B.el[0].disabled=okay;B.el[0].style.opacity=okay?.45:1;
+ D.say('s',okay?(e.l<1e-6?'This matrix is allowed, and it lies on the edge. Its smallest eigenvalue is 0.':'This matrix is allowed. Its smallest eigenvalue is '+(e.l<.0005?'just above 0':num(e.l))+', so no vector can cut it off.'):'This matrix is not allowed. The vector v = ('+e.v.map(function(x){return D.fmt(x,2)}).join(', ')+') gives v\u1d40Xv = '+(e.l>-.0005?'a number just below 0':num(e.l))+', and a variance cannot be negative.');
+ var gap=T-L;D.say('w',(cuts.length?'With '+cuts.length+(cuts.length===1?' cut':' cuts'):'With no cuts')+', it is proved that c is at least '+num(L)+' when the known correlation is '+D.fmt(a,2)+'. The true least value is '+num(T)+(gap<.0005?', so the cuts have found it to three decimals.':'.'));
+ out={a:a,c:c,l:e.l,v:e.v,L:L,T:T,ok:okay,n:cuts.length,cuts:cuts.map(lin),poly:poly,px:[P.X(a),P.Y(c)],o:[P.X(0),P.Y(0)]}}
+P.drag({points:function(){return[[a,c]]},move:function(i,x,y){to(x,y)},press:function(x,y){to(x,y)}});
+function to(x,y){a=Math.max(-1,Math.min(1,Math.round(x*20)/20));c=Math.max(-1,Math.min(1,Math.round(y*100)/100));A.set(a);C.set(c);draw()}
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

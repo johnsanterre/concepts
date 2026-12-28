@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two ways to escape a finite cover</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two ways to escape a finite cover</h1>
+<p>The set K holds the points of the plane with x&sup2; + cy&sup2; at most 1. You can also leave out its edge. Two endless families of open sets try to cover K, and you keep only the first N members. Green is the part of K that they cover, and orange is the part that they miss. K is compact when every open cover has finitely many members that already cover it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The set K in the plane, green where the kept open sets cover it and orange where they miss it"></canvas></div>
+<div><div id="ui"></div><div id="pp" hidden></div><div class="say" aria-live="polite"><p id="s"></p><p id="f"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>With the growing disks, move c slowly down to 0. When does the N that you need stop existing? Then use the other family, leave out the edge, and drag p about. Where must p be so that no N is enough? What goes wrong there if the edge is put back?</p>
+<p>The two families test only whether K is bounded and closed. The theorem adds that, in the plane, a set that passes both tests has no other open cover that can fail.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var c=.25,N=1,open=0,fam=0,p=[2,0],on=false,out,F=D.fmt,o={x:[-3,3],y:[-3,3],ratio:.92,equal:true,pad:[28,8,8,24]},P=D.plot('cv',o),g=P.g;
+D.slider('ui',{id:'c',label:'c',min:-1,max:2,step:.05,value:c,on:function(v){c=Math.abs(v)<1e-9?0:v;settle();draw()}});
+D.slider('ui',{id:'n',label:'Keep to N',min:1,max:12,step:1,value:N,on:function(v){N=v;draw()}});
+D.buttons('ui',['Edge included','Edge left out'],function(k){open=k;draw()},{pick:0,label:'The edge of K'});
+D.buttons('ui',['Disks of radius n about 0','All points farther than 1/n from p'],function(k){fam=k;D.$('pp').hidden=!k;draw()},{pick:0,label:'The family of open sets'});
+D.buttons('pp',['p on the edge','p outside','p inside'],function(k){if(k){p=k==1?[2,0]:[0,0];on=false}else{p=edge(p);on=true}draw()},{label:'Place p'});
+// nearest point of the curve x^2 + c y^2 = 1, by a scan and then by narrowing the best stretch
+function edge(q){var S=[],s=c>0?Math.sqrt(c):1;if(c>0)S.push([function(t){return[Math.cos(t),Math.sin(t)/s]},0,2*Math.PI]);else[-1,1].forEach(function(e){S.push([function(t){return[e*Math.sqrt(1-c*t*t),t]},-6,6])});
+ var best=null,bd=1/0;S.forEach(function(a){var h=(a[2]-a[1])/600,k,i,t=0,m=1/0;function d(t){var z=a[0](t);return Math.hypot(z[0]-q[0],z[1]-q[1])}for(i=0;i<=600;i++){k=d(a[1]+i*h);if(k<m-1e-12){m=k;t=a[1]+i*h}}var lo=t-h,hi=t+h;for(i=0;i<90;i++){var u=lo+(hi-lo)/3,v=hi-(hi-lo)/3;if(d(u)<=d(v))hi=v;else lo=u}var r=d((lo+hi)/2)<m-1e-12?(lo+hi)/2:t;if(d(r)<bd-1e-12){bd=d(r);best=a[0](r)}});return best}
+function dist(q){var e=edge(q);return Math.hypot(e[0]-q[0],e[1]-q[1])}
+function settle(){if(on||dist(p)<.1){p=edge(p);on=true}}
+function pt(q){return'('+F(q[0])+', '+F(q[1])+')'}
+function shape(L){var Y=c>0?Math.min(L,1/Math.sqrt(c)):L,R=[],A=[],i,y,x;for(i=0;i<=400;i++){y=c>0&&Y<L?Y*Math.sin(Math.PI*(i/400-.5)):-Y+2*Y*i/400;x=Math.sqrt(Math.max(0,1-c*y*y));R.push([x,y]);A.unshift([-x,y])}return[R,A]}
+function circ(q,r){g.beginPath();g.arc(P.X(q[0]),P.Y(q[1]),r*P.sx,0,7)}
+function draw(){var L=fam?2.4:Math.max(3,N+1.2),q,miss,wit=null,cover=true,d=0,i,inK=on?!open:p[0]*p[0]+c*p[1]*p[1]<1;
+ if(!fam){var R=c>0?Math.max(1,1/Math.sqrt(c)):1/0;q=isFinite(R)?(open?Math.ceil(R-1e-9):Math.floor(R+1e-9)+1):0;miss=!q||N<q;if(miss)wit=c<=0||c*N*N<(open?1-1e-9:1+1e-9)?[0,N]:[1,0]}
+ else{cover=!inK;d=on?0:dist(p);q=!cover?-1:on?0:open?Math.ceil(1/d-1e-7):Math.floor(1/d+1e-7)+1;miss=q<1||N<q;if(cover&&!on&&miss&&!open)wit=edge(p)}
+ o.x=[-L,L];o.y=[-L,L];var st=L<4.5?1:L<9?2:4,T=[];for(i=-Math.floor(L/st)*st;i<=L;i+=st)T.push(i);P.begin().axes(T,T);
+ var K=shape(L),col=['rgba(47,125,79,.26)','rgba(194,87,26,.5)'];P.clip();
+ function fill(k){P.path(K[0].concat(K[1]),null,0,k);}function rim(k,w){K.forEach(function(z){P.path(z,k,w,null,open?[5,5]:[])})}
+ function part(orange){fill('#fff');fill(col[orange?1:0]);rim(orange?D.orange:D.green,3)}
+ part(!fam);g.save();circ(fam?p:[0,0],fam?1/N:N);g.clip();part(!!fam);g.restore();
+ for(i=1;i<=N;i++){circ(fam?p:[0,0],fam?1/i:i);g.strokeStyle=i==N?D.blue:'rgba(42,120,214,.3)';g.lineWidth=i==N?2:1;g.stroke()}
+ g.restore();if(wit)P.dot(wit[0],wit[1],D.orange,6,'s','#fff');if(fam){P.dot(p[0],p[1],inK?D.purple:'#fff',7,'o',inK?true:D.purple);var rr=P.sx/N,dx=(rr<40?rr+11:19)*(p[0]<0?-1:1),X=P.X(p[0]);if(X+dx>P.W-8||X+dx<36)dx=-dx;g.font='650 15px system-ui,-apple-system,"Segoe UI",sans-serif';g.textAlign='center';g.textBaseline='middle';g.strokeStyle='#fff';g.lineWidth=5;g.lineJoin='round';g.strokeText('p',X+dx,P.Y(p[1]));P.text('p',p[0],p[1],D.ink,'center',15,dx,0,true)}
+ if(!fam){D.say('s','The first '+(N>1?N+' disks together make the disk':'disk is the one')+' of radius '+N+' without its edge. '+(miss?'It misses the point '+pt(wit)+' of K.':'It covers all of K.'));
+  D.say('f',q?'N = '+q+' is enough for this K, because K is bounded.':'However large N is, the point (0, N) of K is missed. This cover has no finite part that will do, because K is not bounded.')}
+ else{D.say('s',!cover?'The point p belongs to K, and no member of this family contains p. So this family is not a cover of K, and it tests nothing.':'The kept sets contain every point farther than '+(N>1?'1/'+N:'1')+' from p. '+(miss?'They miss a part of K near p.':'They cover all of K.'));
+  D.say('f',!cover?'Move p out of K.':on?'The point p is not in K, but K comes arbitrarily near it. However large N is, some points of K are missed, because K is not closed.':'K stays at distance '+F(d,3)+' from p, so N = '+q+' is enough for this p.')}
+ var bd=c>0,cl=!open;D.say('w',bd&&cl?'K is closed and bounded, so it is compact.':'K is '+(bd?'bounded but not closed':cl?'closed but not bounded':'neither closed nor bounded')+', so it is not compact.'+((!fam&&!q)||(fam&&cover&&on)?'':' This family does not show it, but another one does.'));
+ out={c:c,N:N,open:!!open,fam:fam,p:p.slice(),on:on,q:q,miss:miss,wit:wit,cover:cover,d:d,compact:bd&&cl}}
+function put(x,y){if(!fam)return;p=[Math.max(-2.3,Math.min(2.3,Math.round(10*x)/10)),Math.max(-2.3,Math.min(2.3,Math.round(10*y)/10))].map(function(v){return v||0});on=false;settle();draw()}
+P.drag({points:function(){return fam?[p]:[]},move:function(i,x,y){put(x,y)},press:put});
+window.T={state:function(){return out},px:function(a,b){return[P.X(a),P.Y(b)]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

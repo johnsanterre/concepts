@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A rule that takes the profit out of lying</title><link rel="stylesheet" href="demo.css"><style>#ui label{grid-template-columns:7.6em 1fr 2.6em}</style></head><body><main>
+<h1>A rule that takes the profit out of lying</h1>
+<p>Three families live on a straight road, and each square is a home. Each family wants the bus stop near its own home, but the rule sees only what the families report. The family with the filled square chooses its report, the round dot, and the other two tell the truth. The orange line is the stop. The lower picture gives that family's distance to the stop for every report it could make. Drag the dot or any home.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three homes on a road, one report that may differ from its home, and the bus stop that the rule chooses"></canvas><canvas id="cu" aria-label="Distance from one home to the stop, for every report that family could make"></canvas></div>
+<div><div id="ub"></div><div id="uw"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="t"></p></div></div></div>
+<p class="try"><b>Try this</b>With the average, find the report that puts the stop at the home of family 3. Then change only the rule to the median and look for a lie that pays, for any family and any homes. How does the lower curve show that there is none?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var h=[2,5,11],who=2,rep=20,k=0,out;
+var R=[function(r){return(r[0]+r[1]+r[2])/3},function(r){return r.slice().sort(function(a,b){return a-b})[1]},function(r){return(Math.min.apply(null,r)+Math.max.apply(null,r))/2},function(r){return Math.min.apply(null,r)}],NM=['average','median','midpoint','smallest report'];
+var P=D.plot('cv',{x:[-10,30],y:[0,3.7],ratio:.46,pad:[70,14,6,24]}),Q=D.plot('cu',{x:[-10,30],y:[-2,24],ratio:.48,pad:[70,14,28,40]});
+D.buttons('ub',['Average','Median','Midpoint of the ends','Smallest'],function(j){k=j;draw()},{pick:0,label:'Rule for the stop'});
+D.buttons('uw',['Family 1','Family 2','Family 3'],function(j){who=j;rep=h[j];SR.set(rep);draw()},{pick:2,label:'Family that chooses its report'});
+var SR=D.slider('ui',{id:'rep',label:'Its report',min:-10,max:30,step:.5,value:rep,on:function(v){rep=v;draw()}});
+var SH=h.map(function(v,i){return D.slider('ui',{id:'h'+(i+1),label:'Home of '+(i+1),min:0,max:20,step:.5,value:v,on:function(v){h[i]=v;draw()}})});
+D.buttons('ui',['Report the truth'],function(){rep=h[who];SR.set(rep);draw()});
+function stop(r){var a=h.slice();a[who]=r;return R[k](a)}function dist(r){return Math.abs(stop(r)-h[who])}
+function ry(i){return 2.95-1.1*i}
+function draw(){var st=stop(rep),tr=stop(h[who]),d=dist(rep),dt=dist(h[who]),i,r,best=h[who],g,sm=P.W<420?12:13;
+ for(r=-10;r<=30;r+=.5)if(dist(r)<dist(best)-1e-9)best=r;
+ g=P.begin().g;for(i=-10;i<=30;i+=10){P.line([i,0],[i,3.7],D.grid,1);P.text(String(i),i,0,D.ink2,'center',12,0,12)}
+ for(i=0;i<3;i++){P.line([-10,ry(i)],[30,ry(i)],D.line,1);P.text('Family '+(i+1),-10,ry(i),i===who?D.ink:D.ink2,'right',sm,-8,0,i===who)}
+ for(i=0;i<3;i++)P.line([h[i],ry(i)],[st,ry(i)],i===who?D.blue:'#b9cfe9',5);
+ P.line([st,0],[st,3.7],D.orange,3);
+ for(i=0;i<3;i++){P.dot(h[i],ry(i),i===who?D.blue:'#fff',8,'s',true)}
+ if(rep!==h[who])P.line([h[who],ry(who)+.47],[rep,ry(who)+.47],D.ink,1.5,[3,3]);P.dot(rep,ry(who)+.47,D.ink,7);
+ g=Q.begin().g;Q.axes([-10,0,10,20,30],[0,5,10,15,20],'report of family '+(who+1)+' (km)');Q.text('Its distance from home to the stop (km)',-10,24,D.ink,'left',sm,-58,-14);
+ var c=[];for(r=-10;r<=30;r+=.25)c.push([r,dist(r)]);Q.line([h[who],-2],[h[who],24],D.ink2,1.5,[5,4]);Q.path(c,D.blue,3.5);Q.dot(h[who],dt,D.blue,8,'s',true);Q.dot(rep,d,D.ink,7);
+ var tot=0,lo=Math.max.apply(null,h)-Math.min.apply(null,h);h.forEach(function(v){tot+=Math.abs(v-st)});out={h:h.slice(),who:who,rep:rep,k:k,st:st,tr:tr,d:d,dt:dt,best:best,db:dist(best),tot:tot,lo:lo};
+ var f=function(v){return D.fmt(v,2)},n='amily '+(who+1),gain=dt-d;
+ D.say('s',rep===h[who]?'F'+n+' reports its true home, '+f(rep)+'. The stop is at '+f(st)+', which is '+f(d)+' km away.':'F'+n+' lives at '+f(h[who])+' and reports '+f(rep)+'. The stop is at '+f(st)+', which is '+f(d)+' km away. The truth would leave it '+f(dt)+' km away, so this lie '+(gain>1e-9?'gains '+f(gain)+' km.':gain<-1e-9?'costs '+f(-gain)+' km.':'changes nothing for it.'));
+ D.say('w',dt-out.db>1e-9?'The truth is not its best report here. Reporting '+f(best)+' would bring the stop to '+f(out.db)+' km from home.':'Here no report beats the truth. '+(k%2?'With the '+NM[k]+' this is so wherever the homes are.':'With the '+NM[k]+' that depends on the homes.'));
+ D.say('t','The three distances add up to '+f(tot)+' km, and the least possible sum is '+f(lo)+'.')}
+function half(x,a,b){return Math.max(a,Math.min(b,Math.round(x*2)/2))}
+P.drag({points:function(){return[[rep,ry(who)+.47]].concat(h.map(function(v,i){return[v,ry(i)]}))},move:function(i,x){if(i===0){rep=half(x,-10,30);SR.set(rep)}else{h[i-1]=half(x,0,20);SH[i-1].set(h[i-1])}draw()}});
+Q.drag({points:function(){return[[rep,dist(rep)]]},move:function(i,x){rep=half(x,-10,30);SR.set(rep);draw()},press:function(x){rep=half(x,-10,30);SR.set(rep);draw()}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

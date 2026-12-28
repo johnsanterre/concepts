@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>The bolt is probably sound. Leave it?</title><link rel="stylesheet" href="demo.css"><style>.sw{display:inline-block;width:24px;height:0;border-top:4px solid;vertical-align:middle;margin-right:7px}th[scope=row]{text-align:left;font-weight:400}tr.on th,tr.on td{font-weight:650;background:#f3f2ed}label{grid-template-columns:8.2em 1fr 3.4em}</style></head><body><main>
+<h1>The bolt is probably sound. Leave it?</h1>
+<p>A model gives a bolt on a fairground ride a probability p of being cracked. Each line is the expected cost of one action. The wide gray band follows the lowest line. Drag the triangle to change p. All prices are invented.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Expected cost of leaving, inspecting and replacing a bolt, as lines over the probability of a crack, with a movable probability"></canvas><canvas id="bd" aria-label="Two strips over the same probabilities: the more likely state of the bolt, and the cheapest action"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Expected cost</th></tr><tr id="r0"><th scope="row"><span class="sw" style="color:#2a78d6"></span>Leave</th><td id="c0"></td></tr><tr id="r1"><th scope="row"><span class="sw" style="color:#2f7d4f;border-top-style:dashed"></span>Inspect</th><td id="c1"></td></tr><tr id="r2"><th scope="row"><span class="sw" style="color:#c2571a;border-top-style:dotted"></span>Replace</th><td id="c2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="u"></p></div></div></div>
+<p class="try"><b>Try this</b>Take inspection away and see where the cut goes. Is it anywhere near one half? Then bring inspection back and find the price at which it stops being worth having. Can you make a price for a missed crack that puts the cut above one half?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.05,M=1000,c=30,ins=true,zoom=true,out,col=[D.blue,D.green,D.orange],nm=['Leave','Inspect','Replace'],ing=['leaving','inspecting','replacing'],R=70,oP={x:[0,.15],y:[0,120],ratio:.72,pad:[38,12,12,40]},oB={x:[0,.15],y:[0,2],ratio:.29,pad:[38,12,4,4]},P=D.plot('cv',oP),B=D.plot('bd',oB);
+var S=D.slider('ui',{id:'p',label:'Probability p',min:0,max:1,step:.005,value:p,show:function(v){return D.fmt(v,3)},on:function(v){p=v;if(p>.15&&zoom){zoom=false;Z.set(1)}draw()}});
+D.slider('ui',{id:'M',label:'A missed crack',min:100,max:2000,step:20,value:M,show:function(v){return D.fmt(v,0)},on:function(v){M=v;draw()}});
+D.slider('ui',{id:'c',label:'An inspection',min:0,max:80,step:1,value:c,on:function(v){c=v;draw()}});
+D.buttons('ui',['With inspection','Without'],function(k){ins=k==0;draw()},{pick:0,label:'Actions allowed'});
+var Z=D.buttons('ui',['p up to 0.15','p up to 1'],function(k){zoom=k==0;if(zoom&&p>.15){p=.15;S.set(p)}draw()},{pick:0,label:'Part of the axis shown'});
+function cost(q){return[M*q,c+R*q,R]}
+function regions(){var a=c/(M-R),b=(R-c)/R,t=R/M;return ins&&a<b-1e-12?[[0,0,a],[1,a,b],[2,b,1]].filter(function(r){return r[2]-r[1]>1e-12}):[[0,0,t],[2,t,1]]}
+function strip(y,segs){var g=B.g,hi=oB.x[1];segs.forEach(function(r){var x0=r[1],x1=Math.min(hi,r[2]);if(x1<=x0)return;B.rect(x0,y+.08,x1,y+.62,r[3]);g.font='650 13px system-ui,-apple-system,"Segoe UI",sans-serif';if(g.measureText(r[0]).width+8<(x1-x0)*B.sx)B.text(r[0],(x0+x1)/2,y+.35,'#fff','center',13,0,1,true)})}
+function draw(){var hi=zoom?.15:1,q=Math.min(p,hi),ys=cost(p),acts=ins?[0,1,2]:[0,2],m=Math.min.apply(0,acts.map(function(i){return ys[i]})),win=acts.filter(function(i){return ys[i]<m+1e-9}),reg=regions();
+ oP.x[1]=oB.x[1]=hi;P.begin().axes(zoom?[0,.05,.1,.15]:[0,.25,.5,.75,1],[0,20,40,60,80,100,120],'p, probability of a crack');P.text('cost',0,120,D.ink2,'left',12,6,8);P.clip();
+ P.path([[0,0]].concat(reg.map(function(r){return[r[2],Math.min.apply(0,acts.map(function(i){return cost(r[2])[i]}))]})),'rgba(11,11,11,.2)',13);
+ acts.forEach(function(i){P.line([0,cost(0)[i]],[1,cost(1)[i]],col[i],3,[[],[9,5],[3,4]][i])});P.g.restore();
+ if(p<=hi+1e-9){P.line([p,0],[p,120],D.gray,1.5);acts.forEach(function(i){if(ys[i]<=120)P.dot(p,ys[i],col[i],win.indexOf(i)>=0?7:4.5,'o',win.indexOf(i)>=0)});P.dot(p,4,D.ink,9,'t')}
+ B.begin();var lx=p<hi/2?hi:0,la=p<hi/2?'right':'left';B.text('More likely state',lx,1.82,D.ink2,la,12);strip(1,[['Sound',0,.5,'#6b6a63'],['Cracked',.5,1,'#2b2a27']]);B.text('Cheapest action',lx,.82,D.ink2,la,12);strip(0,reg.map(function(r){return[nm[r[0]],r[1],r[2],col[r[0]]]}));[0,1].forEach(function(y){var g=B.g,a=B.X(p),b=B.Y(y+.64);g.fillStyle=D.ink;g.beginPath();g.moveTo(a,b);g.lineTo(a-6,b-10);g.lineTo(a+6,b-10);g.fill()});
+ for(var i=0;i<3;i++){D.$('c'+i).textContent=i==1&&!ins?'not allowed':D.fmt(ys[i],2);D.$('r'+i).className=win.indexOf(i)>=0?'on':''}
+ var st=Math.abs(p-.5)<1e-9?'The bolt is as likely to be cracked as sound':p==0?'The bolt is certainly sound':p==1?'The bolt is certainly cracked':'The bolt is probably '+(p<.5?'sound':'cracked');
+ D.say('s',st+', and '+(win.length>1?win.map(function(i){return ing[i]}).join(' and ')+' cost the same, '+D.fmt(m,2)+' on average. Nothing is cheaper.':ing[win[0]]+' is the cheapest action, at '+D.fmt(m,2)+' on average.'));
+ var by=p<.5?0:2,gap=ys[by]-m;D.say('w',Math.abs(p-.5)<1e-9?'The more likely state gives no advice here. The costs still do.':gap>1e-9?'Acting on the more likely state alone would mean '+ing[by]+', which costs '+D.fmt(gap,2)+' more on average.':'Acting on the more likely state alone would mean '+ing[by]+', which costs no more here.');
+ var f=function(v){return D.fmt(v,3)};D.say('u',(ins&&!reg.some(function(r){return r[0]==1})?'At this price, inspection is never the cheapest. ':'')+(reg.length==1?nm[reg[0][0]]+' at every p.':reg.map(function(r,i){return i==0?nm[r[0]]+' below p = '+f(r[2]):i==reg.length-1?r[0]==2||r[0]==1?nm[r[0]].toLowerCase()+' above '+f(r[1]):'':nm[r[0]].toLowerCase()+' from there to '+f(r[2])}).join(', ')+'.'));
+ out={p:p,M:M,c:c,ins:ins,costs:ys,win:win,reg:reg,gap:gap}}
+function mv(x){p=Math.max(0,Math.min(oP.x[1],Math.round(x/.005)*.005));S.set(p);p=S.get();draw()}
+P.drag({points:function(){return[[p,4]]},move:function(i,x){mv(x)},press:mv});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

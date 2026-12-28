@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>A policy answers by row, a plan by column</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>A policy answers by row, a plan by column</h1>
+<p>A robot delivers while its battery is high or low. With a high battery a delivery earns 6 and leaves the battery high or low with chance 1/2 each. With a low battery it can deliver slowly, which earns 2 and leaves it low, or charge, which earns 0 and makes it high. Charging a high battery earns 0 and changes nothing. A policy looks at the battery. A plan is a list written in advance. Tap a step of the plan to change it.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Two grids of battery state by step. In the policy grid each row has one action. In the plan grid each column has one action. The height of the color in a cell is the chance of being there."></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Expected total reward</th><th scope="col">Policy</th><th scope="col">Plan</th></tr><tr><th scope="row" id="r0">From a high battery</th><td id="a0"></td><td id="b0"></td></tr><tr><th scope="row" id="r1">From a low battery</th><td id="a1"></td><td id="b1"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Start from a high battery and look for the four-step plan that earns the most. Which steps does it still get wrong, and what would the robot need to know to get them right? Then find a policy and a plan that behave exactly alike.</p>
+<p>The totals run forever, with each step worth half as much as the step before it. After step 4 the plan starts again at step 1. All numbers are a toy.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var q=1,plan=[0,0,1,0],start=0,G=.5,out,N=['deliver','charge'],S=['high','low'];
+// model[state][action] = {r, p: chance that the next battery is high}
+var M=[[{r:6,p:.5},{r:0,p:1}],[{r:2,p:0},{r:0,p:1}]];
+var P=D.plot('cv',{x:[0,4],y:[0,10],ratio:1,pad:[74,8,6,6]});
+D.buttons('ui',['Start high','Start low'],function(k){start=k;draw()},{pick:0,label:'Battery at the start'});
+D.slider('ui',{id:'q',label:'Policy, if low: charge',min:0,max:1,step:.05,value:q,show:function(v){return D.pct(v)},on:function(v){q=v;draw()}});
+var B=D.buttons('ui',['1','2','3','4'],function(k){flip(k)},{label:'The plan'});
+function flip(k){plan[k]=1-plan[k];draw()}
+function step(h,ch,cl){ // h: chance high. ch, cl: chance of charging in each state
+ var r=0,n=0;[[h*(1-ch),M[0][0]],[h*ch,M[0][1]],[(1-h)*(1-cl),M[1][0]],[(1-h)*cl,M[1][1]]].forEach(function(z){r+=z[0]*z[1].r;n+=z[0]*z[1].p});return{r:r,h:n}}
+function run(h,rule){var v=0,g=1,H=[],t,z;for(t=0;t<120;t++){if(t<4)H.push(h);z=rule(t);z=step(h,z[0],z[1]);v+=g*z.r;g*=G;h=z.h}return{v:v,H:H}}
+function pol(){return[0,q]}function pl(t){var a=plan[t%4];return[a,a]}
+function fill(x0,x1,y0,h,p,a){if(p<1e-9||x1-x0<1e-9)return;P.rect(x0,y0,x1,y0+h*p,a?'rgba(194,87,26,.30)':'rgba(42,120,214,.30)');if(a){var g=P.g,l=P.X(x0),r=P.X(x1),b=P.Y(y0),t=P.Y(y0+h*p),i;g.save();g.beginPath();g.rect(l,t,r-l,b-t);g.clip();g.strokeStyle='rgba(194,87,26,.55)';g.lineWidth=1.5;for(i=l-(b-t);i<r;i+=8){g.beginPath();g.moveTo(i,b);g.lineTo(i+b-t,t);g.stroke()}g.restore()}}
+function draw(){var a=[run(1,pol),run(0,pol)],b=[run(1,pl),run(0,pl)],A=a[start],C=b[start],t,s,h=1.35;
+ P.begin();
+ function grid(top,H,parts){for(s=0;s<2;s++)for(t=0;t<4;t++){var y0=top-(s+1)*(h+.12),p=s?1-H[t]:H[t],x0=t+.04,x1=t+.96,c=parts(t,s);fill(x0,x0+(x1-x0)*(1-c),y0,h,p,0);fill(x0+(x1-x0)*(1-c),x1,y0,h,p,1);P.rect(x0,y0,x1,y0+h,null,D.line,1);
+  var lab=D.pct(p,p>0&&p<1&&Math.abs(p*100-Math.round(p*100))>1e-9?1:0);P.g.font='13px system-ui';var w=P.g.measureText(lab).width+8;P.g.fillStyle='#fff';P.g.fillRect(P.X(t+.5)-w/2,P.Y(y0+h/2)-9,w,18);P.text(lab,t+.5,y0+h/2,D.ink,'center',13)}
+  for(s=0;s<2;s++)P.text(S[s],0,top-(s+1)*(h+.12)+h/2,D.ink,'left',13,-72,parts.row?-9:0,true)}
+ function f1(t,s){return s?q:0}f1.row=true;function f2(t){return plan[t]}
+ P.text('Policy: one answer for each row',0,9.75,D.ink,'left',14,-72,0,true);for(t=0;t<4;t++)P.text('step '+(t+1),t+.5,9.1,D.ink2,'center',12);
+ grid(8.8,A.H,f1);P.text('deliver',0,8.8-(h+.12)+h/2,D.blue,'left',13,-72,9);P.text(q===0?'deliver':q===1?'charge':'mixed',0,8.8-2*(h+.12)+h/2,q===0?D.blue:q===1?D.orange:D.purple,'left',13,-72,9);
+ P.text('Plan: one answer for each column',0,5.15,D.ink,'left',14,-72,0,true);P.text('tap to',0,4.35,D.ink2,'left',12,-72,-7);P.text('change',0,4.35,D.ink2,'left',12,-72,7);
+ for(t=0;t<4;t++){P.rect(t+.04,3.95,t+.96,4.75,'#fff',plan[t]?D.orange:D.blue,2);P.text(N[plan[t]],t+.5,4.35,plan[t]?D.orange:D.blue,'center',13,0,0,true)}
+ grid(3.75,C.H,f2);
+ P.rect(0,.1,.16,.42,'rgba(42,120,214,.30)',D.line);P.text('deliver',.22,.26,D.ink2,'left',12);fill(1.1,1.26,.1,.32,1,1);P.rect(1.1,.1,1.26,.42,null,D.line);P.text('charge',1.32,.26,D.ink2,'left',12);P.text('height = chance',4,.26,D.ink2,'right',12);
+ B.el.forEach(function(e,k){e.textContent='Plan step '+(k+1)+': '+N[plan[k]]});
+ for(s=0;s<2;s++){D.$('a'+s).textContent=D.fmt(a[s].v,2);D.$('b'+s).textContent=D.fmt(b[s].v,2);D.$('r'+s).parentNode.style.background=s===start?'#f1f0ea':''}
+ var d=A.v-C.v,from='From a '+S[start]+' battery, ';
+ D.say('s',Math.abs(d)<1e-9?from+'the policy and the plan earn the same.':d>0?from+'the policy earns '+(d<.005?'slightly':D.fmt(d,2))+' more than the plan.':from+'this plan earns '+(d>-.005?'slightly':D.fmt(-d,2))+' more than this policy. A policy can be a poor one. No plan does better than the policy that always charges a low battery.');
+ // cost of a cell, compared with the best policy: charging when high loses 4.8, delivering when low loses 0.4
+ var best=0,at=0;for(t=0;t<4;t++){var c=Math.pow(G,t)*(plan[t]?C.H[t]*4.8:(1-C.H[t])*.4);if(c>best+1e-12){best=c;at=t}}
+ var pr=plan[at]?C.H[at]:1-C.H[at];
+ D.say('w','The costliest blind spot of the plan is step '+(at+1)+'. It says '+N[plan[at]]+(pr>1-1e-9?', and the battery is then certain to be ':', and with chance '+D.pct(pr,1)+' the battery is then ')+(plan[at]?'high, where delivering is better.':'low, where charging is better.'));
+ out={q:q,plan:plan.slice(),start:start,a:[a[0].v,a[1].v],b:[b[0].v,b[1].v],HA:A.H,HC:C.H,at:at,hit:[0,1,2,3].map(function(t){return[P.X(t+.5),P.Y(4.35)]})}}
+P.drag({press:function(x,y){if(y<4.95&&y>.8&&x>=0&&x<4)flip(Math.floor(x))}});P.c.style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

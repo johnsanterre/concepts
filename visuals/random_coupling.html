@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Two coins, one set of random numbers</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Two coins, one set of random numbers</h1>
+<p>Each coin is tossed ten times by drawing a random number between 0 and 1. The first coin (blue, round) shows heads when its number is below the blue line. The second coin (orange, square) shows heads when its number is below the orange line. Filled boxes under the picture are heads, and a shaded column is a toss on which the coins differ. Choose where the second coin gets its numbers.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Ten pairs of random numbers with a movable heads line for each coin, and the resulting heads and tails in two rows below"></canvas></div>
+<div><div id="b1"></div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Exact chance</th></tr><tr><th scope="row">First coin: heads on a toss</th><td id="p1"></td></tr><tr><th scope="row">Second coin: heads on a toss</th><td id="p2"></td></tr><tr><th scope="row">The two totals differ</th><td id="df"></td></tr><tr><th scope="row">Second total is the smaller one</th><td id="lt"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="v"></p></div></div></div>
+<p class="try"><b>Try this</b>Switch the source of the numbers and see which rows of the table refuse to move. Then set both lines to the same height. The two coins are now identical, so why can their totals still differ? Which source makes the totals differ most often?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var p=.5,q=.7,m=0,seed=7,N=10,U,V,out,P=D.plot('cv',{x:[.2,10.8],y:[-.36,1.02],ratio:.86,pad:[38,14,10,10]});
+var M=D.buttons('b1',['Same number','Separate number','Mirrored number'],function(k){m=k;draw()},{pick:0,label:'Where the second coin gets its numbers'});
+var A=D.slider('ui',{id:'p',label:'Blue line',min:0,max:1,step:.05,value:p,on:function(v){p=r(v);draw()}}),B=D.slider('ui',{id:'q',label:'Orange line',min:0,max:1,step:.05,value:q,on:function(v){q=r(v);draw()}});
+D.buttons('ui',['New random numbers'],function(){seed++;gen();draw()});
+function r(v){return Math.round(v*20)/20}
+function gen(){var g=D.rng(seed),i;U=[];V=[];for(i=0;i<N;i++)U.push(g());for(i=0;i<N;i++)V.push(g())}
+// chances for one toss: both heads, then the law of (second total minus first total) after ten tosses
+function exact(){var both=m==0?Math.min(p,q):m==1?p*q:Math.max(0,p+q-1),up=q-both,dn=p-both,st=1-up-dn,a=[1],i,j,b;for(i=0;i<N;i++){b=[];for(j=0;j<a.length+2;j++)b.push((a[j]||0)*dn+(a[j-1]||0)*st+(a[j-2]||0)*up);a=b}var lt=0,gt=0;a.forEach(function(v,j){if(j<N)lt+=v;if(j>N)gt+=v});return{both:both,up:up,dn:dn,lt:lt,gt:gt,df:lt+gt}}
+function bin(t){var a=[1],i,j,b;for(i=0;i<N;i++){b=[];for(j=0;j<=a.length;j++)b.push((a[j]||0)*(1-t)+(a[j-1]||0)*t);a=b}return a}
+function ch(v){return v<1e-12?'0':v<.0005?'under 0.001':v>1-1e-12?'1':v>.9995?'over 0.999':v.toFixed(3)}
+function pl(n,a,b){return n+' '+(n==1?a:b)}
+function draw(){var W=m==0?U:m==1?V:U.map(function(u){return 1-u}),x=U.map(function(u){return u<p?1:0}),y=W.map(function(u){return u<q?1:0}),X=0,Y=0,d=0,i,e=exact(),a=bin(p),b=bin(q),tv=0;
+ for(i=0;i<N;i++){X+=x[i];Y+=y[i];d+=x[i]!=y[i]}a.forEach(function(v,k){tv+=Math.abs(v-b[k])/2});
+ P.begin();for(i=0;i<N;i++)if(x[i]!=y[i])P.rect(i+.56,-.33,i+1.44,1,'#efe7d8');
+ [0,.5,1].forEach(function(v){P.line([.2,v],[10.8,v],D.line,1);P.text(D.fmt(v),.2,v,D.ink2,'right',12,-6,0)});
+ P.line([.2,q],[10.8,q],D.orange,2.5,[8,5]);P.line([.2,p],[10.8,p],D.blue,2.5);P.dot(.38,p,D.blue,9,'o','#fff');P.dot(10.62,q,D.orange,9,'s','#fff');
+ for(i=0;i<N;i++){if(m!=1)P.line([i+.8,U[i]],[i+1.2,W[i]],D.gray,1.5);P.dot(i+.8,U[i],D.blue,5,'o','#fff');P.dot(i+1.2,W[i],D.orange,5,'s','#fff');
+  P.rect(i+.7,-.17,i+1.3,-.06,x[i]?D.blue:'#fff',D.blue,1.5);P.rect(i+.7,-.31,i+1.3,-.2,y[i]?D.orange:'#fff',D.orange,1.5)}
+ P.text('1st',.2,-.115,D.blue,'right',12,-6,0,1);P.text('2nd',.2,-.255,D.orange,'right',12,-6,0,1);
+ out={p:p,q:q,m:m,U:U,W:W,X:X,Y:Y,d:d,e:e,tv:tv};
+ D.$('p1').textContent=D.fmt(p);D.$('p2').textContent=D.fmt(q);D.$('df').textContent=ch(e.df);D.$('lt').textContent=ch(e.lt);
+ D.say('s','In these ten tosses the first coin has '+pl(X,'head','heads')+' and the second has '+Y+'. The coins differ on '+pl(d,'toss','tosses')+'.');
+ var z=1e-12;D.say('w',e.df<z?'With this source the two totals are equal in every outcome.':e.lt<z?'With this source the second total is never the smaller one, in any outcome. So it reaches any target, such as 6 heads, at least as often as the first.':e.gt<z?'With this source the second total is never the larger one, in any outcome. So it reaches any target, such as 6 heads, at most as often as the first.':'With this source either total can be the smaller one, although each coin watched alone behaves exactly as it did before.');
+ D.say('v',tv<z?'The two totals have the same law, so the distance between their laws is 0.':'The distance between the laws of the two totals is '+ch(tv)+' for every source. The chance that the totals differ is never below it.')}
+function mv(i,x,y){y=r(Math.max(0,Math.min(1,y)));if(i){q=y;B.set(q)}else{p=y;A.set(p)}draw()}
+P.drag({points:function(){return[[.38,p],[10.62,q]]},move:mv,press:function(x,y){if(y>-.03)mv(Math.abs(y-p)<=Math.abs(y-q)?0:1,x,y)}});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

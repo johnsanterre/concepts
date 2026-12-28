@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>What does the courier earn per hour?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>What does the courier earn per hour?</h1>
+<p>A courier makes short and long trips in random order. In the first picture each kind of trip is a point, with its minutes across and its pay upward, so a steeper line from the corner means more pay per hour. Drag the round point to change the long trip. The square is the short trip, and the triangle is the mean trip. The second picture adds up the pay of 200 simulated trips.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="The short trip, the long trip and the mean trip as points, minutes across and pay upward, with two lines from the corner"></canvas><canvas id="c2" aria-label="Total pay against hours worked for 200 simulated trips, with two predicted lines"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th></th><th scope="col">Pay per hour</th></tr><tr><th scope="row">Mean pay over mean time (solid)</th><td id="g1"></td></tr><tr><th scope="row">Mean of the hourly rates (dashed)</th><td id="g2"></td></tr><tr><th scope="row">These 200 trips</th><td id="g3"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Which of the two lines does the simulated courier follow? Now find a long trip for which both lines agree although short and long trips are still mixed. What must be true of it? Can the dashed line ever lie below the solid one?</p>
+<p>The pay is in an invented currency. A cycle is one trip with the unpaid wait before it.</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var a=50,b=20,q=.5,w=0,seed=3,M=200,Z,out;
+var P=D.plot('cv',{x:[0,110],y:[0,42],ratio:.62,pad:[34,12,12,40]}),Q=D.plot('c2',{x:[0,1],y:[0,1],ratio:.5,pad:[44,12,12,40]});
+var A=D.slider('ui',{id:'a',label:'Long: minutes',min:10,max:80,step:1,value:a,on:function(v){a=v;draw()}});
+var B=D.slider('ui',{id:'b',label:'Long: pay',min:0,max:40,step:1,value:b,on:function(v){b=v;draw()}});
+D.slider('ui',{id:'q',label:'Share of long trips',min:0,max:1,step:.05,value:q,show:function(v){return D.pct(v)},on:function(v){q=v;draw()}});
+D.slider('ui',{id:'wt',label:'Wait before each',min:0,max:30,step:1,value:w,on:function(v){w=v;draw()}});
+D.buttons('ui',['New 200 trips'],function(){seed++;gen();draw()});
+function gen(){var r=D.rng(seed),i;Z=[];for(i=0;i<M;i++)Z.push(r())}
+function ticks(m){var s=Math.pow(10,Math.floor(Math.log(m)/Math.LN10)),k=[.2,.5,1,2].map(function(c){return c*s}).filter(function(c){return m/c<=6.5})[0],t=[],v;for(v=0;v<=m;v+=k)t.push(v);return t}
+function draw(){var X=[10+w,a+w],Y=[8,b],p=[1-q,q],ex=p[0]*X[0]+p[1]*X[1],er=p[0]*8+p[1]*b,g=60*er/ex,r=[60*8/X[0],60*b/X[1]],h=p[0]*r[0]+p[1]*r[1],T=0,S=0,pts=[[0,0]],dif=h-g,same=Math.abs(dif)<1e-9;
+ Z.forEach(function(z){var k=z<q?1:0;T+=X[k]/60;pts.push([T,S]);S+=Y[k];pts.push([T,S])});
+ P.begin().axes([0,20,40,60,80,100],[0,10,20,30,40],'minutes, with the wait','pay');P.clip();P.line([X[0],8],[X[1],b],D.line,2);P.line([0,0],[110,110*h/60],D.orange,2.5,[8,5]);P.line([0,0],[110,110*g/60],D.blue,3);P.g.restore();
+ P.dot(X[0],8,D.purple,7,'s');P.dot(X[1],b,D.green,10,'o',true);P.dot(ex,er,D.blue,8,'t',true);
+ var hx=1.02*T,hy=Math.max(1,1.08*S,1.08*Math.max(g,h)*T);Q.o.x[1]=hx;Q.o.y[1]=hy;Q.begin().axes(ticks(hx),ticks(hy),'hours worked','total pay');Q.path([[0,0],[T,h*T]],D.orange,2.5,null,[8,5]);Q.path([[0,0],[T,g*T]],D.blue,3);Q.path(pts,D.ink,1.6);
+ out={g:g,h:h,sim:S/T,S:S,T:T,ex:ex,er:er,a:a,b:b,q:q,w:w,mean:[ex,er],share:q*X[1]/ex};
+ D.$('g1').textContent=D.fmt(g,1);D.$('g2').textContent=D.fmt(h,1);D.$('g3').textContent=D.fmt(S/T,1);
+ D.say('s',q==0?'Every trip is short, so there is only one hourly rate and nothing to average.':q==1?'Every trip is long, so there is only one hourly rate and nothing to average.':'Long trips are '+D.pct(q)+' of the trips and take '+D.pct(out.share)+' of the time. In the long run each hour counts once, so the pay tends to '+D.fmt(g,1)+' an hour.');
+ D.say('w',q==0||q==1?'The two lines are the same line.':same?(a==10?'All trips take the same time, so each trip counts equally in both averages and the two lines agree.':'Both kinds of trip pay at the same rate, so the two lines agree.'):'Averaging the two hourly rates counts each trip once, whatever its length. Here that is too '+(dif>0?'high':'low')+' by '+D.fmt(Math.abs(dif),Math.abs(dif)<.1?3:1)+' an hour.')}
+function to(x,y){a=Math.max(10,Math.min(80,Math.round(x-w)));b=Math.max(0,Math.min(40,Math.round(y)));A.set(a);B.set(b);draw()}
+P.drag({points:function(){return[[a+w,b]]},move:function(i,x,y){to(x,y)},press:to});
+window.T={state:function(){return out}};gen();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

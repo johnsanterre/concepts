@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Push the sums down</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Push the sums down</h1>
+<p>The numbers 1 to 10 stand in a circle. Try to keep every sum of three neighbors small. Press one number and then another to swap them. Each bar below is one sum, and the dashed line is the average of the bars.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Ten numbers in a circle, with the sum of three neighbors written outside and the group with the largest sum marked"></canvas><canvas id="c2" aria-label="Bars for the sums on the list, with a dashed line at their average"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="m" class="k"></p><p id="s"></p><p id="w"></p><p id="e"></p></div></div></div>
+<p class="try"><b>Try this</b>Get the largest sum as low as you can. While you swap, watch the dashed line. Why does it never move? Then switch to the three groups. The principle is the same, so why does this list promise more?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var O=[1,2,3,4,5,6,7,8,9,10],BEST=[10,1,4,9,5,3,8,7,2,6],mode=0,sel=-1,a=0,b=5,r=D.rng(8),note='',out;
+var P=D.plot('cv',{x:[-1.62,1.62],y:[-1.55,1.55],equal:true,ratio:.8,pad:[4,4,4,4]}),R=D.plot('c2',{x:[0,1],y:[0,30],ratio:.44,pad:[30,10,10,24]});
+D.buttons('ui',['All ten groups','Leave out 1, three groups'],function(k){mode=k;draw()},{pick:0,label:'List of sums'});
+var A=D.slider('ui',{id:'a',label:'One place',min:1,max:10,step:1,value:a+1,on:function(v){a=v-1;sel=-1;draw()}}),B=D.slider('ui',{id:'b',label:'Another place',min:1,max:10,step:1,value:b+1,on:function(v){b=v-1;sel=-1;draw()}});
+D.buttons('ui',['Swap these places','Best single swap','Shuffle','An order that reaches 18'],function(k){note='';sel=-1;if(k===0)swap(O,a,b);if(k===1)good();if(k===2)r.shuffle(O);if(k===3)O=BEST.slice();draw()});
+function swap(o,i,j){var t=o[i];o[i]=o[j];o[j]=t}
+function sums(o){return o.map(function(v,i){return o[(i+9)%10]+v+o[(i+1)%10]})}
+// a lower largest sum is better, and then fewer groups that have it
+function cost(o){var s=sums(o),m=Math.max.apply(0,s);return 100*m+s.filter(function(v){return v===m}).length}
+function good(){var c=cost(O),i,j,t,g=null;for(i=0;i<10;i++)for(j=i+1;j<10;j++){swap(O,i,j);t=cost(O);if(t<c){c=t;g=[i,j]}swap(O,i,j)}if(g){note='The last swap exchanged '+O[g[0]]+' and '+O[g[1]]+'. ';swap(O,g[0],g[1])}else note='No single swap makes the largest sum smaller, or gives fewer groups that have it. '}
+function ang(i){return Math.PI/2-2*Math.PI*i/10}
+function arc(i,rad,col,w){var p=[],k;for(k=-26;k<=26;k++){var t=ang(i+k/20.8*1);p.push([rad*Math.cos(t),rad*Math.sin(t)])}P.path(p,col,w)}
+function draw(){var S=sums(O),mx=Math.max.apply(0,S),one=O.indexOf(1),C=mode?[one+2,one+5,one+8].map(function(v){return v%10}):[0,1,2,3,4,5,6,7,8,9],L=C.map(function(c){return S[c]}),tot=L.reduce(function(x,y){return x+y},0),av=tot/L.length,top=Math.max.apply(0,L),sm=P.begin()&&P.W<420,i,t;
+ var hit=C[L.indexOf(top)];C.forEach(function(c){if(mode||c===hit)arc(c,1.23,c===hit?D.orange:D.blue,5)});
+ for(i=0;i<10;i++){t=ang(i);var x=Math.cos(t),y=Math.sin(t),g=mode&&O[i]===1,on=i===sel||(sel<0&&(i===a||i===b));P.dot(x,y,g?'#e4e2da':'#fff',sm?14:19,'o',on?D.ink:D.line);P.text(String(O[i]),x,y,g?D.gray:D.ink,'center',sm?14:17,0,0,1);
+  if(C.indexOf(i)>=0)P.text(String(S[i]),1.43*x,1.43*y,S[i]===top?D.orange:D.blue,'center',sm?13:15,0,0,S[i]===top)}
+ P.text(mode?'1 is left out.':'Outside: the sums',0,0,D.ink2,'center',sm?12:14,0,-10).text(mode?'Three groups remain.':'of three neighbors',0,0,D.ink2,'center',sm?12:14,0,10);
+ R.begin().axes([],[0,10,20,30],'','');var n=L.length;L.forEach(function(v,i){var x0=(i+.5)/n,h=Math.min(.36/n,.07);R.rect(x0-h,0,x0+h,v,v===top?'#e5a27e':'#a9c8ee');R.text(String(v),x0,3,D.ink,'center',13,0,0,1);if(!sm||n===3)R.text(O[(C[i]+9)%10]+'+'+O[C[i]]+'+'+O[(C[i]+1)%10],x0,0,D.ink2,'center',n>3?10.5:12,0,12)});if(sm&&n>3)R.text('one bar for each group, in the order of the circle',.5,0,D.ink2,'center',11,0,12);
+ R.line([0,av],[1,av],D.ink,2,[7,5]);
+ var ab=L.filter(function(v){return v>av}).length,be=L.filter(function(v){return v<av}).length;
+ D.say('m','Largest sum of three neighbors: '+mx+'.');
+ D.say('s',mode?'Without the 1, the other nine numbers form three separate groups. Their sums add up to 55 \u2212 1 = 54 in every order, so their average is always 18. One of the three must be at least 18.':'Every number is in three groups, so the ten sums add up to 3 \u00d7 55 = 165 in every order, and their average is always 16.5. One sum must be at least 16.5, and since it is a whole number, at least 17.');
+ D.say('w',ab===0?'Now all '+n+' bars are exactly at the average.':'Now '+ab+(ab===1?' bar is':' bars are')+' above the average and '+be+(be===1?' is':' are')+' below it'+(n-ab-be?', with '+(n-ab-be)+' exactly at it':'')+'.');
+ D.say('e',note+(mx===18?(mode?'This order reaches 18, so the promise of this list cannot be improved.':'This order reaches 18. The ten groups promise only 17, so this list leaves open whether 17 is possible.'):mode?'The largest sum of all is '+(mx-18)+' above what this list promises.':'The largest sum is '+(mx-17)+' above what this list promises.'));
+ out={O:O.slice(),S:S,L:L,mode:mode,mx:mx,av:av,ab:ab,be:be,sel:sel,note:note}}
+P.drag({points:function(){return[]},press:function(x,y){var i,h=-1,d=.33;for(i=0;i<10;i++){var q=Math.hypot(x-Math.cos(ang(i)),y-Math.sin(ang(i)));if(q<d){d=q;h=i}}if(h<0)return;note='';if(sel<0){sel=h;a=h;A.set(h+1)}else{b=h;B.set(h+1);swap(O,sel,h);sel=-1}draw()}});D.$('cv').style.cursor='pointer';
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Is the spinner fair?</title><link rel="stylesheet" href="demo.css"><style>#ui label{grid-template-columns:5.2em 1fr 3em}@media(max-width:640px){td,th{padding:4px 5px}}</style></head><body><main>
+<h1>Is the spinner fair?</h1>
+<p>The bars are the counts of three sectors, and each dashed line is the count that the claim expects. Drag the top of a bar. The other two make room, because the counts must add to the number of spins. The lower picture shows what totals X&sup2; luck alone gives when the claim is true.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Three bars of observed counts with dashed lines at the expected counts"></canvas><canvas id="c2" aria-label="Exact distribution of the chi-square total as bars, the chi-square curve, and the total of these counts marked"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><table><thead><tr><th scope="col">Sector</th><th scope="col">Seen</th><th scope="col">Expected</th><th scope="col">Gap</th><th scope="col">Gap&sup2; / expected</th></tr></thead><tbody id="t"></tbody></table><p id="s" style="margin-top:8px"></p><p id="w"></p><p id="g"></p></div></div></div>
+<p class="try"><b>Try this</b>Move only the number of spins. The shares stay as they are, up to rounding to whole spins, so why does the verdict change? Then draw several sets by luck and see how uneven a truthful spinner can look. Last, choose the claim of 80, 15 and 5 percent. Why does a gap in the smallest sector cost so much?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var CL=[[1/3,1/3,1/3],[.8,.15,.05]],cl=0,n=60,O=[28,20,12],sh=[28/60,20/60,12/60],r=D.rng(5),cache={},N='ABC',F=[D.blue,D.orange,D.green],SX=[],out,base=null,i;
+var P=D.plot('cv',{x:[.4,3.6],y:[0,60],ratio:.6,pad:[38,8,10,24]}),R=D.plot('c2',{x:[0,16],y:[0,.55],ratio:.5,pad:[12,12,10,36]});
+D.buttons('ui',['Claim: equal shares','Claim: 80, 15 and 5%'],function(k){cl=k;draw()},{pick:0,label:'The claim'});
+D.slider('ui',{id:'n',label:'Spins',min:15,max:600,step:15,value:n,on:function(v){n=v;O=round(sh);draw()}});
+for(i=0;i<3;i++)(function(i){SX.push(D.slider('ui',{id:'o'+i,label:'Sector '+N[i],min:0,max:n,step:1,value:O[i],on:function(v){put(i,v,O)}}))})(i);
+D.buttons('ui',['Draw a set by luck','Back to 28, 20, 12'],function(k){if(k){n=60;D.$('n').value=60;D.$('n').parentNode.querySelector('output').textContent='60';O=[28,20,12]}else{O=[0,0,0];for(var i=0;i<n;i++){var u=r();O[u<CL[cl][0]?0:u<CL[cl][0]+CL[cl][1]?1:2]++}}keep();draw()});
+function keep(){sh=O.map(function(v){return v/n})}
+function round(q){var a=q.map(function(v){return Math.floor(v*n+1e-9)}),left=n-a[0]-a[1]-a[2],o=[0,1,2].sort(function(i,j){return(q[j]*n-a[j])-(q[i]*n-a[i])||i-j});for(var i=0;i<left;i++)a[o[i]]++;return a}
+// the changed bar gets v, and the other two share the rest in their old proportion
+function put(i,v,from){var j=(i+1)%3,k=(i+2)%3,t=from[j]+from[k],q=[];q[i]=v;q[j]=Math.round((n-v)*(t?from[j]/t:.5));q[k]=n-v-q[j];O=q;keep();draw()}
+function stat(o){var x=0,i;for(i=0;i<3;i++)x+=Math.pow(o[i]-n*CL[cl][i],2)/(n*CL[cl][i]);return x}
+// every possible set of counts with its probability under the claim
+function law(){var key=n+'/'+cl;if(cache[key])return cache[key];var lf=[0],l=CL[cl].map(Math.log),X=[],W=[],H=[],a,b,c,x,w,i;for(i=1;i<=n;i++)lf.push(lf[i-1]+Math.log(i));for(i=0;i<16;i++)H.push(0);for(a=0;a<=n;a++)for(b=0;b<=n-a;b++){c=n-a-b;x=stat([a,b,c]);w=Math.exp(lf[n]-lf[a]-lf[b]-lf[c]+a*l[0]+b*l[1]+c*l[2]);X.push(x);W.push(w);if(x<16)H[Math.floor(x+1e-9)]+=w}return cache={},cache[key]={X:X,W:W,H:H}}
+function pc(p){return p<.0001?'less than 0.01 percent':p>.99995?'100 percent':D.fmt(100*p,p<.01?2:1)+' percent'}
+function gap(v){return(v>.0001?'+':v<-.0001?'\u2212':'')+D.fmt(Math.abs(v),2)}
+function draw(){var E=CL[cl].map(function(p){return n*p}),C=O.map(function(o,i){return(o-E[i])*(o-E[i])/E[i]}),x=C[0]+C[1]+C[2],L=law(),ex=0,ap=Math.exp(-x/2),i,h='',st=n<=30?5:n<=60?10:n<=150?25:n<=300?50:100,ty=[];
+ for(i=0;i<L.X.length;i++)if(L.X[i]>=x-1e-9)ex+=L.W[i];
+ P.o.y=[0,n];for(i=0;i<=n;i+=st)ty.push(i);P.begin().axes([],ty,'','');P.text('count',3.6,n,D.ink2,'right',12,-4,8);
+ for(i=0;i<3;i++){P.rect(i+.68,0,i+1.32,O[i],F[i]+'99');P.line([i+.68,O[i]],[i+1.32,O[i]],F[i],5);P.line([i+.55,E[i]],[i+1.45,E[i]],D.ink,2,[6,4]);P.text('Sector '+N[i],i+1,0,D.ink2,'center',12,0,13);SX[i].el.max=n;SX[i].set(O[i])}
+ R.begin();for(i=0;i<=16;i+=2)R.text(String(i),i,0,D.ink2,'center',12,0,11);
+ for(i=0;i<16;i++)R.rect(i+.04,0,i+.96,Math.min(.55,L.H[i]),'#dddbd2');
+ if(x<16){var q=[[x,0]];for(i=0;i<=80;i++){var z=x+(16-x)*i/80;q.push([z,.5*Math.exp(-z/2)])}q.push([16,0]);R.path(q,null,1,'rgba(194,87,26,.55)')}
+ R.fn(function(z){return .5*Math.exp(-z/2)},D.blue,2.5);R.line([0,0],[16,0],D.line,1);
+ var mx=Math.min(x,16),big=x>=16;R.line([mx,0],[mx,.23],D.ink,2);R.text((big?'far right: ':'these counts: ')+D.fmt(x,2),mx,.23,D.ink,mx>8?'right':'left',13,mx>8?0:-2,-10,1);R.text('total X\u00b2',16,0,D.ink2,'right',12,0,26);
+ {R.text('gray bars: exact chances for the claim',16,.55,D.ink2,'right',12,-2,8);R.text('blue: chi-square curve, 2 degrees of freedom',16,.55,D.blue,'right',12,-2,25)}
+ for(i=0;i<3;i++)h+='<tr><th scope="row">'+N[i]+'</th><td>'+O[i]+'</td><td>'+D.fmt(E[i],2)+'</td><td>'+gap(O[i]-E[i])+'</td><td>'+D.fmt(C[i],2)+'</td></tr>';D.$('t').innerHTML=h;
+ D.say('s','The total is X\u00b2 = '+D.fmt(x,2)+'. If the claim is true, a total this large or larger appears in '+pc(ap)+' of sets of '+n+' spins by the curve, and in '+pc(ex)+' by exact counting.');
+ var m=Math.max.apply(0,C),T=[0,1,2].filter(function(i){return C[i]>m-1e-9}),pt=function(i){var g=O[i]-E[i];return N[i]+' ('+D.fmt(Math.abs(g),2)+(g>0?' more':' fewer')+' than expected)'};
+ D.say('w',m<1e-9?'The counts match the claim exactly.':T.length>1?'The largest parts, '+D.fmt(m,2)+' each, come from sectors '+T.map(pt).join(' and ')+'.':'The largest part, '+D.fmt(m,2)+', comes from sector '+pt(T[0])+'.');
+ var e0=Math.min.apply(0,E);D.say('g',e0<5-1e-9?'The smallest expected count is '+D.fmt(e0,2)+'. Below about 5 the curve is a rough guide, so trust the exact figure.':'Every expected count is at least 5, the usual rule of thumb for trusting the curve.');
+ out={n:n,O:O.slice(),cl:cl,E:E,C:C,x:x,ap:ap,ex:ex,H:L.H}}
+P.c.addEventListener('pointerdown',function(){base=O.slice()},true);
+P.drag({points:function(){return O.map(function(v,i){return[i+1,v]})},move:function(i,x,y){put(i,Math.round(y),base)},press:function(x,y){var i=Math.round(x)-1;if(i>=0&&i<3)put(i,Math.max(0,Math.min(n,Math.round(y))),base)}});
+window.T={state:function(){return out}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

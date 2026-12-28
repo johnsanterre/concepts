@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Move one, and others must follow</title><link rel="stylesheet" href="demo.css"><style>td:first-child,th:first-child{text-align:left}#b1 button{min-width:42px}.lab{margin:0 0 4px;color:var(--ink)}#c{font-variant-numeric:tabular-nums}#c span{display:block}input:disabled{opacity:.45}</style></head><body><main>
+<h1>Move one, and others must follow</h1>
+<p>A model is fitted by least squares to four points at x = 0, 1, 2, 3. The picture shows the residuals, which are what the fit leaves over. Multiply the residuals by any column of the model, and the four products must add up to 0. Drag a round residual. The square ones are forced and follow by themselves.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Four residuals as sticks from the zero line, round ones free to move and square ones forced"></canvas></div>
+<div><p class="lab">Columns of the model</p><div id="b1"></div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><p id="c"></p><table><tr><th></th><th scope="col">These four</th><th scope="col">Average of 20,000 sets</th></tr><tr><th scope="row">Sum of squares</th><td id="q1"></td><td id="q2"></td></tr><tr><th scope="row">Divided by 4</th><td id="f1"></td><td id="f2"></td></tr><tr><th scope="row" id="fl"></th><td id="g1"></td><td id="g2"></td></tr></table><p id="v" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Add the column x + 1 to the model. Does another residual become forced? Then add x² and see. Which of the last two rows of the table stays near 3 for the 20,000 sets as you change the model?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var NM=['1','x','x + 1','x²','x³'],FN=[function(){return 1},function(x){return x},function(x){return x+1},function(x){return x*x},function(x){return x*x*x}],on=[1,1,0,0,0],e=[1,-2,1,0],SB=['e₁','e₂','e₃','e₄'],Z=[],m,out,LIM=6,NS=20000;
+var P=D.plot('cv',{x:[-.5,3.5],y:[-7.9,6.6],ratio:.86,pad:[32,10,10,34]});
+var F=D.buttons('b1',NM,function(k){on[k]=1-on[k];fit();draw()},{label:'Columns of the model'}),S=[0,1,2,3].map(function(i){return D.slider('ui',{id:'e'+(i+1),label:SB[i],min:-LIM,max:LIM,step:.5,value:e[i],show:function(v){return D.fmt(v)},on:function(v){move(i,v)}})});
+(function(){var r=D.rng(11),i,j;for(i=0;i<NS;i++){Z.push([]);for(j=0;j<4;j++)Z[i].push(Math.sqrt(3)*r.n())}})();
+// Solve "each chosen column times e is 0" by elimination, starting from the last residual, so that the later residuals are the forced ones.
+function solve(){var A=[],piv=[],r=0,c,i,j,b;on.forEach(function(o,k){if(o)A.push([0,1,2,3].map(FN[k]))});for(c=3;c>=0&&r<A.length;c--){b=r;for(i=r;i<A.length;i++)if(Math.abs(A[i][c])>Math.abs(A[b][c]))b=i;if(Math.abs(A[b][c])<1e-9)continue;var t=A[r];A[r]=A[b];A[b]=t;var d=A[r][c];A[r]=A[r].map(function(v){return v/d});for(i=0;i<A.length;i++)if(i!=r){d=A[i][c];A[i]=A[i].map(function(v,j){return v-d*A[r][j]})}piv.push(c);r++}
+ return{rank:r,forced:[0,1,2,3].map(function(i){return piv.indexOf(i)>=0}),fill:function(v){var u=v.slice();piv.forEach(function(c,k){u[c]=0;for(j=0;j<4;j++)if(piv.indexOf(j)<0)u[c]-=A[k][j]*v[j];u[c]=Math.round(u[c]*1e9)/1e9+0});return u}}}
+function ok(u){return u.every(function(v){return Math.abs(v)<=LIM+1e-9})}
+function sim(){var B=[],q=0;on.forEach(function(o,k){if(!o)return;var b=[0,1,2,3].map(FN[k]),n;B.forEach(function(a){var d=0;b.forEach(function(v,i){d+=v*a[i]});b=b.map(function(v,i){return v-d*a[i]})});n=Math.sqrt(b.reduce(function(s,v){return s+v*v},0));if(n>1e-9)B.push(b.map(function(v){return v/n}))});Z.forEach(function(z){var s=0;z.forEach(function(v){s+=v*v});B.forEach(function(a){var d=0;z.forEach(function(v,i){d+=v*a[i]});s-=d*d});q+=s/NS});return B.length==4?0:q}
+function fit(){m=solve();m.q=sim();var u=m.fill(e),h=0;while(!ok(u)&&h++<9){e=e.map(function(v){return Math.trunc(v)/2});e=e.map(function(v){return Math.trunc(v*2)/2});u=m.fill(e)}if(!ok(u))u=[0,0,0,0];e=u}
+function move(i,v){if(!m.forced[i]){v=Math.max(-LIM,Math.min(LIM,Math.round(v*2)/2));var o=e[i],st=v>o?-.5:.5,u;for(;;){u=e.slice();u[i]=v;u=m.fill(u);if(ok(u)||Math.abs(v-o)<1e-9)break;v=Math.abs(v-o)<.5?o:v+st}e=u}draw()}
+function sg(v){return String(D.fmt(v)).replace('-','\u2212')}
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function draw(){var n=on.reduce(function(a,b){return a+b},0),r=m.rank,df=4-r,ss=e.reduce(function(a,v){return a+v*v},0),fr=SB.filter(function(x,i){return!m.forced[i]}),fo=SB.filter(function(x,i){return m.forced[i]}),i;
+ F.el.forEach(function(b,k){b.setAttribute('aria-pressed',String(!!on[k]))});S.forEach(function(s,i){s.set(e[i]);s.el.disabled=m.forced[i];s.label.firstChild.textContent=SB[i]+(m.forced[i]?', forced':', free')});
+ P.begin().axes([],[-6,-3,0,3,6],'place x','residual');P.line([-.5,0],[3.5,0],D.ink2,1.5);
+ for(i=0;i<4;i++){var c=m.forced[i]?D.orange:D.blue;P.line([i,0],[i,e[i]],c,4);P.dot(i,e[i],c,10,m.forced[i]?'s':'o','#fff');P.text(i,i,-7.9,D.ink2,'center',12,0,10);P.text(SB[i]+' = '+sg(e[i]),i,-7.2,c,'center',P.W<360?12:14,0,0,1)}
+ D.say('s',(n==0?'The model has no column':n==1?'The model has 1 column':'The model has '+n+' columns')+(n-r>0?', and only '+r+' of them '+(r==1?'is':'are')+' independent':'')+'. So 4 \u2212 '+r+' = '+df+(df==1?' residual is free.':' residuals are free.')+(n-r>0?' A column that the others already produce takes no freedom away.':''));
+ D.say('w',df==4?'Nothing is forced. Each residual can take any value.':df==0?'The model fits any four points exactly. All residuals are forced to be 0.':'Once '+list(fr)+(fr.length==1?' is':' are')+' known, '+list(fo)+(fo.length==1?' is':' are')+' forced.');
+ var h='';on.forEach(function(o,k){if(!o)return;var t='';e.forEach(function(v,i){var a=v*FN[k](i)+0;t+=i?(a<-1e-9?' \u2212 ':' + ')+D.fmt(Math.abs(a)):sg(a)});h+='<span>Column '+NM[k]+': '+t+' = 0</span>'});if(D.$('c').dataset.h!==h){D.$('c').dataset.h=h;D.$('c').innerHTML=h}
+ out={on:on.slice(),e:e.slice(),n:n,rank:r,df:df,forced:m.forced.slice(),ss:ss,sim:m.q};
+ D.$('fl').textContent='Divided by '+df+', the free count';D.$('q1').textContent=D.fmt(ss);D.$('q2').textContent=D.fmt(m.q);D.$('f1').textContent=D.fmt(ss/4);D.$('f2').textContent=D.fmt(m.q/4);D.$('g1').textContent=df?D.fmt(ss/df):'none';D.$('g2').textContent=df?D.fmt(m.q/df):'none';
+ D.say('v','The 20,000 sets have simulated errors with variance 3. '+(df==0?'With no freedom left, the residuals say nothing about that variance.':df==4?'With no column in the model, the two divisors are the same.':'The expected sum of squares of the residuals is '+df+' times 3, not 4 times 3.'))}
+P.drag({points:function(){return e.map(function(v,i){return[i,v]})},move:function(i,x,y){move(i,y)}});
+window.T={state:function(){return out}};fit();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

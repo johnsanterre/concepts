@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Roll until the first six</title><link rel="stylesheet" href="demo.css"><style>td:first-child,th:first-child{text-align:left}#b1 button{min-width:42px}.lab{margin:0 0 4px;color:var(--ink)}</style></head><body><main>
+<h1>Roll until the first six</h1>
+<p>Each row is one game. A die is rolled until a stopping face appears, and the rolls are added up. A stopping face is orange. Choose other stopping faces, and choose whether the last roll counts. The lower picture takes 5,000 games and shows, for each round, the average of the rolls that count in that round. Press a column, or use the slider, to choose a round.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Ten games as rows of die rolls, each ending at the first stopping face, with the total at the right"></canvas><canvas id="c2" aria-label="Average counted roll in each round, over 5,000 games, against the line at 3.5"></canvas></div>
+<div><p class="lab">Stop at</p><div id="b1"></div><div id="b2"></div><div id="ui"></div><div class="say" aria-live="polite"><table><tr><th scope="col">Mean per game</th><th scope="col">Exact</th><th scope="col">5,000 games</th></tr><tr><th scope="row">Rolls that count</th><td id="n1"></td><td id="n2"></td></tr><tr><th scope="row">3.5 times that</th><td id="m1"></td><td id="m2"></td></tr><tr><th scope="row">Total</th><td id="t1"></td><td id="t2"></td></tr></table><p id="s" style="margin-top:8px"></p><p id="w"></p></div></div></div>
+<p class="try"><b>Try this</b>Stop at the first 1 instead of the first 6. What happens to the exact mean total, and why? Then leave out the last roll and look at the lower picture. Which stopping faces hide the damage?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var on=[0,0,0,0,0,1],cut=0,rd=3,seed=1,M=5000,R=12,out,sim,x=[.4,15.7],pad=[24,6,8,8],P=D.plot('cv',{x:x,y:[-.2,11],ratio:.8,pad:pad}),Q=D.plot('c2',{x:x,y:[.8,6.2],ratio:.46,pad:[24,6,24,26]});
+var F=D.buttons('b1',['1','2','3','4','5','6'],function(k){var n=on.slice();n[k]=1-n[k];if(n.some(Boolean))on=n;run();draw()},{label:'Stopping faces'});
+D.buttons('b2',['Last roll counts','Leave out the last roll'],function(k){cut=k;run();draw()},{pick:0,label:'Whether the last roll counts'});
+var A=D.slider('ui',{id:'rd',label:'Round',min:1,max:R,step:1,value:rd,on:function(v){rd=v;draw()}});
+D.buttons('ui',['New games'],function(){seed++;run();draw()});
+function run(){var g,r,v,k,c=[],s=[],show=[],T=0,S=0;for(k=0;k<R;k++){c.push(0);s.push(0)}for(g=0;g<M;g++){r=D.rng(seed*100003+g*7);var a=[];do{v=1+r.i(6);a.push(v)}while(!on[v-1]);if(g<10)show.push(a);var n=a.length-cut;T+=n;for(k=0;k<n;k++){S+=a[k];if(k<R){c[k]++;s[k]+=a[k]}}}sim={T:T/M,S:S/M,c:c,s:s,show:show}}
+function sum(a){return a.reduce(function(p,q){return p+q},0)}
+function draw(){var a=sum(on),low=0,i;on.forEach(function(v,k){if(!v)low+=k+1;F.el[k].setAttribute('aria-pressed',String(!!v))});
+ var N=(6-(cut?a:0))/a,E=(cut?low:21)/a,W=3.5*N,av=cut?(a<6?low/(6-a):null):3.5,ch=Math.pow((6-a)/6,cut?rd:rd-1);
+ P.begin();var z=P.W<360?10:13,cw=.44;P.rect(rd-.5,-.15,rd+.5,10.95,'#efe7d8');for(i=1;i<=R;i++)P.text(i,i,10.5,D.ink2,'center',z);P.text('more',13.2,10.5,D.ink2,'center',z);P.text('total',14.85,10.5,D.ink2,'center',z);
+ sim.show.forEach(function(g,r){var y=9.45-r,L=g.length;g.slice(0,R).forEach(function(v,k){var last=k==L-1,no=last&&cut;P.rect(k+1-cw,y-.42,k+1+cw,y+.42,no?'#fff':last?D.orange:'#dbe8f8',no?D.gray:null,1);P.text(v,k+1,y,no?D.gray:last?'#fff':D.ink,'center',z,0,0,last&&!no)});if(L>R)P.text('+'+(L-R),13.2,y,D.ink2,'center',z);P.text(sum(g)-(cut?g[L-1]:0),14.85,y,D.ink,'center',z,0,0,1)});
+ Q.begin();Q.rect(rd-.5,.8,rd+.5,6.2,'#efe7d8');[1,2,3,4,5,6].forEach(function(v){Q.line([x[0],v],[12.6,v],D.grid,1);Q.text(v,x[0],v,D.ink2,'right',12,-5,0)});for(i=1;i<=R;i+=1)Q.text(i,i,.8,D.ink2,'center',z,0,9);
+ Q.text('Average of the counted rolls in each round',x[0],6.2,D.ink2,'left',P.W<360?11:13,-18,-13);Q.line([x[0],3.5],[12.6,3.5],D.ink,2,[7,5]);Q.text('3.5',12.8,3.5,D.ink,'left',13,0,0,1);if(cut&&av!=null&&av!=3.5){Q.line([x[0],av],[12.6,av],D.orange,2);Q.text(D.fmt(av),12.8,av,D.orange,'left',13,0,Math.abs(av-3.5)<.9?(av<3.5?9:-9):0,1)}
+ for(i=0;i<R;i++)if(sim.c[i]>=30)Q.dot(i+1,sim.s[i]/sim.c[i],D.blue,i+1==rd?7:5,'o',i+1==rd);
+ var n=sim.c[rd-1],m=n?sim.s[rd-1]/n:null;out={on:on.slice(),cut:cut,rd:rd,N:N,E:E,W:W,av:av,ch:ch,sim:sim,n:n,m:m};
+ D.$('n1').textContent=D.fmt(N,3);D.$('m1').textContent=D.fmt(W,3);D.$('t1').textContent=D.fmt(E,3);D.$('n2').textContent=D.fmt(sim.T);D.$('m2').textContent=D.fmt(3.5*sim.T);D.$('t2').textContent=D.fmt(sim.S);
+ D.say('s',n?'Round '+rd+' counts in '+D.fmt(n,0)+' of the 5,000 games, and its average there is '+D.fmt(m)+'. '+(n<30?'So few games are not drawn below, because their average is mostly chance.':cut?'The exact average is '+D.fmt(av)+'.':'The exact average is 3.5, whatever the stopping faces are.'):ch==0?'Round '+rd+' never counts, in any game.':'Round '+rd+' counts in none of these 5,000 games.');
+ var df=E-W;D.say('w',!cut?'Whether a game plays round '+rd+' is settled before that roll is seen, so the rolls that are played are ordinary rolls. The mean total is 3.5 times the mean number of rolls.':a==6?'Every game ends at the first roll, and that roll is left out. Nothing is added up.':Math.abs(df)<1e-9?'The two exact numbers agree here only because the faces that can count have mean 3.5. Leaving out the last roll still needs a look at the result.':'Now the mean total is '+(df<0?'smaller':'larger')+' than 3.5 times the mean number of rolls. Whether a roll counts depends on its own value, because a stopping face is left out.')}
+function pick(X){rd=Math.max(1,Math.min(R,Math.round(X)));A.set(rd);draw()}
+[P,Q].forEach(function(p){p.drag({press:function(X){if(X<12.6)pick(X)}})});
+window.T={state:function(){return out}};run();D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>

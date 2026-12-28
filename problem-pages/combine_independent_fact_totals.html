@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><!-- Updated by Codex at 2026-12-28T08:55:13-06:00. --><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Why does a repair bill show twice the labor?</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s4.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Concepts</a><a href="index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Problems</a></nav><div class="top"><h1>Why does a repair bill show twice the labor?</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p>A repair shop records each part purchase in one table and each work session in another. Both tables identify the job. No purchase is tied to a particular session.</p>
+<p>For job A the shop bought two parts costing 12 and 8 credits. Work on A took 20, 15 and 10 minutes in three separate sessions. Job C used 30 minutes of labor and no purchased parts. The records are complete.</p>
+<p>A new report pairs every purchase with every session on the same job and then adds up the amounts. It shows 60 credits and 90 minutes for A. Job C has vanished. How did that happen? How can the shop produce one accurate row per job?</p><p><strong>Try it first.</strong></p><details><summary>Solution 1: Trace one purchase and one session</summary><p>The 12-credit part appears next to all three sessions, and so does the 8-credit part. Each session appears once next to each part. This <a href="../pages/table_join.html">join</a> creates six rows. It reports \(3(12+8)=60\) credits and \(2(20+15+10)=90\) minutes.</p>
+<p>For A, counting each purchase and each session once gives <strong>20 credits and 45 minutes</strong>. C disappears because there is no matching purchase. A list of all jobs must include C even when it has no purchases.</p></details><details><summary>Solution 2: Decide what one row should represent</summary><p>The desired <a href="../pages/dimensional_model.html">level of detail</a> is one row per job. Start with the job list. In the purchase records, <a href="../pages/aggregation.html">sum the costs for each job</a>. Independently, total the minutes for each job in the work records. Attach each summary to the list, keeping every job even if one summary is missing.</p>
+<p>Now each job matches at most one row in each summary. A shows 20 credits and 45 minutes. C shows zero credits and 30 minutes because the purchase records are complete. With missing records, zero would need investigation.</p></details><details><summary>How the answers compare</summary><ul><li><strong>Solution 1</strong> explains both overcharges by counting how many times the report repeats each record from each of the two original tables.</li><li><strong>Solution 2</strong> prevents repetition and keeps jobs with no parts. Finding the labor spent on a particular part would require additional records.</li></ul></details><h4>Try a variation</h4><p>Job B used two distinct parts, each costing 10 credits, and had one work session lasting 15 minutes. What are its correct totals? What would a distinct-value sum of parts report?</p><details><summary>Show the answer to the variation</summary><p>The job used 20 credits of parts and 15 minutes of work. The distinct-value sum would keep one occurrence of 10 and incorrectly report 10 credits.</p></details><details><summary>Show the code that checks the answers</summary><pre>import sqlite3
+
+db = sqlite3.connect(&quot;:memory:&quot;)
+db.executescript(&quot;&quot;&quot;
+CREATE TABLE jobs (id TEXT PRIMARY KEY);
+CREATE TABLE parts (job TEXT, cost INTEGER);
+CREATE TABLE sessions (job TEXT, minutes INTEGER);
+INSERT INTO jobs VALUES (&#x27;A&#x27;), (&#x27;B&#x27;), (&#x27;C&#x27;);
+INSERT INTO parts VALUES (&#x27;A&#x27;,12),(&#x27;A&#x27;,8),(&#x27;B&#x27;,10),(&#x27;B&#x27;,10);
+INSERT INTO sessions VALUES (&#x27;A&#x27;,20),(&#x27;A&#x27;,15),(&#x27;A&#x27;,10),(&#x27;B&#x27;,15),(&#x27;C&#x27;,30);
+&quot;&quot;&quot;)
+inflated = db.execute(&quot;&quot;&quot;
+SELECT COUNT(*), SUM(cost), SUM(minutes)
+FROM parts JOIN sessions USING (job) WHERE job = &#x27;A&#x27;
+&quot;&quot;&quot;).fetchone()
+assert inflated == (6, 60, 90)
+summary = db.execute(&quot;&quot;&quot;
+WITH p AS (SELECT job, SUM(cost) AS cost FROM parts GROUP BY job),
+     s AS (SELECT job, SUM(minutes) AS minutes FROM sessions GROUP BY job)
+SELECT jobs.id, COALESCE(p.cost, 0), COALESCE(s.minutes, 0)
+FROM jobs LEFT JOIN p ON jobs.id = p.job LEFT JOIN s ON jobs.id = s.job
+ORDER BY jobs.id
+&quot;&quot;&quot;).fetchall()
+assert summary == [(&quot;A&quot;, 20, 45), (&quot;B&quot;, 20, 15), (&quot;C&quot;, 0, 30)]
+assert db.execute(
+    &quot;SELECT SUM(DISTINCT cost) FROM parts WHERE job = &#x27;B&#x27;&quot;
+).fetchone() == (10,)
+</pre></details></div><section class="net"><h4>Ideas used</h4><p><a href="../pages/aggregation.html">Aggregation</a>, <a href="../pages/dimensional_model.html">Dimensional model</a>, <a href="../pages/table_join.html">Table join</a></p></section></main><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Which task decides opening night?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>Which task decides opening night?</h1>
+<p>A small theater prepares a play. Each bar is a task, and every task starts as early as it can. An arrow leads down to a task from the one that made it wait longest. Orange bars with a thick frame are on a critical path. The striped part after a blue bar is its slack. Drag the dot at the end of a bar to change its days.</p>
+<div class="wrap"><div><canvas id="cv" aria-label="Six bars on a time line of days, with arrows between tasks and striped slack"></canvas><canvas id="c2" aria-label="The length of the whole project against the days of the chosen task"></canvas></div>
+<div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p><table><tr><th scope="col">Task</th><th scope="col">Waits for</th><th scope="col">Days</th><th scope="col">Slack</th></tr><tbody id="tb"></tbody></table><p id="t" style="margin-top:8px"></p></div></div></div>
+<p class="try"><b>Try this</b>Cut the set building (B) from 6 days to 4. How many days does the project gain? Then find a task that you can shorten to nothing without any gain. In the lower picture, what decides where the line stops being flat?</p>
+</main><script src="demo.js"></script><script>
+(function(){
+var N='ABCDEF'.split(''),name=['script','set','costumes','rehearse','paint','dress reh.'],before=[[],[0],[0],[0],[1],[2,3,4]],order=[0,3,2,1,4,5],start=[4,6,5,7,2,1],d=start.slice(),j=1,hold=null,out;
+var P=D.plot('cv',{x:[0,16],y:[-.1,6],ratio:.74,pad:[88,14,8,38]}),Q=D.plot('c2',{x:[0,12],y:[0,20],ratio:.46,pad:[34,14,12,38]});
+var pick=D.buttons('ui',N,function(k){j=k;sync();draw()},{pick:1,label:'Choose a task'});
+var S=D.slider('ui',{id:'days',label:'Days of B',min:0,max:12,step:1,value:6,on:function(v){d[j]=v;draw()}});
+D.buttons('ui',['Back to the plan'],function(){d=start.slice();sync();draw()});
+function sync(){pick.set(j);S.set(d[j]);S.label.firstChild.textContent='Days of '+N[j]}
+function solve(d){var s=[],f=[],l=[],T,i;for(i=0;i<6;i++){s[i]=Math.max.apply(null,[0].concat(before[i].map(function(b){return f[b]})));f[i]=s[i]+d[i]}T=Math.max.apply(null,f);
+ for(i=5;i>=0;i--){l[i]=T;for(var k=i+1;k<6;k++)if(before[k].indexOf(i)>=0)l[i]=Math.min(l[i],l[k]-d[k])}return{S:s,F:f,L:l,T:T,slack:l.map(function(v,i){return v-f[i]})}}
+function whole(v){var e=d.slice();e[j]=v;return solve(e).T}
+var all=[[0,1,4,5],[0,2,5],[0,3,5]];
+function row(i){return 5-order.indexOf(i)+.45}
+function days(n){return n+(n==1?' day':' days')}
+function draw(){var R=solve(d),T=R.T,g=P.g,i,crit=all.filter(function(p){return p.reduce(function(a,i){return a+d[i]},0)==T}),names=crit.map(function(p){return p.map(function(i){return N[i]}).join(', ')});
+ P.o.x=[0,hold||Math.max(16,T+1)];P.begin();var st=P.o.x[1]>30?6:P.o.x[1]>16?4:2,t=[];for(i=0;i<=P.o.x[1];i+=st)t.push(i);P.axes(t,[],'day');P.line([T,-.1],[T,6],D.ink,1.5,[5,4]);
+ P.rect(0,row(j)-.44,P.o.x[1],row(j)+.44,'rgba(11,11,11,.05)');
+ order.forEach(function(i){var y=row(i),c=R.slack[i]==0;P.text(N[i]+' '+name[i],0,y,D.ink,'left',13,-84,0,i==j);
+  if(!c){var a=P.X(R.F[i]),b=P.X(R.L[i]),q=P.Y(y+.2),h=.4*P.sy;g.save();g.beginPath();g.rect(a,q,b-a,h);g.clip();g.strokeStyle=D.blue;g.lineWidth=1.2;for(var z=a-h;z<b;z+=7){g.beginPath();g.moveTo(z,q+h);g.lineTo(z+h,q);g.stroke()}g.restore();P.rect(R.F[i],y-.2,R.L[i],y+.2,null,D.blue,1)}
+  P.rect(R.S[i],y-.29,R.F[i],y+.29,c?D.orange:D.blue,c?D.ink:null,2.5)});
+ order.forEach(function(i){before[i].forEach(function(b){if(R.F[b]!=R.S[i])return;var x=P.X(R.S[i]),y0=P.Y(row(b)-.29),y1=P.Y(row(i)+.29);g.strokeStyle=g.fillStyle=D.ink2;g.lineWidth=1.5;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();g.beginPath();g.moveTo(x,y1);g.lineTo(x-4,y1-7);g.lineTo(x+4,y1-7);g.closePath();g.fill()})});
+ for(i=0;i<6;i++)P.dot(R.F[i],row(i),'#fff',i==j?7:5,'o',D.ink);
+ var lo=whole(0),hi=whole(12),kink=d[j]+R.slack[j],flat=lo==whole(1),top=Math.max(20,Math.ceil((hi+3)/4)*4);Q.o.y=[0,top];Q.begin().axes([0,2,4,6,8,10,12],[0,top/2,top],'days of '+N[j]);Q.text('days of the whole project',0,top,D.ink2,'left',12,6,8);
+ var pts=[];for(i=0;i<=12;i++)pts.push([i,whole(i)]);Q.path(pts,D.ink,3);Q.dot(d[j],T,R.slack[j]?D.blue:D.orange,7,'o',true);
+ out={d:d.slice(),j:j,T:T,F:R.F,L:R.L,slack:R.slack,crit:names,curve:pts.map(function(p){return p[1]})};
+ D.$('tb').innerHTML=N.map(function(n,i){return'<tr><th scope="row">'+n+'</th><td>'+(before[i].map(function(b){return N[b]}).join(', ')||'none')+'</td><td>'+d[i]+'</td><td>'+(R.slack[i]||'0, critical')+'</td></tr>'}).join('');
+ D.say('s','The project takes '+days(T)+'. '+(names.length==1?'The critical path is '+names[0]+'.':'There are '+names.length+' critical paths: '+names.slice(0,-1).join('; ')+'; and '+names[names.length-1]+'.'));
+ var k=R.slack[j],w;if(k)w='Task '+N[j]+' alone can take '+days(k)+' longer before the end moves. '+(d[j]?'Making it shorter gains nothing.':'It takes no time now, and that gains nothing.');
+ else if(!d[j])w='Task '+N[j]+' takes no time now, so nothing more can be gained from it. Each day added to it delays the end by a day.';
+ else if(whole(d[j]-1)<T)w='One day less for task '+N[j]+' ends the project one day earlier. One day more ends it one day later.';
+ else w='One day more for task '+N[j]+' delays the end by a day, but one day less gains nothing, because another critical path does not contain '+N[j]+'.';
+ D.say('w',w);var sum=d.reduce(function(a,b){return a+b},0);D.say('t','All tasks together are '+days(sum)+' of work.')}
+function rowAt(y){return order[Math.max(0,Math.min(5,5-Math.floor(y)))]}
+P.drag({points:function(){return out.F.map(function(f,i){return[f,row(i)]})},move:function(i,x){hold=P.o.x[1];j=i;d[i]=Math.max(0,Math.min(12,Math.round(x-(out.F[i]-out.d[i]))));sync();draw()},done:function(){hold=null;draw()},press:function(x,y){j=rowAt(y);sync();draw()}});
+window.T={state:function(){return out},at:function(i){return[P.X(out.F[i]),P.Y(row(i)),P.sx]}};D.ready(draw);
+})();
+</script>
+<script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
