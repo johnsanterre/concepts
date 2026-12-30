@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>An old bound that is still true</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>An old bound that is still true</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><p style="margin:0 0 6px;font-size:14px;color:var(--ink-2)"><a href="index.html#field-core-ideas">Core idea</a></p><div class="txt"><p><strong>An old measurement of a nonincreasing quantity remains an upper bound, so a fresh measurement that meets or exceeds every competing bound certifies a current maximum.</strong></p><p>A crew is installing motion sensors along a trail. Before each installation, a simulator counts how many previously unseen sections each possible location would cover. The simulation takes several minutes per location. After adding a sensor, must the crew run every simulation again?</p>
+<p>Consider a location that would have added only three sections yesterday. Since then the crew has covered more of the trail. A section that was already visible yesterday is still visible today. That location can now add at most three sections. If another location adds four today, the crew can skip the first simulation.</p>
+<p>The old count may be wrong as a prediction and still settle the comparison.</p>
+<p><strong>The rule.</strong> For each candidate \(i\), write \(q_i(t)\) for its score at time \(t\). Assume every score is nonincreasing. If we last measured candidate \(i\) at time \(s_i\le t\), its recorded value \(b_i=q_i(s_i)\) satisfies</p>
+<div class="math">\[q_i(t)\le b_i.\]</div>
+<p>Suppose we measure one candidate \(j\) now. If \(q_j(t)\ge b_i\) for every other candidate \(i\), then</p>
+<div class="math">\[q_j(t)\ge b_i\ge q_i(t)\qquad\text{for every }i\ne j.\]</div>
+<p>Thus \(j\) is a current maximizer. The old measurements may come from different times. Equality suffices if any maximizer will do.</p>
+<p><strong>Which score should we refresh?</strong> Start with the largest recorded value. If the new score falls below a competing bound, keep the new score and examine the largest remaining bound. At a fixed decision time each candidate needs at most one refresh. A <a href="priority_queue.html">priority queue</a> can keep track of the largest bound.</p>
+<p><a href="branch_and_bound.html">Branch and bound</a> discards alternatives using proved bounds. Here the direction of change supplies the proof. <a href="lazy_evaluation.html">Lazy evaluation</a> postpones a calculation until it is needed. This rule explains why we can sometimes skip it entirely.</p></div><div class="txt"><h4>Example</h4><p>Four possible locations remain. The crew has just covered two more sections.</p>
+<table><tr><th>Location</th><th>Recorded gain</th><th>Gain after checking</th></tr><tr><td>A</td><td>8</td><td>6</td></tr><tr><td>B</td><td>7</td><td>6</td></tr><tr><td>C</td><td>5</td><td>Unchecked</td></tr><tr><td>D</td><td>3</td><td>Unchecked</td></tr></table>
+<p>Checking A gives six. B might still add seven, so we check it. Now A and B tie at six. Neither C nor D could have risen to six. Two simulations instead of four suffice. The crew can choose either A or B. That certifies the best next location, without settling the best final layout.</p><h4>Where it goes wrong</h4><p>A key alone may open none of the locks in a workshop. After a matching lock arrives, the key becomes useful. Its old score of zero can no longer rule it out.</p>
+<p>Even with decreasing scores, the savings can vanish. If all recorded scores were ten and all now equal one, every unchecked score could still be ten. With only the recorded bounds, the procedure must check them all.</p><h4>Try it</h4><p>Three machines last reported having \(12,10,9\) tasks left. No new work arrives. The first now has eight tasks left, the second nine. Which machine can you certify has the most work left? Can you certify a unique winner?</p><details><summary>Show the solution</summary><p>The second machine has nine. The last machine can have at most nine. We can certify the second without a third reading, saving one check. A tie remains possible.</p></details><h4>Check</h4><div class="q"><p>What does an old reading of a counter that can only increase establish?</p><button type="button">An upper bound</button><p class="why" role="status" hidden>Not this one. Later increments can exceed it.</p><button type="button" data-ok=1>A lower bound</button><p class="why" role="status" hidden>Right. Every later value is at least the recorded value.</p><button type="button">The current value</button><p class="why" role="status" hidden>Not this one. A positive increment can make the old value inaccurate.</p></div><h4>How it connects</h4><ul><li><a href="submodular_function.html">Submodular function</a>: The marginal gain of adding a fixed sensor cannot increase as the installed set grows, provided coverage has diminishing returns.</li><li><a href="thermodynamic_entropy.html">Entropy in thermodynamics</a>: Under the macroscopic second law for an isolated system, an earlier entropy value bounds the later one from below.</li><li><a href="mergeable_replica.html">Mergeable replica</a>: For a counter that only accumulates increments, the value at a replica missing some increments is a lower bound on the total.</li><li><a href="watermark.html">Watermark</a>: When successive valid watermarks never retreat, an older watermark still certifies completion for the smaller range of event times it covers.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+
+def choose(old, current):
+    unseen = set(range(len(old)))
+    best = None
+    while unseen:
+        i = max(unseen, key=lambda j: (old[j], -j))
+        if best is not None and current[best] &gt;= old[i]:
+            break
+        unseen.remove(i)
+        if best is None or current[i] &gt; current[best]:
+            best = i
+    return best, len(old)-len(unseen)
+
+for c,d in product(range(6),range(4)):
+    old = (8,7,5,3)
+    now = (6,6,c,d)
+    winner, checks = choose(old,now)
+    assert 8-6 == 2 and 7-6 == 1
+    assert now[winner] == max(now) == 6 and checks == 2 == len(old)//2
+for last in range(10):
+    assert choose((12,10,9),(8,9,last)) == (1,2)
+assert 3-2 == 1 and max(8,9,9) == 9
+assert choose([10]*4,[1]*4)[1] == 4
+for old in product(range(4),repeat=3):
+    for now in product(*(range(x+1) for x in old)):
+        i, count = choose(old,now)
+        assert now[i] == max(now) and count &lt;= len(old)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Inside.</b> <a href="branch_and_bound.html">Branch and bound</a></p><p><b>Also connected.</b> <a href="branch_and_bound.html">Branch and bound</a>, <a href="thermodynamic_entropy.html">Entropy in thermodynamics</a>, <a href="lazy_evaluation.html">Lazy evaluation</a>, <a href="mergeable_replica.html">Mergeable replica</a>, <a href="priority_queue.html">Priority queue</a>, <a href="submodular_function.html">Submodular function</a>, <a href="watermark.html">Watermark</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T20:48:18-06:00. -->
+</body></html>

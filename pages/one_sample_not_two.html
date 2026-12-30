@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>One sample cannot be turned into two</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>One sample cannot be turned into two</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><p style="margin:0 0 6px;font-size:14px;color:var(--ink-2)"><a href="index.html#field-core-ideas">Core idea</a></p><div class="txt"><p><strong>A single rule can turn one draw into two independent draws from either of two possible finite distributions exactly when the distributions are identical or have disjoint supports.</strong></p><p>A camera captures a single noisy exposure before a bird flies away. To compare two independent readings of the same scene, could you feed the image to a program that adds some fresh randomness and returns two images?</p>
+<p>Copying the image gives each copy exactly the right noise distribution. Unfortunately the noise agrees in every pixel. Two independent exposures would let us average out some of that noise. A program that produced them would have extracted extra information about the scene from a single exposure.</p>
+<p><strong>The claim.</strong> Let \(P\) and \(Q\) be two possible distributions on a finite set of readings. The program knows the two possibilities and receives one draw, without being told which distribution produced it. A single rule, even with independent random choices, can produce two independent draws from the correct distribution exactly when \(P=Q\) or their supports are disjoint.</p>
+<p>Here the support consists of the readings with positive probability. When the supports are disjoint, the reading tells us which distribution to sample again. If the distributions agree, there is only one law to sample from.</p>
+<p><strong>Measuring overlap.</strong> Write \(p_x\) and \(q_x\) for the probabilities of reading \(x\). The affinity used in <a href="hellinger_distance.html">Hellinger distance</a> is</p>
+<div class="math">\[r=\sum_x\sqrt{p_x q_x}.\]</div>
+<p>It is zero precisely for disjoint supports. By <a href="cauchy_schwarz.html">Cauchy-Schwarz</a>, \(r\le1\) because the two square-root vectors have length one. Equality requires identical vectors.</p>
+<p><strong>Processing cannot lower the overlap.</strong> Let \(K(z\mid x)\) be the chance the rule returns output \(z\) on reading \(x\). For each \(z\), Cauchy-Schwarz gives</p>
+<div class="math">\[\sqrt{\left(\sum_x p_x K(z\mid x)\right)
+\left(\sum_x q_x K(z\mid x)\right)}
+\ge\sum_x \sqrt{p_x q_x}\,K(z\mid x).\]</div>
+<p>Sum over \(z\). The left gives the output affinity. The right gives \(r\), since each row of \(K\) sums to one.</p>
+<p><strong>Independent data do lower it.</strong> For two independent draws, the affinity is</p>
+<div class="math">\[\sum_{x,y}\sqrt{p_x p_y q_x q_y}=r^2.\]</div>
+<p>The proposed rule therefore requires \(r\le r^2\). Only zero and one work. This uses <a href="data_processing.html">data processing</a> to decide whether a particular experiment can be reproduced at all.</p></div><div class="txt"><h4>Example</h4><p>A coin has heads probability either \(1/5\) or \(4/5\). One toss gives affinity</p>
+<div class="math">\[\sqrt{(1/5)(4/5)}+\sqrt{(4/5)(1/5)}=4/5.\]</div>
+<p>Independent tosses would have affinity \(16/25\), strictly below \(4/5\). No amount of fresh randomness turns that one toss into a pair that works for both biases.</p><h4>Where it goes wrong</h4><p>If the bias is known, toss a simulated coin with that bias again independently. The obstacle was having to use the same rule for two different overlapping laws.</p>
+<p>You can also change the required noise level. Suppose a reading \(X\) is normal with unknown mean and known variance \(v&gt;0\). Draw independent normal noise \(Z\) with mean zero and variance \(v\). The outputs \(X+Z\) and \(X-Z\) have covariance \(v-v=0\). They are jointly normal and therefore independent. Each has the original mean but twice the variance.</p><h4>Try it</h4><p>Suppose a program simply copies the toss of the coin with heads probability \(1/5\). What is the chance of seeing two heads? What would it be with independent tosses?</p><details><summary>Show the solution</summary><p>One head suffices for the copied pair, giving probability \(1/5\). Independence would give \((1/5)^2=1/25\). Both individual readings have the correct frequency of heads in either experiment.</p></details><h4>Check</h4><div class="q"><p>Why can disjoint supports make the task possible?</p><button type="button" data-ok=1>One reading identifies the law</button><p class="why" role="status" hidden>Right. The rule can draw the second value independently from that law.</p><button type="button">Repeated values are impossible</button><p class="why" role="status" hidden>Not this one. Even independent draws can agree.</p><button type="button">Fresh randomness always suffices</button><p class="why" role="status" hidden>Not this one. Overlapping distinct laws contradict the affinity bound.</p></div><h4>How it connects</h4><ul><li><a href="bootstrap.html">Bootstrap</a>: A bootstrap draw from a sample of size one always repeats the observed value, so it cannot supply a fresh observation from an unknown population.</li><li><a href="no_cloning.html">No-cloning theorem</a>: Copying two nonorthogonal distinct pure quantum states would square the magnitude of their overlap, violating its preservation under an isometry with a fixed blank and no discarded output.</li><li><a href="multivariate_normal.html">Multivariate normal distribution</a>: Zero covariance of the two noisy readings implies independence because a linear transformation of independent normal variables is jointly normal.</li><li><a href="decoupling_random_form.html">Decoupling</a>: Bounds involving an independent copy compare distributions mathematically and do not require constructing that copy from the original sample.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from math import sqrt, isclose
+from itertools import product
+
+def overlap(p,q):
+    return sum(sqrt(a*b) for a,b in zip(p,q))
+
+def pair(p):
+    return [a*b for a,b in product(p,repeat=2)]
+
+p = [F(1,5),F(4,5)]
+q = p[::-1]
+assert isclose(overlap(p,q),4/5)
+assert isclose(overlap(pair(p),pair(q)),16/25)
+assert F(16,25) &lt; F(4,5)
+assert p[0] == F(1,5) and pair(p)[0] == F(1,25)
+assert overlap([1,0],[0,1]) == 0
+for i,j,k,l in product(range(6),repeat=4):
+    a,b = [i/5,1-i/5],[j/5,1-j/5]
+    def process(dist):
+        u = (dist[0]*k+dist[1]*l)/5
+        return [u,1-u]
+    r = overlap(a,b)
+    assert isclose(overlap(pair(a),pair(b)),r*r,abs_tol=1e-12)
+    assert overlap(process(a),process(b)) &gt;= r-1e-12
+    assert isclose(r,1) == (i==j)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="cauchy_schwarz.html">Cauchy-Schwarz inequality</a>, <a href="independent_events.html">Independent events</a></p><p><b>Inside.</b> <a href="data_processing.html">Data processing inequality</a></p><p><b>Also connected.</b> <a href="bootstrap.html">Bootstrap</a>, <a href="data_processing.html">Data processing inequality</a>, <a href="decoupling_random_form.html">Decoupling</a>, <a href="hellinger_distance.html">Hellinger distance</a>, <a href="multivariate_normal.html">Multivariate normal distribution</a>, <a href="no_cloning.html">No-cloning theorem</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T20:50:02-06:00. -->
+</body></html>

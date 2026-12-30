@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>An exact correction makes a bad guess slow, not wrong</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>An exact correction makes a bad guess slow, not wrong</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><p style="margin:0 0 6px;font-size:14px;color:var(--ink-2)"><a href="index.html#field-core-ideas">Core idea</a></p><div class="txt"><p><strong>An exact correction can preserve a target distribution or solution while the choice of proposal determines how much work it takes to reach it.</strong></p><p>A simulation needs to send a particle left or right with equal probability. The available random generator sends it right far more often. Could we use that generator without changing the simulation?</p>
+<p>We can discard some right turns until the accepted left and right turns occur equally often. If left turns are rare, this will take a long time. We can prove the balance of the accepted turns separately from the time it takes to get one.</p>
+<p><strong>The principle.</strong> When an inexpensive guess is followed by an exact correction, ask two questions. Which answers can survive the correction? Will the process reach one? The answers depend on how the correction works.</p>
+<p><strong>Matching a distribution.</strong> In <a href="rejection_sampling.html">rejection sampling</a>, let \(p\) be the target probabilities and \(q\) the proposal probabilities on a finite set. Both sum to one. Find a finite number \(M\) such that \(p(x)\le Mq(x)\) for every outcome \(x\).</p>
+<p>Draw \(x\) from \(q\) and accept it with probability \(p(x)/(Mq(x))\). We only draw values with \(q(x)&gt;0\). For each such value,</p>
+<div class="math">\[\Pr(\text{draw and accept }x)=q(x)\frac{p(x)}{Mq(x)}=\frac{p(x)}M.\]</div>
+<p>The sum over all values is \(1/M\). Conditional on acceptance, the probability of \(x\) is exactly \(p(x)\). Repeat independently until acceptance. The number of trials has a <a href="geometric_distribution.html">geometric distribution</a> with mean \(M\). A better proposal can permit a smaller \(M\).</p>
+<p><strong>Solving equations.</strong> Suppose we want a vector \(x\) satisfying \(Ax=b\) for a square matrix \(A\) and given vector \(b\). Use an invertible matrix \(B\) to turn the residual \(b-Ax\) into a correction. The next estimate is</p>
+<div class="math">\[x+B(b-Ax).\]</div>
+<p>An estimate stays unchanged exactly when \(B(b-Ax)=0\). Multiplying by the inverse of \(B\) gives \(Ax=b\). Thus every choice of invertible \(B\) gives the same fixed points. In exact arithmetic, any convergent run reaches a solution in the limit, by continuity of the update. This leaves convergence itself to be checked.</p></div><div class="txt"><h4>Example</h4><p>The generator sends particles right with probability \(3/4\) and left with probability \(1/4\). The target is \(1/2\) each. The larger target-to-proposal ratio is \((1/2)/(1/4)=2\), so use \(M=2\).</p>
+<p>Keep every left turn and one third of the right turns. Each direction now has probability \(1/4\) of being drawn and accepted on a trial. Half the trials succeed. The accepted turns are equally likely, and one accepted turn takes two trials on average.</p><h4>Where it goes wrong</h4><p>If left turns never occur, discarding right turns cannot produce a left turn. No finite bound \(M\) exists.</p>
+<p><strong>Normalizing weights</strong> has a different guarantee. In <a href="importance_sampling.html">importance sampling</a>, weighting draws by \(p/q\) and dividing by the sum of their weights can give a biased estimate at finite sample sizes. With just one draw its weight cancels. The expected estimate for the chance of turning right is then \(3/4\).</p><h4>Try it</h4><p>Solve \(2x=6\) starting from zero. Compare the updates \(x+B(6-2x)\) for \(B=1/2\) and \(B=2\). Which converges?</p><details><summary>Show the solution</summary><p>Both have fixed point \(3\). The first sends every starting value to \(3\) in one step. The second gives \(0,12,-24,84,\ldots\) because each step multiplies the difference from \(3\) by \(-3\). It diverges from zero.</p></details><h4>Check</h4><div class="q"><p>What does invertibility of the correction matrix guarantee?</p><button type="button">Every run converges</button><p class="why" role="status" hidden>Not this one. The scalar example diverges for one choice.</p><button type="button" data-ok=1>A zero correction implies a zero residual</button><p class="why" role="status" hidden>Right. An invertible matrix sends only zero to zero.</p><button type="button">Every step reduces the error</button><p class="why" role="status" hidden>Not this one. An update can increase it.</p></div><h4>How it connects</h4><ul><li><a href="speculative_decoding.html">Speculative decoding</a>: Accepting the shared probability mass of draft and target token distributions and resampling the remaining target mass preserves the output law even when the draft often disagrees.</li><li><a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a>: The acceptance rule preserves a stationary law, which differs from having an exact draw immediately after acceptance.</li><li><a href="preconditioning.html">Preconditioning</a>: Left multiplication by an invertible matrix preserves the solution set and changes the matrix that determines convergence.</li><li><a href="guess_and_verify.html">Guess and verify</a>: A verifier tests whether a proposal qualifies, whereas a sampling correction must also get the relative probabilities of qualifying outcomes right.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+
+def trial(p, q):
+    M = max(a/b for a,b in zip(p,q))
+    keep = [a/(M*b) for a,b in zip(p,q)]
+    mass = [b*k for b,k in zip(q,keep)]
+    assert max(keep) &lt;= 1 and sum(mass) == 1/M
+    assert [a/sum(mass) for a in mass] == p
+    return M, keep, mass
+
+p, q = [F(1,2)]*2, [F(1,4), F(3,4)]
+M, keep, mass = trial(p,q)
+assert M == 2 and keep == [1,F(1,3)]
+assert mass == [F(1,4)]*2 and sum(mass) == F(1,2)
+weights = [a/b for a,b in zip(p,q)]
+assert sum(b*w*i/w for i,(b,w) in enumerate(zip(q,weights))) == F(3,4)
+for i in range(11):
+    for j in range(1,10):
+        trial([F(i,10),1-F(i,10)], [F(j,10),1-F(j,10)])
+
+def step(x, B):
+    return x + B*(6-2*x)
+
+for x in range(-30,31):
+    assert step(x,F(1,2)) == 3
+    assert step(x,2)-3 == -3*(x-3)
+    for b in range(-5,6):
+        if b:
+            assert (step(x,b) == x) == (2*x == 6)
+path = [0]
+for _ in range(3):
+    path.append(step(path[-1],2))
+assert path == [0,12,-24,84]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conditional_probability.html">Conditional probability</a>, <a href="linear_system.html">System of linear equations</a></p><p><b>Inside.</b> <a href="guess_and_verify.html">Guess and verify</a></p><p><b>Also connected.</b> <a href="geometric_distribution.html">Geometric distribution</a>, <a href="guess_and_verify.html">Guess and verify</a>, <a href="importance_sampling.html">Importance sampling</a>, <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a>, <a href="preconditioning.html">Preconditioning</a>, <a href="rejection_sampling.html">Rejection sampling</a>, <a href="speculative_decoding.html">Speculative decoding</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T20:47:25-06:00. -->
+</body></html>
