@@ -1,26 +1,27 @@
 <!doctype html>
+<!-- Updated by Codex at 2026-12-30T11:26:32-06:00 -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>A range with a promise</title><link rel="stylesheet" href="demo.css"></head><body><main>
-<h1>A range with a promise</h1>
-<p>Each blue mark on the lower line is the error of a model on one held-out trip, in minutes. The trips are simulated, so the true coverage is known. The method picks the k-th smallest error as the half-width of the range for the next trip. The bars above show 40 fresh trips: a bar is orange when the range misses. Choose the promised coverage and the number of held-out trips.</p>
+<title>How often does the prediction interval cover the trip time?</title><link rel="stylesheet" href="demo.css"></head><body><main>
+<h1>How often does the prediction interval cover the trip time?</h1>
+<p>Each blue mark is an absolute prediction error in minutes on one calibration trip. The k-th smallest error sets the distance from the predicted time to either end of the interval. The bars above represent 40 new trips. Orange marks trips outside their intervals. Because these trips are simulated, we can also calculate the actual coverage for this calibration sample.</p>
 <div class="wrap"><div><canvas id="cv" aria-label="Bars of forty fresh errors above a line of held-out errors, with a vertical line at the chosen half-width"></canvas></div>
 <div><div id="ui"></div><div class="say" aria-live="polite"><p id="s"></p><p id="w"></p></div></div></div>
-<p class="try"><b>Try this</b>Ask for 90 percent with only 8 held-out trips. What does the method answer, and why? Then take 9. Next, draw new held-out trips again and again. Does every draw reach the promised share?</p>
+<p class="try"><b>Try this</b>Choose 90 percent coverage and eight calibration trips. Why do you get an unbounded interval? Increase the count to nine, then draw several new samples. Does every sample give at least 90 percent coverage?</p>
 </main><script src="demo.js"></script><script>
 (function(){
 var n=9,a=.8,seed=3,out,cal,fr,M=8;
 function err(u){return-2*Math.log(1-u)}
 function gen(){var r=D.rng(seed*7919),i;cal=[];fr=[];for(i=0;i<100;i++)cal.push(err(r()));for(i=0;i<40;i++)fr.push(err(r()))}
 var P=D.plot('cv',{x:[0,M],y:[-4,41],ratio:1,pad:[12,12,8,38]});
-D.slider('ui',{id:'a',label:'Promise',min:.5,max:.95,step:.05,value:a,show:function(v){return D.pct(v)},on:function(v){a=v;draw()}});
+D.slider('ui',{id:'a',label:'Coverage',min:.5,max:.95,step:.05,value:a,show:function(v){return D.pct(v)},on:function(v){a=v;draw()}});
 D.slider('ui',{id:'n',label:'Held-out trips',min:4,max:100,step:1,value:n,show:function(v){return D.fmt(v,0)},on:function(v){n=v;draw()}});
 D.buttons('ui',['New held-out trips and fresh trips'],function(){seed++;gen();draw()});
 function draw(){var s=cal.slice(0,n).sort(function(x,y){return x-y}),k=Math.ceil((n+1)*Math.round(a*100)/100-1e-9),inf=k>n,q=inf?null:s[k-1],hit=fr.filter(function(e){return inf||e<=q}).length,tr=inf?1:1-Math.exp(-q/2);
  P.begin().axes([0,2,4,6,8],[],'size of the error in minutes');P.clip();fr.forEach(function(e,i){var miss=!inf&&e>q;P.rect(0,i+.15,Math.min(e,M),i+.85,miss?D.orange:'#b9d3f2')});
  s.forEach(function(e){P.dot(Math.min(e,M-.08),-2,D.blue,4)});if(!inf&&q<=M)P.line([q,-4],[q,41],D.ink,3);P.g.restore();
  out={n:n,a:a,k:k,q:q,hit:hit,tr:tr,cal:s,fr:fr};
- D.say('s',inf?'The rule asks for error number '+k+' of only '+n+'. No finite range can carry this promise, so the range is unlimited.':'The rule takes error number '+k+' of '+n+', so the range is the prediction plus or minus '+D.fmt(q,2)+' minutes'+(q>M?', beyond the right edge of the picture':'')+'. Averaged over all draws, it covers '+D.fmt(100*k/(n+1),1)+' percent.');
- D.say('w',inf?'More held-out trips are needed, or a more modest promise.':'With this draw, '+hit+' of the 40 fresh trips are covered. The true coverage of this one range is '+D.pct(tr,1)+(tr<a?', below the promise. The promise holds on average over draws.':', which meets the promise.'))}
+ D.say('s',inf?'The rule asks for error number '+k+' of only '+n+'. That rank exceeds the sample size, so this rule gives an unbounded interval.':'The rule takes error number '+k+' of '+n+', so the range is the prediction plus or minus '+D.fmt(q,2)+' minutes'+(q>M?', beyond the right edge of the picture':'')+'. Averaged over all draws, it covers '+D.fmt(100*k/(n+1),1)+' percent.');
+ D.say('w',inf?'Use more calibration trips or choose a lower coverage target.':'With this draw, '+hit+' of the 40 fresh trips are covered. The true coverage of this one range is '+D.pct(tr,1)+(tr<a?', below the target. Coverage is guaranteed on average over calibration samples and new trips.':', which meets the coverage target.'))}
 window.T={state:function(){return out}};gen();D.ready(draw);
 })();
 </script>
