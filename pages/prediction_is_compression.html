@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prediction is compression</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Prediction is compression</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><p style="margin:0 0 6px;font-size:14px;color:var(--ink-2)"><a href="index.html#field-core-ideas">Core idea</a></p><div class="txt"><p><strong>A probability forecast for a sequence gives a binary prefix code within one bit of its total log loss, and any such code gives sequential predictions whose total log loss never exceeds its length.</strong></p><p>A recorder checks whether a pump is running or stopped once a minute. It has to send the entire record, including every unexpected stop. If the receiver already knows how the pump usually behaves, can that knowledge save any bits?</p>
+<p>Suppose both devices expect the pump to keep doing what it was doing. They can agree on short messages for records with few changes and longer messages for unusual records. The stronger the prediction, the more space a surprise can cost. We can measure the cost for each individual record.</p>
+<p><strong>From predictions to bits.</strong> Fix a positive record length \(n\) and a finite alphabet with at least two symbols. Let \(x=(x_1,\ldots,x_n)\) be a record. At step \(t\) the predictor assigns a positive probability \(q_t\) to the observed symbol given the earlier ones. Multiplication gives the probability \(Q(x)\) of the whole record. Its total <a href="log_loss.html">log loss</a> in bits is</p>
+<div class="math">\[L(x)=-\log_2 Q(x)=-\log_2\prod_{t=1}^n q_t=\sum_{t=1}^n -\log_2 q_t.\]</div>
+<p>Round this total up once to get the integer length \(\ell(x)=\lceil L(x)\rceil\). A binary <a href="prefix_code.html">prefix code</a> uses words that never begin another word. By the <a href="kraft_inequality.html">Kraft inequality</a>, the proposed lengths fit because</p>
+<div class="math">\[\sum_x2^{-\ell(x)}\le\sum_x Q(x)=1.\]</div>
+<p>Thus \(L(x)\le\ell(x)&lt;L(x)+1\). The rounding overhead is less than one bit for the <strong>whole record</strong>.</p>
+<p><strong>From bits to predictions.</strong> Given any binary prefix code for the records, let \(S=\sum_x2^{-\ell(x)}\). Kraft gives \(0&lt;S\le1\). Assign each record probability</p>
+<div class="math">\[P(x)=2^{-\ell(x)}/S.\]</div>
+<p>Its log loss is \(\ell(x)+\log_2 S\le\ell(x)\).</p>
+<p>How do we make the next prediction? Add up the probabilities of all records matching the history so far. The fraction of that sum belonging to records with a given next symbol is its conditional probability. Multiplying the successive fractions cancels each intermediate sum, leaving exactly \(P(x)\).</p>
+<p><a href="cross_entropy.html">Cross-entropy</a> averages losses over a distribution. These bounds hold record by record. They give no guarantee that summing over all possible endings is fast.</p></div><div class="txt"><h4>Example</h4><p>Use \(1\) for running and \(0\) for stopped. For a two-minute record, give each first reading probability \(1/2\) and each repeat probability \(3/4\).</p>
+<table><tr><th>Record</th><th>Probability</th><th>Log loss in bits</th><th>Codeword</th></tr><tr><td>00</td><td>3/8</td><td>1.415</td><td>00</td></tr><tr><td>11</td><td>3/8</td><td>1.415</td><td>01</td></tr><tr><td>01</td><td>1/8</td><td>3</td><td>100</td></tr><tr><td>10</td><td>1/8</td><td>3</td><td>101</td></tr></table>
+<p>For \(10\), starting with \(1\) costs one bit and switching costs two more. The table shows rounded losses. Even though repeats are more likely, rounding leaves their codewords as long as the original two readings.</p><h4>Where it goes wrong</h4><p>A predictor that gives a possible record zero probability incurs infinite loss on it. Also, a sender who chooses a model after seeing the data must tell the receiver which model to use. A short description by itself cannot tell us why the pump stopped.</p><h4>Try it</h4><p>Use only the codeword lengths in the table. After observing \(1\), what probability of a repeat do you recover?</p><details><summary>Show the solution</summary><p>The weights sum to \(S=2(1/4)+2(1/8)=3/4\). Among records starting with \(1\), the repeat gets \((1/4)/(1/4+1/8)=2/3\). Rounding changed the forecast.</p></details><h4>Check</h4><div class="q"><p>When is the extra bit charged in the first construction?</p><button type="button">Once per reading</button><p class="why" role="status" hidden>Not this one. We round only after summing the losses.</p><button type="button" data-ok=1>At most once per record</button><p class="why" role="status" hidden>Right. Rounding up adds strictly less than a bit.</p><button type="button">Only after an incorrect guess</button><p class="why" role="status" hidden>Not this one. Even likely records may have noninteger losses.</p></div><h4>How it connects</h4><ul><li><a href="perplexity.html">Perplexity</a>: Taking the base-two logarithm of perplexity gives the average number of ideal bits per symbol.</li><li><a href="minimum_description_length.html">Minimum description length</a>: Comparing predictors that the receiver does not already know requires adding each predictor's description length to its data length.</li><li><a href="sorting_lower_bound.html">Lower bound for sorting by comparisons</a>: Comparison outcomes identify a permutation by a path to a leaf, so the possible path lengths obey the same prefix budget.</li><li><a href="arithmetic_coding.html">Arithmetic coding</a>: Successive conditional probabilities shrink a shared interval, allowing a sequence to be encoded without storing a table of all possible records.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from itertools import product
+from math import log2, ceil, prod, isclose
+
+code = {&#x27;00&#x27;:&#x27;00&#x27;, &#x27;11&#x27;:&#x27;01&#x27;, &#x27;01&#x27;:&#x27;100&#x27;, &#x27;10&#x27;:&#x27;101&#x27;}
+assert all(not a.startswith(b) for i,a in code.items()
+           for j,b in code.items() if i != j)
+weights = {x:F(1, 2**len(c)) for x,c in code.items()}
+assert sum(weights.values()) == F(3,4)
+assert weights[&#x27;11&#x27;]/(weights[&#x27;10&#x27;]+weights[&#x27;11&#x27;]) == F(2,3)
+assert -log2(1/2) == 1 and -log2(1/4) == 2
+for n in range(1, 8):
+    for stay in (F(1,4), F(1,2), F(3,4)):
+        probs = {}
+        for bits in product(&#x27;01&#x27;, repeat=n):
+            x = &#x27;&#x27;.join(bits)
+            probs[x] = F(1,2)*prod(stay if a==b else 1-stay
+                                   for a,b in zip(x,x[1:]))
+        assert sum(probs.values()) == 1
+        mass = {}
+        for x,q in probs.items():
+            loss = -log2(q)
+            length = ceil(loss)
+            assert loss &lt;= length &lt; loss+1
+            if n == 2 and stay == F(3,4):
+                assert q == (F(3,8) if x[0]==x[1] else F(1,8))
+                assert round(loss,3) == (1.415 if x[0]==x[1] else 3)
+                assert length == len(code[x])
+            for i in range(n+1):
+                mass[x[:i]] = mass.get(x[:i],0) + F(1,2**length)
+        assert 0 &lt; mass[&#x27;&#x27;] &lt;= 1
+        for x in probs:
+            p = prod(mass[x[:i+1]]/mass[x[:i]] for i in range(n))
+            assert p == mass[x]/mass[&#x27;&#x27;]
+            assert -log2(p) &lt;= ceil(-log2(probs[x])) + 1e-12
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conditional_probability.html">Conditional probability</a>, <a href="kraft_inequality.html">Kraft inequality</a>, <a href="prefix_code.html">Prefix code</a></p><p><b>Inside.</b> <a href="entropy.html">Entropy</a></p><p><b>Also connected.</b> <a href="arithmetic_coding.html">Arithmetic coding</a>, <a href="cross_entropy.html">Cross-entropy</a>, <a href="log_loss.html">Log loss</a>, <a href="sorting_lower_bound.html">Lower bound for sorting by comparisons</a>, <a href="minimum_description_length.html">Minimum description length</a>, <a href="perplexity.html">Perplexity</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T20:43:02-06:00. -->
+</body></html>
