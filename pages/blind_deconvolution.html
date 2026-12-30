@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blind deconvolution</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Blind deconvolution</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Blind deconvolution estimates both a signal and the blur that spread it out, although different pairs can produce exactly the same record.</strong></p><p>A camera records a row of lights as a broad streak. Were several lights close together, or did the camera move during the exposure? If we knew how a single light appeared in this photograph, we could use its image as the blur. Here both the pattern of lights and the blur are unknown.</p>
+<p>Suppose the sharp row is a finite sequence \(x\) and the blur is another sequence \(h\). Extend both by zeros. The ideal record is their full <a href="convolution.html">Convolution</a>, whose entry at position \(i\) is</p>
+<div class="math">\[y_i=\sum_j x_j h_{i-j}.\]</div>
+<p><strong>Can the record decide?</strong> This is an <a href="identifiability.html">Identifiability</a> question. Multiply \(x\) by any nonzero number and divide \(h\) by it. Each product stays unchanged. Shift \(x\) right and \(h\) equally far left, when the allowed supports permit it. Relabeling the summation index leaves the record unchanged too.</p>
+<p>There are further ambiguities. For sequences starting at index zero, write the polynomial \(X(t)=\sum_j x_jt^j\) and similarly define \(H\) and \(Y\). Collecting terms with exponent \(i\) in \(XH\) gives exactly \(y_i\). Thus every real factorization \(Y=XH\) with allowed lengths supplies a candidate before further constraints.</p>
+<p><strong>How to fit a pair.</strong> Choose lengths and a nonzero initial blur. Alternate two least squares fits.</p>
+<ol><li>Make a matrix with one shifted copy of the blur per possible light position. Choose the signal coefficients minimizing the squared length of the difference between prediction and record.</li><li>Exchange roles. Use shifted copies of the new signal as columns to fit the blur.</li><li>If the blur has positive sum, divide it by that sum and multiply the signal by the same sum. Repeat until the decrease is small or a step limit is reached.</li></ol>
+<p>Each exact fit can keep the old coefficients, so squared error cannot increase. Normalizing preserves the prediction. For light intensities, constrain both fits to nonnegative coefficients. If only a few lights can be on, requiring few nonzero signal entries further limits the candidates.</p></div><div class="txt"><h4>Example</h4><p>The record \((1,6,11,6)\) gives the polynomial</p>
+<div class="math">\[1+6t+11t^2+6t^3=(1+t)(1+2t)(1+3t).\]</div>
+<p>Start with blur \((1,1)/2\). The first reading gives \(x_0/2=1\). The second gives \((2+x_1)/2=6\), and the third gives \((10+x_2)/2=11\). Thus \(x=(2,10,12)\), and the last reading is \(12/2=6\). Refitting the blur gives the same half and half split.</p>
+<p>Choose the middle factor for the blur instead. The blur \((1,2)/3\) and signal \((3,12,9)\) fit equally well. Both blurs sum to one and both signals are positive.</p><h4>Where it goes wrong</h4><p>Take record \((1,0,5)\) and two coefficients per sequence. Starting with blur \((1,0)\) fits signal \((1,0)\), then returns the same blur. Neither fit can affect the last entry alone. Squared error stays at 25. Blur \((0,1)\) and signal \((0,5)\) give error one.</p>
+<p>For lengths \(n,m\), one unconstrained alternating sweep with explicit dense matrices and QR solves costs \(O((n+m)(n^2+m^2))\) work and \(O((n+m)^2)\) memory. Constraints can require additional solves.</p><h4>Try it</h4><p>Use the last polynomial factor as the normalized blur. What signal results?</p><details><summary>Show the solution</summary><p>The blur is \((1,3)/4\). Multiplying the other factors and scaling by four gives \((4,12,8)\).</p></details><h4>Check</h4><div class="q"><p>What does requiring the blur to sum to one resolve?</p><button type="button" data-ok=1>The scale ambiguity</button><p class="why" role="status" hidden>Right. Multiplying the blur by any other factor changes its sum.</p><button type="button">All shifts</button><p class="why" role="status" hidden>Not this one. Shifting preserves the sum.</p><button type="button">All factor choices</button><p class="why" role="status" hidden>Not this one. The example has several normalized blurs.</p></div><h4>How it connects</h4><ul><li><a href="convolution.html">Convolution</a>: When both inputs are known, convolve them directly to predict what the sensor will record.</li><li><a href="deconvolution.html">Deconvolution</a>: When a calibration fixes the blur, use a single regularized inverse to limit noise amplification at weak frequencies.</li><li><a href="nonnegative_least_squares.html">Nonnegative least squares</a>: Use a constrained fit in each block when negative light is impossible. The example shows why positivity alone can still leave choices.</li><li><a href="coordinate_descent.html">Coordinate descent</a>: Each block subproblem is convex. The product of the two unknowns prevents separate optimality from guaranteeing a joint minimum.</li><li><a href="identifiability.html">Identifiability</a>: In sound recording the same ambiguity arises between a source waveform and the impulse response of a room.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+def fit(y, h):
+    n = len(y)-len(h)+1
+    M = np.column_stack([np.pad(h,(j,n-1-j)) for j in range(n)])
+    return np.linalg.lstsq(M,y,rcond=None)[0]
+
+def sweep(y, h):
+    x = fit(y,h)
+    h = fit(y,x)
+    if h.sum() &gt; 0:
+        x, h = x*h.sum(), h/h.sum()
+    return x,h
+
+y = np.array([1.,6,11,6])
+assert np.array_equal(np.convolve([1,1],np.convolve([1,2],[1,3])),y)
+for k,expected in [(1,[2,10,12]),(2,[3,12,9]),(3,[4,12,8])]:
+    h = np.array([1,k])/(k+1)
+    x, g = sweep(y,h)
+    np.testing.assert_allclose(x, expected)
+    np.testing.assert_allclose(g, h)
+    assert min(x)&gt;0 and np.isclose(g.sum(),1)
+    np.testing.assert_allclose(np.convolve(x,g),y)
+    np.testing.assert_allclose(np.convolve(x*4,g/4),y)
+    np.testing.assert_allclose(np.convolve(np.r_[0,x],g),np.convolve(x,np.r_[0,g]))
+
+record = np.array([1.,0,5])
+def loss(y,x,h):
+    return np.sum((y-np.convolve(x,h))**2)
+
+x,h = sweep(record,[1,0])
+np.testing.assert_allclose([x,h],[[1,0],[1,0]])
+assert loss(record,x,h) == 25 and loss(record,[0,5],[0,1]) == 1
+rng = np.random.default_rng(8)
+for _ in range(20):
+    z = rng.normal(size=8)
+    x,h = rng.normal(size=6),rng.normal(size=3)
+    assert loss(z,*sweep(z,h)) &lt;= loss(z,x,h)+1e-10
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="convolution.html">Convolution</a>, <a href="identifiability.html">Identifiability</a>, <a href="least_squares.html">Least squares</a></p><p><b>Inside.</b> <a href="image_deconvolution.html">Deblurring</a></p><p><b>Also connected.</b> <a href="coordinate_descent.html">Coordinate descent</a>, <a href="deconvolution.html">Deconvolution</a>, <a href="nonnegative_least_squares.html">Nonnegative least squares</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:15:55-06:00. -->
+</body></html>

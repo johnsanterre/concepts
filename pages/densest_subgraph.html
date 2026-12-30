@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Densest subgraph</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Densest subgraph</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Removing a vertex with the fewest remaining neighbors at each step finds a group with at least half the maximum number of internal edges per vertex.</strong></p><p>Each pair of radio receivers within range can measure a signal's travel time between them. A field crew wants as many such measurements as possible per receiver it sets up. A receiver within range of many others looks promising. But if those others are all far apart, the crew has to install a separate receiver for each measurement.</p>
+<p>Draw an edge between each pair within range. For a nonempty group \(S\) let \(e(S)\) count the edges with both ends in \(S\). Its density is \(\rho(S)=e(S)/|S|\). Counting the <a href="degree_count.html">degrees</a> within the group counts each edge twice, so density is half the average degree.</p>
+<p><strong>How to choose a group.</strong> In a finite simple undirected graph with at least one vertex, start with all vertices.</p>
+<ol><li>Record the density of the current group.</li><li>Remove any vertex of smallest current degree. Subtract its degree from the edge count and lower each remaining neighbor's degree by one.</li><li>Repeat until the group is empty. Return the group with the highest density recorded.</li></ol>
+<p><strong>Why this gets at least half the optimum.</strong> Take an optimal group \(T\) of density \(r\). Every vertex in \(T\) has at least \(r\) neighbors in \(T\). Indeed, removing a vertex of degree \(d\) loses exactly \(d\) edges. By the <a href="marginal_equals_average.html">comparison between a marginal contribution and the average</a>, losing fewer than \(r\) edges would raise the density. If \(T\) is a singleton, \(r=0\) and the claim also holds.</p>
+<p>Consider the instant just before the first removal from \(T\). That vertex still has all its neighbors in \(T\), so its current degree is at least \(r\). We chose a vertex of <strong>smallest</strong> degree. Thus everyone still present has degree at least \(r\), their average is at least \(r\), and we recorded a density of at least \(r/2\).</p></div><div class="txt"><h4>Example</h4><p>Receivers \(A,B,C\) are all within range of one another. \(D\) reaches only \(C\) and \(E\) reaches only \(D\).</p>
+<ul><li>Start with five edges on five vertices, density \(1\).</li><li>Remove \(E\). Four edges remain on four vertices, density \(1\).</li><li>Remove \(D\). The triangle has density \(3/3=1\).</li><li>The last pair has density \(1/2\) and the singleton has density \(0\).</li></ul>
+<p>All three leading groups tie. If setup time matters, the crew can choose the triangle.</p><h4>Where it goes wrong</h4><p><strong>A tie can hide the best group.</strong> Take four vertices joined in every pair except \(AB\), plus a separate triangle. The four alone give \(5/4\). All seven give \(8/7\). Every vertex except the two with degree three has degree two. Removing \(A\) first leaves two triangles. No subset of those has density above one. The method returns \(8/7\) and misses \(5/4\).</p>
+<p>There is no size limit in this objective. Even the entire graph can win.</p>
+<p>Scanning for the minimum each time takes \(O(n^2+m)\) time for \(n\) vertices and \(m\) edges. Store adjacency lists, degrees, the deletion order and the best step in \(O(n+m)\) space.</p><h4>Try it</h4><p>Which first deletion lets the method find \(5/4\)?</p><details><summary>Show the solution</summary><p>Remove a vertex of the separate triangle. Its two neighbors now have degree one. Remove one, then the isolated survivor. The four vertices remain.</p></details><h4>Check</h4><div class="q"><p>If the best density is \(3\), what must be true just before the first removal from an optimal group?</p><button type="button">All remaining degrees are at least six</button><p class="why" role="status" hidden>Not this one. Six is the average inside the optimal group.</p><button type="button" data-ok=1>All remaining degrees are at least three</button><p class="why" role="status" hidden>Right. Even the vertex selected for deletion has that many.</p><button type="button">Only the optimal group remains</button><p class="why" role="status" hidden>Not this one. Other vertices may tie for smallest degree.</p></div><h4>How it connects</h4><ul><li><a href="max_flow.html">Maximum flow</a>: For an exact answer, test candidate densities \(q\) by minimum cuts. Send capacity one from the source to each edge node, more than \(m\) from it to each endpoint, and \(q\) from each vertex to the sink. Keeping vertices \(S\) on the source side gives minimum cost \(m-e(S)+q|S|\), below \(m\) exactly when some group beats \(q\).</li><li><a href="k_core.html">k-core</a>: When each receiver must reach at least \(k\) others, delete only vertices below that threshold to obtain the largest qualifying group.</li><li><a href="submodular_function.html">Submodular function</a>: The negative edge count is submodular because each added vertex gains more edges as the group grows.</li><li><a href="greedy_choice_property.html">Greedy choice property</a>: The first deletion in the two-component example rules out every optimal solution.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from itertools import combinations
+
+def density(s, edges):
+    return F(sum(a in s and b in s for a,b in edges), len(s))
+
+def peel(vertices, edges):
+    adj = {x:set() for x in vertices}
+    for a,b in edges:
+        adj[a].add(b)
+        adj[b].add(a)
+    remaining, count = set(vertices), len(edges)
+    order, trace = [], []
+    while remaining:
+        trace.append(F(count,len(remaining)))
+        x = min(remaining,key=lambda v:(len(adj[v]),v))
+        count -= len(adj[x])
+        for y in adj[x]:
+            adj[y].remove(x)
+        remaining.remove(x)
+        order.append(x)
+    best = max(range(len(trace)),key=trace.__getitem__)
+    return order, trace, set(order[best:])
+
+def optimum(v,e):
+    return max(density(s,e) for k in range(1,len(v)+1) for s in combinations(v,k))
+
+v,e = &#x27;ABCDE&#x27;,[&#x27;AB&#x27;,&#x27;AC&#x27;,&#x27;BC&#x27;,&#x27;CD&#x27;,&#x27;DE&#x27;]
+order, trace, group = peel(v,e)
+assert order[:2] == [&#x27;E&#x27;,&#x27;D&#x27;] and len(e)==len(v)==5
+assert trace == [1,1,1,F(1,2),0]
+assert density(group,e) == optimum(v,e) == 1
+v,e = &#x27;ABCDEFG&#x27;,[&#x27;AC&#x27;,&#x27;AD&#x27;,&#x27;BC&#x27;,&#x27;BD&#x27;,&#x27;CD&#x27;,&#x27;EF&#x27;,&#x27;FG&#x27;,&#x27;EG&#x27;]
+assert sorted(sum(x in pair for pair in e) for x in v)==[2]*5+[3]*2
+order,trace,group = peel(v,e)
+assert order[0]==&#x27;A&#x27; and max(trace[1:])==1
+assert density(group,e)==F(8,7) and optimum(v,e)==F(5,4)
+assert optimum(&#x27;BCDEFG&#x27;,e)==1
+assert peel(&#x27;ABCDFG&#x27;,[p for p in e if &#x27;E&#x27; not in p])[2]==set(&#x27;ABCD&#x27;)
+assert density(&#x27;ABCD&#x27;,e)==F(5,4)
+complete = list(combinations(v,2))
+assert optimum(v,complete)==density(v,complete)==3
+assert min(sum(x in pair for pair in complete) for x in v)==6
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="degree_count.html">Degrees and the handshake rule</a>, <a href="graph_structure.html">Graph structure</a></p><p><b>Inside.</b> <span title="">Graph algorithms</span></p><p><b>Also connected.</b> <a href="marginal_equals_average.html">At the best average, the next bit equals the average</a>, <a href="graph_arboricity.html">Graph arboricity</a>, <a href="greedy_choice_property.html">Greedy choice property</a>, <a href="k_core.html">K-core</a>, <a href="max_flow.html">Maximum flow</a>, <a href="submodular_function.html">Submodular function</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:10:44-06:00. -->
+</body></html>

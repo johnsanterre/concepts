@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Particle Gibbs</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Particle Gibbs</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Particle Gibbs updates a hidden path by keeping the current path in a particle filter and choosing a new path by its final weight. Each update preserves the posterior distribution.</strong></p><p>A radio collar reports which side of a river an animal is on. Some readings are wrong. A <a href="particle_filter.html">particle filter</a> gives possible locations after each report, but we want entire routes consistent with all reports. Picking a route from a fresh small filter can give the wrong frequencies even after many independent runs.</p>
+<p><strong>Particle Gibbs</strong> reserves a place in the filter for the route from the previous run. This lets us update the route without changing its posterior distribution. The <a href="exact_correction_separates_cost_from_correctness.html">exact correction separates correctness from speed</a>. A small filter can preserve the right distribution yet take many runs to explore it.</p>
+<p>Use a finite hidden Markov model with positive initial, transition and observation probabilities. A particle stores a possible state and a pointer to its parent at the previous time. Begin with any route and \(N\ge2\) particles.</p>
+<ol><li>Keep particle one on the current route at every time, with particle one as its parent after the first time.</li><li>Draw the other initial states independently from the initial law. Weight every particle by the likelihood of the first report.</li><li>At each later time, each free particle independently chooses a parent in proportion to the previous weights. Draw its state from the transition law given that parent. Weight all particles by the new report's likelihood.</li><li>Draw one final particle in proportion to its weight. Follow its parents back to obtain the route for the next run.</li></ol>
+<p><strong>Why the posterior stays unchanged.</strong> Imagine first drawing a route from the posterior, putting it in a uniformly chosen slot at each time and generating all other particles as above. This defines a joint law with the desired route marginal. Symmetry of the labels lets us reserve slot one.</p>
+<p>Compare this law with an ordinary filter for a fixed particle cloud and parent pointers. Along any selected lineage, the initial and transition probabilities cancel in the ratio. The posterior contributes a product of report likelihoods \(w_t\). Divide by the ordinary filter's parent probabilities \(w_t/W_t\), where \(W_t\) sums all weights at time \(t\). The remaining factor is proportional to</p>
+<div class="math">\[w_T\prod_{t&lt;T}W_t.\]</div>
+<p>Only \(w_T\) depends on the chosen lineage. Thus step 4 samples its exact conditional distribution. Both conditional draws preserve the joint law by <a href="gibbs_sampling.html">Gibbs sampling</a>, for every \(N\ge2\).</p></div><div class="txt"><h4>Example</h4><p>Use two particles. Initially each bank is equally likely. The animal stays on its bank with probability \(3/4\) and the collar reports correctly with probability \(3/4\). Reports are left, then right. Keep the route left, left.</p>
+<p>Suppose the free particle starts right. First weights are \(3/4,1/4\). Suppose it selects the left parent and crosses right. Final weights are \(1/4,3/4\). We select left, right with probability \(3/4\). Either selection starts left.</p><h4>Where it goes wrong</h4><p><strong>Early positions can barely change.</strong> With two particles and equal weights at every time, ending on the free particle and following only free parents for ten reports has probability \((1/2)^{10}=1/1024\). Otherwise the chosen route inherits the old start.</p>
+<p>In this Markov setting a backward sampling variant, quoted here, redraws each predecessor with probabilities proportional to \(w_t^i P(x_{t+1}\mid x_t^i)\). Given the final right bank in the example, both predecessor scores equal \(3/16\). The right start now has probability \(1/2\).</p>
+<p>For \(T\) reports, constant-cost state operations and linear-time preparation for constant-time parent draws, one run takes \(O(NT)\) time and memory, including backward sampling.</p><h4>Try it</h4><p>If the backward draw starts from a final left bank, how likely is a right predecessor?</p><details><summary>Show the solution</summary><p>The scores are \(9/16,1/16\). The right bank has probability \(1/10\).</p></details><h4>Check</h4><div class="q"><p>What does preserving the posterior imply?</p><button type="button">The next route is independent of the current one</button><p class="why" role="status" hidden>Not this one. They can share ancestors.</p><button type="button" data-ok=1>Starting with a posterior draw gives another posterior draw</button><p class="why" role="status" hidden>Right. The update preserves that marginal law.</p><button type="button">One run erases any starting route</button><p class="why" role="status" hidden>Not this one. A small filter can keep its early states.</p></div><h4>How it connects</h4><ul><li><a href="particle_filter.html">Particle filter</a>: Use ordinary filtering to estimate the current state online when old routes can be discarded.</li><li><a href="forward_backward.html">Forward-backward algorithm</a>: With \(K\) states and affordable \(O(TK^2)\) work, compute exact forward probabilities and draw a route backward without a Markov chain over routes.</li><li><a href="gibbs_sampling.html">Gibbs sampling</a>: Updating one state at a time only needs neighboring states and the local observation, which can suffice when transitions couple states weakly.</li><li><a href="hidden_markov_model.html">Hidden Markov model</a>: The transition probability from a proposed predecessor to the selected next state supplies the backward weight.</li><li><a href="state_space_model.html">State space model</a>: A transition simulator suffices for ordinary propagation, while the backward weights also require transition probabilities or densities.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+import numpy as np
+
+states = [0,1]
+paths = list(product(states,repeat=2))
+def p(a,b):
+    return .75 if a==b else .25
+def norm(w):
+    return np.array(w)/sum(w)
+def backward(xs,y):
+    return np.array([p(x,0)*p(x,y) for x in xs])
+
+xs = [0,1]
+assert [p(x,0) for x in xs]==[.75,.25]
+assert [p(x,1) for x in xs]==[.25,.75]
+assert np.allclose(backward(xs,1),[3/16,3/16])
+assert np.allclose(norm(backward(xs,1)),[.5,.5])
+assert np.allclose(backward(xs,0),[9/16,1/16])
+assert np.isclose(norm(backward(xs,0))[1],.1)
+
+# Enumerate every particle draw and every choice of final route.
+target = norm([.5*p(a,0)*p(a,b)*p(b,1) for a,b in paths])
+P = np.zeros((4,4))
+B = np.zeros_like(P)
+for row,(a,b) in enumerate(paths):
+    for x,parent,y,end in product(states,repeat=4):
+        first,last = [a,x],[b,y]
+        weights = norm([p(i,0) for i in first])
+        final = norm([p(j,1) for j in last])
+        prob = .5*weights[parent]*p(first[parent],y)*final[end]
+        start = first[[0,parent][end]]
+        P[row,paths.index((start,last[end]))] += prob
+        for i,w in enumerate(norm(backward(first,last[end]))):
+            B[row,paths.index((first[i],last[end]))] += prob*w
+        if (a,b,x,parent,y,end)==(0,0,1,0,1,1):
+            assert start==0 and last[end]==1 and final[end]==.75
+for kernel in [P,B]:
+    assert np.allclose(kernel.sum(axis=1),1)
+    assert np.allclose(target@kernel,target)
+choices = list(product(states,repeat=10))
+assert sum(all(c) for c in choices)/len(choices)==1/1024
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="gibbs_sampling.html">Gibbs sampling</a>, <a href="particle_filter.html">Particle filter</a>, <a href="state_space_model.html">State space model</a></p><p><b>Inside.</b> <a href="markov_chain_monte_carlo.html">Markov chain Monte Carlo</a></p><p><b>Also connected.</b> <a href="exact_correction_separates_cost_from_correctness.html">An exact correction makes a bad guess slow, not wrong</a>, <a href="forward_backward.html">Forward-backward algorithm</a>, <a href="hidden_markov_model.html">Hidden Markov model</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:16:02-06:00. -->
+</body></html>

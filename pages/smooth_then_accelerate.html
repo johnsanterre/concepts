@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smoothing a function to minimize it faster</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Smoothing a function to minimize it faster</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Replacing a maximum by a smooth upper bound lets accelerated gradient descent reach a target error by balancing approximation error against optimization error.</strong></p><p>A technician adjusts a mirror to reduce the worst alignment error among several light beams. A small turn can change which beam has the largest error. Following only the worst beam makes the suggested direction jump right where the errors are nearly balanced.</p>
+<p>Suppose the objective is \(f(x)=\max_{1\le i\le m} z_i(x)\) with \(z_i(x)=a_i^\top x+b_i\), \(m\ge2\) and \(\|a_i\|_2\le G\) for some \(G&gt;0\). Choose \(s&gt;0\) and replace the maximum by</p>
+<div class="math">\[
+F_s(x)=s\log\sum_i e^{z_i(x)/s}.
+\]</div>
+<p>The largest exponential is \(e^{f(x)/s}\). The sum lies between that term and \(m\) times that term. Taking logarithms proves</p>
+<div class="math">\[0\le F_s(x)-f(x)\le s\log m.\]</div>
+<p>The gradient is the average of the slopes \(a_i\) with <a href="softmax.html">Softmax</a> weights \(p_i\) from the scores \(z_i/s\). Differentiating again along a unit direction \(v\) gives</p>
+<div class="math">\[
+v^\top\nabla^2 F_s\,v =
+\frac{\sum_i p_i(v^\top a_i)^2-(\sum_i p_i v^\top a_i)^2}{s}.
+\]</div>
+<p>This variance divided by \(s\) lies between zero and \(L=G^2/s\). The replacement is convex, and its gradient changes by at most \(L\) times the distance moved.</p>
+<p><strong>Choose how much to smooth.</strong> Assume both minima exist on \(\mathbb R^d\) and a minimizer of each lies within distance \(R\) of the start, uniformly over the settings used. We quote the <a href="accelerated_gradient.html">accelerated gradient</a> bound. After \(k\) steps,</p>
+<div class="math">\[
+f(x_k)-\min f\le s\log m + \frac{2G^2R^2}{s(k+1)^2}.
+\]</div>
+<p>Indeed \(f(x_k)\le F_s(x_k)\) and \(\min F_s\le\min f+s\log m\). The other term bounds the remaining error on \(F_s\).</p>
+<p>Apply <a href="balancing_errors.html">the principle of balancing errors</a>. For target \(\epsilon\), choose \(s=\epsilon/(2\log m)\) and give the remaining half to optimization. It suffices to take \(k+1\ge\sqrt{8\log m}\,GR/\epsilon\).</p></div><div class="txt"><h4>Example</h4><p>A unit move right produces one unit of error. A unit move left produces two. For \(f(x)=\max(x,-2x)\), target \(0.2\) gives \(s=0.1/\log 2\approx0.1443\).</p>
+<p>Start at \(x_{-1}=x_0=-1\). At step \(k\) set \(y=x_k+\beta_k(x_k-x_{k-1})\), with \(\beta_0=0\) and \(\beta_k=(k-1)/(k+2)\) thereafter. Take \(x_{k+1}=y-\nabla F_s(y)/L\).</p>
+<p>At \(-1\) the slopes have weight ratio \(e^{-3/s}:1=2^{-30}:1\). The gradient is almost \(-2\). With \(L=4/s\), the first step takes us to about \(-0.928\), reducing the actual error from \(2\) to about \(1.856\).</p><h4>Where it goes wrong</h4><p>With \(s=1\) the smooth optimum satisfies \(e^x=2e^{-2x}\), so \(x=(\log2)/3\approx0.231\). Even an exact solve misses the \(0.2\) target since the original minimum is zero.</p>
+<p>We need access to the individual scores. A routine returning only the largest value cannot supply these weights. For dense slopes each step takes \(O(md)\) work. The coefficients occupy \(O(md)\) space and the weights and iterates take \(O(m+d)\) more.</p><h4>Try it</h4><p>Halve the target error. How do \(s\), \(L\) and the sufficient bound on \(k+1\) change?</p><details><summary>Show the solution</summary><p>Halve \(s\). Both \(L\) and the required bound double if the other parameters stay fixed.</p></details><h4>Check</h4><div class="q"><p>Why avoid choosing an extremely small \(s\)?</p><button type="button" data-ok=1>The curvature bound grows</button><p class="why" role="status" hidden>Right. The safe step \(1/L\) shrinks.</p><button type="button">The approximation error grows</button><p class="why" role="status" hidden>Not this one. Its bound falls with \(s\).</p><button type="button">Convexity is lost</button><p class="why" role="status" hidden>Not this one. The directional variance remains nonnegative.</p></div><h4>How it connects</h4><ul><li><a href="subgradient_method.html">Subgradient method</a>: When only an active slope is available, use it directly. The standard convex guarantee needs \(O(G^2R^2/\epsilon^2)\) steps, compared with \(O(GR\sqrt{\log m}/\epsilon)\) here.</li><li><a href="moreau_envelope.html">Moreau envelope</a>: When a proximal map is cheap, smooth via a quadratic penalty instead. The envelope gradient is the displacement from the proximal point divided by the smoothing parameter.</li><li><a href="accelerated_gradient.html">Accelerated gradient method</a>: If the original objective already has a Lipschitz gradient, accelerate directly and avoid the approximation error.</li><li><a href="softmax.html">Softmax</a>: Subtract the largest score before exponentiating. The common factor cancels from the normalized weights.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import log, sqrt, ceil, isclose
+import numpy as np
+
+a = np.array([1.,-2.])
+G, R, m = 2, 2, len(a)
+def settings(eps):
+    s = eps/(2*log(m))
+    return s, G**2/s, sqrt(8*log(m))*G*R/eps
+
+def smooth(x, s):
+    z = a*x
+    w = np.exp((z-z.max())/s)
+    p = w/w.sum()
+    return z.max()+s*log(w.sum()), p@a, p
+
+s, L, bound = settings(0.2)
+assert round(s,4) == .1443 and L == 4/s
+prev = x = -1.
+assert max(a*x) == 2
+for k in range(ceil(bound)):
+    beta = (k-1)/(k+2) if k else 0
+    y = x+beta*(x-prev)
+    value,g,p = smooth(y,s)
+    assert -1e-12 &lt;= value-max(a*y) &lt;= .1+1e-12
+    prev,x = x,y-g/L
+    if not k:
+        assert isclose(p[0]/p[1], 2**-30)
+        assert abs(g+2)&lt;1e-8 and round(x,3) == -.928
+        assert round(max(a*x),3) == 1.856
+assert max(a*x) &lt;= .2
+wrong = log(2)/3
+assert abs(smooth(wrong,1)[1]) &lt; 1e-12
+assert round(max(a*wrong),3) == .231 and max(a*wrong) &gt; .2
+assert max(a*0) == 0
+assert np.allclose(settings(.1), [s/2, 2*L, 2*bound])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="accelerated_gradient.html">Accelerated gradient method</a>, <a href="softmax.html">Softmax</a>, <a href="subgradient_method.html">Subgradient method</a></p><p><b>Inside.</b> <span title="">Convex and nonlinear optimization</span></p><p><b>Also connected.</b> <a href="balancing_errors.html">Balancing two errors</a>, <a href="moreau_envelope.html">Moreau envelope</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:12:23-06:00. -->
+</body></html>

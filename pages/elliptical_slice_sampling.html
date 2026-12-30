@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Elliptical slice sampling</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Elliptical slice sampling</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Elliptical slice sampling rotates the current state toward a fresh Gaussian draw and uses a likelihood threshold to choose a move without a step size.</strong></p><p>A weather station measures temperature at a few times of day. We want plausible temperature curves between those measurements. Moving just one point of a curve can create a sharp spike. Moving a whole curve by a fixed amount can miss the observations. How can we change many points together without choosing a step size?</p>
+<p>Represent the curve at \(d\) times by a vector \(x\). Subtract a known mean curve so the prior is a centered Gaussian with positive definite covariance \(\Sigma\) and density \(p\). Let \(L(x)\) be a continuous, finite, nonnegative likelihood with positive finite average under the prior. We want draws from the posterior proportional to \(p(x)L(x)\).</p>
+<p><strong>One update.</strong> Start where \(L(x)&gt;0\). Use <a href="slice_sampling.html">slice sampling</a> on angles.</p>
+<ol><li>Draw an independent prior vector \(v\). At angle \(\theta\) the candidate is \(x_\theta=x\cos\theta+v\sin\theta\). Angle zero gives \(x\), and a quarter turn gives \(v\).</li><li>Draw a height \(h\) uniformly between zero and \(L(x)\). Draw \(a\) uniformly between zero and \(2\pi\) and start with bracket \([a-2\pi,a]\).</li><li>Draw an angle uniformly in the bracket. Accept \(x_\theta\) if \(L(x_\theta)&gt;h\). Otherwise replace the lower endpoint by a negative rejected angle or the upper endpoint by a positive one. Repeat step three.</li></ol>
+<p>Continuity leaves an acceptable interval around zero. Each rejection retains its intersection with the original bracket, so the process terminates almost surely.</p>
+<p><strong>Why this preserves the posterior.</strong> The <a href="exact_correction_separates_cost_from_correctness.html">exact correction</a> here is the height test with reversible shrinking. For two independent prior draws, any fixed angle gives another prior draw because the covariance is \((\cos^2\theta+\sin^2\theta)\Sigma\). The current state instead follows the posterior at equilibrium. Drawing the height cancels the likelihood factor there, leaving joint density proportional to \(p(x)p(v)\) wherever \(0&lt;h&lt;L(x)\).</p>
+<p>Rotate both vectors by the accepted angle \(\phi\), pairing \(x_\phi\) with \(v\cos\phi-x\sin\phi\). This preserves volume and the Gaussian product. To reverse the move, shift the bracket and rejected angles by \(-\phi\) and accept angle \(-\phi\). Every rejected cut kept both zero and \(\phi\), so the same sides shrink with the same widths in reverse. The bracket shift and angle changes preserve volume. Thus forward and reverse histories have equal probability density, proving <a href="reversibility.html">Reversibility and detailed balance</a>.</p></div><div class="txt"><h4>Example</h4><p>Take a standard Gaussian prior in two dimensions, \(x=(1,0)\) and \(v=(0,2)\). The likelihood for a vector \(u\) is \(e^{-u_2^2/2}\). Set \(h=e^{-1}\) and start with \([-\pi,\pi]\).</p>
+<p>At \(\pi/2\) the likelihood is \(e^{-2}\), so lower the upper endpoint to \(\pi/2\). At \(\pi/6\) the candidate is \((\sqrt3/2,1)\). Its likelihood \(e^{-1/2}\) clears the threshold.</p><h4>Where it goes wrong</h4><p>Narrow the likelihood's standard deviation to \(0.01\) and choose height \(e^{-1/2}\). Now \(|2\sin\theta|&lt;0.01\) is required. Only \(2\arcsin(0.005)/\pi\), about \(0.32\) percent of the circle, passes on the first attempt.</p>
+<p>A dense prior factorization costs \(O(d^3)\) work and \(O(d^2)\) storage once. With \(k\) proposals and likelihood cost \(T\), a step costs \(O(d^2+k(d+T))\) work and \(O(d)\) extra memory besides likelihood workspace.</p><h4>Try it</h4><p>Which angle returns to the start from the accepted pair?</p><details><summary>Show the solution</summary><p>Rotate by \(-\pi/6\). Its sine reverses sign, undoing the first rotation.</p></details><h4>Check</h4><div class="q"><p>When does the fixed-angle prior argument apply directly?</p><button type="button" data-ok=1>Both inputs are independent prior draws</button><p class="why" role="status" hidden>Right. Rotation preserves their joint Gaussian law.</p><button type="button">The first input is fixed</button><p class="why" role="status" hidden>Not this one. Its contribution is then deterministic.</p><button type="button">The angle was selected using the likelihood</button><p class="why" role="status" hidden>Not this one. Selection depends on the candidate.</p></div><h4>How it connects</h4><ul><li><a href="slice_sampling.html">Slice sampling</a>: Use an ordinary scalar slice update if the prior is non-Gaussian and the target is easy to bracket on a line.</li><li><a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a>: When a proposal already closely approximates the posterior, a single acceptance ratio can cost fewer likelihood evaluations.</li><li><a href="gaussian_process.html">Gaussian process</a>: Evaluating a Gaussian process at finitely many times gives the joint Gaussian prior needed for one curve update.</li><li><a href="reversibility.html">Reversibility and detailed balance</a>: Pairing entire histories of rejected angles shows detailed balance even for a slice with several disconnected arcs.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import sin, cos, pi, exp, asin, isclose
+
+def rotate(x,v,t):
+    return x*cos(t)+v*sin(t), v*cos(t)-x*sin(t)
+
+def update(x,v,log_h,a,draw,sd=1):
+    lo,hi = a-2*pi,a
+    trials = 0
+    while True:
+        t = draw(lo,hi)
+        assert lo &lt;= t &lt;= hi
+        y,w = rotate(x,v,t)
+        trials += 1
+        if -.5*(y[1]/sd)**2 &gt; log_h:
+            return y,w,t,trials,(lo,hi)
+        if t&lt;0:
+            lo = t
+        else:
+            hi = t
+
+x,v = np.array([1.,0]),np.array([0.,2])
+angles = iter([pi/2, pi/6])
+y,w,t,k,b = update(x,v,-1,pi,lambda lo,hi:next(angles))
+assert k==2 and b==(-pi,pi/2) and t==pi/6
+assert exp(-v[1]**2/2)==exp(-2)&lt;exp(-1)&lt;exp(-.5)
+np.testing.assert_allclose(y,[np.sqrt(3)/2,1])
+np.testing.assert_allclose(rotate(y,w,-t),[x,v],atol=1e-14)
+back = iter([pi/2-t,-t])
+xx,vv,_,_,_ = update(y,w,-1,pi-t,lambda lo,hi:next(back))
+np.testing.assert_allclose([xx,vv],[x,v],atol=1e-14)
+fraction = 2*asin(.01/2)/pi
+assert round(100*fraction,2)==.32
+angles = iter([pi/6,.01,.004])
+assert update(x,v,-.5,pi,lambda lo,hi:next(angles),.01)[3]==3
+rng = np.random.default_rng(87)
+states = []
+for _ in range(8000):
+    v = rng.normal(size=2)
+    h = -.5*x[1]**2+np.log(rng.uniform())
+    x,*_ = update(x,v,h,rng.uniform(0,2*pi),rng.uniform)
+    states.append(x)
+np.testing.assert_allclose(np.var(states,axis=0),[1,.5],atol=.1)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="multivariate_normal.html">Multivariate normal distribution</a>, <a href="reversibility.html">Reversibility and detailed balance</a>, <a href="slice_sampling.html">Slice sampling</a></p><p><b>Inside.</b> <a href="markov_chain_monte_carlo.html">Markov chain Monte Carlo</a></p><p><b>Also connected.</b> <a href="exact_correction_separates_cost_from_correctness.html">An exact correction makes a bad guess slow, not wrong</a>, <a href="gaussian_process.html">Gaussian process</a>, <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:18:07-06:00. -->
+</body></html>

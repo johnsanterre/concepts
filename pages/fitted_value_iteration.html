@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fitted value iteration</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Fitted value iteration</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Fitted value iteration computes improved long-term values at sampled states and fits a function to predict those values throughout the state space.</strong></p><p>A warehouse robot chooses between charging and collecting another package. Its position, battery level and queue of jobs together create too many situations to keep a useful table of every one. Could a simulator teach it the value of a situation it has never visited?</p>
+<p><strong>Fitted value iteration</strong> uses the simulator to answer a short question at selected states. How much could the robot accomplish with one action if its current estimate of the remaining work were accurate? A regression then extends those answers to other states.</p>
+<p>Consider a finite decision process with bounded rewards, finite nonempty action sets and discount \(0&lt;g&lt;1\). Start with a bounded estimate \(V_0\). At round \(k\):</p>
+<ol><li>Select states at which to compute new targets.</li><li>For each selected state \(s\), consider each action \(a\). Let \(R\) be its immediate reward and \(S'\) the next state. Use the old estimate for every target:</li></ol>
+<div class="math">\[y(s)=(TV_k)(s)=\max_a E[R+gV_k(S')\mid s,a].\]</div>
+<ol start="3"><li>Fit a function \(V_{k+1}\) to these targets, for example by <a href="least_squares.html">least squares</a>. Repeat with the new function.</li></ol>
+<p>With sampled transitions, approximate each expectation by a sample mean. Both sampling and regression then contribute error.</p>
+<p><strong>Why repeated fitting can work.</strong> The core idea of <a href="error_proportional_to_distance.html">shrinking errors</a> applies because the Bellman operator \(T\) contracts maximum absolute differences by \(g\). Let \(V^*\) be its fixed point. Suppose every fitted function differs from its exact target by at most \(e\) <strong>at every state</strong>, including unsampled ones.</p>
+<p>Writing \(D_k=\max_s|V_k(s)-V^*(s)|\), insert \(TV_k\) between the next estimate and \(TV^*\). The triangle inequality gives \(D_{k+1}\le e+gD_k\). Repeating this bound yields</p>
+<div class="math">\[D_k\le g^kD_0+e\frac{1-g^k}{1-g}.\]</div>
+<p>The initial error fades. Each new error has less influence with every subsequent round.</p></div><div class="txt"><h4>Example</h4><p>Two states have one action each. Both lead to the second state and pay one point. Use \(g=1/2\). Fit the pair \((w,2w)\) to both targets with equal weight, starting at \(w=0\).</p>
+<p>Both targets equal \(y=1+w\). For the new coefficient \(u\), minimize \((u-y)^2+(2u-y)^2\). Setting the derivative \(10u-6y\) to zero gives \(u=3y/5\).</p>
+<p>First \(y=1\), so \(u=0.6\). Next \(y=1.6\), so \(u=0.96\). The fit settles at \(w=3(1+w)/5\), giving \(w=1.5\). The predicted values are \(1.5\) and \(3\). Both true values are \(2\), since \(2=1+2/2\). Convergence alone does not certify accuracy.</p><h4>Where it goes wrong</h4><p>Set both rewards to zero and \(g=0.9\). Starting at \(w=1\), both targets are \(1.8w\). The fit now multiplies \(w\) by \(1.08\) each round. Predictions grow even though both true values are zero.</p>
+<p>A fixed weighted average of targets at each state, with nonnegative weights summing to one, cannot enlarge the largest change. Composing such a fit with \(T\) preserves contraction.</p>
+<p><strong>Cost per round.</strong> For \(n\) states, \(a\) actions per state, \(m\) simulated outcomes each and \(d\) linear features, streaming targets takes \(O(namd)\) work if simulation and feature evaluation cost \(O(d)\). A dense least-squares fit with \(n\ge d\) takes \(O(nd^2)\) work and \(O(nd)\) storage including the design matrix.</p><h4>Try it</h4><p>For the zero-reward example, what discount makes the fitted coefficient stay unchanged?</p><details><summary>Show the solution</summary><p>The multiplier is \(6g/5\), so \(g=5/6\) leaves every starting coefficient unchanged.</p></details><h4>Check</h4><div class="q"><p>Which error controls the stated bound?</p><button type="button">Average training error</button><p class="why" role="status" hidden>Not this one. A state missing from training could have large error.</p><button type="button" data-ok=1>Maximum error against exact targets everywhere</button><p class="why" role="status" hidden>Right. The recurrence uses this bound at every step.</p><button type="button">Change in the fitted weights</button><p class="why" role="status" hidden>Not this one. A stationary fit can predict incorrect values.</p></div><h4>How it connects</h4><ul><li><a href="value_iteration.html">Value iteration</a>: Use exact tabular updates when all states fit in memory and the transition probabilities are available, eliminating regression error.</li><li><a href="approximate_policy_iteration.html">Approximate policy iteration</a>: When evaluating one fixed policy is cheaper than maximizing at every update, alternate several evaluation steps with policy improvement.</li><li><a href="temporal_difference.html">Temporal difference learning</a>: For predicting a fixed policy from a stream of observed transitions, a temporal difference update can use each transition immediately without a batch regression.</li><li><a href="deadly_triad.html">Deadly triad</a>: A regressor that magnifies changes in its own future predictions can cause instability even when each regression is solved exactly.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+
+def step(w, reward, g):
+    y = reward+g*2*w
+    u = (y+2*y)/(1+2**2)
+    assert 10*u-6*y == 0
+    return y,u
+
+g = F(1,2)
+y,w = step(F(0),1,g)
+assert (y,w) == (1,F(3,5))
+assert step(w,1,g) == (F(8,5),F(24,25))
+w = F(3,2)
+assert step(w,1,g)[1] == w and 2*w == 3
+assert 1+g*2 == 2
+assert step(F(1),0,F(9,10)) == (F(18,10),F(108,100))
+for w in range(-5,6):
+    assert step(F(w),0,F(5,6))[1] == w
+for g in [F(1,2), F(5,6), F(9,10)]:
+    for reward in (0,1):
+        true = reward/(1-g)
+        w = F(1)
+        bound = max(abs(w-true),abs(2*w-true))
+        for k in range(20):
+            y,w = step(w,reward,g)
+            e = max(abs(w-y),abs(2*w-y))
+            bound = g*bound+e
+            assert max(abs(w-true),abs(2*w-true)) &lt;= bound
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="contraction_mapping.html">Contraction mapping theorem</a>, <a href="least_squares.html">Least squares</a>, <a href="value_iteration.html">Value iteration</a></p><p><b>Inside.</b> <span title="">Decisions over time</span></p><p><b>Also connected.</b> <a href="approximate_policy_iteration.html">Approximate policy iteration</a>, <a href="deadly_triad.html">Deadly triad</a>, <a href="error_proportional_to_distance.html">Errors that shrink with the distance</a>, <a href="temporal_difference.html">Temporal difference learning</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:05:55-06:00. -->
+</body></html>

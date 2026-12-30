@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sparse Gaussian processes with inducing variables</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Sparse Gaussian processes with inducing variables</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A small set of latent function values lets a Gaussian process use every observation while limiting the size of the dense linear system it solves.</strong></p><p>A scanner measures the height of a metal sheet at closely spaced locations. A <a href="gaussian_process.html">Gaussian process</a> can estimate the smooth surface beneath the measurement noise, but an exact dense fit needs a covariance entry for every pair of readings. Keeping only every hundredth reading would throw away useful evidence about the surface.</p>
+<p>Choose \(m\) locations that cover the sheet. The unknown heights \(u\) at those locations are <strong>inducing variables</strong>. Each reading helps estimate them, even when no measurement was taken at the chosen locations.</p>
+<p>Assume a zero-mean process with heights \(f\) at \(n\) observed locations, and \(y=f+\epsilon\) with independent Gaussian noise of covariance \(\sigma^2 I\), \(\sigma^2&gt;0\). Write \(K\) for the covariance of \(f\), \(K_{mm}\) for the invertible covariance of \(u\), and \(K_{nm}=K_{mn}^\top\) for their cross-covariance.</p>
+<ol><li>Compute \(A=K_{nm}K_{mm}^{-1}\) using linear solves. By <a href="normal_conditioning.html">Gaussian conditioning</a>, the predicted heights given \(u\) are \(Au\).</li><li>The covariance of those predictions is \(Q=K_{nm}K_{mm}^{-1}K_{mn}\). Replacing \(K\) by \(Q\) gives a prior of rank at most \(m\).</li><li>To fit the original model approximately, retain the uncertainty that this replacement misses. Choose locations and kernel parameters by maximizing the variational lower bound</li></ol>
+<div class="math">\[
+\log p(y)\ \ge\
+\log\mathcal N(y;0,Q+\sigma^2I)
+-\frac{\operatorname{tr}(K-Q)}{2\sigma^2}.
+\]</div>
+<p><strong>Why penalize the trace?</strong> Conditional on \(u\), the residual \(f-Au\) has mean zero and covariance \(K-Q\). Thus</p>
+<div class="math">\[
+E[\|y-f\|^2\mid u]=\|y-Au\|^2+\operatorname{tr}(K-Q).
+\]</div>
+<p>Jensen's inequality gives \(\log p(y\mid u)\ge E[\log p(y\mid f)\mid u]\). Substitution gives the Gaussian log density with mean \(Au\) minus the trace penalty. Exponentiate and integrate over \(u\). Since \(Au\) is Gaussian with covariance \(Q\), taking logs gives the stated bound.</p>
+<p>The <a href="kolmogorov_width.html">Kolmogorov width</a> asks how well one fixed \(m\)-dimensional space can represent a set in the worst case. Here the columns of \(A\) span one such space. The trace measures mean squared residual under the prior, a different error criterion.</p></div><div class="txt"><h4>Example</h4><p>Take two readings \(y=(1,1)\), noise variance one, and prior covariance</p>
+<div class="math">\[
+K=\begin{pmatrix}1&amp;1/2\\1/2&amp;1\end{pmatrix}.
+\]</div>
+<p>Use the first location alone. Then \(A=(1,1/2)^\top\) and \(Q=AA^\top\). The unexplained variances are \(0\) and \(3/4\), so the penalty is \(3/8\).</p>
+<p>In the approximate regression \(y=Au+\epsilon\), the fitted posterior mean of \(u\) is \(A^\top y/(1+A^\top A)=(3/2)/(9/4)=2/3\). Keeping only the first reading would give \(1/2\). The second reading changed the fit.</p><h4>Where it goes wrong</h4><p>If the correlation length is much shorter than the spacing, \(K\) can be almost diagonal. For \(K=I_{10}\), using two observed sites leaves eight unit variances unexplained. With unit noise variance the penalty is \(4\).</p>
+<p>For \(m\le n\), factor \(K_{mm}=LL^\top\) and form \(B=K_{nm}L^{-\top}\). Since \(Q=BB^\top\), use determinant and inverse identities on \(I+B^\top B/\sigma^2\). Each bound evaluation takes \(O(nm^2)\) work and \(O(nm)\) storage for dense blocks, versus \(O(n^3)\) and \(O(n^2)\) for the full fit.</p><h4>Try it</h4><p>Keep the two-site covariance and the same inducing location. Double the noise variance. What happens to the penalty?</p><details><summary>Show the solution</summary><p>It halves to \(3/16\). The unexplained height variance is unchanged but matters less relative to the noise.</p></details><h4>Check</h4><div class="q"><p>What does choosing a single inducing location do?</p><button type="button">Discard measurements elsewhere</button><p class="why" role="status" hidden>Not this one. All entries of \(y\) enter the fit.</p><button type="button" data-ok=1>Limit the predicted heights \(Au\) to one direction</button><p class="why" role="status" hidden>Right. They are multiples of one column.</p><button type="button">Force the measured heights to agree</button><p class="why" role="status" hidden>Not this one. The model still allows noise and different correlations.</p></div><h4>How it connects</h4><ul><li><a href="gaussian_process.html">Gaussian process</a>: Use the exact conditional law when the full covariance fits comfortably in memory and small-scale structure matters. The full fit retains the residual covariance.</li><li><a href="nystrom_approximation.html">Nystrom approximation</a>: If only a low-rank covariance is needed, use the landmark approximation \(Q\) directly. Its Gaussian likelihood alone omits the trace penalty.</li><li><a href="variational_inference.html">Variational inference</a>: Restricting the joint approximation to \(p(f\mid u)q(u)\) retains the exact conditional law while fitting a smaller distribution over \(u\).</li><li><a href="low_rank_approximation.html">Low-rank approximation</a>: A truncated eigendecomposition can minimize Frobenius error at fixed rank when the full covariance is available. Inducing inputs require only cross-covariances, the inducing block and the diagonal of \(K\).</li><li><a href="low_rank_inverse_update.html">Sherman-Morrison-Woodbury formula</a>: The Woodbury identity reduces inversion of \(\sigma^2 I+BB^\top\) to a solve with an \(m\) by \(m\) matrix.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from scipy.stats import multivariate_normal
+
+def fit(K,y,sites,var):
+    n,m = len(y),len(sites)
+    L = np.linalg.cholesky(K[np.ix_(sites,sites)])
+    B = np.linalg.solve(L, K[:,sites].T).T
+    missing = np.diag(K)-(B**2).sum(axis=1)
+    penalty = missing.sum()/(2*var)
+    M = np.eye(m)+B.T@B/var
+    v = np.linalg.solve(M,B.T@y/var)
+    quad = y@(y-B@v)/var
+    logdet = n*np.log(var)+np.linalg.slogdet(M)[1]
+    lower = -.5*(n*np.log(2*np.pi)+logdet+quad)-penalty
+    # Dense checks only for these tiny examples.
+    density = lambda C: multivariate_normal.logpdf(y,cov=C+var*np.eye(n))
+    assert np.isclose(lower,density(B@B.T)-penalty)
+    assert lower &lt;= density(K)+1e-10
+    return B,missing,penalty,L@v
+
+K = np.array([[1.,.5],[.5,1.]])
+y = np.ones(2)
+B,missing,penalty,mu = fit(K,y,[0],1.)
+assert np.allclose(B[:,0],[1,.5]) and np.allclose(missing,[0,.75])
+assert penalty == 3/8 and np.isclose(mu[0],2/3)
+assert np.allclose(B.T@y,1.5) and np.allclose(1+B.T@B,9/4)
+assert np.isclose(fit(K[:1,:1],y[:1],[0],1.)[3][0],.5)
+assert fit(K,y,[0],2.)[2] == 3/16
+_,missing,penalty,_ = fit(np.eye(10),np.ones(10),[0,1],1.)
+assert missing.sum() == 8 and penalty == 4
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="normal_conditioning.html">Conditioning a joint normal</a>, <a href="gaussian_process.html">Gaussian process</a>, <a href="nystrom_approximation.html">Nystrom approximation</a></p><p><b>Inside.</b> <a href="gaussian_process.html">Gaussian process</a></p><p><b>Also connected.</b> <a href="kolmogorov_width.html">Kolmogorov width</a>, <a href="low_rank_approximation.html">Low-rank approximation</a>, <a href="low_rank_inverse_update.html">Sherman-Morrison-Woodbury formula</a>, <a href="variational_inference.html">Variational inference</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:16:52-06:00. -->
+</body></html>

@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reachable set estimation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Reachable set estimation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Reachable set estimation tracks all states consistent with the starting conditions and allowed disturbances, often using a larger set that is easier to update.</strong></p><p>A turntable rotates a small part before a camera measures it. Each time the table stops, the part can slide slightly in either direction along each camera axis. Could it end up outside the picture after two turns?</p>
+<p>Simulating thousands of slips can reveal a way to miss the picture. If every simulated part stays visible, we still have to account for all the slips we never tried. The core choice is between <a href="uncertainty_set_or_distribution.html">a set of possibilities and a probability distribution</a>. Here every allowed slip counts, however unlikely.</p>
+<p><strong>Follow a whole set.</strong> At step \(t\) let \(x_t\) be the position, \(A\) a known matrix and \(w_t\) an unknown displacement in a box \(W\). The motion is \(x_{t+1}=Ax_t+w_t\). Assume every displacement in \(W\) is possible after every allowed history.</p>
+<ol><li>Start with the set \(R_0\) of possible initial positions.</li><li>Apply \(A\) to every point of the current set \(R_t\).</li><li>Add every possible displacement to every resulting point. Repeat to the desired step.</li></ol>
+<p>This addition of sets is the <strong>Minkowski sum</strong>, written \(\oplus\). Thus</p>
+<div class="math">\[R_{t+1}=AR_t\oplus W=\{Ax+w:x\in R_t,\ w\in W\}.\]</div>
+<p>Every actual next position has this form. Conversely, a history reaching \(x\) can be extended with the chosen \(w\). This proves exactness by <a href="induction.html">Mathematical induction</a>. If we replace any step by a larger enclosing set, the same reasoning gives containment thereafter.</p>
+<p><strong>A shortcut.</strong> A box centered at zero with coordinate bounds \(|x_j|\le r_j\) needs only its half-widths. Let \(b_i\) be the half-widths of a centered disturbance box. The triangle inequality gives the new bounds</p>
+<div class="math">\[r'_i=\sum_j|A_{ij}|r_j+b_i.\]</div>
+<p>Each coordinate gets its own worst case. Those worst cases might require incompatible slips.</p></div><div class="txt"><h4>Example</h4><p>Start at the center \((0,0)\). Rotate by \(45\) degrees each step and allow a slip of up to one millimeter along each axis. Use millimeters throughout.</p>
+<p>After one turn the possible positions form the square \([-1,1]^2\). The next rotation takes \((u,v)\) to \(((u-v)/\sqrt2,(u+v)/\sqrt2)\). This turns the square into a diamond whose vertices lie \(\sqrt2\) from the center along the axes. Adding another square of slips gives an octagon. Each coordinate is bounded by \(1+\sqrt2\).</p><h4>Where it goes wrong</h4><p>The box includes \((2,2)\). Yet the sum of the two rotated coordinates is \(\sqrt2u\), at most \(\sqrt2\). Both slips together add at most two. Since \(2+\sqrt2&lt;4\), the part cannot reach \((2,2)\). An enclosure missing a forbidden region proves avoidance at that step. Overlap alone leaves the question open.</p>
+<p>For \(d\) coordinates and dense \(A\), updating a box takes \(O(d^2)\) work and \(O(d)\) extra memory. A zonotope stores a sum of \(p\) line segments. Transforming their directions costs \(O(d^2p)\) work and storing them takes \(O(dp)\) space. Each new box can add \(d\) segments.</p><h4>Try it</h4><p>Turn off the slips after the first square forms. Compare the exact set with the boxes obtained after two more rotations.</p><details><summary>Show the solution</summary><p>A total rotation of \(90\) degrees restores the original square. Replacing the diamond by a box gives half-width \(\sqrt2\), then \(2\) after the next rotation. The apparent doubling comes entirely from the enclosure.</p></details><h4>Check</h4><div class="q"><p>Which observation proves that a position is reachable?</p><button type="button">It lies inside an outer box</button><p class="why" role="status" hidden>Not this one. The box may include impossible positions.</p><button type="button" data-ok=1>An allowed start and sequence of slips produce it</button><p class="why" role="status" hidden>Right. This supplies an actual history.</p><button type="button">Each coordinate is attainable separately</button><p class="why" role="status" hidden>Not this one. The coordinates could require different slips.</p></div><h4>How it connects</h4><ul><li><a href="interval_arithmetic.html">Interval arithmetic</a>: Use coordinate intervals for inexpensive enclosures when motion mostly follows the coordinate axes.</li><li><a href="linear_map.html">Linear map</a>: A zonotope retains shared directions under a linear map, making it useful when repeated rotations make boxes grow artificially.</li><li><a href="invariant_ellipsoid.html">Invariant ellipsoid</a>: For a long horizon, an ellipsoid containing the initial set and preserved under every allowed step gives a single certificate with a quadratic shape matrix requiring \(O(d^2)\) storage.</li><li><a href="lyapunov_function.html">Lyapunov function</a>: A nonincreasing scalar function can certify containment in one of its sublevel sets without describing the set reached at each step.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+from math import sqrt, isclose, pi, cos, sin, radians
+
+a = radians(45)
+assert isclose(a, pi/4) and isclose(2*a, radians(90))
+def rotate(x):
+    u,v = x
+    return (u*cos(a)-v*sin(a), u*sin(a)+v*cos(a))
+
+square = list(product((-1,1),repeat=2))
+diamond = list(map(rotate,square))
+assert all(isclose(abs(x)+abs(y),sqrt(2)) for x,y in diamond)
+sums = [(x+u,y+v) for x,y in diamond for u,v in square]
+assert isclose(max(x for x,y in sums),1+sqrt(2))
+assert isclose(max(x+y for x,y in sums),2+sqrt(2))
+assert 2 &lt; 1+sqrt(2) and 2+sqrt(2) &lt; 2+2
+# Supporting directions between adjacent face normals expose the vertices.
+vertices = set()
+for i in range(8):
+    angle = (i+0.5)*a
+    vertices.add(max(sums,key=lambda z: z[0]*cos(angle)+z[1]*sin(angle)))
+assert len(vertices) == 8
+assert {(round(x),round(y)) for x,y in map(rotate,diamond)} == set(square)
+width = 1
+for k in range(1,9):
+    width *= abs(cos(a))+abs(sin(a))
+    assert isclose(width,sqrt(2)**k)
+    if k==2:
+        assert isclose(width,2)
+    for start in square:
+        pt = start
+        for _ in range(k):
+            pt = rotate(pt)
+        assert max(map(abs,pt)) &lt;= width+1e-12
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="interval_arithmetic.html">Interval arithmetic</a>, <a href="linear_map.html">Linear map</a></p><p><b>Inside.</b> <span title="">Control</span></p><p><b>Also connected.</b> <a href="uncertainty_set_or_distribution.html">A set of possibilities or a distribution</a>, <a href="invariant_ellipsoid.html">Invariant ellipsoid</a>, <a href="lyapunov_function.html">Lyapunov function</a>, <a href="induction.html">Mathematical induction</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:08:16-06:00. -->
+</body></html>

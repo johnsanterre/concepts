@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Communication-avoiding algorithms</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Communication-avoiding algorithms</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A communication-avoiding algorithm reorganizes a calculation to send fewer messages or move fewer words, sometimes spending extra arithmetic to do so.</strong></p><p>Two computers each hold half the rows of a table of sensor readings. You need the triangular factor \(R\) from a <a href="qr_factorization.html">QR factorization</a> on the first computer. Even if a column fits easily in memory, both computers have to wait while they exchange partial sums to find its length. Doing that for every column can take longer than the arithmetic.</p>
+<p>A <a href="communication_lower_bound.html">communication lower bound</a> gives a target. Suppose \(p=2^d\) computers each hold \(m/p\ge n\) rows of a real \(m\times n\) matrix with independent columns. In a round, each computer can combine its information with one partner's. The first column's length can depend on every computer. Combining contributions from all \(p\) takes at least \(d\) rounds.</p>
+<p><strong>Count the waits.</strong> Consider column-by-column modified Gram-Schmidt. Sum the squared lengths of the current column across computers and return the total so each can normalize its part. Then sum all its dot products with the remaining columns in one vector and return that vector so each can subtract the projections. Each sum and return takes \(2d\) rounds on a binary tree. Repeat for \(n-1\) columns. The last length needs only a sum to the root, giving \((4n-3)d\) rounds.</p>
+<p><strong>Change what travels.</strong> In tall-skinny QR, each computer first factors its own rows \(A_i=Q_iR_i\). Pair the computers. One sends its triangular factor to the other, which stacks both factors and computes a new QR. Repeat with the surviving triangular factors. Only \(d\) rounds are needed.</p>
+<p>For one pair write \(\begin{pmatrix}R_1\\R_2\end{pmatrix}=US\). Then</p>
+<div class="math">\[
+\begin{pmatrix}A_1\\A_2\end{pmatrix}=
+\begin{pmatrix}Q_1&amp;0\\0&amp;Q_2\end{pmatrix}US.
+\]</div>
+<p>Both factors before \(S\) have orthonormal columns, so their product does too. Each merge therefore gives a valid QR of all rows below it. Using Householder reflections throughout retains backward stability, a standard result we quote. Rounding errors can accumulate along the tree.</p></div><div class="txt"><h4>Example</h4><p>Take \(B=\begin{pmatrix}1&amp;1\\0&amp;1\end{pmatrix}\) and give the computers \(3B\) and \(4B\). Both blocks are already triangular. Stacking gives \(\begin{pmatrix}3I/5\\4I/5\end{pmatrix}(5B)\) because \((3/5)^2+(4/5)^2=1\). The first computer obtains \(R=5B\) after one message carrying three entries. The column procedure uses five messages, each carrying one number.</p><h4>Where it goes wrong</h4><p>Suppose the tree adds \(100\) arithmetic operations along the longest sequence of dependent steps. At \(1\) ns per operation and \(10\) ns per message, saving four messages saves only \(40\) ns. The tree loses \(60\) ns. At \(50\) ns per message it saves \(100\) ns overall. This model neglects transfer time per word. Include that cost for large messages.</p>
+<p>With dense blocks and only \(R\) required, each computer needs \(O(mn/p+n^2)\) memory. The longest path takes \(O(mn^2/p+n^3d)\) work and transfers \(O(n^2d)\) words. Building explicit \(Q\) would require keeping or recomputing the transformations.</p><h4>Try it</h4><p>With eight computers and two columns, how many rounds does each procedure take?</p><details><summary>Show the solution</summary><p>Three rounds combine eight contributions. The column procedure takes \(5\cdot3=15\) rounds and the tree QR takes \(3\).</p></details><h4>Check</h4><div class="q"><p>Why can a computer send only its triangular factor?</p><button type="button">The omitted columns are zero</button><p class="why" role="status" hidden>Not this one. The local orthonormal columns generally contain nonzero values.</p><button type="button" data-ok=1>The local orthonormal factors can be absorbed into the final orthonormal factor</button><p class="why" role="status" hidden>Right. The product in the merge proves this.</p><button type="button">Every machine has the complete input</button><p class="why" role="status" hidden>Not this one. Each holds only its own rows.</p></div><h4>How it connects</h4><ul><li><a href="modified_gram_schmidt.html">Modified Gram-Schmidt</a>: To extend an existing orthonormal basis by one arriving column, subtract its projections and normalize the residual. This avoids refactoring the old columns.</li><li><a href="cache_blocking.html">Cache blocking</a>: On one machine, keep tiles whose working set fits in cache to reuse their entries across operations. This addresses memory transfers even without network messages.</li><li><a href="all_reduce.html">All-reduce</a>: Use an all-reduce when every worker needs a sum. Computing only the root's \(R\) saves the return trip at each merge level.</li><li><a href="householder_reflection.html">Householder reflections</a>: A reflection zeros the entries below a diagonal position while preserving column inner products.</li><li><a href="memory_hierarchy.html">Memory hierarchy</a>: The cost of a transfer includes both a fixed startup time and a term proportional to the words transferred.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+def qr_r(x):
+    r = np.linalg.qr(x, mode=&quot;r&quot;)
+    return np.where(np.diag(r)[:, None] &lt; 0, -r, r)
+
+def tree(blocks):
+    rs = [qr_r(a) for a in blocks]
+    rounds = 0
+    while len(rs) &gt; 1:
+        rs = [qr_r(np.vstack(rs[i:i+2])) for i in range(0, len(rs), 2)]
+        rounds += 1
+    return rs[0], rounds
+
+def columns(blocks):
+    xs = [a.copy().astype(float) for a in blocks]
+    n = xs[0].shape[1]
+    r = np.zeros((n, n))
+    rounds = 0
+    d = len(xs).bit_length() - 1
+    for j in range(n):
+        r[j,j] = np.sqrt(sum(x[:,j] @ x[:,j] for x in xs))
+        rounds += d
+        if j == n-1:
+            break
+        for x in xs:
+            x[:,j] /= r[j,j]
+        r[j,j+1:] = sum(x[:,j] @ x[:,j+1:] for x in xs)
+        for x in xs:
+            x[:,j+1:] -= np.outer(x[:,j], r[j,j+1:])
+        rounds += 3*d
+    return r, rounds
+
+b = np.array([[1,1],[0,1]])
+blocks = [3*b,4*b]
+r, t = tree(blocks)
+s, c = columns(blocks)
+assert np.allclose(r, 5*b) and np.allclose(s, r)
+q = np.vstack([3*np.eye(2),4*np.eye(2)])/5
+assert np.allclose(q.T @ q, np.eye(2))
+assert np.allclose(q @ r, np.vstack(blocks))
+assert (t,c,np.triu_indices(2)[0].size) == (1,5,3)
+def savings(ns):
+    return (c-t)*ns - 100*1
+assert (c-t)*10 == 40 and savings(10) == -60 and savings(50) == 100
+assert columns(blocks*4)[1] == 15 and tree(blocks*4)[1] == 3
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="all_reduce.html">All-reduce</a>, <a href="qr_factorization.html">QR factorization</a></p><p><b>Inside.</b> <a href="parallelism.html">Data, tensor and pipeline parallelism</a></p><p><b>Also connected.</b> <a href="cache_blocking.html">Cache blocking</a>, <a href="communication_lower_bound.html">Communication lower bound</a>, <a href="householder_reflection.html">Householder reflections</a>, <a href="memory_hierarchy.html">Memory hierarchy</a>, <a href="modified_gram_schmidt.html">Modified Gram-Schmidt</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:08:34-06:00. -->
+</body></html>

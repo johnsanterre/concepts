@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quantile sketches</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Quantile sketches</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A quantile sketch estimates percentiles by keeping a small set of weighted readings whose cumulative weights approximate the ranks in the full stream.</strong></p><p>A sensor measures how long each signal takes to return. After a day of readings, an engineer wants to know how long she would have to wait to see 95 percent of the returns. She could sort every reading, but the sensor has room for only a small fraction of them. She might also ask about a different percentile tomorrow.</p>
+<p>For a threshold \(t\), its rank is the number of readings at or below \(t\). Divide by the total number \(n\) and you have the average of a list of zeros and ones. This is how <a href="few_samples_approximate_average.html">sampling to approximate an average</a> applies to percentiles. We can reduce the error in a single sampling step by pairing neighbors in sorted order.</p>
+<p><strong>How to store the readings.</strong> Choose an even buffer capacity \(b\ge2\). Each level \(j\), starting at zero, stores readings of weight \(2^j\).</p>
+<ol><li>Put each new reading in level zero.</li><li>Whenever a buffer fills, sort its contents. Flip a fresh fair coin to keep either all odd positions or all even positions, counting from one.</li><li>Empty that buffer and send the survivors up one level, doubling their weight. Repeat whenever a buffer fills. To merge sketches of disjoint streams with the same capacity, insert each stored reading at its own level, applying the same rule.</li></ol>
+<p>To estimate the <a href="order_statistics.html">ordered reading</a> at fraction \(0&lt;p\le1\), sort the survivors from all levels together. Return the first reading where the accumulated weight reaches \(pn\).</p>
+<p><strong>Why pair neighbors?</strong> Suppose each item in a full buffer weighs \(w\). Both members of a pair below or at \(t\) contribute \(2w\) before and after sampling. A pair entirely above contributes zero. Only one pair can straddle the threshold. Its contribution changes from \(w\) to zero or \(2w\) with equal probability. The rank change has mean zero and magnitude at most \(w\). Conditioning on the current buffers at each step gives an unbiased final rank for each fixed threshold.</p></div><div class="txt"><h4>Example</h4><p>The readings in milliseconds arrive as \(8,3,5,2\). With capacity four the sorted pairs are \((2,3)\) and \((5,8)\). Keeping odd positions leaves \(2,5\) with weight two each. Keeping even positions leaves \(3,8\) with the same weights.</p>
+<p>At five milliseconds the true rank is three. The two sketches give ranks four and two, averaging three. At fraction \(3/4\) they return five and eight respectively. Their average of \(6.5\) exceeds the exact percentile of five.</p><h4>Where it goes wrong</h4><p>Suppose 99 readings are one millisecond and one takes 1,000 milliseconds. With capacity 100, keeping even positions gives 98 units of weight at one and two at 1,000. The estimated 99th percentile jumps from one to 1,000 milliseconds even though the rank at one is off by only one.</p>
+<p>Each level receives at most half as many readings as the previous level. Sorting full buffers therefore costs \(O(n\log b)\) total work. At most \(1+\lfloor\log_2 n\rfloor\) levels hold data, so memory is \(O(b\log(n+1))\). Sorting the \(s\) survivors for a query costs \(O(s\log(s+1))\) work.</p><h4>Try it</h4><p>In the four-reading example, what rank does each sketch give at four milliseconds?</p><details><summary>Show the solution</summary><p>Both give two. The threshold lies between the two pairs.</p></details><h4>Check</h4><div class="q"><p>What does a fair coin guarantee for one full buffer?</p><button type="button">An exact median</button><p class="why" role="status" hidden>Not this one. Sampling can remove the middle reading of interest.</p><button type="button" data-ok=1>An unbiased rank at any fixed threshold</button><p class="why" role="status" hidden>Right. The possible errors cancel in expectation.</p><button type="button">A small error in milliseconds</button><p class="why" role="status" hidden>Not this one. Adjacent readings can be far apart.</p></div><h4>How it connects</h4><ul><li><a href="reservoir_sampling.html">Reservoir sampling</a>: Use a reservoir when you want a uniformly random subset of a fixed size. Its members have equal weight even when the stream ends between buffer fills.</li><li><a href="order_statistics.html">Order statistics</a>: Use exact selection when you can retain all readings and need a particular rank even across a large jump in value.</li><li><a href="count_min_sketch.html">Count-min sketch</a>: To count repeated labels, add one to hashed counters and take their minimum. This needs no ordering of the labels.</li><li><a href="mergeable_replica.html">Mergeable replica</a>: A replica merge can be idempotent. Combining a quantile sketch with itself doubles its total weight, so overlapping streams need separate handling.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from random import Random
+
+def sketch(entries, b, coin):
+    levels = []
+    def insert(x, j):
+        while j &gt;= len(levels):
+            levels.append([])
+        levels[j].append(x)
+        if len(levels[j]) == b:
+            keep = sorted(levels[j])[coin()::2]
+            levels[j].clear()
+            for y in keep:
+                insert(y, j+1)
+    for x, j in entries:
+        insert(x, j)
+    return [(x, j) for j, level in enumerate(levels) for x in level]
+
+def rank(s, t):
+    return sum(2**j for x, j in s if x &lt;= t)
+
+def quantile(s, p):
+    target = p * sum(2**j for _, j in s)
+    count = 0
+    for x, j in sorted(s):
+        count += 2**j
+        if count &gt;= target:
+            return x
+
+def raw(xs):
+    return [(x, 0) for x in xs]
+
+data = raw([8, 3, 5, 2])
+a, b = [sketch(data, 4, lambda: k) for k in [0, 1]]
+assert a == [(2, 1), (5, 1)] and b == [(3, 1), (8, 1)]
+assert [rank(s, 5) for s in [a, data, b]] == [4, 3, 2]
+assert rank(a, 4) == rank(b, 4) == 2
+qs = [quantile(s, .75) for s in [a, data, b]]
+assert qs == [5, 5, 8] and (qs[0]+qs[2])/2 == 6.5
+tail = raw([1]*99 + [1000])
+s = sketch(tail, 100, lambda: 1)
+assert rank(s, 1) == 98 and rank(s, 1000) == 100
+assert quantile(tail, .99) == 1 and quantile(s, .99) == 1000
+
+rng = Random(1)
+for j in range(5):
+    xs = [(rng.randrange(12), j) for _ in range(10)]
+    a, b = [sketch(xs, 10, lambda: k) for k in [0, 1]]
+    for t in range(12):
+        assert rank(a, t)+rank(b, t) == 2*rank(xs, t)
+        assert abs(rank(a, t)-rank(xs, t)) &lt;= 2**j
+coin = lambda: rng.randrange(2)
+left = sketch(raw(range(99)), 8, coin)
+right = sketch(raw(range(99, 200)), 8, coin)
+assert rank(sketch(left+right, 8, coin), 199) == 200
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="expectation.html">Expectation</a>, <a href="order_statistics.html">Order statistics</a></p><p><b>Inside.</b> <a href="streaming_sketch.html">Streaming sketch</a></p><p><b>Also connected.</b> <a href="few_samples_approximate_average.html">A few samples approximate any average</a>, <a href="count_min_sketch.html">Count-min sketch</a>, <a href="mergeable_replica.html">Mergeable replica</a>, <a href="reservoir_sampling.html">Reservoir sampling</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:11:05-06:00. -->
+</body></html>

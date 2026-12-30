@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Semi-infinite programming</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Semi-infinite programming</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A semi-infinite program has finitely many decision variables and infinitely many constraints. The exchange method adds a constraint where the current solution fails most.</strong></p><p>A sensor needs a calibration curve, but the controller can store only a slope and an intercept. How closely can a straight line follow the curve over the entire operating range? A line that agrees at both ends can still give bad readings halfway between them.</p>
+<p>In a <strong>semi-infinite program</strong> we choose a finite vector \(x\) to minimize \(f(x)\) subject to \(g(x,t)\le0\) for every \(t\) in an infinite set \(T\). For calibration we can choose the slope, intercept and a bound on the absolute error. Each reading gives a constraint on that bound.</p>
+<p><strong>The exchange method.</strong></p>
+<ol><li>Pick a few readings and solve the resulting finite problem.</li><li>For that solution find a global maximizer of \(g(x,t)\) over \(T\).</li><li>If the maximum is positive, add that constraint and repeat. Otherwise stop.</li></ol>
+<p>Each finite minimum is a lower bound on the full minimum because constraints were omitted. A solution that survives the global test attains its bound. This argument assumes each finite problem is solved to optimality and the worst violation can be found.</p>
+<p><strong>Why a few constraints can prove optimality.</strong> Suppose \(x\in\mathbb R^d\), \(T\) is a nonempty compact metric space, and \(f,g\) are continuous and convex in \(x\), with \(g\) jointly continuous. Suppose the optimum \(v\) is attained and some point satisfies every inequality strictly. At most \(d\) constraints suffice to certify \(v\).</p>
+<p>For each positive integer \(k\), take the set</p>
+<div class="math">\[B_k=\{x:\|x\|\le k,\ f(x)\le v-1/k\}.\]</div>
+<p>It is compact by continuity and <a href="convex_set.html">convex</a> by convexity. It cannot meet all the constraint sets simultaneously. By <a href="helly_theorem.html">Helly's theorem</a> with one compact set, at most \(d\) constraints already exclude \(B_k\). The witness must include \(B_k\) because all constraints share a feasible point.</p>
+<p>Pad each list to length \(d\) with arbitrary constraints. By compactness take a subsequence along which their indices converge. If a point satisfying the limiting constraints beat \(v\), moving slightly toward the strictly feasible point would make those inequalities strict while still beating \(v\). By continuity this new point would satisfy the selected constraints and belong to \(B_k\) for large \(k\) along the subsequence. That contradicts their selection.</p></div><div class="txt"><h4>Example</h4><p>Approximate \(t^2\) on \([0,1]\) by \(at+b\). Minimize \(E\) subject to \(|t^2-at-b|\le E\).</p>
+<p>Start at \(0,1\). The line \(t\) gives zero error there. Between them \(t-t^2=1/4-(t-1/2)^2\), largest at \(1/2\). Add that reading.</p>
+<p>If both endpoint errors are at most \(E\), the line's midpoint is at least \(1/2-E\). To fit there we need \(1/2-E\le1/4+E\), so \(E\ge1/8\). Lower the line by \(1/8\). Now \(t-t^2-1/8\) ranges from \(-1/8\) to \(1/8\). The global test passes.</p><h4>Where it goes wrong</h4><p>Checking only \(0,1/4,3/4,1\) makes the original line appear accurate to \(3/16\). Its true error is \(1/4\). Finding a global maximum can itself require difficult optimization. A short certificate gives no deadline for finding it.</p>
+<p>For this three-variable linear fit with \(m\) distinct readings including both endpoints, enumerate triples of tight inequalities and test each candidate against all readings. This takes \(O(m^4)\) work per solve and \(O(m)\) memory. Checking extrema of this quadratic takes constant work.</p><h4>Try it</h4><p>Does the line \(t-1/10\) achieve error \(1/10\)?</p><details><summary>Show the solution</summary><p>At \(1/2\) it gives \(2/5\) instead of \(1/4\). The error is \(3/20\).</p></details><h4>Check</h4><div class="q"><p>What proves the finite optimum is also the full optimum?</p><button type="button">Three constraints are tight</button><p class="why" role="status" hidden>Not this one. A missing constraint might fail.</p><button type="button" data-ok=1>The worst violation is nonpositive</button><p class="why" role="status" hidden>Right. The finite solution is feasible everywhere.</p><button type="button">The objective stopped changing</button><p class="why" role="status" hidden>Not this one. Successive finite problems can share a value below the true minimum.</p></div><h4>How it connects</h4><ul><li><a href="equioscillation.html">Equioscillation</a>: For degree \(n\) polynomial approximation, proving that \(n+2\) extrema of the largest error alternate in sign certifies optimality directly.</li><li><a href="robust_optimization.html">robust optimization</a>: For a linear constraint with independent coefficient errors bounded by \(d_i\), add \(\sum_i d_i|x_i|\) to the left side to account for the worst case in one step.</li><li><a href="cutting_plane.html">Cutting plane</a>: When the constraint set is implicit, a separating inequality can remove a candidate even without finding a maximally violated constraint.</li><li><a href="linear_program.html">Linear program</a>: A linear objective with linear constraints at each reading makes every finite solve a linear program.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+import numpy as np
+
+def solve(points):
+    rows = [(s*t,s,1,s*t*t) for s in (-1,1) for t in points]
+    def candidates():
+        for triple in combinations(rows,3):
+            A = np.array(triple)
+            try:
+                x = np.linalg.solve(A[:,:3],A[:,3])
+            except np.linalg.LinAlgError:
+                continue
+            a,b,E = x
+            if all(abs(t*t-a*t-b)&lt;=E+1e-12 for t in points):
+                yield x
+    return min(candidates(),key=lambda x:x[2])
+
+def errors(a,b):
+    points = [0,1,min(1,max(0,a/2))]
+    return {t:a*t+b-t*t for t in points}
+
+points = [0,1]
+trace = []
+for _ in range(2):
+    a,b,E = solve(points)
+    trace.append([a,b,E])
+    err = errors(a,b)
+    t = max(err,key=lambda t:abs(err[t]))
+    if abs(err[t])&lt;=E+1e-12:
+        break
+    assert t==1/2 and err[t]==1/4
+    points.append(t)
+assert np.allclose(trace,[[1,0,0],[1,-1/8,1/8]])
+assert np.allclose([min(err.values()),max(err.values())],[-1/8,1/8])
+assert max(t-t*t for t in [0,1/4,3/4,1]) == 3/16 &lt; 1/4
+assert np.allclose([1/2-1/10,errors(1,-1/10)[1/2]],[2/5,3/20])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="convex_set.html">Convex set</a>, <a href="linear_program.html">Linear program</a></p><p><b>Inside.</b> <a href="optimization_model.html">Optimization model</a></p><p><b>Also connected.</b> <a href="cutting_plane.html">Cutting plane</a>, <a href="equioscillation.html">Equioscillation</a>, <a href="helly_theorem.html">Helly's theorem</a>, <a href="robust_optimization.html">Robust optimization</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:11:20-06:00. -->
+</body></html>

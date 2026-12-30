@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deferred measurement</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Deferred measurement</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A circuit can postpone reading a bit if it preserves a separate qubit that records the outcome and uses that record to control the remaining gates.</strong></p><p>A <a href="quantum_circuit.html">quantum circuit</a> reads a qubit. If it reads one, the circuit flips a second qubit. Then it uses the first qubit in another calculation. Suppose the machine can read qubits only at the end. How can it make the right choice in the middle?</p>
+<p>Using the first qubit as the switch might work for the flip. But once the next calculation changes that qubit, we may lose the original answer. Give the answer a separate place to stay.</p>
+<ol><li>For each measurement in the zero-one basis, prepare a fresh record qubit in \(|0\rangle\).</li><li>Apply a <a href="controlled_not.html">controlled NOT</a> from the measured qubit to the record. This copies the basis label. A superposition generally produces an entangled pair.</li><li>Replace each later decision based on that bit by a gate controlled by the record. Leave the record unchanged until reading it in the zero-one basis at the end.</li></ol>
+<p>As with <a href="deferred_decisions.html">deferred decisions</a>, the question is whether changing when we learn an answer changes what we observe. Here the answers need not be independent. The guarantee comes from keeping different records orthogonal.</p>
+<p><strong>Why it works.</strong> Write the state before one measurement as \(v_0+v_1\), where \(v_b\) contains all terms with measured bit \(b\). Its squared length is the probability of reading \(b\). Suppose the remaining gates on the data together perform \(U_b\) for that answer. With early measurement, the joint probability of reading \(b\) and getting final data outcome \(y\) is</p>
+<div class="math">\[\|P_y U_b v_b\|^2,\]</div>
+<p>where \(P_y\) projects onto the terms giving \(y\). The probability of the branch cancels the normalization of its state.</p>
+<p>With the record, the final state is</p>
+<div class="math">\[U_0v_0\otimes|0\rangle+U_1v_1\otimes|1\rangle.\]</div>
+<p>Selecting record \(b\) leaves exactly the same term for the <a href="born_rule.html">Born rule</a> calculation. Ignoring the record adds the two probabilities because the record states are orthogonal. Applying this replacement from the last intermediate measurement backward preserves the whole distribution.</p></div><div class="txt"><h4>Example</h4><p>Prepare the first qubit in \((\sqrt3|0\rangle+|1\rangle)/2\) and the second in \(|0\rangle\). Early measurement gives zero with probability \(3/4\) and one with probability \(1/4\). The second qubit ends up matching the answer.</p>
+<p>Write the record last. Copying gives \((\sqrt3|000\rangle+|101\rangle)/2\). Flipping the middle bit under record control gives \((\sqrt3|000\rangle+|111\rangle)/2\). The same two answers occur with the same probabilities.</p><h4>Where it goes wrong</h4><p>Start a qubit in \(|+\rangle=(|0\rangle+|1\rangle)/\sqrt2\). Measure it, then apply a Hadamard gate. Either measured state gives zero half the time. If instead we copy the bit <strong>and undo the copy</strong>, the qubit returns to \(|+\rangle\). The Hadamard now gives zero with certainty. Erasing the record allowed the two amplitudes to interfere again.</p>
+<p>Deferring \(k\) readings uses \(k\) extra qubits and \(k\) copy gates. If each of \(g\) later gates needs at most one control and has a constant-size controlled implementation, total work is \(O(k+g)\). Complex classical decisions can require additional reversible computation. Early measurement frees scarce qubits for reuse.</p><h4>Try it</h4><p>In the example, start the second qubit in \(|1\rangle\). What can the record and second qubit show, in that order?</p><details><summary>Show the solution</summary><p>With probability \(3/4\) the record is zero and the second qubit stays one. With probability \(1/4\) the record is one and the second qubit flips to zero.</p></details><h4>Check</h4><div class="q"><p>Why keep the record after its last use as a switch?</p><button type="button" data-ok=1>It keeps the alternatives distinguishable</button><p class="why" role="status" hidden>Right. Orthogonal records prevent interference between them.</p><button type="button">It holds a second copy of the original state</button><p class="why" role="status" hidden>Not this one. Copying basis labels can entangle the qubits.</p><button type="button">The measured qubit must stay unchanged</button><p class="why" role="status" hidden>Not this one. Later gates can freely transform that qubit.</p></div><h4>How it connects</h4><ul><li><a href="density_matrix.html">Density matrix</a>: When only the data matter, a simulator can sum the two branch matrices \(U_bv_bv_b^\dagger U_b^\dagger\) and drop the record.</li><li><a href="quantum_circuit.html">Quantum circuit</a>: When readout and classical control are available, measuring early replaces a controlled unitary by a choice between ordinary gates.</li><li><a href="controlled_not.html">Controlled-NOT gate</a>: When the measured qubit itself remains unchanged in the measurement basis, it can serve as the control directly, saving the extra wire.</li><li><a href="conditional_probability.html">Conditional probability</a>: Multiplying a branch probability by the conditional probability of a later event gives the joint probability used in the proof.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import sqrt
+
+H = np.array([[1,1],[1,-1]])/sqrt(2)
+def run(a, target):
+    # The three axes are source, target and record.
+    state = np.zeros((2,2,2), complex)
+    state[:,target,0] = a
+    state[1] = state[1,:,::-1].copy()
+    copied = state.copy()
+    state[:,:,1] = state[:,::-1,1].copy()
+    return copied, state
+
+a = np.array([sqrt(3)/2, .5])
+for t in (0,1):
+    copy, final = run(a,t)
+    assert np.allclose(copy[[0,1],t,[0,1]], a)
+    assert np.allclose(final[[0,1],[t,1-t],[0,1]], a)
+    joint = (abs(final)**2).sum(axis=0).T
+    assert np.allclose(joint, np.diag([.75,.25])[:,::1-2*t])
+    for b in (0,1):
+        assert np.isclose(joint[b,t^b], abs(a[b])**2)
+    # Use the source again, after recording the measurement.
+    after = np.einsum(&#x27;ij,jtr-&gt;itr&#x27;, H, final)
+    assert np.allclose(abs(after)**2, np.stack([joint.T/2]*2))
+
+plus = H[:,0]
+copy, _ = run(plus,0)
+pair = copy[:,0,:]
+assert np.allclose((abs(H @ pair)**2).sum(axis=1), [.5,.5])
+pair[1] = pair[1,::-1].copy()
+assert np.allclose(abs(H @ pair[:,0])**2, [1,0])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="controlled_not.html">Controlled-NOT gate</a>, <a href="born_rule.html">Measurement rule</a>, <a href="quantum_circuit.html">Quantum circuit</a></p><p><b>Inside.</b> <span title="">Quantum computing</span></p><p><b>Also connected.</b> <a href="conditional_probability.html">Conditional probability</a>, <a href="deferred_decisions.html">Deferred decisions</a>, <a href="density_matrix.html">Density matrix</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:12:01-06:00. -->
+</body></html>

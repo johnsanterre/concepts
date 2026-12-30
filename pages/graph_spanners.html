@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Graph spanners</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Graph spanners</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A graph spanner keeps a subset of the edges while guaranteeing that no shortest distance grows by more than a chosen factor.</strong></p><p>A robot stores a map of routes between charging stations. It can save space by retaining just enough routes to reach every station. But if the stations form a ring, dropping one link can make the robot travel almost the whole ring to reach a neighbor.</p>
+<p>Choose a maximum detour factor \(t\ge1\). A <strong>\(t\)-spanner</strong> of a connected graph \(G\) keeps all vertices and enough edges to make each distance at most \(t\) times its original value. Assume a finite simple undirected graph with positive edge lengths.</p>
+<ol><li>Start with a graph \(H\) containing all vertices and no edges. Sort the edges of \(G\) from shortest to longest, breaking ties in any fixed order.</li><li>For each edge \(uv\) of length \(w\), find the <a href="shortest_path.html">shortest path</a> from \(u\) to \(v\) using only edges already kept.</li><li>Keep the edge if there is no such path or if its length exceeds \(tw\). Otherwise skip it.</li></ol>
+<p>Each original edge now has a replacement of length at most \(tw\). A kept edge replaces itself. A skipped edge already had a short route, and we never delete any part of it. Replace the edges of an original shortest path one by one and add their lengths. Since removing edges cannot shorten distances,</p>
+<div class="math">\[d_G(a,b)\le d_H(a,b)\le t\,d_G(a,b).\]</div>
+<p>This also controls planning with the smaller map. By <a href="comparable_objectives_share_good_solutions.html">comparison of objectives</a>, even the best visiting order chosen using \(H\) costs at most \(t\) times the optimum on \(G\) when tour cost sums these distances.</p>
+<p><strong>How many edges survive?</strong> For integer \(k\ge1\), take \(t=2k-1\). A cycle of at most \(2k\) edges could never close. When its last edge was considered, all the others together would have cost at most \((2k-1)\) times that edge's length.</p>
+<p>Suppose \(s\) edges survive on \(n\) vertices. Repeatedly remove vertices of current degree below \(D=s/n\). For \(s&gt;0\) some vertices remain, since removing all would delete strictly fewer than \(nD=s\) edges. If \(D\ge2\), start at any remaining vertex and walk \(k\) steps without immediately reversing. There are at least \(D(D-1)^{k-1}\) choices of walk. None can repeat a vertex and no two can end together, since either event gives a cycle of length at most \(2k\). Thus \((D-1)^k\le n\), giving \(s\le n(1+n^{1/k})\). For \(D&lt;2\) the bound already holds.</p></div><div class="txt"><h4>Example</h4><p>Consider unit edges \(AB,BC,CD,DA,DE\) in that order, with \(t=3\). Keep the first three. Skip \(DA\) because \(DCBA\) costs exactly \(3\). Keep \(DE\) to reach \(E\). The shortest trip from \(A\) to \(E\) grows from \(2\) to \(4\).</p><h4>Where it goes wrong</h4><p>Testing deletions independently against the full map fails. Each of the four square edges has a three-step alternative using the other three. Deleting all four leaves only \(DE\), and \(A\) cannot reach \(E\).</p>
+<p>With \(m\) input edges, sorting costs \(O(m\log m)\). A binary-heap shortest-path search per edge costs \(O(m(n+s)\log n)\) altogether. Input, output and search space take \(O(n+m)\) words.</p><h4>Try it</h4><p>Repeat the example with \(t=2\). Can the robot discard \(DA\)?</p><details><summary>Show the solution</summary><p>No. The length \(3\) exceeds \(2\cdot1\). All five edges survive.</p></details><h4>Check</h4><div class="q"><p>Why does a replacement for a skipped edge stay available?</p><button type="button" data-ok=1>The algorithm only adds edges</button><p class="why" role="status" hidden>Right. Every route it used earlier still exists.</p><button type="button">Every replacement consists of one shorter edge</button><p class="why" role="status" hidden>Not this one. Several edges can form the route.</p><button type="button">The retained graph must be a tree</button><p class="why" role="status" hidden>Not this one. The tighter bound in the exercise keeps a cycle.</p></div><h4>How it connects</h4><ul><li><a href="minimum_spanning_tree.html">Minimum spanning tree</a>: Minimize total installed length when connectivity alone suffices. A tree on a unit ring forces a detour of \(n-1\) for one pair.</li><li><a href="low_stretch_tree.html">Low-stretch spanning tree</a>: Minimize average edge stretch when only \(n-1\) edges fit and a few long detours are acceptable.</li><li><a href="spectral_sparsifier.html">Spectral sparsification</a>: Preserve Laplacian quadratic forms within \(1\pm\epsilon\) when approximating network energy. The distance inequalities alone give no such guarantee.</li><li><a href="dijkstra_algorithm.html">Dijkstra's algorithm</a>: With positive lengths, stop the search when the smallest unsettled distance exceeds \(tw\). No affordable route can remain.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import inf
+from heapq import heappop, heappush
+
+def distance(graph, a, b):
+    heap = [(0,a)]
+    done = set()
+    while heap:
+        cost,u = heappop(heap)
+        if u in done:
+            continue
+        if u == b:
+            return cost
+        done.add(u)
+        for v,w in graph[u]:
+            if v not in done:
+                heappush(heap, (cost+w, v))
+    return inf
+
+def build(edges, t=None):
+    graph = {u: [] for u in &quot;ABCDE&quot;}
+    kept = []
+    for a,b,w in sorted(edges, key=lambda e: e[2]):
+        if t is None or distance(graph,a,b) &gt; t*w:
+            graph[a].append((b,w))
+            graph[b].append((a,w))
+            kept.append((a,b,w))
+    return graph,kept
+
+edges = [(a,b,1) for a,b in [&quot;AB&quot;,&quot;BC&quot;,&quot;CD&quot;,&quot;DA&quot;,&quot;DE&quot;]]
+g,_ = build(edges)
+h,k = build(edges,3)
+assert k == edges[:3]+edges[4:]
+assert distance(h,&quot;D&quot;,&quot;A&quot;) == 3
+assert distance(g,&quot;A&quot;,&quot;E&quot;) == 2 and distance(h,&quot;A&quot;,&quot;E&quot;) == 4
+for a in g:
+    for b in g:
+        assert distance(g,a,b) &lt;= distance(h,a,b) &lt;= 3*distance(g,a,b)
+alts = [distance(build(edges[:i]+edges[i+1:])[0],a,b)
+        for i,(a,b,w) in enumerate(edges)]
+assert alts == [3,3,3,3,inf]
+bad,kept = build([e for e,d in zip(edges,alts) if d &gt; 3*e[2]])
+assert kept == [edges[-1]] and distance(bad,&quot;A&quot;,&quot;E&quot;) == inf
+assert build(edges,2)[1] == edges and len(edges) == 5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="shortest_path.html">Shortest path</a>, <a href="spanning_tree.html">Spanning tree</a></p><p><b>Inside.</b> <span title="">Graph algorithms</span></p><p><b>Also connected.</b> <a href="comparable_objectives_share_good_solutions.html">Comparable objectives share good solutions</a>, <a href="dijkstra_algorithm.html">Dijkstra's algorithm</a>, <a href="low_stretch_tree.html">Low-stretch spanning tree</a>, <a href="minimum_spanning_tree.html">Minimum spanning tree</a>, <a href="spectral_sparsifier.html">Spectral sparsification</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:09:59-06:00. -->
+</body></html>

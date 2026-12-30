@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Empirical likelihood</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Empirical likelihood</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Empirical likelihood tests a proposed mean by finding how much the probabilities on the observed values must change to reproduce it.</strong></p><p>A lab measures how long a detector takes to reset. Some resets take much longer than others. The lab wants a confidence interval for the mean but has no reason to choose a particular distribution for reset times.</p>
+<p>Give each observed time \(x_i\) probability \(1/n\). That makes the sample mean the expected reset time. To try a different mean \(m\), shift probability toward some observations and away from others. Which choice of probabilities stays closest to equal weights while giving exactly that mean?</p>
+<p>Use a <a href="likelihood_ratio_test.html">likelihood ratio</a> to measure the cost. For \(d_i=x_i-m\), find</p>
+<div class="math">\[
+R(m)=\max_w\prod_{i=1}^n(nw_i)
+\quad\text{subject to}\quad
+w_i\ge0,\quad\sum_iw_i=1,\quad\sum_iw_i d_i=0.
+\]</div>
+<p>Without the mean constraint the product reaches its maximum of one at equal weights, by the arithmetic-geometric mean inequality.</p>
+<p><strong>Solve with one number.</strong> Suppose \(m\) lies strictly between the sample extremes. Choose \(t\) so all \(1+td_i\) are positive. The numbers \(nw_i(1+td_i)\) have average one for every feasible \(w\). Their product therefore cannot exceed one. This gives a <a href="weak_duality.html">dual upper bound</a> on the maximum,</p>
+<div class="math">\[
+R(m)\le\prod_i(1+td_i)^{-1}.
+\]</div>
+<p>Equality requires all those numbers to equal one. That gives the weights and an equation for \(t\),</p>
+<div class="math">\[
+w_i=\frac{1}{n(1+td_i)},\qquad \sum_i\frac{d_i}{1+td_i}=0.
+\]</div>
+<p>The sum falls strictly from positive infinity to negative infinity between \(-1/\max_i d_i\) and \(-1/\min_i d_i\). Use bisection. At the root the weights also sum to one since \(\sum_i w_i(1+td_i)=1\). We have attained the bound.</p>
+<p><strong>Build the confidence set.</strong> For independent, identically distributed observations of finite positive variance, we quote the empirical likelihood theorem. At the true mean, \(-2\log R(m)\) converges in distribution to chi-square with one degree of freedom. For an approximate \(95\%\) confidence set keep the candidates scoring at most \(3.841\), the rounded 95th percentile.</p></div><div class="txt"><h4>Example</h4><p>For reset times \(2,3,6\) milliseconds try \(m=3\). The deviations are \(-1,0,3\). The equation reduces to</p>
+<div class="math">\[
+-\frac{1}{1-t}+\frac{3}{1+3t}=0,
+\]</div>
+<p>so \(t=1/3\). The weights \(1/2,1/3,1/6\) give mean \(1+1+1=3\). The ratio is \((3/2)(1)(1/2)=3/4\), so the score is about \(0.575\). The approximate rule retains \(3\). Three trials illustrate the calculation but provide little reason to trust the large-sample calibration.</p><h4>Where it goes wrong</h4><p>Try \(7\) milliseconds. Even putting all the weight on the largest observation gives only \(6\). There are no feasible weights. At \(6\) itself the other two weights must vanish and the product is zero. A true population mean can lie outside the observed range in a small sample.</p>
+<p>For \(q\) candidate means and \(B\) bisection steps each, repeated scans cost \(O(qBn)\) time and \(O(1)\) extra working memory beyond the stored observations and results.</p><h4>Try it</h4><p>Which candidate gives a score of zero?</p><details><summary>Show the solution</summary><p>At the sample mean \(11/3\), \(t=0\) gives three equal weights. The product is one and its logarithm is zero.</p></details><h4>Check</h4><div class="q"><p>Why does a root of the scalar equation certify optimality?</p><button type="button">Every candidate mean fits equally well</button><p class="why" role="status" hidden>Not this one. The maximum product changes with the mean.</p><button type="button" data-ok=1>Its weights meet the constraints and attain an upper bound</button><p class="why" role="status" hidden>Right. No feasible weights can do better.</p><button type="button">The sample must follow a normal law</button><p class="why" role="status" hidden>Not this one. The argument used only sums and products.</p></div><h4>How it connects</h4><ul><li><a href="bootstrap_interval.html">Bootstrap intervals</a>: For a statistic easy to recompute but hard to express as a weighted moment constraint, use quantiles from repeated resamples instead of solving a constrained problem.</li><li><a href="likelihood_ratio_test.html">Likelihood ratio test</a>: If a parametric family is well supported, compare its fitted likelihoods directly. That model can place mass beyond the sample extremes.</li><li><a href="lagrange_multiplier.html">Lagrange multiplier</a>: Differentiating the sum of log weights with two equality multipliers also gives a reciprocal affine function of \(x_i\).</li><li><a href="chi_square_test.html">Chi-square test</a>: Pearson's test sums squared count discrepancies over expected counts. Here the statistic uses log weights and one mean restriction.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import log, prod, isclose, inf
+from scipy.stats import chi2
+
+def fit(x,m):
+    if m &lt; min(x) or m &gt; max(x):
+        return None
+    if min(x) == max(x):
+        return 0,1,0
+    if m in (min(x),max(x)):
+        return None,0,inf
+    lo,hi = -1/(max(x)-m), -1/(min(x)-m)
+    for _ in range(48):
+        t = (lo+hi)/2
+        g = sum((a-m)/(1+t*(a-m)) for a in x)
+        if g &gt; 0:
+            lo = t
+        else:
+            hi = t
+    score = 2*sum(log(1+t*(a-m)) for a in x)
+    return t,prod(1/(1+t*(a-m)) for a in x),score
+
+x = (2,3,6)
+t,r,score = fit(x,3)
+assert isclose(t,1/3) and isclose(r,3/4) and round(score,3) == .575
+w = [1/(len(x)*(1+t*(a-3))) for a in x]
+assert all(isclose(a,b) for a,b in zip(w,(1/2,1/3,1/6)))
+assert isclose(sum(w),1) and isclose(sum(a*b for a,b in zip(x,w)),3)
+assert score &lt; round(chi2.ppf(.95,1),3) == 3.841
+assert fit(x,7) is None and fit(x,6) == (None,0,inf)
+t,r,score = fit(x,11/3)
+assert abs(t)&lt;1e-12 and isclose(r,1) and abs(score)&lt;1e-12
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="lagrange_multiplier.html">Lagrange multiplier</a>, <a href="likelihood_ratio_test.html">Likelihood ratio test</a>, <a href="weak_duality.html">Weak duality</a></p><p><b>Inside.</b> <span title="">Statistics and inference</span></p><p><b>Also connected.</b> <a href="bootstrap_interval.html">Bootstrap intervals</a>, <a href="chi_square_test.html">Chi-square test</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:15:18-06:00. -->
+</body></html>

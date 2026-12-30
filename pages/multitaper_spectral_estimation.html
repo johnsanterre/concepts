@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Multitaper spectral estimation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Multitaper spectral estimation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Multitaper estimation averages spectra computed with different orthogonal weights on one record to reduce fluctuations at the cost of blending nearby frequencies.</strong></p><p>A motor runs for just a few seconds before shutting down. Its vibration spectrum has many narrow spikes. Which peaks reflect the motor and which reflect the particular noise in the recording? Dividing the short run into even shorter pieces would make close tones harder to distinguish.</p>
+<p>Use the full record several times. Each time, change the weights on the samples so a chance fluctuation that looks large under one set of weights can look small under another. The <a href="wisdom_of_crowds.html">benefit of averaging</a> depends on how much the errors vary together.</p>
+<ol><li>For \(N\) samples choose \(K\) real, mutually orthogonal windows \(h_j\) with \(\sum_t h_j(t)^2=1\). Choose windows whose Fourier energy is concentrated near zero so that each measurement mainly uses nearby frequencies.</li><li>Multiply the same samples \(x_t\) by each window. At frequency \(f\) in cycles per sample compute \(Z_j=\sum_{t=0}^{N-1}h_j(t)x_t e^{-2\pi i ft}\).</li><li>Average the <a href="periodogram.html">power estimates</a> to get \(\widehat S(f)=K^{-1}\sum_j|Z_j|^2\). Averaging the complex numbers first could cancel signals with different phases.</li></ol>
+<p><strong>Why it works.</strong> Suppose the samples are independent real Gaussian noise with mean zero and variance \(\sigma^2\). Orthogonality gives \(E[Z_j\overline{Z_l}]=\sigma^2\delta_{jl}\), where \(\delta_{jl}\) is one for equal indices and zero otherwise. But \(E[Z_j Z_l]=\sigma^2 B_{jl}\) with</p>
+<div class="math">\[B_{jl}=\sum_t h_j(t)h_l(t)e^{-4\pi i ft}.\]</div>
+<p>Apply the Gaussian fourth-moment formula, which we quote. In the expectation of \(Z_j\overline{Z_j}Z_l\overline{Z_l}\), pairing each coefficient with its own conjugate gives the product of the means of the powers. The other two pairings give their covariance, \(\sigma^4(\delta_{jl}+|B_{jl}|^2)\). Summing over all pairs gives</p>
+<div class="math">\[\operatorname{Var}(\widehat S)=\frac{\sigma^4}{K^2}\left(K+\sum_{j,l}|B_{jl}|^2\right).\]</div>
+<p>When windows centered at \(f\) barely overlap their reflections at \(-f\), the sum is small compared with \(K\). We get about \(1/K\) of a single window's variance. Near zero or half the sampling rate the reflections can overlap strongly.</p></div><div class="txt"><h4>Example</h4><p>Use \(16\) samples and three windows. With \(\theta=2\pi t/16\), take \(1/4\), \(\sqrt2\cos\theta/4\) and \(\sqrt2\sin\theta/4\). At bin \(4\) the products of windows have frequencies only up to bin \(2\), so their coefficients at twice bin \(4\) vanish. The noise variance of the estimate is exactly \(\sigma^4/3\).</p>
+<p>For a pulse of height \(4\) at sample zero and zeros elsewhere, the three weighted pulses have heights \(1,\sqrt2,0\). Every bin therefore has average power \((1+2+0)/3=1\).</p><h4>Where it goes wrong</h4><p>The cosine and sine windows shift the ordinary Fourier coefficients by one bin in each direction. Adding their powers cancels the cross terms, so our estimate averages three consecutive bin powers. Give bins \(3\) and \(5\) unit power and bin \(4\) zero, with all other positive-frequency bins empty. The three estimates become \(1/3,2/3,1/3\). The largest peak now sits between the two tones.</p>
+<p>Fitting more orthogonal windows usually requires widening the frequency band. For supplied windows, \(K\) fast Fourier transforms cost \(O(KN\log N)\) work and \(O(N)\) working memory when processing windows one at a time. Storing all windows costs \(O(KN)\).</p><h4>Try it</h4><p>What variance does the formula give at zero frequency?</p><details><summary>Show the solution</summary><p>Here \(B\) is the identity by orthonormality. The variance becomes \(2\sigma^4/K\).</p></details><h4>Check</h4><div class="q"><p>Would repeating exactly the same window help?</p><button type="button">Yes, each transform is a new measurement</button><p class="why" role="status" hidden>Not this one. The data and weights have not changed.</p><button type="button" data-ok=1>No, the powers are identical</button><p class="why" role="status" hidden>Right. Their average equals any one of them.</p><button type="button">Yes, the frequency spacing gets finer</button><p class="why" role="status" hidden>Not this one. Each transform still uses the same record length.</p></div><h4>How it connects</h4><ul><li><a href="window_function_signal.html">Tapering window</a>: A single taper can reduce leakage from a strong distant tone. Choose one narrow window when separating neighboring lines matters more than reducing noise variance.</li><li><a href="segment_averaged_periodogram.html">Segment averaging for power spectra</a>: Average separate intervals when a stationary recording is long enough that each interval still resolves the desired frequencies.</li><li><a href="smoothed_periodogram.html">Smoothed periodogram</a>: For the three windows above a moving mean of adjacent powers gives exactly the same estimate from one transform. General tapers need not give equal bin weights.</li><li><a href="bias_variance.html">Bias and variance</a>: For squared error, the variance reduction must outweigh any increase in squared bias from spreading power across frequencies.</li><li><a href="spectral_density.html">Spectral density</a>: The expected estimate averages the underlying density against the windows' squared Fourier magnitudes.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+n = 16
+t = np.arange(n)
+theta = 2*np.pi*t/n
+h = np.array([np.ones(n), np.sqrt(2)*np.cos(theta),
+              np.sqrt(2)*np.sin(theta)])/4
+K = len(h)
+assert K == 3 and np.allclose(h @ h.T, np.eye(K))
+def powers(x):
+    return abs(np.fft.fft(h*x))**2
+
+def variance(k, sigma):
+    B = (h*np.exp(-2j*k*theta)) @ h.T
+    z = h*np.exp(-1j*k*theta)
+    # Independent check using the real Gaussian quadratic form.
+    A = (z.conj().T @ z).real/K
+    result = sigma**4*(K + np.sum(abs(B)**2))/K**2
+    assert np.isclose(result, 2*sigma**4*np.trace(A@A))
+    return result
+
+for sigma in [1,2]:
+    assert np.isclose(variance(4,sigma), sigma**4/3)
+    assert np.isclose(variance(0,sigma), 2*sigma**4/3)
+x = np.zeros(n)
+x[0] = 4
+assert np.allclose(h[:,0]*4, [1,np.sqrt(2),0])
+assert np.allclose(powers(x), np.array([1,2,0])[:,None])
+assert np.allclose(powers(x).mean(axis=0), 1)
+tones = (np.cos(3*theta) + np.cos(5*theta))/2
+p = powers(tones)
+assert np.allclose(p[0,3:6], [1,0,1])
+assert np.allclose(p.mean(axis=0)[3:6], [1/3,2/3,1/3])
+assert np.allclose(p.mean(axis=0), (np.roll(p[0],1)+p[0]+np.roll(p[0],-1))/3)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="periodogram.html">Periodogram</a>, <a href="window_function_signal.html">Tapering window</a>, <a href="wisdom_of_crowds.html">Wisdom of crowds</a></p><p><b>Inside.</b> <span title="">Signals</span></p><p><b>Also connected.</b> <a href="bias_variance.html">Bias and variance</a>, <a href="segment_averaged_periodogram.html">Segment averaging for power spectra</a>, <a href="smoothed_periodogram.html">Smoothed periodogram</a>, <a href="spectral_density.html">Spectral density</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:13:38-06:00. -->
+</body></html>

@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fisher&#x27;s identity for hidden variables</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Fisher&#x27;s identity for hidden variables</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The slope of the observed log-likelihood is the posterior average of the slopes we would compute if we knew the hidden values.</strong></p><p>A detector records pulses from two sources without labeling which source produced each pulse. You know the mean height for the second source and want to estimate it for the first. If the label were available, a pulse from the second source would tell you nothing about the first mean. Should a pulse with an uncertain label count in full?</p>
+<p><strong>Fisher's identity</strong> tells us how much each possible label contributes to the <a href="score_equation.html">score</a>, the slope of the log-likelihood. Let \(x\) be the reading, \(z\) the hidden label and \(\theta\) the parameter.</p>
+<ol><li>At the current \(\theta\) compute the posterior probabilities \(p_\theta(z\mid x)\) of the labels under the <a href="latent_variable_model.html">latent variable model</a>.</li><li>For each label compute \(\partial_\theta\log p_\theta(x,z)\) as though you observed it.</li><li>Average those slopes with the posterior probabilities. For independent readings add their scores.</li></ol>
+<p><strong>Proof.</strong> Assume finitely many labels and positive differentiable joint densities at the reading. Since \(p_\theta(x)=\sum_z p_\theta(x,z)\), we can differentiate the finite sum term by term.</p>
+<div class="math">\[
+\begin{aligned}
+\partial_\theta\log p_\theta(x)
+&amp;=\frac{\sum_z\partial_\theta p_\theta(x,z)}{p_\theta(x)}\\
+&amp;=\sum_z\frac{p_\theta(x,z)}{p_\theta(x)}
+             \partial_\theta\log p_\theta(x,z).
+\end{aligned}
+\]</div>
+<p>The ratio is the posterior probability. For continuous hidden values the same argument needs differentiation under the integral. A fixed support and a locally uniform integrable bound on the absolute derivative suffice, assuming positive differentiable densities.</p>
+<p><strong>Why the same average appears in EM.</strong> Fix \(q(z)=p_{\theta_0}(z\mid x)\) at the current parameter. By the <a href="gibbs_variational_principle.html">Gibbs variational principle</a>, the function</p>
+<div class="math">\[
+B(\theta)=\sum_z q(z)\log p_\theta(x,z)-\sum_z q(z)\log q(z)
+\]</div>
+<p>lies below the observed log-likelihood and touches it at \(\theta_0\). Fisher's identity says their slopes agree there too. Expectation maximization maximizes this lower bound while keeping \(q\) fixed. A score method uses just the slope.</p></div><div class="txt"><h4>Example</h4><p>Suppose a pulse comes from the first source with probability \(3/4\). Both sources have normal heights with variance one. The first mean is \(\theta\) and the second is \(2\). At \(\theta=0\), a reading of \(1\) is equally far from both means. Their normal densities agree, leaving posterior weights \(3/4\) and \(1/4\).</p>
+<p>For the first source the log density contains \(-(1-\theta)^2/2\), giving slope \(1-\theta=1\). For the second the slope is zero. The observed score is therefore \((3/4)1+(1/4)0=0.75\).</p><h4>Where it goes wrong</h4><p>Assign the pulse entirely to its more likely source and the computed score becomes \(1\). Repeating that assignment overstates this reading's contribution by \(0.25\) each time. Even many samples from an incorrect posterior can leave a persistent error.</p>
+<p>For \(n\) independent readings with \(K\) labels each and constant work per density and scalar derivative, exact averaging takes \(O(nK)\) work and \(O(K)\) temporary space for one reading's weights.</p><h4>Try it</h4><p>Use the same reading and parameter but give the two sources equal prior probabilities. What score results?</p><details><summary>Show the solution</summary><p>The two equal densities now give posterior weights of \(1/2\) each. Only the first slope contributes, giving \(0.5\).</p></details><h4>Check</h4><div class="q"><p>What must be recomputed after the parameter moves?</p><button type="button">Only the new complete-data slopes</button><p class="why" role="status" hidden>Not this one. The posterior generally changes too.</p><button type="button" data-ok=1>Both the posterior weights and slopes</button><p class="why" role="status" hidden>Right. The identity uses a common parameter value throughout.</p><button type="button">The hidden labels as definite observations</button><p class="why" role="status" hidden>Not this one. Averaging already accounts for their uncertainty.</p></div><h4>How it connects</h4><ul><li><a href="expectation_maximization.html">Expectation maximization</a>: When maximizing the weighted complete log-likelihood is easy, use the full update. The bound's entropy term stays constant during that maximization.</li><li><a href="score_equation.html">Score equation</a>: When the weighted maximization is difficult, use the posterior average as a gradient or seek its zero. A zero alone need not be a maximum.</li><li><a href="fisher_information.html">Fisher information</a>: Under the usual regularity conditions the expected squared observed score gives the scalar information. Squaring after the posterior average can lose information relative to observing the labels.</li><li><a href="latent_variable_model.html">Latent variable model</a>: Bayes' rule converts the joint density weights to a distribution over the missing labels for each reading.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import exp, log, pi, sqrt, isclose
+
+def joint(theta, x, prior):
+    return [p*exp(-(x-m)**2/2)/sqrt(2*pi)
+            for p,m in [(prior, theta), (1-prior, 2)]]
+
+def score(theta, x, prior):
+    w = joint(theta,x,prior)
+    q = [z/sum(w) for z in w]
+    return q, q[0]*(x-theta) + q[1]*0
+
+q,s = score(0,1,.75)
+assert q == [.75,.25] and s == .75
+hard = (1-0) if q[0]&gt;q[1] else 0
+assert hard == 1 and hard-s == .25
+assert score(0,1,.5) == ([.5,.5],.5)
+
+def likelihood(t):
+    return log(sum(joint(t,1,.75)))
+
+def bound(t):
+    return sum(p*log(z/p) for p,z in zip(q,joint(t,1,.75)))
+
+def slope(f,t,h=1e-5):
+    return (f(t+h)-f(t-h))/(2*h)
+
+assert isclose(bound(0),likelihood(0))
+assert isclose(slope(bound,0),s)
+for t in [-2,-1,0,1,2]:
+    assert bound(t) &lt;= likelihood(t)+1e-12
+    assert isclose(slope(likelihood,t), score(t,1,.75)[1], abs_tol=1e-8)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conditional_expectation.html">Conditional expectation</a>, <a href="latent_variable_model.html">Latent variable model</a>, <a href="score_equation.html">Score equation</a></p><p><b>Inside.</b> <span title="">Statistics and inference</span></p><p><b>Also connected.</b> <a href="expectation_maximization.html">Expectation maximization</a>, <a href="fisher_information.html">Fisher information</a>, <a href="gibbs_variational_principle.html">Gibbs variational principle</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:16:00-06:00. -->
+</body></html>

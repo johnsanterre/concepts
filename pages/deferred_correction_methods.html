@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deferred correction methods</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Deferred correction methods</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Deferred correction measures how far an approximate solution misses a more accurate equation, solves a simpler equation for the error, and adds the correction.</strong></p><p>A hot sensor cools fastest when its temperature is far above room temperature. If we use its initial cooling rate for an entire minute, we predict too much cooling. We could shorten the time steps. Can we improve the readings at the times we already used?</p>
+<p>Measure temperature above room temperature in units of the initial excess. Suppose \(y'=-y\) and \(y(0)=1\). The decrease over any interval should equal the <strong>area under the temperature curve</strong> there. <a href="euler_method.html">Euler's method</a> estimates that area using just the left endpoint. Deferred correction uses a better area estimate to measure the mistake.</p>
+<p><strong>One step of length \(h\).</strong></p>
+<ol><li>Use two Euler half steps to predict the midpoint \(a=1-h/2\) and endpoint \(b=(1-h/2)a\).</li><li>Fit a quadratic through \(1,a,b\). Integrating it over each half gives areas</li></ol>
+<div class="math">\[I_1=h(5+8a-b)/24,\qquad I_2=h(-1+8a+5b)/24.\]</div>
+<ol start="3"><li>Compute the defects \(r_1=1-a-I_1\) and \(r_2=a-b-I_2\). Each compares the predicted drop with the area on that half.</li><li>Correct the midpoint by \(u=r_1\). The second half starts \(u\) higher, so Euler predicts an additional drop of \(hu/2\). Correct the endpoint by \(v=(1-h/2)u+r_2\). Replace \((a,b)\) by \((a+u,b+v)\).</li><li>For another correction start at step 2.</li></ol>
+<p><strong>Why another round helps.</strong> Compare two predictions differing by at most \(D\) at either node. The new midpoint \(1-I_1\) differs by at most \(9hD/24\). Writing the corrected midpoint as \(a^+\), the new endpoint is</p>
+<div class="math">\[b^+=(1-h/2)a^++h(1+4a-5b)/24.\]</div>
+<p>For \(0&lt;h\le1\) the difference here is at most \(18hD/24\). Thus the <a href="error_proportional_to_distance.html">error relative to the fixed point shrinks in proportion to the remaining distance</a>, with an extra factor of \(h\) each round.</p>
+<p>This proves contraction toward the solution of the area equations. Their accuracy sets a limit. For sufficiently smooth solutions, Lipschitz slopes and stable steps, the usual order result for Euler deferred correction, quoted here, is a gain of one order per sweep up to the integration rule's order. Here the two areas sum to Simpson's rule, of order four globally.</p></div><div class="txt"><h4>Example</h4><p>Take \(h=0.6\). Euler gives \(a=0.7\), \(b=0.49\).</p>
+<ul><li>First round. The areas are \(0.25275\) and \(0.17625\). The defects are \(0.04725\) and \(0.03375\). Add \(0.04725\) to the midpoint and \(0.7(0.04725)+0.03375=0.066825\) to the endpoint. The new pair is \((0.74725,0.556825)\).</li><li>Second round. The new defects are about \(-0.007779\) and \(-0.003628\). The endpoint correction is about \(-0.009074\), giving \(0.547751\). The exact value is \(e^{-0.6}\approx0.548812\).</li></ul><h4>Where it goes wrong</h4><p>A pump delivers one liter per second only between \(1/8\) and \(3/8\) of a second. Sampling its rate at \(0,1/2,1\) seconds gives three zeros. Both Euler and every correction report zero liters. The actual volume is \(1/4\) liter. Split the interval at the switching times.</p>
+<p>For \(N\) steps, \(s\) correction rounds per step and \(d\) components with \(O(d)\) slope cost, the three-node method takes \(O(N(s+1)d)\) work and \(O(d)\) working memory.</p><h4>Try it</h4><p>What endpoint would adding only the second defect give in round one?</p><details><summary>Show the solution</summary><p>We would get \(0.49+0.03375=0.52375\). That omits the effect of correcting the midpoint.</p></details><h4>Check</h4><div class="q"><p>What do two zero defects establish?</p><button type="button" data-ok=1>The values satisfy the chosen area equations</button><p class="why" role="status" hidden>Right. These equations may still approximate the true integrals poorly.</p><button type="button">The differential equation holds everywhere</button><p class="why" role="status" hidden>Not this one. Only sampled slopes entered the calculation.</p><button type="button">Another identical sweep increases accuracy</button><p class="why" role="status" hidden>Not this one. Both corrections vanish.</p></div><h4>How it connects</h4><ul><li><a href="iterative_refinement.html">Iterative refinement</a>: For \(Ax=b\), compute \(b-Ax\) accurately and reuse the factorization of \(A\) to solve for a correction.</li><li><a href="runge_kutta.html">Runge-Kutta methods</a>: When a fixed order suffices, a direct fourth-order step uses four slope evaluations without repeated sweeps.</li><li><a href="richardson_extrapolation.html">Richardson extrapolation</a>: If a solver returns only final values with leading error \(Ch^p\), combine runs at \(h\) and \(h/2\) to cancel that term.</li><li><a href="euler_method.html">Euler's method</a>: Its left-endpoint area estimate supplies the cheap correction to the second half.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import exp
+
+def solve(h,f):
+    t = np.array([0,h/2,h])
+    y = np.ones(3)
+    for i in range(2):
+        y[i+1]=y[i]+h/2*f(t[i],y[i])
+    yield y.copy(),None,None,None
+    for _ in range(2):
+        slopes = np.array([f(x,z) for x,z in zip(t,y)])
+        integral = h*np.array([[5,8,-1],[-1,8,5]]) @ slopes/24
+        r = integral-np.diff(y)
+        u = r[0]
+        v = u+r[1]+h/2*(f(t[1],y[1]+u)-slopes[1])
+        y[1:] += [u,v]
+        yield y.copy(),-integral,r,[u,v]
+
+first,second,third = list(solve(0.6,lambda t,y:-y))
+assert np.allclose(first[0],[1,.7,.49])
+assert np.allclose(second[1],[.25275,.17625])
+assert np.allclose(second[2],[.04725,.03375])
+assert np.allclose(second[3],[.04725,.066825])
+assert np.allclose(second[0],[1,.74725,.556825])
+assert np.allclose(third[2],[-.007779,-.003628],atol=5e-7)
+assert np.allclose([third[3][1],third[0][-1],exp(-.6)],
+                   [-.009074,.547751,.548812],atol=5e-7)
+assert np.isclose(first[0][-1]+second[2][-1],.52375)
+for h in np.linspace(.01,1,100):
+    row = h*np.array([-8,1])/24
+    row2 = (1-h/2)*row+h*np.array([4,-5])/24
+    assert np.isclose(abs(row).sum(),9*h/24)
+    assert abs(row2).sum() &lt;= 18*h/24+1e-14 &lt; 1
+for y,*_ in solve(1,lambda t,y:float(1/8&lt;t&lt;3/8)):
+    assert y[-1]-y[0]==0
+assert 3/8-1/8==1/4
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="euler_method.html">Euler's method</a>, <a href="quadrature.html">Quadrature</a></p><p><b>Inside.</b> <span title="">Numerical differential equations</span></p><p><b>Also connected.</b> <a href="error_proportional_to_distance.html">Errors that shrink with the distance</a>, <a href="iterative_refinement.html">Iterative refinement</a>, <a href="richardson_extrapolation.html">Richardson extrapolation</a>, <a href="runge_kutta.html">Runge-Kutta methods</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:12:17-06:00. -->
+</body></html>

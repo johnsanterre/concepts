@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Isoefficiency</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Isoefficiency</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Isoefficiency tells us how fast a problem must grow as processors are added to keep the fraction of processor time used for useful work fixed.</strong></p><p>A weather station has many years of hourly readings to add up. Each processor can sum its own share of the readings. Then the processors must combine their partial sums. Doubling the processors and the data keeps each local sum the same length, but combining the results takes another round.</p>
+<p>How many readings would we need to give the larger machine to keep the same fraction of processor time devoted to the original work?</p>
+<p><strong>Measure the overhead.</strong> Let \(W\) be the work of a chosen serial algorithm, in units of time on one processor. Let \(T_p\) be elapsed time on \(p\) identical processors. The available processor time is \(pT_p\). Count the difference</p>
+<div class="math">\[T_o=pT_p-W\]</div>
+<p>as total overhead, including extra operations, waiting and communication.</p>
+<p><strong>Choose a target.</strong> Define <a href="strong_weak_scaling.html">parallel efficiency</a> as \(E=W/(pT_p)\). Suppose \(0&lt;E&lt;1\). Substitution and rearrangement give</p>
+<div class="math">\[E=\frac{W}{W+T_o},\qquad W=\frac{E}{1-E}T_o.\]</div>
+<p>The core idea behind <a href="balancing_errors.html">balancing two errors</a> also helps here. Compare the sizes of two contributions. For half efficiency the useful work and overhead must be equal. Other targets fix a different ratio.</p>
+<p><strong>Solve for problem size.</strong> Express overhead in terms of processor count and work, then solve this equation for \(W\) as a function of \(p\). If overhead also depends on \(W\), keep that dependence when solving. The required growth is the <strong>isoefficiency</strong> of the algorithm on this machine model. A faster growth requirement means a larger increase in workload is needed to justify adding processors at the chosen efficiency.</p></div><div class="txt"><h4>Example</h4><p>Sum \(n\) numbers on \(p\) processors. Assume \(p\) is a power of two dividing \(n\), with data already distributed evenly. Start each sum at zero and count one step per number, including the first. Serial work is \(W=n\).</p>
+<p>Local sums take \(n/p\) steps. Pair processors, combine each pair of partial sums in one step, then pair the surviving sums. Halving their count each time takes \(\log_2 p\) rounds. Thus</p>
+<div class="math">\[T_p=n/p+\log_2 p,\qquad T_o=p\log_2 p.\]</div>
+<p>To keep half efficiency, choose \(n=p\log_2 p\). Eight processors need \(8\cdot3=24\) readings. The computation takes \(3+3=6\) steps, giving efficiency \(24/(8\cdot6)=1/2\). Sixteen processors need \(16\cdot4=64\) readings.</p><h4>Where it goes wrong</h4><p><strong>Keeping local data fixed.</strong> Doubling \(24\) to \(48\) readings on sixteen processors leaves three readings each. The extra round raises elapsed time to seven steps and efficiency falls to \(3/7\).</p>
+<p><strong>Memory.</strong> If each processor can store only three readings alongside its accumulator, the required four readings no longer fit. The efficiency equation says nothing about capacity.</p>
+<p><strong>Cost.</strong> This implementation performs \(n\) local additions and \(p-1\) combining additions. Its elapsed time is \(O(n/p+\log p)\), with \(O(n/p)\) input memory and constant extra storage per processor. Evaluating the closed formula uses constant arithmetic and memory given a logarithm operation.</p><h4>Try it</h4><p>How many readings do eight processors need for efficiency \(3/4\) under the same assumptions?</p><details><summary>Show the solution</summary><p>The ratio \(E/(1-E)\) is three. Overhead is still \(24\), so we need \(72\) readings. Each processor adds nine numbers and waits through three combining rounds. The efficiency is \(72/(8\cdot12)=3/4\).</p></details><h4>Check</h4><div class="q"><p>Which test answers the isoefficiency question?</p><button type="button">Fix the dataset and time larger machines</button><p class="why" role="status" hidden>Not this one. This measures strong scaling.</p><button type="button" data-ok=1>Find the workload that maintains a chosen efficiency as processor count rises</button><p class="why" role="status" hidden>Right. This traces the required growth.</p><button type="button">Assume overhead stays fixed when data per processor stay fixed</button><p class="why" role="status" hidden>Not this one. The combining rounds can still grow.</p></div><h4>How it connects</h4><ul><li><a href="strong_weak_scaling.html">Strong and weak scaling</a>: Use a strong scaling test for a fixed dataset or a weak scaling test when memory fixes the data per processor, since each specifies a workload in advance.</li><li><a href="parallel_work_span.html">Work and span</a>: Use work and span to bound runtime before choosing a processor count, especially when a long dependency chain limits possible speedup.</li><li><a href="all_reduce.html">All-reduce</a>: When every processor needs the final sum, an all-reduce includes distributing the result and its communication time must enter the overhead model.</li><li><a href="communication_lower_bound.html">Communication lower bound</a>: A lower bound on unavoidable extra processor time gives a necessary workload for any algorithm meeting the efficiency target.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from math import log2
+
+def run(n,p):
+    assert n%p==0 and p==2**int(log2(p))
+    data = list(range(1,n+1))
+    local = n//p
+    parts = [sum(data[i:i+local]) for i in range(0,n,local)]
+    rounds = additions = 0
+    while len(parts)&gt;1:
+        parts = [a+b for a,b in zip(parts[::2],parts[1::2])]
+        additions += len(parts)
+        rounds += 1
+    assert parts == [sum(data)]
+    assert additions == p-1 and rounds == log2(p)
+    t = local+rounds
+    overhead = p*t-n
+    E = F(n,p*t)
+    assert overhead == p*rounds and n == E/(1-E)*overhead
+    return local, rounds, t, overhead, E
+
+assert run(24,8)==(3,3,6,24,F(1,2))
+assert run(64,16)==(4,4,8,64,F(1,2))
+assert run(48,16)==(3,4,7,64,F(3,7))
+assert 48//16 &lt;= 3 &lt; 64//16
+assert run(72,8)==(9,3,12,24,F(3,4))
+for k in range(1,9):
+    p = 2**k
+    for ratio in range(1,6):
+        assert run(ratio*p*k,p)[-1] == F(ratio,ratio+1)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="logarithm_laws.html">Laws of logarithms</a>, <a href="strong_weak_scaling.html">Strong and weak scaling</a></p><p><b>Inside.</b> <a href="parallelism.html">Data, tensor and pipeline parallelism</a></p><p><b>Also connected.</b> <a href="all_reduce.html">All-reduce</a>, <a href="balancing_errors.html">Balancing two errors</a>, <a href="communication_lower_bound.html">Communication lower bound</a>, <a href="parallel_work_span.html">Work and span</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:08:22-06:00. -->
+</body></html>

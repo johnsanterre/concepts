@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pathwidth</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Pathwidth</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Pathwidth is the smallest possible maximum number of vertices in a bag, minus one, when a graph is covered by a sequence of bags that keeps each vertex present continuously.</strong></p><p>Two rows of lamps run down a tunnel. A controller can turn on any combination except two lamps directly across from each other or consecutive lamps in the same row. How many settings are possible? Testing all combinations doubles the work for each lamp. But as we move down the tunnel, only the most recent lamps can restrict our next choice.</p>
+<p>Draw a graph with a vertex for each lamp and an edge for each forbidden pair. A legal setting gives an <a href="independent_set.html">independent set</a>. To use the same counting method on other graphs, we need to know when it is safe to forget a vertex.</p>
+<p>A <strong>path decomposition</strong> of a finite undirected graph is a sequence of sets of vertices called bags. Each vertex occurs in at least one bag, its occurrences form an unbroken interval, and each edge has both ends together in some bag. The width is the largest bag size minus one. The smallest attainable width is the graph's <strong>pathwidth</strong>.</p>
+<p>A path with at least one edge has pathwidth one. Use the consecutive pairs as bags. Any edge requires two vertices together, so smaller bags cannot work.</p>
+<p><strong>How to count.</strong> Start and end with empty bags. Between consecutive bags, first remove departing vertices one by one, then add arriving ones individually. This preserves the rules without increasing the width.</p>
+<ol><li>Start with one way to choose nothing. For each bag keep a count for each subset, recording how many legal settings so far have exactly those lamps on in the bag.</li><li>When a lamp arrives, each setting can leave it off. It can turn on if no selected neighbor is in the bag. Credit each allowed extension with the old count.</li><li>When a lamp leaves, remove it from each subset and add counts that now share a subset. The last empty bag gives the total.</li></ol>
+<p>This is <a href="state_as_distinguishable_pasts.html">how future choices determine what to remember</a>. A forgotten vertex cannot have a neighbor yet to arrive. Their intervals would be disjoint, violating edge coverage. So two settings agreeing on the bag allow exactly the same future choices.</p></div><div class="txt"><h4>Example</h4><p>Label the tunnel's top row \(a,b,c\) and the opposite row \(d,e,f\). Use bags</p>
+<div class="math">\[\{a,d,b\},\quad\{d,b,e\},\quad\{b,e,c\},\quad\{e,c,f\}.\]</div>
+<p>These have width two. After each complete column, record the counts in order of neither lamp on, top on, bottom on. Starting with \((1,1,1)\), we get \((3,2,2)\) and then \((7,5,5)\). For instance, the final top lamp can follow either neither or bottom, giving \(3+2=5\). There are 17 settings.</p><h4>Where it goes wrong</h4><p>For two connected lamps, separate singleton bags give four settings instead of three. They lose the restriction before it can be checked.</p>
+<p>Given the individual steps for \(n\) vertices at width \(w\), checking up to \(w\) neighbors per subset takes \(O(n(w+1)2^{w+1})\) operations with constant-time adjacency queries. Two tables need \(O(2^{w+1})\) counters. Each count can require \(n+1\) bits. Finding the minimum width is a separate cost. We quote the NP-completeness of deciding whether pathwidth is at most a supplied bound.</p><h4>Try it</h4><p>How many settings are there with a fourth column?</p><details><summary>Show the solution</summary><p>The counts become \((17,12,12)\), for 41 settings.</p></details><h4>Check</h4><div class="q"><p>Why can we add two counts when forgetting a lamp?</p><button type="button" data-ok=1>The remaining selections agree</button><p class="why" role="status" hidden>Right. Each future choice has the same restrictions.</p><button type="button">The counts agree</button><p class="why" role="status" hidden>Not this one. Different counts can also be combined.</p><button type="button">The lamp has no neighbors</button><p class="why" role="status" hidden>Not this one. Its neighbors may already be present.</p></div><h4>How it connects</h4><ul><li><a href="treewidth.html">Treewidth</a>: Use a tree of bags when separate branches meet at a small common set. A path is a tree, so treewidth can only be smaller or equal.</li><li><a href="independent_set.html">Independent set</a>: For a complete graph, count the empty set and the singletons directly. All vertex intervals intersect pairwise, so they share a bag and a full subset table has exponential size.</li><li><a href="dynamic_programming.html">Dynamic programming</a>: A regular ladder permits just three counts per column because each rung excludes selecting both lamps.</li><li><a href="distributive_law_saves_work.html">The distributive law saves work</a>: The same addition of counts before extension works in sequence models, where a common transition weight multiplies the sum of incoming weights.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from collections import defaultdict
+from itertools import combinations
+
+def count(bags, edges):
+    bag = set()
+    table = {frozenset(): 1}
+    trace = {}
+    for target in [*map(set, bags), set()]:
+        for v in sorted(bag-target):
+            new = defaultdict(int)
+            for s, ways in table.items():
+                new[s-{v}] += ways
+            table = new
+            bag.remove(v)
+            trace[frozenset(bag)] = table
+        for v in sorted(target-bag):
+            new = dict(table)
+            for s, ways in table.items():
+                if all(frozenset([u, v]) not in edges for u in s):
+                    new[s | {v}] = ways
+            table = new
+            bag.add(v)
+            trace[frozenset(bag)] = table
+    return table[frozenset()], trace
+
+bags = [&#x27;ad&#x27;,&#x27;adb&#x27;,&#x27;dbe&#x27;,&#x27;be&#x27;,&#x27;bec&#x27;,&#x27;ecf&#x27;,&#x27;cf&#x27;,&#x27;cfg&#x27;,&#x27;fgh&#x27;,&#x27;gh&#x27;]
+edges = set(map(frozenset, [&#x27;ad&#x27;,&#x27;ab&#x27;,&#x27;de&#x27;,&#x27;be&#x27;,&#x27;bc&#x27;,&#x27;ef&#x27;,&#x27;cf&#x27;,&#x27;cg&#x27;,&#x27;fh&#x27;,&#x27;gh&#x27;]))
+assert max(map(len,bags))-1 == 2
+for i, (expected, total) in enumerate([
+    ((1,1,1),3), ((3,2,2),7), ((7,5,5),17), ((17,12,12),41)
+]):
+    seq = bags[:3*i+1]
+    ans, trace = count(seq, edges)
+    col = seq[-1]
+    t = trace[frozenset(col)]
+    assert tuple(t[frozenset(s)] for s in [&#x27;&#x27;,*col]) == expected
+    nodes = set(&#x27;&#x27;.join(seq))
+    brute = sum(not any(e &lt;= set(s) for e in edges)
+                for k in range(len(nodes)+1) for s in combinations(nodes,k))
+    assert ans == total == brute
+assert count([&#x27;a&#x27;,&#x27;d&#x27;],edges)[0] == 4
+assert count([&#x27;ad&#x27;],edges)[0] == 3
+assert max(map(len,[&#x27;ab&#x27;,&#x27;bc&#x27;]))-1 == 1
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dynamic_programming.html">Dynamic programming</a>, <a href="independent_set.html">Independent set</a></p><p><b>Inside.</b> <span title="">Graph theory</span></p><p><b>Also connected.</b> <a href="state_as_distinguishable_pasts.html">State as distinguishable pasts</a>, <a href="distributive_law_saves_work.html">The distributive law saves work</a>, <a href="treewidth.html">Treewidth</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:14:27-06:00. -->
+</body></html>

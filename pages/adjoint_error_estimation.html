@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Adjoint error estimation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Adjoint error estimation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Solving a transposed system gives the weight of each equation's residual in the error of a chosen linear output.</strong></p><p>A simulation estimates the temperature throughout a furnace. The technician needs the temperature at one sensor. The computed temperatures leave small discrepancies in the equations for heat balance. If the team has time to improve just one part of the calculation, should they start where the discrepancy is largest?</p>
+<p>A discrepancy far from the sensor might barely affect its reading. What matters is how much the reading changes per unit change in <strong>each</strong> equation. That is the idea behind a <a href="shadow_price.html">shadow price</a>. Here the equations determine a unique solution, so we can calculate the effect of changing their right sides without solving an optimization problem.</p>
+<p>Suppose \(Au=b\), where \(A\) is a real invertible square matrix, \(b\) is the prescribed input and \(u\) is the exact solution. Choose a vector \(g\) so the output is \(g^\top u\). For a single sensor, put a one at the corresponding position and zeros elsewhere.</p>
+<ol><li>For an approximate solution \(v\), compute the residual \(r=b-Av\). Each entry tells how much is missing from one equation.</li><li>Solve the <a href="adjoint_operator.html">adjoint</a> equation \(A^\top z=g\) once for this output.</li><li>Multiply each residual \(r_i\) by its weight \(z_i\). Add these signed contributions to obtain the exact output error.</li></ol>
+<p><strong>Why it works.</strong> Substituting the adjoint equation gives</p>
+<div class="math">\[g^\top(u-v)=z^\top A(u-v)=z^\top(b-Av)=z^\top r.\]</div>
+<p>Thus increasing just input \(b_i\) by one increases the output by \(z_i\), which may be negative. The same weights work for every approximation with this matrix and output.</p></div><div class="txt"><h4>Example</h4><p>Take two equations for temperatures \(u_1,u_2\), and ask for \(u_1\).</p>
+<div class="math">\[u_1-u_2=8.1,\qquad100u_2=203.\]</div>
+<p>The approximation \((10,2)\) gives residuals \(0.1\) and \(3\). The adjoint equations are \(z_1=1\) and \(-z_1+100z_2=0\), giving weights \(1\) and \(0.01\).</p>
+<p>The smaller residual contributes \(0.1\) degree. The larger contributes only \(0.03\) degree. The correction is \(0.13\) degree, agreeing with direct substitution of \(u_2=2.03\) and \(u_1=10.13\).</p>
+<p><strong>Using a finer grid.</strong> A solution can satisfy every coarse equation exactly while missing temperature variations within a cell. Transfer it to a finer grid and compute the residual and adjoint there. Group their products by region. A large contribution in magnitude suggests where to refine. The identity measures error relative to the finer equations, which can still differ from the physical temperature.</p><h4>Where it goes wrong</h4><p>For a smooth nonlinear system with an invertible derivative near the solution, using that derivative at the approximation generally gives only first-order accuracy. For \(u^2=9\) near the positive root, try \(v=2\). The residual is five and the derivative four. The predicted correction is \(5/4\), but the true correction is one.</p>
+<p>For \(n\) unknowns, dense factorization costs \(O(n^3)\) work and \(O(n^2)\) memory. With reusable factors, the transposed solve and residual cost \(O(n^2)\) work and \(O(n)\) extra memory.</p><h4>Try it</h4><p>Keep the same matrix, input and approximation. What if the output is \(u_2\)?</p><details><summary>Show the solution</summary><p>Now \(z_1=0\) and \(100z_2=1\). Only the second residual contributes, giving \(0.03\) degree.</p></details><h4>Check</h4><div class="q"><p>What happens if we double both sides of the second equation?</p><button type="button">Its contribution doubles</button><p class="why" role="status" hidden>Not this one. This ignores the change in its weight.</p><button type="button" data-ok=1>Its contribution stays fixed</button><p class="why" role="status" hidden>Right. The residual doubles and the weight halves.</p><button type="button">Its contribution halves</button><p class="why" role="status" hidden>Not this one. That counts only the change in weight.</p></div><h4>How it connects</h4><ul><li><a href="adjoint_operator.html">Adjoint operator</a>: The transpose moves the forward matrix across the dot product. This lets one backward solve assign weights to every input.</li><li><a href="condition_number.html">Condition number</a>: Use a condition number when you want a worst-case relative sensitivity bound for the whole solution over possible perturbations.</li><li><a href="sensitivity.html">Sensitivity analysis</a>: If only one input varies and many outputs matter, solve \(A\,\delta u=\delta b\) once and evaluate every output on that change.</li><li><a href="finite_element.html">Finite element method</a>: A Galerkin residual vanishes against all coarse test functions. A richer test space lets the adjoint detect contributions the coarse solve missed.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+def estimate(A,b,v,g):
+    residual = b-A@v
+    z = np.linalg.solve(A.T, g)
+    terms = z*residual
+    u = np.linalg.solve(A,b)
+    np.testing.assert_allclose(sum(terms), g@(u-v), atol=1e-12)
+    return residual,z,terms,u
+
+A = np.array([[1.,-1],[0,100]])
+b = np.array([8.1,203])
+v = np.array([10,2])
+g = np.array([1,0])
+r,z,t,u = estimate(A,b,v,g)
+np.testing.assert_allclose([r,z,t,u], [[.1,3],[1,.01],[.1,.03],[10.13,2.03]])
+assert np.isclose(t.sum(),.13)
+_,z2,t2,_ = estimate(A,b,v,g[::-1])
+np.testing.assert_allclose([z2,t2], [[0,.01],[0,.03]])
+D = np.diag([1.,2])
+rd,zd,td,_ = estimate(D@A,D@b,v,g)
+np.testing.assert_allclose([rd,zd,td], [D@r,np.linalg.solve(D,z),t])
+x = 2
+residual, derivative = 9-x*x, 2*x
+assert (residual,derivative) == (5,4)
+assert residual/derivative == 1.25 and np.sqrt(9)-x == 1
+rng = np.random.default_rng(11)
+for n in range(2,10):
+    M = rng.normal(size=(n,n))
+    estimate(M.T@M+np.eye(n),*rng.normal(size=(3,n)))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dot_product.html">Dot product</a>, <a href="matrix_transpose.html">Transpose</a></p><p><b>Inside.</b> <span title="">Numerical differential equations</span></p><p><b>Also connected.</b> <a href="adjoint_operator.html">Adjoint operator</a>, <a href="condition_number.html">Condition number</a>, <a href="finite_element.html">Finite element method</a>, <a href="sensitivity.html">Sensitivity analysis</a>, <a href="shadow_price.html">Shadow price</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:15:07-06:00. -->
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Deterministic annealing</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Deterministic annealing</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Deterministic annealing fits clusters with fractional memberships, then gradually reduces the reward for spreading a point's membership across several clusters.</strong></p><p>A camera records the positions of flashes from two sources. You want to locate both sources. If you assign every flash to the nearest initial guess, a poor guess can claim a whole row of flashes and keep it through every later update.</p>
+<p>Start by letting each flash contribute to both positions. For points \(x_i\) and centers \(c_j\), let \(d_{ij}=\|x_i-c_j\|^2\) and let \(p_{ij}\) be the fraction of point \(i\) assigned to center \(j\). Each row is a probability distribution. Minimize the average over points of</p>
+<div class="math">\[\sum_j p_{ij}d_{ij}-T H(p_i),\qquad H(p_i)=-\sum_j p_{ij}\log p_{ij}.\]</div>
+<p>At high temperature \(T\) the entropy term rewards sharing. As \(T\) falls, the squared distances matter more.</p>
+<ol><li>Start hot. For fixed centers apply the <a href="gibbs_variational_principle.html">Gibbs variational principle</a> with uniform reference weights and reward \(-d_{ij}/T\). The uniform reference adds only a constant, giving \(p_{ij}=e^{-d_{ij}/T}/\sum_l e^{-d_{il}/T}\).</li><li>Replace each center by \(\sum_i p_{ij}x_i/\sum_i p_{ij}\). This minimizes its weighted sum of squares, just as the ordinary mean does in <a href="kmeans.html">K-means</a>.</li><li>Repeat until changes are small, lower \(T\) slightly and resume. Test small opposite displacements of coincident centers. Exactly identical centers otherwise receive identical updates forever.</li></ol>
+<p><strong>When do two centers separate?</strong> Subtract the data mean. Write the two centers as \(a+v,a-v\) and let \(E\) denote the sample average. Substituting the optimal memberships gives the objective difference from two centers at zero,</p>
+<div class="math">\[
+\Delta=\|a\|^2+\|v\|^2-T E\log\cosh(2(x-a)^\top v/T).
+\]</div>
+<p>This follows by factoring the common exponential out of the sum for the two centers.</p>
+<p>For \(R=\max_i\|x_i\|\), any optimal center lies within radius \(R\) by the weighted mean update. Their midpoint \(a\) does too, so \(\|x-a\|\le2R\). Since \(\log\cosh u\le u^2/2\) (its second derivative is at most one),</p>
+<div class="math">\[
+\Delta\ge\|a\|^2+(1-8R^2/T)\|v\|^2.
+\]</div>
+<p>Thus sufficiently high temperature forces both centers to the mean.</p>
+<p>Near \(a=v=0\), using \(\log\cosh u=u^2/2+O(u^4)\) gives the quadratic terms \(\|a\|^2+\|v\|^2-2E(x^\top v)^2/T\). The first local instability as we cool occurs along the direction with greatest variance \(\lambda\), at \(T_c=2\lambda\). Below it a small split in that direction lowers the objective.</p></div><div class="txt"><h4>Example</h4><p>Take the four points \((\pm2,\pm1)\). The coordinate variances are \(4\) and \(1\) with zero covariance, so \(T_c=8\). Try centers \((\pm1,0)\) at \(T=8/\log3\). Each right-hand point has squared distances \(2\) and \(10\). The closer center gets three times the weight, or \(3/4\). Its updated horizontal coordinate is</p>
+<div class="math">\[\frac{2(3/4)(2)+2(1/4)(-2)}{2}=1.\]</div>
+<p>The vertical contributions cancel. These centers are fixed at this temperature.</p><h4>Where it goes wrong</h4><p>Perturb only vertically and symmetry keeps both horizontal coordinates zero. Once the centers separate vertically and cool to \((0,\pm1)\), the hard assignment has mean squared error \(4\). Splitting left from right gives \(1\). The worse assignment is locally stable since small movements leave all nearest-center choices unchanged.</p>
+<p>For \(n\) points in \(d\) dimensions, \(K\) centers and \(I\) total updates, work is \(O(InKd)\). Storing data, centers and memberships takes \(O(nd+Kd+nK)\) words.</p><h4>Try it</h4><p>Double every coordinate. What happens to the first split temperature?</p><details><summary>Show the solution</summary><p>Every variance quadruples, so \(T_c\) rises from \(8\) to \(32\).</p></details><h4>Check</h4><div class="q"><p>Why might coincident centers stay together below \(T_c\)?</p><button type="button">The entropy has become negative</button><p class="why" role="status" hidden>Not this one. Entropy stays nonnegative.</p><button type="button" data-ok=1>Their membership columns remain identical</button><p class="why" role="status" hidden>Right. A lower objective nearby does not move perfectly symmetric updates.</p><button type="button">All distances vanish</button><p class="why" role="status" hidden>Not this one. Only the centers coincide.</p></div><h4>How it connects</h4><ul><li><a href="kmeans.html">K-means</a>: With good starting positions, assigning each point to its nearest center avoids repeated temperature stages. This is the zero-temperature limit away from ties.</li><li><a href="simulated_annealing.html">Simulated annealing</a>: For discrete configurations without a weighted mean update, random moves accepted with probability \(e^{-\Delta/T}\) for an increase \(\Delta\) can cross barriers between local solutions.</li><li><a href="free_energy.html">Free energy</a>: Eliminating the memberships gives \(-T\log\sum_j e^{-d_{ij}/T}\) per point. This approaches the smallest squared distance as \(T\) falls.</li><li><a href="principal_components.html">Principal components</a>: The first principal direction maximizes \(E(x^\top v)^2\) over unit vectors, identifying the direction for a trial split.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from itertools import product
+
+x = np.array(list(product([-2.,2.], [-1.,1.])))
+def update(c,T):
+    d = ((x[:,None,:]-c)**2).sum(axis=2)
+    w = np.exp(-(d-d.min(axis=1, keepdims=True))/T)
+    p = w/w.sum(axis=1, keepdims=True)
+    return (p.T @ x)/p.sum(axis=0)[:,None], p, d
+
+def critical(data):
+    return 2*np.linalg.eigvalsh(np.cov(data.T,bias=True))[-1]
+assert np.allclose(np.cov(x.T,bias=True), np.diag([4,1]))
+assert critical(x) == 8 and critical(2*x) == 32
+c = np.array([[1.,0.],[-1.,0.]])
+new,p,d = update(c,8/np.log(3))
+assert np.allclose(d[2:], [[2,10],[2,10]])
+assert np.allclose(p[2:], [[.75,.25],[.75,.25]])
+assert np.allclose(c,new)
+assert np.allclose(update(np.zeros_like(c),1)[0],0)
+
+for direction,goal in [(c,1.),(c[:,::-1],4.)]:
+    centers = .01*direction
+    for T in np.geomspace(50,.01,150):
+        centers += 1e-6*direction
+        for _ in range(25):
+            centers,_,_ = update(centers,T)
+    assert np.allclose(centers, direction*(2 if goal == 1 else 1))
+    assert np.isclose(update(centers,.01)[2].min(axis=1).mean(),goal)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="gibbs_variational_principle.html">Gibbs variational principle</a>, <a href="kmeans.html">K-means</a></p><p><b>Inside.</b> <a href="clustering.html">Clustering</a></p><p><b>Also connected.</b> <a href="free_energy.html">Free energy</a>, <a href="principal_components.html">Principal components</a>, <a href="simulated_annealing.html">Simulated annealing</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:14:27-06:00. -->
+</body></html>

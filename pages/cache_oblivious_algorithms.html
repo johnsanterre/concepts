@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cache-oblivious algorithms</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Cache-oblivious algorithms</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A cache-oblivious algorithm arranges its memory accesses to exploit blocks that fit at different levels of a memory hierarchy without taking cache or block sizes as inputs.</strong></p><p>A camera stores an image one row at a time. To exchange rows and columns, a program reads along each row and writes down a column of a second image. Consecutive reads are close in memory. Consecutive writes may land thousands of addresses apart. By the time the program returns to a partially written block, the cache may have evicted it.</p>
+<p>Working on small rectangles helps both images stay nearby in memory. How small should a rectangle be when the same program runs on different machines?</p>
+<p><strong>A cache-oblivious transpose.</strong> For input \(A\) and output \(C\) stored by rows, begin with the entire input rectangle.</p>
+<ol><li>If it is one entry at row \(i\) and column \(j\), write \(C_{ji}=A_{ij}\).</li><li>Otherwise split its longer side into two nearly equal pieces. Split the rows when the lengths tie.</li><li>Finish the first rectangle recursively before starting the second. Pass index ranges, keeping the arrays in place.</li></ol>
+<p>This visits every entry exactly once because the children partition their parent. The order matters for speed. <a href="equal_effort_across_scales.html">Working across scales</a> avoids betting on a single size. Here the mechanism is deterministic <a href="dyadic_decomposition.html">repeated halving</a>. Each memory level can use the rectangles that fit it, although the program never asks where they fit.</p></div><div class="txt"><h4>Example</h4><p>Transpose the array</p>
+<div class="math">\[A=\begin{pmatrix}1&amp;2&amp;3&amp;4\\5&amp;6&amp;7&amp;8\end{pmatrix}.\]</div>
+<p>Split the columns after column 2. The left square splits into rows, so the first four entries visited are \(1,2,5,6\). They fill the first two output rows. The right square gives \(3,4,7,8\). Reading the completed output by rows gives</p>
+<div class="math">\[C=\begin{pmatrix}1&amp;5\\2&amp;6\\3&amp;7\\4&amp;8\end{pmatrix}.\]</div><h4>Where it goes wrong</h4><p><strong>The memory model matters.</strong> The ideal cache is fully associative, so any block can go in any slot. It starts empty and uses optimal replacement, evicting blocks with knowledge of future requests. Let it hold \(M\) entries in blocks of \(B\) consecutive entries.</p>
+<p>For a square image of side \(n\), assume a tall cache, \(M=\Omega(B^2)\), with room for both arrays' blocks in a \(B\) by \(B\) tile. For example \(M\ge4B^2\) suffices. Count transfers of array data.</p>
+<p>When \(n\ge B\), consider the first rectangles whose sides both fit within \(B\). Each side is of order \(B\) because we split the longer one. Each row segment occupies at most two blocks, even if misaligned. The input and output together use at most \(4B\) blocks. They can stay resident until this rectangle finishes. There are \(O(n^2/B^2)\) such rectangles, giving \(O(n^2/B)\) transfers including writeback. Reading all entries already requires that order. For \(n&lt;B\), contiguous storage gives \(O(1+n^2/B)\) transfers.</p>
+<p><strong>A small-cache failure.</strong> Transpose a \(4\) by \(4\) array with aligned rows and four entries per block. With only two slots and least-recently-used replacement, the recursive order incurs 24 misses counting reads and write-allocating stores. With eight slots it incurs only 8.</p>
+<p>The algorithm uses \(O(n^2)\) operations, \(O(n^2)\) output space and \(O(\log n)\) stack space. Recursion down to single entries adds overhead. A small fixed cutoff can reduce it.</p><h4>Try it</h4><p>For blocks of 8 entries, how many cache entries suffice by the conservative tile estimate above?</p><details><summary>Show the solution</summary><p>Each array needs at most \(2\cdot8=16\) blocks for one tile. Both need at most \(32\) blocks, or \(32\cdot8=256\) entries.</p></details><h4>Check</h4><div class="q"><p>When does the algorithm test whether a rectangle fits the cache?</p><button type="button">After each split</button><p class="why" role="status" hidden>Not this one. It only compares side lengths.</p><button type="button" data-ok=1>Never</button><p class="why" role="status" hidden>Right. Cache size enters the analysis alone.</p><button type="button">Before writing the output</button><p class="why" role="status" hidden>Not this one. The coordinates already determine the destination.</p></div><h4>How it connects</h4><ul><li><a href="cache_blocking.html">Cache blocking</a>: When the hardware is known, explicit blocking can choose a tile size that fits a chosen level while reducing recursive calls.</li><li><a href="divide_and_conquer.html">Divide and conquer</a>: Recursive splitting controls locality here because the algorithm finishes a subproblem before visiting its sibling.</li><li><a href="memory_hierarchy.html">Memory hierarchy</a>: The same trace can be analyzed at different block sizes when each cache meets the model assumptions.</li><li><a href="cache_line.html">Cache line</a>: If both images fit entirely in cache, a simple row-by-row transpose can reuse every output line before eviction and avoids recursive calls.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def visit(r,c,h,w):
+    if h == w == 1:
+        yield r,c
+    elif h &gt;= w:
+        k = h//2
+        yield from visit(r,c,k,w)
+        yield from visit(r+k,c,h-k,w)
+    else:
+        k = w//2
+        yield from visit(r,c,h,k)
+        yield from visit(r,c+k,h,w-k)
+
+A = [[1,2,3,4],[5,6,7,8]]
+C = [[0,0] for _ in range(4)]
+order = []
+for i,j in visit(0,0,2,4):
+    C[j][i] = A[i][j]
+    order.append(A[i][j])
+assert order == [1,2,5,6,3,4,7,8]
+assert C == [[1,5],[2,6],[3,7],[4,8]]
+
+def misses(slots):
+    recent = []
+    count = 0
+    for i,j in visit(0,0,4,4):
+        for block in (i,4+j):
+            if block in recent:
+                recent.remove(block)
+            else:
+                count += 1
+            recent = ([block]+recent)[:slots]
+    return count
+assert misses(2)==24 and misses(8)==8
+B = 8
+assert 2*B==16 and 4*B==32 and 4*B*B==256
+for h in range(1,20):
+    for w in range(1,20):
+        order = list(visit(0,0,h,w))
+        assert sorted(order) == [(i,j) for i in range(h) for j in range(w)]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="cache_line.html">Cache line</a>, <a href="divide_and_conquer.html">Divide and conquer</a>, <a href="memory_hierarchy.html">Memory hierarchy</a></p><p><b>Inside.</b> <a href="memory_hierarchy.html">Memory hierarchy</a></p><p><b>Also connected.</b> <a href="cache_blocking.html">Cache blocking</a>, <a href="dyadic_decomposition.html">Dyadic decomposition</a>, <a href="equal_effort_across_scales.html">Equal effort at every scale</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:09:32-06:00. -->
+</body></html>

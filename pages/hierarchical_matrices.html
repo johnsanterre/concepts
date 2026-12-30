@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hierarchical matrices</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Hierarchical matrices</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A hierarchical matrix partitions rows and columns into nested groups and stores well-separated blocks as low-rank products while keeping the remaining small blocks dense.</strong></p><p>A row of sensors measures the combined effect of many small sources. Source strengths change throughout the experiment, but positions stay fixed. How much of the matrix mapping strengths to readings should we store for repeated use?</p>
+<p>Nearby sources can have very different effects on adjacent sensors. Distant sources often give almost the same pattern across those sensors, scaled by different amounts. A single <a href="low_rank_approximation.html">low-rank approximation</a> to the entire matrix may miss the nearby detail. A <strong>hierarchical matrix</strong> chooses where to compress.</p>
+<p><strong>Build the representation.</strong> Consider two lists of \(n\) points on a line and a matrix of interactions between them.</p>
+<ol><li>Sort each list by position and repeatedly split it into consecutive halves. Stop when each group has at most a chosen leaf size.</li><li>Begin with the full matrix. For a pair of groups, compare the gap between their intervals to the larger interval length. When the gap exceeds that length, try compressing the block.</li><li>Store a rank-\(k\) approximation \(UV^{\mathsf T}\) when it meets the error tolerance and saves space. Otherwise subdivide both groups where possible and repeat on the resulting blocks. Store remaining leaf blocks in full.</li><li>For each compressed block, collect the relevant input entries in \(w\). Compute \(V^{\mathsf T}w\) first and add \(U(V^{\mathsf T}w)\) to the corresponding output rows. Add dense contributions directly.</li></ol>
+<p>The guiding idea is that <a href="smooth_interaction_low_rank.html">smooth interactions between separated groups can have low rank</a>. Every matrix entry belongs to exactly one terminal block. Thus adding the block contributions multiplies by the represented matrix exactly. If each block has relative Frobenius error at most \(\delta\), the full relative error in that norm is at most \(\delta\) because squared entry errors add over disjoint blocks.</p></div><div class="txt"><h4>Example</h4><p>Use the interaction \(1/|x-y|\) for sensor positions \(x=0,1\) and sources \(y=5,6\). The gap is 4, compared with interval lengths of 1. The block is</p>
+<div class="math">\[B=\begin{pmatrix}1/5&amp;1/6\\1/4&amp;1/5\end{pmatrix}.\]</div>
+<p>Reversing its columns preserves the singular values and gives a symmetric matrix with trace \(5/12\) and determinant \(1/600\). Its two positive eigenvalues, the roots of \(z^2-(5/12)z+1/600=0\), give singular values about \(0.41263\) and \(0.00404\).</p>
+<p>Try a simple rank-one approximation. Copy the first column and multiply it by \(5/6\) for the second. Only the bottom right changes, from \(1/5\) to \(5/24\), an error of \(1/120\). For strengths \((1,1)\) the approximation gives \((11/30,11/24)\) instead of \((11/30,9/20)\). This tiny block illustrates the approximation but saves no storage.</p><h4>Where it goes wrong</h4><p><strong>Rapid oscillations.</strong> For a positive integer \(m\), use the kernel \(\exp(2\pi i mxy)\), with \(i\) the imaginary unit. Put \(x=j/m\) and \(y=4+\ell/m\) for indices from zero through \(m-1\). The block is a Fourier matrix with all singular values \(\sqrt m\) because its columns are orthogonal. At \(m=2\) the rows are \((1,1)\) and \((1,-1)\). Dropping either singular direction loses half the squared Frobenius norm. At fixed relative tolerance below one, the required rank grows proportionally to \(m\).</p>
+<p><strong>Cost.</strong> Assume a balanced tree with bounded leaf size, bounded partner count per group per level, and ranks at most \(k\ge1\). A block of \(a\) rows and \(b\) columns stores at most \(k(a+b)\) factor entries. Group sizes sum to \(n\) on each side per level. Thus storage and work per multiplication are \(O(kn\log n)\) including the dense leaves. Construction depends on how blocks are fitted. Forming the original matrix explicitly already costs quadratic storage.</p><h4>Try it</h4><p>How many numbers does a rank-three factorization store for a block of 40 rows and 60 columns?</p><details><summary>Show the solution</summary><p>It stores \(3(40+60)=300\) numbers instead of \(40\cdot60=2400\).</p></details><h4>Check</h4><div class="q"><p>When should a distant block remain dense?</p><button type="button" data-ok=1>Accurate factors would take more space</button><p class="why" role="status" hidden>Right. Separation alone does not ensure savings.</p><button type="button">The input changes</button><p class="why" role="status" hidden>Not this one. The stored factors apply to new vectors.</p><button type="button">Some near blocks are dense</button><p class="why" role="status" hidden>Not this one. Each block has its own approximation.</p></div><h4>How it connects</h4><ul><li><a href="low_rank_approximation.html">Low-rank approximation</a>: Use a single factorization when one small rank approximates the entire matrix, avoiding a tree of separate factors.</li><li><a href="fast_multipole.html">Fast multipole method</a>: For kernels with efficient translations between parent and child expansions, reuse each group's coefficients across levels to reduce repeated work.</li><li><a href="singular_value.html">Singular value</a>: The first omitted singular value gives the best possible error in operator norm for a fixed rank.</li><li><a href="fourier_matrix.html">Fourier matrix</a>: Equal singular values in the oscillatory example follow from orthogonality of the equally spaced complex waves.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+import numpy as np
+
+x,y = [0,1],[5,6]
+assert min(y)-max(x) == 4 and max(y)-min(y)==max(x)-min(x)==1
+B = np.array([[F(1,abs(a-b)) for b in y] for a in x])
+C = B[:,::-1]
+assert C.trace() == F(5,12)
+assert C[0,0]*C[1,1]-C[1,0]*C[0,1] == F(1,600)
+s = np.linalg.svd(B.astype(float),compute_uv=False)
+assert np.allclose(s,np.roots([1,-5/12,1/600]))
+assert list(np.round(s,5)) == [0.41263,0.00404]
+V = np.array([F(1),F(5,6)])
+U = B[:,0]
+A = np.outer(U,V)
+assert A[1,1] == F(5,24) and A[1,1]-B[1,1] == F(1,120)
+assert list(U*(V @ [1,1])) == [F(11,30),F(11,24)]
+assert list(B @ [1,1]) == [F(11,30),F(9,20)]
+assert 3*(40+60)==300 and 40*60==2400
+for m in range(2,13):
+    x = np.arange(m)/m
+    D = np.exp(2j*np.pi*m*np.outer(x,4+x))
+    s = np.linalg.svd(D,compute_uv=False)
+    assert np.allclose(s,np.sqrt(m))
+    if m==2:
+        assert np.allclose(D,[[1,1],[1,-1]])
+        assert np.isclose(s[-1]**2/np.sum(s*s),0.5)
+
+# Build a small hierarchy from two sorted, equally long grids.
+n = 64
+x = np.arange(n)
+y = x+.5
+tol = 1e-4
+blocks = []
+def build(i,j,width):
+    rows, cols = slice(i,i+width),slice(j,j+width)
+    X,Y = x[rows],y[cols]
+    gap = max(X[0]-Y[-1],Y[0]-X[-1])
+    if gap &gt; width-1:
+        B = 1/np.abs(X[:,None]-Y)
+        U,s,Vt = np.linalg.svd(B,full_matrices=False)
+        for k in range(1,width//2):
+            if np.linalg.norm(s[k:]) &lt;= tol*np.linalg.norm(s):
+                blocks.append((rows,cols,U[:,:k]*s[:k],Vt[:k]))
+                return
+    if width == 4:
+        blocks.append((rows,cols,1/np.abs(X[:,None]-Y),None))
+        return
+    for r in [i,i+width//2]:
+        for c in [j,j+width//2]:
+            build(r,c,width//2)
+
+build(0,0,n)
+strengths = np.arange(1,n+1)
+output = np.zeros(n)
+dense = 1/np.abs(x[:,None]-y)
+represented = np.zeros_like(dense)
+storage = 0
+for rows,cols,U,Vt in blocks:
+    w = strengths[cols]
+    output[rows] += U@w if Vt is None else U@(Vt@w)
+    represented[rows,cols] = U if Vt is None else U@Vt
+    storage += U.size+(0 if Vt is None else Vt.size)
+assert storage &lt; n*n
+np.testing.assert_allclose(output,represented@strengths)
+assert np.linalg.norm(dense-represented) &lt;= tol*np.linalg.norm(dense)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="low_rank_approximation.html">Low-rank approximation</a>, <a href="matrix_multiplication.html">Matrix multiplication</a>, <a href="singular_value.html">Singular value</a></p><p><b>Inside.</b> <span title="">Matrix computation</span></p><p><b>Also connected.</b> <a href="fast_multipole.html">Fast multipole method</a>, <a href="fourier_matrix.html">Fourier matrix</a>, <a href="smooth_interaction_low_rank.html">Smooth interactions have low rank</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:19:49-06:00. -->
+</body></html>

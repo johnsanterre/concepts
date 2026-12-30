@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gaussian process as a state space model</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Gaussian process as a state space model</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Some Gaussian processes on a line admit a fixed number of state variables, so filtering and smoothing give exact estimates in linear time.</strong></p><p>A gauge records the level of a lake at irregular times. Yesterday's readings help estimate today's level. Today's readings also help correct yesterday's estimate. With years of records, storing the covariance of every pair of readings can take more space than the computer has.</p>
+<p>Can we keep just enough of the past to predict the next reading? This is the idea of <a href="state_as_distinguishable_pasts.html">state as distinguishable pasts</a>. For some models, two histories that give the same distribution for the present level give exactly the same predictions for every later reading.</p>
+<p><strong>Build the state.</strong> Subtract the known mean level. Suppose the remaining signal is a centered <a href="gaussian_process.html">Gaussian process</a> with variance \(s^2&gt;0\), time scale \(\ell&gt;0\) and covariance</p>
+<div class="math">\[k(t,u)=s^2 e^{-|t-u|/\ell}.\]</div>
+<p>Order the times along a line. Start the hidden level \(x\) with distribution \(N(0,s^2)\). For each successive gap \(\Delta\), set \(a=e^{-\Delta/\ell}\) and draw</p>
+<div class="math">\[x_{\rm next}=ax+w,\qquad w\sim N(0,s^2(1-a^2))\]</div>
+<p>with a fresh independent noise each time.</p>
+<p>The new variance is \(a^2s^2+s^2(1-a^2)=s^2\). Each step multiplies the covariance with any earlier level by \(a\). Across several gaps the exponents add, giving precisely \(k(t,u)\). Since all levels are jointly Gaussian, matching the mean and covariance proves equality in distribution.</p>
+<p><strong>Filter forward.</strong> Each reading \(y\) adds independent centered Gaussian noise of variance \(R&gt;0\) to its level. Initialize the predicted mean and variance \((p,V)=(0,s^2)\). For each reading, use the <a href="kalman_filter.html">Kalman filter</a> to obtain a filtered mean \(m\) and variance \(P\). With gain \(G=V/(V+R)\),</p>
+<div class="math">\[m=p+G(y-p),\qquad P=(1-G)V.\]</div>
+<p>Predict the next pair as \((am,a^2P+s^2(1-a^2))\) and save the results.</p>
+<p><strong>Smooth backward.</strong> Keep the final filtered pair. At each earlier time let \((p,V)\) denote the prediction for the following time and \((M,S)\) its already smoothed pair. The covariance between neighboring levels given observations so far is \(aP\). Gaussian conditioning therefore gives backward gain \(J=aP/V\). Replace the earlier pair by</p>
+<div class="math">\[(m+J(M-p),\ P+J^2(S-V)).\]</div></div><div class="txt"><h4>Example</h4><p>Take \(s^2=R=1\), readings two and zero, and a gap \(\ell\log 2\), giving \(a=1/2\). The first gain is \(1/2\), yielding \((1,1/2)\). The prediction is \((1/2,7/8)\). The second gain is \(7/15\), yielding \((4/15,7/15)\).</p>
+<p>Going backward, \(J=(1/4)/(7/8)=2/7\). The first mean falls to \(1+(2/7)(4/15-1/2)=14/15\). Its variance falls to \(7/15\). The later low reading makes the earlier high reading less convincing.</p><h4>Where it goes wrong</h4><p>For a squared exponential covariance giving correlation \(1/2\) over one gap, doubling that gap gives \((1/2)^4=1/16\). The scalar recursion predicts \(1/4\).</p>
+<p>We quote the spectral factorization result for stationary processes on a line. An integrable rational spectral density admits a finite linear time-invariant Gaussian state driven by white noise. Such a stable state has rational spectrum. The squared exponential has a Gaussian spectrum, so this representation requires approximation.</p>
+<p>For \(n\) ordered observations the scalar filter uses \(O(n)\) work and \(O(1)\) working memory. Smoothing takes \(O(n)\) work and storage. Sorting unordered data first costs \(O(n\log n)\) work.</p><h4>Try it</h4><p>For the original exponential covariance, double the example's gap. What is the new process noise variance?</p><details><summary>Show the solution</summary><p>The coefficient becomes \(1/4\). The variance is \(1-(1/4)^2=15/16\).</p></details><h4>Check</h4><div class="q"><p>Which information lets us discard older observations when predicting forward?</p><button type="button" data-ok=1>The current filtered mean and variance</button><p class="why" role="status" hidden>Right. These specify the entire Gaussian state distribution.</p><button type="button">The latest reading alone</button><p class="why" role="status" hidden>Not this one. It still contains measurement noise.</p><button type="button">The elapsed time alone</button><p class="why" role="status" hidden>Not this one. It determines the transition but omits the state.</p></div><h4>How it connects</h4><ul><li><a href="kalman_filter.html">Kalman filter</a>: Use forward filtering alone for live estimates when no later observations are available.</li><li><a href="ornstein_uhlenbeck.html">Ornstein-Uhlenbeck process</a>: The stationary diffusion's exact transition over a time gap is the scalar update above.</li><li><a href="state_space_model.html">State space model</a>: When velocity also influences the next level, a two-component state can represent both position and velocity.</li><li><a href="gaussian_process.html">Gaussian process</a>: Use direct covariance conditioning for small data sets when the desired kernel lacks a finite state representation or inputs lie across a surface.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+def smooth(t,y,s2,ell,R):
+    a = np.exp(-np.diff(t)/ell)
+    q = s2*(1-a*a)
+    p,V = 0.,s2
+    pred,filtered,gains = [],[],[]
+    for i,obs in enumerate(y):
+        pred.append((p,V))
+        g = V/(V+R)
+        gains.append(g)
+        m,P = p+g*(obs-p),(1-g)*V
+        filtered.append((m,P))
+        if i&lt;len(a):
+            p,V = a[i]*m,a[i]**2*P+q[i]
+    out = filtered.copy()
+    back = np.empty(len(a))
+    for i in reversed(range(len(a))):
+        m,P = filtered[i]
+        p,V = pred[i+1]
+        M,S = out[i+1]
+        J = back[i] = a[i]*P/V
+        out[i] = (m+J*(M-p),P+J*J*(S-V))
+    return np.array(out),a,q,pred,filtered,gains,back
+
+gap = np.log(2)
+out,a,q,pred,f,g,j = smooth([0,gap],[2,0],1,1,1)
+np.testing.assert_allclose([a[0],q[0],*g,*j],[.5,.75,.5,7/15,2/7])
+np.testing.assert_allclose(pred,[[0,1],[.5,7/8]])
+np.testing.assert_allclose(f,[[1,.5],[4/15,7/15]])
+np.testing.assert_allclose(out,[[14/15,7/15],[4/15,7/15]])
+a,q = smooth([0,2*gap],[2,0],1,1,1)[1:3]
+np.testing.assert_allclose([a[0],q[0]],[.25,15/16])
+sq = lambda t: np.exp(-np.log(2)*t*t)
+assert np.isclose(sq(1),.5) and np.isclose(sq(2),1/16)
+assert np.isclose(sq(1)**2,.25) and not np.isclose(sq(1)**2,sq(2))
+rng = np.random.default_rng(7)
+for n in range(2,12):
+    t = np.cumsum(rng.uniform(size=n))
+    y = rng.normal(size=n)
+    K = 2*np.exp(-np.abs(t[:,None]-t)/3)
+    A = K+.4*np.eye(n)
+    out = smooth(t,y,2,3,.4)[0]
+    np.testing.assert_allclose(out[:,0],K@np.linalg.solve(A,y))
+    np.testing.assert_allclose(out[:,1],np.diag(K-K@np.linalg.solve(A,K)))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="normal_conditioning.html">Conditioning a joint normal</a>, <a href="gaussian_process.html">Gaussian process</a>, <a href="kalman_filter.html">Kalman filter</a></p><p><b>Inside.</b> <a href="gaussian_process.html">Gaussian process</a></p><p><b>Also connected.</b> <a href="ornstein_uhlenbeck.html">Ornstein-Uhlenbeck process</a>, <a href="state_as_distinguishable_pasts.html">State as distinguishable pasts</a>, <a href="state_space_model.html">State space model</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:18:59-06:00. -->
+</body></html>

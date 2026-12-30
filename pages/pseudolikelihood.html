@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pseudolikelihood</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Pseudolikelihood</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Pseudolikelihood fits a joint model by multiplying the conditional probabilities of individual observations given the rest, avoiding a sum over all possible configurations.</strong></p><p>A camera produces grainy black-and-white images. We have several clean images and want to learn how strongly adjacent pixels tend to agree. A model can score any proposed image quickly. Turning its score into a probability requires adding scores over every possible image. Even a modest grid has far too many.</p>
+<p>Cover one pixel. Given the rest of the image, only two possibilities remain. How well does the model predict which color is under the cover? Repeat this question at every pixel and fit the model to those answers.</p>
+<p><strong>The method.</strong> Let \(x=(x_1,\ldots,x_n)\) be one observed configuration with strictly positive probability under each candidate model. Let \(x_{-i}\) denote all entries except \(i\). For model parameters \(\theta\), compute the <strong>pseudolikelihood</strong></p>
+<div class="math">\[L(\theta;x)=\prod_{i=1}^n P_\theta(x_i\mid x_{-i}).\]</div>
+<p>Add its logarithm over independent observed configurations and maximize over the same parameters at every site.</p>
+<p><strong>Computing a factor.</strong> For an <a href="ising_model.html">Ising model</a>, assign each pixel a sign \(x_i\in\{-1,1\}\) and each neighboring pair a common interaction strength \(J\). Use weights</p>
+<div class="math">\[\exp\left(J\sum_{\{i,j\}\text{ neighbors}}x_ix_j\right),\]</div>
+<p>counting each edge once. For site \(i\), write \(s_i\) for the sum of its neighbors' signs. When comparing the two colors, both the global <a href="partition_function_model.html">normalizing constant</a> and every term away from the site cancel. Thus</p>
+<div class="math">\[P_J(x_i=1\mid x_{-i})=\frac{e^{Js_i}}{e^{Js_i}+e^{-Js_i}}=\frac1{1+e^{-2Js_i}}.\]</div>
+<p>This is <a href="logistic_regression.html">logistic regression</a> with predictor \(s_i\) and slope \(2J\).</p>
+<p><strong>Why it works.</strong> Assume a correctly specified, strictly positive model on a finite product space. At any fixed context let \(p\) be the true conditional and \(q\) a candidate. Since \(\ln u\le u-1\) for \(u&gt;0\),</p>
+<div class="math">\[\sum_y p(y)\ln\frac{q(y)}{p(y)}\le\sum_y(q(y)-p(y))=0.\]</div>
+<p>Averaging over contexts and adding over sites shows that the truth maximizes expected <strong>log</strong> pseudolikelihood. Equality requires matching every conditional.</p>
+<p>Here <a href="local_data_determine_whole.html">local data determine the whole</a> because those conditionals give the probability ratio between configurations differing at one site. Change one site at a time to recover every ratio. Normalization fixes the joint distribution, and identifiable parameters are then unique.</p></div><div class="txt"><h4>Example</h4><p>Two linked signs have agreement probability \(a=1/(1+e^{-2J})\). For an agreeing pair the product of the two conditional probabilities is \(a^2\). For a disagreement it is \((1-a)^2\).</p>
+<p>Three of four observed pairs agree. The log objective is \(6\ln a+2\ln(1-a)\). Its derivative \(6/a-2/(1-a)\) changes from positive to negative at \(a=3/4\). The fitted strength is \(J=(\ln3)/2\).</p><h4>Where it goes wrong</h4><p>Averaging the raw product targets the wrong quantity. If the true agreement probability is \(3/4\), that average is \((3/4)a^2+(1/4)(1-a)^2\). It rises from \(7/16\) at \(a=3/4\) to \(61/100\) at \(a=9/10\).</p>
+<p>With all four pairs agreeing, increasing \(J\) always helps and no finite maximum exists. Strong dependence can leave very few informative disagreements.</p>
+<p>For \(N\) configurations on \(n\) sites with \(m\) edges, one objective and gradient pass costs \(O(N(n+m))\) work and \(O(n+m)\) memory when streaming configurations. Enumerating the global normalizer would visit \(2^n\) configurations.</p><h4>Try it</h4><p>What strength fits two agreements and two disagreements?</p><details><summary>Show the solution</summary><p>The pseudolikelihood is \([a(1-a)]^4\), largest at \(a=1/2\). The fitted strength is zero.</p></details><h4>Check</h4><div class="q"><p>Why can the conditionals share a fitted parameter?</p><button type="button" data-ok=1>They come from the same joint model</button><p class="why" role="status" hidden>Right. Each uses the same interaction strength.</p><button type="button">The conditional factors are independent samples</button><p class="why" role="status" hidden>Not this one. Neighboring predictions reuse observations.</p><button type="button">Their product is the joint probability</button><p class="why" role="status" hidden>Not this one. The agreeing pair already counts agreement twice.</p></div><h4>How it connects</h4><ul><li><a href="maximum_likelihood.html">Maximum likelihood</a>: Prefer full likelihood when exact normalization is affordable because the standard asymptotic efficiency theorem for regular, correctly specified models gives it a variance advantage over regular estimators that discard information.</li><li><a href="logistic_regression.html">Logistic regression</a>: If only one site's prediction matters, fitting its conditional alone permits unrestricted slopes without enforcing agreement with the neighboring models.</li><li><a href="gibbs_sampling.html">Gibbs sampling</a>: To generate configurations from a positive finite model, sequentially sampling these conditionals preserves the joint law, whereas fitting them estimates the parameters.</li><li><a href="markov_random_field.html">Markov random field</a>: Neighbor dependence limits the inputs to each factor even when distant sites remain marginally associated.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import exp, log, isclose
+from fractions import Fraction as F
+from itertools import product
+
+a = F(3,4)
+J = log(3)/2
+assert isclose(1/(1+exp(-2*J)),a)
+rows = [(1,1),(-1,-1),(1,1),(-1,1)]
+def pl(pair, strength):
+    x,y = pair
+    return (1/(1+exp(-2*strength*x*y)))**2
+assert isclose(sum(log(pl(row,J)) for row in rows),6*log(a)+2*log(1-a))
+assert 6/a-2/(1-a) == 0
+def raw(x):
+    return a*x*x + (1-a)*(1-x)**2
+assert raw(a) == F(7,16) &lt; raw(F(9,10)) == F(61,100)
+assert all(pl((1,1),j)**4 &lt; pl((1,1),j+1)**4 for j in range(8))
+assert 1/(1+exp(0)) == F(1,2)
+for i in range(1,100):
+    b = F(i,100)
+    assert b**6*(1-b)**2 &lt;= a**6*(1-a)**2
+    assert (b*(1-b))**4 &lt;= F(1,4)**4
+for n in range(2,7):
+    for x in product((-1,1), repeat=n):
+        def weight(row):
+            return exp(J*sum(u*v for u,v in zip(row,row[1:])))
+        for i in range(n):
+            s = sum(x[j] for j in range(n) if abs(i-j)==1)
+            lo,hi = [weight(x[:i]+(v,)+x[i+1:]) for v in (-1,1)]
+            assert isclose(hi/(lo+hi),1/(1+exp(-2*J*s)))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conditional_probability.html">Conditional probability</a>, <a href="ising_model.html">Ising model</a>, <a href="logarithm_laws.html">Laws of logarithms</a></p><p><b>Inside.</b> <span title="">Probabilistic graphical models</span></p><p><b>Also connected.</b> <a href="gibbs_sampling.html">Gibbs sampling</a>, <a href="partition_function_model.html">Intractable normalizing constant</a>, <a href="local_data_determine_whole.html">Local data determine the whole</a>, <a href="logistic_regression.html">Logistic regression</a>, <a href="markov_random_field.html">Markov random field</a>, <a href="maximum_likelihood.html">Maximum likelihood</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:16:42-06:00. -->
+</body></html>

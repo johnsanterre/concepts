@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bundle methods for nonsmooth optimization</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Bundle methods for nonsmooth optimization</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A bundle method keeps several supporting planes of a convex function so that even a rejected trial can improve the next prediction near a corner.</strong></p><p>A technician adjusts a stage that carries a camera. Moving the stage away from its starting position takes time proportional to the distance traveled. The image also loses sharpness as the stage moves away from the focal point. To balance the two, she minimizes a score that adds a distance penalty to a squared focus error.</p>
+<p>The distance term has a corner at the starting position. A slope measured just to the left can suggest moving right even when every move to the right makes the score worse. Keeping information from both sides helps the technician decide where to try next.</p>
+<p><strong>The model.</strong> For a finite convex function \(f\) on \(\mathbb R^d\), suppose each evaluation at \(u\) gives the value and a <a href="subgradient.html">Subgradient</a> \(g_u\). This gives a supporting plane</p>
+<div class="math">\[\ell_u(y)=f(u)+g_u\cdot(y-u)\le f(y).\]</div>
+<p>The bundle is a collection of these planes. Their maximum \(m\) gives the tightest lower estimate available from them at each point.</p>
+<p><strong>How to choose a trial.</strong> This version of <a href="local_model_principle.html">replace, solve, repeat</a> checks each prediction against a measurement. Choose a penalty \(\lambda&gt;0\) and a required fraction \(0&lt;\eta&lt;1\).</p>
+<ol><li>Evaluate the initial center \(x\). Always keep its plane, so \(m(x)=f(x)\).</li><li>Choose \(y\) minimizing \(m(y)+\lambda\|y-x\|^2/2\). The quadratic makes the minimum unique. The predicted decrease is \(D=f(x)-m(y)\).</li><li>If \(D=0\), stop. Otherwise evaluate \(f(y)\) and add its plane. Move the center to \(y\) only if \(f(x)-f(y)\ge\eta D\). Repeat from step two.</li></ol>
+<p><strong>Why test the prediction?</strong> Comparing the penalized model at \(y\) and \(x\) gives \(D\ge\lambda\|y-x\|^2/2\). Every accepted move therefore decreases the score. If \(D=0\), then \(y=x\) and the quadratic has zero gradient there. The optimality condition gives zero as a subgradient of \(m\) at \(x\), so \(f(z)\ge m(z)\ge m(x)=f(x)\) for every \(z\).</p></div><div class="txt"><h4>Example</h4><p>Measure displacement in scaled units with focus at one. Take \(f(x)=|x|+(x-1)^2/2\), \(\lambda=1\) and \(\eta=1/2\). At \(x=-1\) the score is three and the slope is \(-3\), giving \(m(y)=-3y\).</p>
+<p>The penalized slope \(-3+(y+1)\) vanishes at two. The model predicts a drop of nine. The score there is \(2.5\), a drop of only \(0.5\). Stay at \(-1\) and add the plane \(2y-1.5\).</p>
+<p>The planes cross at \(0.3\). There the penalized slope jumps from \(-1.7\) to \(3.3\), so this is the next trial. Its score is \(0.545\). The drop of \(2.455\) exceeds half the predicted \(3.9\). Accept.</p><h4>Where it goes wrong</h4><p>At zero the subgradient \(-2\) is valid. Following its negative direction to \(0.1\) raises the score from \(0.5\) to \(0.505\). One supporting plane can underestimate the score by enough to suggest an uphill move.</p>
+<p>With \(k\) planes, storage and one model evaluation cost \(O(kd)\) each. Each trial also needs a quadratic program and an evaluation of the original function and subgradient. In one dimension the code tests each penalized plane's minimum and every pairwise crossing. Checking the full model at each candidate costs \(O(k^3)\) work and \(O(k)\) memory.</p><h4>Try it</h4><p>Would the first trial pass with \(\eta=0.05\)?</p><details><summary>Show the solution</summary><p>Yes. The required drop is \(0.45\), below \(0.5\).</p></details><h4>Check</h4><div class="q"><p>What does a rejected trial contribute?</p><button type="button">A new center</button><p class="why" role="status" hidden>Not this one. The center stays fixed.</p><button type="button" data-ok=1>A plane touching the function at the trial</button><p class="why" role="status" hidden>Right. The revised model is exact there.</p><button type="button">An upper bound on every function value</button><p class="why" role="status" hidden>Not this one. Supporting planes give lower bounds.</p></div><h4>How it connects</h4><ul><li><a href="subgradient.html">Subgradient</a>: Use a single subgradient update when \(O(d)\) working memory matters more than monotone progress.</li><li><a href="cutting_plane.html">Cutting plane</a>: If a bounded feasible region is already known and a global lower bound is the goal, minimize the maximum of the planes over that region without a distance penalty.</li><li><a href="proximal_method.html">Proximal method</a>: When minimizing the true penalized function has a closed form, use it directly and skip the bundle.</li><li><a href="trust_region.html">Trust region method</a>: In nonlinear fitting a trust region can constrain step length explicitly. Here the quadratic discourages large moves and the decrease test checks model accuracy.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+import numpy as np
+
+def f(x):
+    return abs(x)+(x-1)**2/2
+
+def plane(x):
+    g = x-1+(1 if x &gt; 0 else -1)
+    return g, f(x)-g*x
+
+def trial(x, planes, eta=.5, lam=1):
+    def model(y):
+        return max(g*y+c for g,c in planes)
+    def candidates():
+        for g,c in planes:
+            yield x-g/lam
+        for (g,c),(h,b) in combinations(planes,2):
+            if g != h:
+                yield (b-c)/(g-h)
+    y = min(candidates(), key=lambda z:model(z)+lam*(z-x)**2/2)
+    pred, actual = f(x)-model(y), f(x)-f(y)
+    if pred &gt; 0:
+        planes.append(plane(y))
+    return y, pred, actual, y if actual &gt;= eta*pred else x
+
+p = [plane(-1)]
+assert f(-1) == 3 and p == [(-3,0)]
+y, pred, actual, x = trial(-1,p)
+assert (y,pred,actual,x) == (2,9,.5,-1)
+assert f(y) == 2.5 and p[-1] == (2,-1.5)
+y, pred, actual, x = trial(x,p)
+np.testing.assert_allclose([y,pred,actual,x,f(y)], [.3,3.9,2.455,.3,.545])
+np.testing.assert_allclose([g+y+1 for g,c in p[:2]], [-1.7,3.3])
+assert plane(0) == (-2,.5) and np.isclose(f(.1),.505) and f(.1)&gt;f(0)
+assert trial(-1,[plane(-1)],.05)[-1] == 2 and .05*9 == .45
+for x in np.linspace(-3,3,21):
+    p = [plane(x)]
+    for _ in range(5):
+        y, pred, actual, new = trial(x,p)
+        assert pred+1e-12 &gt;= (y-x)**2/2
+        assert f(new) &lt;= f(x)+1e-12
+        assert np.isclose(max(g*y+c for g,c in p),f(y))
+        x = new
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="convexity.html">Convexity</a>, <a href="proximal_method.html">Proximal method</a>, <a href="subgradient.html">Subgradient</a></p><p><b>Inside.</b> <span title="">Convex and nonlinear optimization</span></p><p><b>Also connected.</b> <a href="cutting_plane.html">Cutting plane</a>, <a href="local_model_principle.html">Replace, solve, repeat</a>, <a href="trust_region.html">Trust region method</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:13:33-06:00. -->
+</body></html>

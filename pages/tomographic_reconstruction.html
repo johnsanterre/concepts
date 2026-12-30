@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tomographic reconstruction</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Tomographic reconstruction</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Filtered back projection recovers a two-dimensional density from its line integrals by weighting each projection's frequencies and adding the filtered readings along their original lines.</strong></p><p>A scanner measures how much material lies along each straight line through a ceramic tile. A high reading could come from a dense spot anywhere on that line. Painting the reading back along the whole line spreads the spot into a streak. Even with many viewing angles, those streaks leave a blur around the spot.</p>
+<p>The question is whether the line measurements <a href="determined_by_tests.html">determine the image</a> and, if so, how to recover it. Each angle supplies a different line through the image's frequency plane. Those lines crowd together near the center. The reconstruction must compensate for this uneven coverage.</p>
+<p><strong>Projection-slice theorem.</strong> Let \(f(x)\) be a smooth rapidly decreasing density in the plane, with all derivatives rapidly decreasing. For an angle \(\theta\), let \(n=(\cos\theta,\sin\theta)\) be the unit normal to the measured lines and \(v\) a perpendicular unit vector. The reading at signed distance \(s\) from the origin is</p>
+<div class="math">\[p_\theta(s)=\int_{\mathbb R} f(sn+uv)\,du.\]</div>
+<p>Use hats for the <a href="fourier_transform.html">Fourier transform</a> in cycles per unit distance and \(i\) for the imaginary unit. For frequency \(\nu\),</p>
+<div class="math">\[\widehat p_\theta(\nu)=\iint f(sn+uv)e^{-2\pi i\nu s}\,du\,ds=\widehat f(\nu n).\]</div>
+<p>Indeed, the substitution \(x=sn+uv\) preserves area and gives \(s=x\cdot n\). This proves that the transformed readings are precisely a slice through the two-dimensional transform.</p>
+<p><strong>Filtered back projection.</strong></p>
+<ol><li>Transform each projection in \(s\).</li><li>Multiply by \(|\nu|\) and inverse transform to get the filtered projection \(q_\theta\).</li><li>For each pixel position \(x\), read \(q_\theta(x\cdot n)\) and integrate over angles from \(0\) to \(\pi\).</li></ol>
+<p>To see why, use signed polar coordinates \(\xi=\nu n\) in the <a href="fourier_inversion.html">Fourier inversion formula</a>. The area element is \(|\nu|\,d\nu\,d\theta\). Thus</p>
+<div class="math">\[f(x)=\int_0^\pi\int_{\mathbb R}|\nu|\widehat p_\theta(\nu)e^{2\pi i\nu x\cdot n}\,d\nu\,d\theta.\]</div>
+<p>The inner integral is exactly the filtered reading. Omitting the factor overweights low frequencies relative to high ones, blurring fine detail.</p></div><div class="txt"><h4>Example</h4><p>Take a circular spot \(f(x)=e^{-\pi\|x\|^2}\). Use the standard Gaussian transform identity, quoted here, that \(e^{-\pi s^2}\) transforms to itself and has integral one. Every projection is \(p_\theta(s)=e^{-\pi s^2}\).</p>
+<p>At the center, filtering gives</p>
+<div class="math">\[q_\theta(0)=2\int_0^\infty \nu e^{-\pi\nu^2}\,d\nu=1/\pi.\]</div>
+<p>Adding over an angular range of \(\pi\) gives \(1\), the true peak.</p>
+<p>Plain back projection gives \(\pi\) at the center. Even after dividing by \(\pi\) to correct the peak, it gives at least \(e^{-\pi/2}/2\approx0.104\) one unit to the right. For half the angles the squared projection distance there is at most \(1/2\). The true density is only \(e^{-\pi}\approx0.043\).</p><h4>Where it goes wrong</h4><p><strong>Missing views.</strong> Two images with rows \((1,0),(0,1)\) and \((0,1),(1,0)\) have identical horizontal and vertical totals, all one. Missing angles leave Fourier directions unmeasured. Additional assumptions may permit extrapolation, but small errors can grow greatly. The frequency multiplier itself also amplifies high-frequency noise.</p>
+<p><strong>Cost.</strong> With \(m\) angles and \(n\) samples per projection, FFT filtering takes \(O(mn\log n)\) time. Direct back projection onto an \(n\) by \(n\) grid with linear interpolation takes \(O(mn^2)\) time. Processing one angle at a time uses \(O(n^2)\) memory including the image.</p><h4>Try it</h4><p>What reading along the main diagonal distinguishes the two pixel images? Count each crossed diagonal pixel with unit weight.</p><details><summary>Show the solution</summary><p>The first diagonal totals \(1+1=2\). The second totals \(0+0=0\). The additional view separates these candidates.</p></details><h4>Check</h4><div class="q"><p>Why multiply by absolute frequency?</p><button type="button">It suppresses high-frequency noise</button><p class="why" role="status" hidden>Not this one. It increases the weight of high frequencies.</p><button type="button" data-ok=1>It accounts for area in the frequency plane</button><p class="why" role="status" hidden>Right. Radial lines spread farther apart away from the origin.</p><button type="button">It supplies missing angles</button><p class="why" role="status" hidden>Not this one. It changes weights only on measured slices.</p></div><h4>How it connects</h4><ul><li><a href="kaczmarz_method.html">Projection onto one constraint at a time</a>: For irregular ray layouts, successive projections onto the individual measurement equations can use the actual ray lengths through pixels without requiring a uniform angular grid.</li><li><a href="least_squares.html">Least squares</a>: With noisy measurements of unequal precision, weighted least squares can downweight unreliable rays by their inverse error variances.</li><li><a href="inverse_problem.html">Inverse problem</a>: A missing direction can make two different densities give the same data, so a reconstruction may need additional constraints.</li><li><a href="change_of_variables.html">Change of variables</a>: The absolute Jacobian in signed polar coordinates is the frequency filter required for exact inversion.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import exp, pi, isclose
+from scipy.integrate import quad
+import numpy as np
+
+def gaussian(s):
+    return exp(-pi*s*s)
+
+def integrate(f):
+    return quad(f, -np.inf, np.inf)[0]
+
+assert isclose(integrate(gaussian), 1)
+for freq in (0, 0.5, 1):
+    p_hat = integrate(lambda s: gaussian(s)*np.cos(2*pi*freq*s))
+    assert isclose(p_hat, gaussian(freq), abs_tol=1e-10)
+
+filtered = integrate(lambda nu: abs(nu)*gaussian(nu))
+assert isclose(filtered, 1/pi) and isclose(filtered*pi, 1)
+assert isclose(gaussian(0)*pi, pi)
+theta = (np.arange(4096)+0.5)*pi/4096
+assert np.mean(np.cos(theta)**2 &lt;= 0.5) == 0.5
+blur = np.mean(np.exp(-pi*np.cos(theta)**2))
+assert blur &gt;= exp(-pi/2)/2 &gt; gaussian(1)
+assert round(exp(-pi/2)/2, 3) == 0.104 and round(gaussian(1), 3) == 0.043
+a, b = np.eye(2), np.fliplr(np.eye(2))
+for axis in (0, 1):
+    assert np.all(a.sum(axis) == 1) and np.all(b.sum(axis) == 1)
+assert np.trace(a) == 2 and np.trace(b) == 0
+
+# For a radial spot every angle has the same projection.
+n, spacing = 2048, 1/64
+s = (np.arange(n)-n//2)*spacing
+projection = np.exp(-pi*s*s)
+freq = np.fft.fftfreq(n, d=spacing)
+q = np.fft.ifft(np.abs(freq)*np.fft.fft(projection)).real
+for x in (0, 0.5, 1):
+    value = pi*np.mean(np.interp(x*np.cos(theta), s, q))
+    assert abs(value-gaussian(x)) &lt; 0.002
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="change_of_variables.html">Change of variables</a>, <a href="fourier_inversion.html">Fourier inversion</a>, <a href="fourier_transform.html">Fourier transform</a></p><p><b>Inside.</b> <a href="inverse_problem.html">Inverse problem</a></p><p><b>Also connected.</b> <a href="determined_by_tests.html">Determined by its tests</a>, <a href="inverse_problem.html">Inverse problem</a>, <a href="least_squares.html">Least squares</a>, <a href="kaczmarz_method.html">Projection onto one constraint at a time</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:06:18-06:00. -->
+</body></html>

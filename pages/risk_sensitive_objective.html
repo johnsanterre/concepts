@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Risk-sensitive objective</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Risk-sensitive objective</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A risk-sensitive objective gives extra weight to high costs by averaging their exponentials, with a parameter controlling how strongly rare delays affect the decision.</strong></p><p>A mobile robot has two routes to a loading dock. One takes three minutes every time. The other usually takes one minute, but if a door is closed the robot waits and the trip takes five minutes. A closed door occurs on one trip in four. The shorter average trip takes two minutes. Should the controller choose it when long waits interrupt an entire assembly line?</p>
+<p>A <strong>risk-sensitive objective</strong> lets the designer specify how much extra weight a long delay deserves. For a plan with random cost \(C\) under a probability law \(P\), choose a common sensitivity \(c&gt;0\) in inverse units of cost. Compute</p>
+<div class="math">\[R_c(C)=\frac1c\log E_P[e^{cC}].\]</div>
+<p>Use natural logarithms. For each plan, exponentiate its possible costs after multiplying by \(c\), average using the outcome probabilities, then take the logarithm and divide by \(c\). Choose the plan with the smallest score. The last two operations restore the original units. A constant trip time scores exactly that time.</p>
+<p><strong>What changes as sensitivity grows?</strong> Suppose the moment generating function is finite on an open interval around zero. The first two <a href="cumulants.html">Cumulants</a> of \(C\) are its mean and variance. Expanding the log of the moment generating function about zero and dividing by \(c\) gives</p>
+<div class="math">\[R_c(C)=E_P[C]+\tfrac c2\operatorname{Var}_P(C)+O(c^2).\]</div>
+<p>For small sensitivity, variance tells us the leading adjustment to the mean.</p>
+<p><strong>Which outcomes get more weight?</strong> For bounded costs, apply the <a href="gibbs_variational_principle.html">Gibbs variational principle</a> to \(cC\). Dividing by positive \(c\) preserves the maximum, so</p>
+<div class="math">\[R_c(C)=\max_Q\left(E_Q[C]-\frac{D(Q\|P)}{c}\right).\]</div>
+<p>Here \(Q\) ranges over alternative probability laws on the same outcomes, and \(D\) is relative entropy in natural units. This is the worst average cost after charging for changing the probabilities. Larger \(c\) reduces the charge. For discrete outcomes the maximizing law gives weights proportional to the original probabilities times \(e^{cC}\).</p></div><div class="txt"><h4>Example</h4><p>Set \(c=\log 2\) per minute. Each extra minute doubles the exponential. On the door route the weighted terms are \((3/4)2=1.5\) and \((1/4)32=8\). The score is \(\log_2(9.5)\approx3.248\) minutes. The controller chooses the steady three-minute route.</p>
+<p>The maximizing law assigns the long trip probability \(8/9.5=16/19\). The door still closes on a quarter of trips. The higher probability describes how the controller evaluates that risk.</p><h4>Where it goes wrong</h4><p>Suppose the trip takes exactly \(k\) minutes with probability \(2^{-k}\) for every integer \(k\ge1\). Its mean is two minutes. At \(c=\log 2\) every term in the exponential average equals one. The sum diverges, so the score is infinite even with a finite mean and variance.</p>
+<p>For \(m\) plans with \(n\) outcomes each, scores cost \(O(mn)\) work and \(O(1)\) extra memory if we process one outcome at a time and retain only the best plan. To avoid overflow, subtract the largest scaled cost before exponentiating and add it back after taking the logarithm.</p><h4>Try it</h4><p>What score does the small-sensitivity approximation give the door route for \(c=0.02\) per minute?</p><details><summary>Show the solution</summary><p>The variance is \((3/4)(1-2)^2+(1/4)(5-2)^2=3\). The approximation gives \(2+0.02(3)/2=2.03\) minutes.</p></details><h4>Check</h4><div class="q"><p>Which change makes a fixed alternative law less costly to consider?</p><button type="button" data-ok=1>Increase sensitivity</button><p class="why" role="status" hidden>Right. The same relative entropy is divided by a larger number.</p><button type="button">Decrease sensitivity</button><p class="why" role="status" hidden>Not this one. The charge rises for a law with positive relative entropy.</p><button type="button">Add a minute to every trip</button><p class="why" role="status" hidden>Not this one. This raises the score by a minute and preserves the charge.</p></div><h4>How it connects</h4><ul><li><a href="linear_quadratic_control.html">Linear quadratic control</a>: For linear dynamics and average quadratic penalties, use the usual Riccati recursion when expected cost is the intended objective.</li><li><a href="robust_optimization.html">robust optimization</a>: When constraints must hold for every disturbance in a specified set, impose those constraints directly. An exponential average gives no such guarantee.</li><li><a href="relative_entropy.html">Relative entropy</a>: A change in probabilities that places mass on a previously impossible outcome has infinite charge.</li><li><a href="cumulants.html">Cumulants</a>: For independent stage costs the exponential averages multiply, so the risk-sensitive scores add exactly.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import exp, log, isclose, fsum
+import numpy as np
+
+def score(outcomes,c):
+    shift = max(c*x for x,p in outcomes if p&gt;0)
+    total = sum(p*exp(c*x-shift) for x,p in outcomes if p&gt;0)
+    return (log(total)+shift)/c
+
+door = [(1,.75),(5,.25)]
+steady = [(3,1.)]
+c = log(2)
+mean = sum(p*x for x,p in door)
+var = sum(p*(x-mean)**2 for x,p in door)
+assert (mean,var)==(2,3)
+terms = [p*exp(c*x) for x,p in door]
+np.testing.assert_allclose(terms,[1.5,8])
+assert isclose(sum(terms),9.5) and isclose(terms[1]/sum(terms),16/19)
+assert round(score(door,c),3)==3.248
+assert min([door,steady],key=lambda plan:score(plan,c)) == steady
+assert isclose(score(steady,c),3)
+assert mean+.02*var/2 == 2.03 and round(score(door,.02),2)==2.03
+assert isclose(score([(x+1,p) for x,p in door],c),score(door,c)+1)
+
+def charged(q,c):
+    D = q*log(q/.25)+(1-q)*log((1-q)/.75)
+    return 1+4*q-D/c
+assert isclose(charged(16/19,c),score(door,c))
+assert charged(.5,2*c)&gt;charged(.5,c)
+assert all(charged(q,c)&lt;=score(door,c)+1e-12 for q in np.arange(.01,1,.01))
+for N in [10,100,200]:
+    assert all(2**(-k)*2**k==1 for k in range(1,N+1))
+    assert sum(2**(-k)*2**k for k in range(1,N+1))==N
+assert isclose(fsum(k*2**(-k) for k in range(1,200)),2)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="expectation.html">Expectation</a>, <a href="relative_entropy.html">Relative entropy</a>, <a href="variance.html">Variance</a></p><p><b>Inside.</b> <span title="">Control</span></p><p><b>Also connected.</b> <a href="cumulants.html">Cumulants</a>, <a href="gibbs_variational_principle.html">Gibbs variational principle</a>, <a href="linear_quadratic_control.html">Linear quadratic control</a>, <a href="robust_optimization.html">Robust optimization</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:16:35-06:00. -->
+</body></html>

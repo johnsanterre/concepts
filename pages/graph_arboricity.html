@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Graph arboricity</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Graph arboricity</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Arboricity counts how many forests cover a graph's edges, and a dense group of vertices can force that number even when the rest of the graph is sparse.</strong></p><p>A team tests the cables in a network by switching on groups of them. Each test must avoid loops, since a signal could return along a different cable. Every cable needs testing. If a single test can include as many cables as a spanning tree, can we divide the total cable count by that capacity and round up?</p>
+<p>The difficulty is that some switches may have many cables between them. Those cables have to fit into a much smaller tree, no matter how many other switches are available.</p>
+<p>Consider a finite simple undirected graph \(G\) with at least two vertices. A <a href="forest_graph.html">forest</a> contains no cycles. The <strong>arboricity</strong> \(a(G)\) is the fewest forests whose union contains every edge. We can assign each edge to just one of the forests covering it, since deleting edges preserves acyclicity.</p>
+<p><strong>How to compute it on a small graph.</strong> For each set \(S\) of at least two vertices, count the edges \(e(S)\) with both ends in \(S\). Divide by \(|S|-1\), keep the largest ratio, and round up. The Nash-Williams theorem (1964) gives</p>
+<div class="math">\[a(G)=\left\lceil\max_{|S|\ge2}\frac{e(S)}{|S|-1}\right\rceil.\]</div>
+<p><strong>Why every set matters.</strong> Use <a href="packing_covering_duality.html">packing and covering duality</a> to put a lower bound on the number of tests. Each forest restricted to \(S\) has at most \(|S|-1\) edges, since each tree there has one fewer edge than vertices. Give each internal edge weight \(1/(|S|-1)\) and every other edge zero. One test covers weight at most one, so covering all edges requires at least their combined weight in tests. The reverse direction, that enough forests always exist at the rounded bound, is the part of the theorem we quote.</p></div><div class="txt"><h4>Example</h4><p>Four switches \(A,B,C,D\) have a cable for each pair. Sets of two, three and four vertices give ratios \(1/1\), \(3/2\) and \(6/3\). Two tests suffice. Use the paths \(A,B,C,D\) and \(C,A,D,B\). They cover all six edges exactly once.</p>
+<p>This also gives a storage rule. Pick a root in each tree. At each other vertex, record the next vertex toward that root. With the last switch on each path as root, \(A\) stores \(B\) and \(D\). Each cable is stored at just one endpoint. Even a vertex with many neighbors needs at most one entry per forest.</p><h4>Where it goes wrong</h4><p>Taking only the overall ratio can underestimate the number of tests even on a connected network. Connect five switches to each other in every possible pair, then attach two more switches by one cable each. The whole graph gives \(12/6=2\). The first five switches alone give \(10/4=2.5\), requiring at least three tests.</p>
+<p>For \(n\) vertices and \(m\) edges, scanning all edges for every vertex subset takes \(O((n+m)2^n)\) work and \(O(n+m)\) memory including the graph. This finds the number of forests. Given a partition, rooting its trees takes \(O(n a(G)+m)\) work and that much space for a rectangular table of parent pointers plus the graph.</p><h4>Try it</h4><p>How many forests cover two separate triangles?</p><details><summary>Show the solution</summary><p>Each triangle needs two forests. Combine a two-edge path from each in one forest and both remaining edges in the other. Two still suffice.</p></details><h4>Check</h4><div class="q"><p>Which counts can prove that one forest is insufficient?</p><button type="button" data-ok=1>Three edges among three vertices</button><p class="why" role="status" hidden>Right. At most two fit.</p><button type="button">Three edges among four vertices</button><p class="why" role="status" hidden>Not this one. A path can hold all three.</p><button type="button">One switch with three neighbors</button><p class="why" role="status" hidden>Not this one. A star has no cycle.</p></div><h4>How it connects</h4><ul><li><a href="spanning_tree.html">Spanning tree</a>: Use a spanning tree when one connected route network suffices. It retains only \(n-1\) edges of a connected graph.</li><li><a href="forest_graph.html">Forest</a>: To decide only whether one test suffices, check for a cycle with one graph traversal in linear time.</li><li><a href="matroid.html">Matroids</a>: Forests are the independent sets of the graphic matroid. Partitioning the edges among forests is a matroid partition problem.</li><li><a href="densest_subgraph.html">Densest subgraph</a>: For average degree maximize \(2e(S)/|S|\). Arboricity uses \(|S|-1\) because a tree has one fewer edge than vertices.</li><li><a href="packing_covering_duality.html">Packing and covering duality</a>: An edge is a demand and each forest supplies one unit to every edge in it, just as a scheduling slot can cover many compatible tasks.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+from fractions import Fraction
+from math import ceil
+
+def ratios(vertices, edges):
+    for k in range(2, len(vertices)+1):
+        for s in combinations(vertices, k):
+            m = sum(x in s and y in s for x, y in edges)
+            yield Fraction(m, k-1)
+
+def arboricity(vertices, edges):
+    return ceil(max(ratios(vertices, edges)))
+
+def parents(vertices, forest):
+    adj = {v: [] for v in vertices}
+    for x, y in forest:
+        adj[x].append(y)
+        adj[y].append(x)
+    parent = {}
+    for root in vertices:
+        if root in parent:
+            continue
+        parent[root] = None
+        stack = [root]
+        while stack:
+            x = stack.pop()
+            for y in adj[x]:
+                if y not in parent:
+                    parent[y] = x
+                    stack.append(y)
+                else:
+                    assert parent[x] == y
+    return parent
+
+v = &#x27;ABCD&#x27;
+edges = list(combinations(v, 2))
+assert set(ratios(v, edges)) == {1, Fraction(3,2), 2}
+assert len(edges) == 6 and arboricity(v, edges) == 2
+paths = [&#x27;ABCD&#x27;,&#x27;CADB&#x27;]
+pointers = [parents(p[::-1], list(zip(p, p[1:]))) for p in paths]
+assert [d[&#x27;A&#x27;] for d in pointers] == [&#x27;B&#x27;, &#x27;D&#x27;]
+stored = [frozenset((x,y)) for d in pointers for x,y in d.items() if y]
+assert len(stored) == 6 and set(stored) == set(map(frozenset, edges))
+dense = list(combinations(&#x27;ABCDE&#x27;, 2))
+more = dense + [(&#x27;A&#x27;,x) for x in &#x27;FG&#x27;]
+assert len(more)/6 == 2 and len(dense)/4 == 2.5
+assert arboricity(&#x27;ABCDEFG&#x27;, more) == 3
+tri = [&#x27;AB&#x27;,&#x27;BC&#x27;,&#x27;AC&#x27;]
+assert len(tri) == 3
+assert arboricity(&#x27;ABCDEF&#x27;, tri) == 2
+assert arboricity(&#x27;ABCDEF&#x27;, tri+[&#x27;DE&#x27;,&#x27;EF&#x27;,&#x27;DF&#x27;]) == 2
+for forest in [[&#x27;AB&#x27;,&#x27;BC&#x27;,&#x27;DE&#x27;,&#x27;EF&#x27;],[&#x27;AC&#x27;,&#x27;DF&#x27;]]:
+    parents(&#x27;ABCDEF&#x27;, forest)
+assert arboricity(v, [&#x27;AB&#x27;,&#x27;BC&#x27;,&#x27;CD&#x27;]) == arboricity(v, [&#x27;AB&#x27;,&#x27;AC&#x27;,&#x27;AD&#x27;]) == 1
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="forest_graph.html">Forest</a>, <a href="spanning_tree.html">Spanning tree</a></p><p><b>Inside.</b> <span title="">Graph theory</span></p><p><b>Also connected.</b> <a href="densest_subgraph.html">Densest subgraph</a>, <a href="matroid.html">Matroids</a>, <a href="packing_covering_duality.html">Packing and covering duality</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:14:27-06:00. -->
+</body></html>
