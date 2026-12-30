@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fast minimum for distance costs</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Fast minimum for distance costs</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Two sweeps over ordered positions find the cheapest source for every destination when the cost of moving is proportional to distance.</strong></p><p>A camera tracks a cart on a straight rail. In every frame there are several possible cart positions. For each position we know the smallest error of any track ending there in the previous frame. To extend a track, add a penalty for how far the cart moves.</p>
+<p>For every new position we need to know which earlier position gives the smallest total. Comparing every pair is costly for a long rail. Can the answer for one mark help with the next?</p>
+<p>Let \(x_1&lt;\cdots&lt;x_n\) be the positions, \(a_j\) the best previous cost at \(x_j\), and \(c\ge0\) the penalty per unit distance. Compute</p>
+<div class="math">\[b_i=\min_j\{a_j+c|x_i-x_j|\}.\]</div>
+<p><strong>From the left.</strong> Start with \(L_1=a_1\). For \(i\) increasing from two to \(n\), set</p>
+<div class="math">\[L_i=\min\{a_i,L_{i-1}+c(x_i-x_{i-1})\}.\]</div>
+<p>Keep the earlier source index when the second expression wins. Otherwise record \(i\).</p>
+<p><strong>From the right.</strong> Start with \(R_n=a_n\). In decreasing order compute</p>
+<div class="math">\[R_i=\min\{a_i,R_{i+1}+c(x_{i+1}-x_i)\}.\]</div>
+<p>Keep the source index the same way. At each mark choose the smaller of \(L_i\) and \(R_i\) and its source. Either source works on a tie. Add the new frame's observation cost at that mark to complete the <a href="dynamic_programming.html">dynamic programming</a> step.</p>
+<p><strong>Why the sweeps suffice.</strong> Every source strictly left of \(x_i\) pays exactly the same extra amount to reach \(x_i\) from \(x_{i-1}\). The best of those sources at the preceding mark therefore remains best among them. This is <a href="optimal_substructure.html">optimal substructure</a>. Including the option to start at \(i\) proves by induction that \(L_i\) covers every source at or to its left. The reverse argument covers all sources at or to its right.</p></div><div class="txt"><h4>Example</h4><p>Take six marks one unit apart and \(c=2\).</p>
+<table><tr><th>Mark</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr><tr><td>Previous cost</td><td>9</td><td>2</td><td>8</td><td>9</td><td>0</td><td>6</td></tr><tr><td>From the left</td><td>9</td><td>2</td><td>4</td><td>6</td><td>0</td><td>2</td></tr><tr><td>From the right</td><td>4</td><td>2</td><td>4</td><td>2</td><td>0</td><td>6</td></tr><tr><td>Minimum</td><td>4</td><td>2</td><td>4</td><td>2</td><td>0</td><td>2</td></tr></table>
+<p>At mark four, the best source to the left is mark two. It costs \(2+2(2)=6\). Mark five costs \(0+2(1)=2\), so choose mark five.</p><h4>Where it goes wrong</h4><p>With a squared-distance penalty, take positions \(0,1,2\), costs \(0,10,10\) and multiplier one. Charging one twice gives two for the last position. The true cost from zero is \(2^2=4\), the best available. Splitting one jump into two changes its cost.</p>
+<p>For already ordered positions, two sweeps take \(O(n)\) work instead of \(O(n^2)\). Costs and source indices occupy \(O(n)\) space. The reverse sweep can keep just its current candidate.</p><h4>Try it</h4><p>Which sources tie at mark three?</p><details><summary>Show the solution</summary><p>Mark two gives \(2+2=4\). Mark five gives \(0+4=4\).</p></details><h4>Check</h4><div class="q"><p>Must adjacent marks have equal spacing?</p><button type="button" data-ok=1>No</button><p class="why" role="status" hidden>Right. Each step uses the actual gap.</p><button type="button">Yes</button><p class="why" role="status" hidden>Not this one. A longer gap always changes the best earlier source.</p><button type="button">Only for the reverse sweep</button><p class="why" role="status" hidden>Not this one. Both directions use the same distance identity.</p></div><h4>How it connects</h4><ul><li><a href="viterbi_decoding.html">Viterbi decoding</a>: When transition costs are arbitrary negative log probabilities, compare all predecessors to recover the most probable path.</li><li><a href="infimal_convolution.html">Infimal convolution</a>: The result is an infimal convolution of the previous cost with the distance penalty after extending the cost by infinity off the grid.</li><li><a href="dynamic_programming.html">Dynamic programming</a>: Storing the chosen source at every time and position allows backtracking from the final minimum.</li><li><a href="optimal_substructure.html">Optimal substructure</a>: A separate candidate from each side suffices because extending all sources on one side adds a common cost.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+def sweep(x,a,c):
+    def visit(order):
+        values = a.copy()
+        sources = np.arange(len(x))
+        prev = None
+        for i in order:
+            if prev is not None:
+                new = values[prev]+c*abs(x[i]-x[prev])
+                if new&lt;values[i]:
+                    values[i],sources[i] = new,sources[prev]
+            prev = i
+        return values,sources
+    L,j = visit(range(len(x)))
+    R,k = visit(reversed(range(len(x))))
+    return L,R,np.minimum(L,R),np.where(L&lt;=R,j,k)
+x,a = np.arange(1,7),np.array([9,2,8,9,0,6])
+L,R,b,index = sweep(x,a,2)
+assert list(L)==[9,2,4,6,0,2] and list(R)==[4,2,4,2,0,6]
+assert list(b)==[4,2,4,2,0,2] and index[3]+1==5
+assert list(np.flatnonzero(a+2*abs(x-3)==4)+1)==[2,5]
+rng = np.random.default_rng(0)
+for _ in range(40):
+    x,a,c = np.sort(rng.random(20)),rng.normal(size=20),rng.random()
+    _,_,b,index = sweep(x,a,c)
+    assert np.allclose(b,(a+c*abs(x[:,None]-x)).min(axis=1))
+    assert np.allclose(b,a[index]+c*abs(x-x[index]))
+x,a = np.arange(3),np.array([0,10,10])
+assert sweep(x,a,1)[2][-1]==2 and min(a+(2-x)**2)==4
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dynamic_programming.html">Dynamic programming</a>, <a href="optimal_substructure.html">Optimal substructure</a></p><p><b>Inside.</b> <span title="">Designing algorithms</span></p><p><b>Also connected.</b> <a href="infimal_convolution.html">Infimal convolution</a>, <a href="viterbi_decoding.html">Viterbi decoding</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:37:37-06:00. -->
+</body></html>
