@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smooth interactions have low rank</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Smooth interactions have low rank</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>When an interaction between two groups has a short expansion into products of separate functions, a few weighted sums describe how the whole first group affects every member of the second.</strong></p><p>A simulation tracks a cluster of small masses and computes their gravitational potential at many distant points. If you keep only the total mass, how much could you miss by ignoring where the masses sit? How many more numbers would you have to keep to guarantee a given accuracy?</p>
+<p>For a distant observer, changing the position of one mass slightly has little effect. More importantly, many observers can use the <strong>same summaries</strong> of the cluster. The size of the cluster relative to its distance from the nearest observer sets the accuracy we can guarantee for all of them.</p>
+<p>Here is the principle behind this <a href="low_rank_approximation.html">low-rank approximation</a>. Put one row in a table for each observer position \(x\) and one column for each source position \(y\). Each entry \(K(x,y)\) gives the effect of a unit source. If we can approximate the entries by a sum of \(p\) products</p>
+<div class="math">\[K(x,y)\approx\sum_{k=0}^{p-1}a_k(x)b_k(y),\]</div>
+<p>each product contributes a <a href="rank_one_matrix.html">matrix of rank at most one</a>. Its columns are multiples of the same vector. The sum has rank at most \(p\).</p>
+<p>For source masses \(m_j\) at positions \(y_j\), each product needs just one number from the cluster, \(\sum_j m_j b_k(y_j)\). Multiply it by \(a_k(x)\) at each observer. The <a href="fast_multipole.html">fast multipole method</a> organizes many such calculations on a tree. Here the question is how small \(p\) can be for one pair of groups.</p>
+<p><strong>A bound on a line.</strong> Ignore the common gravitational constant and sign. Assume \(|y|\le r\) and \(x\ge R&gt;r&gt;0\). Write \(q=r/R\). The finite <a href="geometric_series.html">geometric sum</a> gives</p>
+<div class="math">\[\frac1{x-y}=\sum_{k=0}^{p-1}\frac{y^k}{x^{k+1}}+\frac{(y/x)^p}{x-y}.\]</div>
+<p>Divide the absolute remainder by the exact entry. The relative error is \(|y/x|^p\le q^p\). For tolerance \(0&lt;\varepsilon&lt;1\) it suffices to take</p>
+<div class="math">\[p=\left\lceil\frac{\log(1/\varepsilon)}{\log(1/q)}\right\rceil.\]</div>
+<p>The bound holds for any number of rows and columns. It also holds for the total potential of positive masses because their contributions all have the same sign.</p></div><div class="txt"><h4>Example</h4><p>The sources lie within one meter of the origin. All observers are at least four meters to its right. Can three sums keep the relative error below two percent?</p>
+<p>Here \(q=1/4\). With \(p=3\), the bound is \(1/64\), about \(1.56\%\). Keep total mass, the sum of mass times position, and the sum of mass times squared position.</p>
+<p>At \(x=4\) a unit mass at \(y=1\) contributes exactly \(1/3\). The approximation gives</p>
+<div class="math">\[\frac14+\frac1{16}+\frac1{64}=\frac{21}{64}.\]</div>
+<p>The difference is \(1/192\), exactly \(1/64\) of the true value.</p><h4>Where it goes wrong</h4><p>If the groups touch, \(y/x\) can approach one. For every fixed \(p\) the relative error can then approach one, and at coincidence the interaction is undefined. Also, smoothness alone gives no universal rank bound. A smooth function can oscillate many times across a cluster.</p>
+<p>With signed sources, nearly canceling contributions can leave a tiny total. A small relative error in each term may then overwhelm the total.</p><h4>Try it</h4><p>The nearest observer moves to two meters. How many sums now guarantee the previous relative error of \(1/64\)?</p><details><summary>Show the solution</summary><p>Now \(q=1/2\). Five sums give only \(1/32\) in the worst case. Six give \(1/64\). Changing the separation doubled the number of summaries.</p></details><h4>Check</h4><div class="q"><p>Which change leaves the proved entrywise bound unchanged?</p><button type="button" data-ok=1>Adding more masses within the same interval</button><p class="why" role="status" hidden>Right. The bound uses the ratio of distances.</p><button type="button">Halving the minimum observer distance</button><p class="why" role="status" hidden>Not this one. This doubles the ratio.</p><button type="button">Dropping the last term</button><p class="why" role="status" hidden>Not this one. The smaller exponent raises the bound.</p></div><h4>How it connects</h4><ul><li><a href="kolmogorov_width.html">Kolmogorov width</a>: The span of the observer functions supplies a candidate approximation space and hence an upper bound on the width in the chosen norm.</li><li><a href="hilbert_transform.html">Hilbert transform</a>: Away from the singularity of its integral kernel, the same reciprocal expansion lets many output locations reuse moments of one part of a signal.</li><li><a href="gaussian_process.html">Gaussian process</a>: For a squared exponential covariance on bounded intervals, expanding the exponential of the cross term gives products of functions of the two observation sites.</li><li><a href="heat_kernel.html">Heat kernel</a>: At fixed positive time the Gaussian heat kernel has the same product expansion, allowing temperature predictions at many points to share summaries of the initial heat distribution.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from math import ceil, log
+
+def approx(x, y, p):
+    return sum(F(y**k, x**(k+1)) for k in range(p))
+
+def terms(q, tol):
+    return ceil(log(1/tol)/log(1/q))
+
+q = F(1, 4)
+assert terms(q, F(2, 100)) == 3
+assert q**3 == F(1, 64) &lt; F(2, 100)
+assert round(100*float(q**3), 2) == 1.56
+exact = F(1, 4-1)
+assert exact == F(1, 3)
+assert [F(1, 4**k) for k in (1, 2, 3)] == [F(1,4), F(1,16), F(1,64)]
+assert approx(4, 1, 3) == F(21, 64)
+assert exact - approx(4, 1, 3) == F(1, 192) == exact*q**3
+q2 = F(1, 2)
+assert q2 == 2*q and q2**5 == F(1, 32) and q2**6 == q**3
+assert terms(q2, q**3) == 6
+
+for r in range(1, 5):
+    for R in range(r+1, 10):
+        for p in range(1, 8):
+            bound = F(r, R)**p
+            errors = []
+            for x in range(R, R+4):
+                for y in range(-r, r+1):
+                    rel = abs(1 - (x-y)*approx(x, y, p))
+                    assert rel == abs(F(y, x))**p
+                    errors.append(rel)
+            assert max(errors) == bound &lt; F(r, R)**(p-1)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="geometric_series.html">Geometric series</a>, <a href="matrix_rank.html">Rank</a></p><p><b>Inside.</b> <span title="">Matrix computation</span></p><p><b>Also connected.</b> <a href="fast_multipole.html">Fast multipole method</a>, <a href="gaussian_process.html">Gaussian process</a>, <a href="heat_kernel.html">Heat kernel</a>, <a href="hilbert_transform.html">Hilbert transform</a>, <a href="kolmogorov_width.html">Kolmogorov width</a>, <a href="low_rank_approximation.html">Low-rank approximation</a>, <a href="rank_one_matrix.html">Rank-one matrices</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T20:12:55-06:00. -->
+</body></html>

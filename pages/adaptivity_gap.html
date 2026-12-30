@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Adaptivity gap</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Adaptivity gap</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>For an exact search, the adaptivity gap compares the fewest questions needed when the list is fixed in advance with the fewest needed when each answer can guide the next question.</strong></p><p>A camera has eight exposure settings, from shortest to longest. A faint mark on a test card becomes visible at one setting and stays visible at every longer setting. The technician needs to find the first setting that works.</p>
+<p>If she can inspect each picture immediately, she can try setting four and use the result to decide whether to try two or six. If the camera stores the pictures until the end of a run, she must choose all the settings before seeing any results. How many extra pictures will she need?</p>
+<p><strong>What we count.</strong> Suppose there are \(n\ge2\) possibilities. Each allowed question costs one unit and gives an accurate yes or no. We require a deterministic procedure that always identifies the answer. Compare the smallest worst-case counts under two rules.</p>
+<ul><li>An <strong>adaptive</strong> procedure can choose each question using all earlier answers.</li><li>A <strong>nonadaptive</strong> procedure must submit a fixed list.</li></ul>
+<p>Here the <strong>adaptivity gap</strong> is the fixed count divided by the adaptive count, using the same allowed questions in both. A ratio of one means that feedback saves no questions.</p>
+<p><strong>A limit for both.</strong> If we ask at most \(q\) questions, the first answer splits the search into at most two branches. Each level can at most double the number of outcomes. To distinguish all possibilities we need \(2^q\ge n\), so \(q\ge\lceil\log_2 n\rceil\).</p>
+<p><strong>When feedback helps.</strong> Write \(k\) for the first working setting. A picture at setting \(j\) answers whether \(k\le j\). By <a href="binary_search.html">binary search</a>, splitting the remaining interval as evenly as possible leaves at most \(\lceil n/2^q\rceil\) possibilities after \(q\) steps. This attains the lower bound.</p>
+<p>For a fixed list, consider neighboring possibilities \(k=j\) and \(k=j+1\). Shorter exposures fail for both, and longer ones succeed for both. Only setting \(j\) separates them. Every one of the first \(n-1\) settings is therefore necessary. Together they suffice because if all fail, the last setting works. This <a href="adversary_argument.html">argument with indistinguishable answers</a> gives the exact gap</p>
+<div class="math">\[\frac{n-1}{\lceil\log_2 n\rceil}.\]</div></div><div class="txt"><h4>Example</h4><p>Suppose the first working setting is six. The technician tries four and sees nothing. That leaves five through eight. Six works, leaving five and six. Five fails, so six is the answer.</p>
+<p>Three pictures always suffice with feedback. A fixed list needs seven, a ratio of \(7/3\). Omitting setting five, for instance, would make five and six impossible to distinguish.</p><h4>Where it goes wrong</h4><p><strong>Expecting feedback to help every search.</strong> Suppose exactly one of \(n\) boxes contains a transmitter. A receiver can report whether any chosen group of boxes contains it. Give each box a distinct binary label of length \(\lceil\log_2 n\rceil\). For each bit position, test the group whose labels have a one there. The answers spell out the label. A fixed list achieves the same lower bound as an adaptive search.</p>
+<p>This changes which questions are allowed. The camera can test only an initial segment of possible thresholds. The receiver can test arbitrary subsets.</p><h4>Try it</h4><p>Label eight boxes from \(000\) to \(111\). The transmitter is in box \(101\). Which groups do you test and what answers do you get?</p><details><summary>Show the solution</summary><p>Read from left to right.</p>
+<ul><li>Test \(100,101,110,111\). The answer is yes.</li><li>Test \(010,011,110,111\). The answer is no.</li><li>Test \(001,011,101,111\). The answer is yes.</li></ul>
+<p>The three answers give \(101\). Both procedures need three questions in the worst case, so the gap is one.</p></details><h4>Check</h4><div class="q"><p>Why can't the camera use the same fixed groups?</p><button type="button">The settings have no binary labels</button><p class="why" role="status" hidden>Not this one. Any finite list can be labeled.</p><button type="button" data-ok=1>Some groups skip intermediate settings</button><p class="why" role="status" hidden>Right. An exposure that succeeds for a threshold also succeeds for every smaller threshold.</p><button type="button">The pictures have too few outcomes</button><p class="why" role="status" hidden>Not this one. Each receiver test also gives only yes or no.</p></div><h4>How it connects</h4><ul><li><a href="group_testing.html">Testing in pools</a>: With one marked item and noiseless tests, different membership patterns across the test groups distinguish every pair of items.</li><li><a href="prefix_code.html">Prefix code</a>: The answer strings at the leaves of an adaptive search form a binary prefix code, so their maximum length bounds the number of possibilities.</li><li><a href="active_learning.html">Active learning</a>: Learning a threshold on an ordered sample by requesting labels has exactly the exposure comparison structure when the highest point is known to be positive.</li><li><a href="adaptive_design.html">Adaptive design</a>: In a noiseless calibration experiment, feedback lets the next measurement be placed inside the remaining interval of plausible thresholds.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+from fractions import Fraction as F
+
+def search(n, k):
+    lo, hi = 1, n
+    trace = []
+    while lo &lt; hi:
+        j = (lo + hi)//2
+        trace.append((j, k &lt;= j))
+        if k &lt;= j:
+            hi = j
+        else:
+            lo = j + 1
+    assert lo == k
+    return trace
+
+assert search(8, 6) == [(4, False), (6, True), (5, False)]
+for n in range(2, 13):
+    choices = range(1, n+1)
+    depth = (n-1).bit_length()
+    assert 2**(depth-1) &lt; n &lt;= 2**depth
+    assert max(len(search(n, k)) for k in choices) == depth
+    def answers(k, tests):
+        return tuple(k &lt;= j for j in tests)
+    fixed = next(q for q in range(n) if any(
+        len({answers(k, tests) for k in choices}) == n
+        for tests in combinations(range(1, n), q)))
+    assert fixed == n-1
+    labels = [format(x, f&quot;0{depth}b&quot;) for x in range(n)]
+    groups = [[x for x in labels if x[i] == &quot;1&quot;] for i in range(depth)]
+    for x in labels:
+        assert &quot;&quot;.join(&quot;1&quot; if x in g else &quot;0&quot; for g in groups) == x
+    if n == 8:
+        assert (fixed, depth) == (7, 3)
+        assert F(fixed, depth) == F(7, 3) and F(len(groups), depth) == 1
+        omit = [j for j in range(1, 8) if j != 5]
+        assert answers(5, omit) == answers(6, omit)
+        assert groups == [[&quot;100&quot;,&quot;101&quot;,&quot;110&quot;,&quot;111&quot;],
+                          [&quot;010&quot;,&quot;011&quot;,&quot;110&quot;,&quot;111&quot;],
+                          [&quot;001&quot;,&quot;011&quot;,&quot;101&quot;,&quot;111&quot;]]
+        assert [&quot;101&quot; in g for g in groups] == [True, False, True]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="binary_search.html">Binary search</a>, <a href="logarithm_laws.html">Laws of logarithms</a></p><p><b>Inside.</b> <span title="">Designing algorithms</span></p><p><b>Also connected.</b> <a href="active_learning.html">Active learning</a>, <a href="adaptive_design.html">Adaptive design</a>, <a href="adversary_argument.html">Adversary argument</a>, <a href="prefix_code.html">Prefix code</a>, <a href="group_testing.html">Testing in pools</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T20:13:50-06:00. -->
+</body></html>
