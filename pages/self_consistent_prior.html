@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prior equal to the average posterior</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Prior equal to the average posterior</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Averaging the posterior distributions over observations generated from a prior recovers that prior, suggesting an iterative way to estimate population proportions.</strong></p><p>A factory mixes two grades of glass in an unlabeled shipment. A light test usually passes the clearer grade and sometimes passes the other. The fraction passing is therefore a poor estimate of the fraction made from clear glass.</p>
+<p>With a guess for the fraction of clear pieces, we can work backward from each test result to the probability that the piece was clear. Average those probabilities to get a new guess. Why should the correct population fraction survive this update?</p>
+<p><strong>The population identity.</strong> Let \(Z\) be a hidden type with distribution \(\pi\), the prior. Given type \(z\), draw a result \(X\) using the known likelihood \(p(x\mid z)\). For finite types and outcomes the marginal probability is \(m_\pi(x)=\sum_z\pi(z)p(x\mid z)\). By <a href="bayes.html">Bayes' rule</a>, for any type of positive prior mass,</p>
+<div class="math">\[
+\sum_{x:m_\pi(x)&gt;0} m_\pi(x)\,P_\pi(Z=z\mid X=x)
+=\sum_x \pi(z)p(x\mid z)=\pi(z).
+\]</div>
+<p>A type of zero prior mass stays at zero. More generally apply the <a href="tower_rule.html">tower rule</a> to the indicator that \(Z\) belongs to any chosen set. The average is taken over the population's distribution of results, so frequent readings count more often than rare ones.</p>
+<p><strong>Estimate the prior.</strong> For independent pieces from the same population, write \(q\) for the unknown clear fraction.</p>
+<ol><li>Start with \(0&lt;q&lt;1\). For each observed result \(x_i\) compute the posterior clear probability \(r_i\) using that guess.</li><li>Replace \(q\) by \(\sum_i r_i/n\), where \(n\) is the number of pieces.</li><li>Repeat until the change is small. Compare the fit to alternatives before accepting a <a href="fixed_point_iteration.html">fixed point</a>.</li></ol>
+<p>This is an expectation maximization step. With the probabilities \(r_i\) fixed, a proposed new fraction \(t\) contributes</p>
+<div class="math">\[\sum_i [r_i\log t+(1-r_i)\log(1-t)]\]</div>
+<p>to the expected complete log-likelihood. Differentiating gives \(\sum_i(r_i-t)/(t(1-t))\). Its sign changes from positive to negative at the average when that average is interior. All-zero or all-one responsibilities give the corresponding endpoint.</p></div><div class="txt"><h4>Example</h4><p>Clear glass passes with probability \(3/4\) and the other grade with probability \(1/4\). Three of five pieces pass. Start at \(q=1/2\). A passing piece has clear probability \(3/4\), and a failing piece has clear probability \(1/4\). The next estimate is</p>
+<div class="math">\[q'=\frac{3(3/4)+2(1/4)}{5}=0.55.\]</div>
+<p>The observed pass fraction is \(0.6\). Matching it to the model probability \(1/4+q/2\) gives \(q=0.7\), the interior fixed point for these data.</p><h4>Where it goes wrong</h4><p>Start at \(q=0\). The test can produce either result under the second grade alone. Every posterior assigns clear glass probability zero, so the update stays at zero even though it predicts \(25\) percent passing instead of \(60\) percent. A point mass is always fixed when its likelihood allows all observed outcomes.</p>
+<p>For \(k\) types with constant-time likelihoods, one pass costs \(O(nk)\) work and \(O(k)\) space for running totals.</p><h4>Try it</h4><p>What happens if the initial clear fraction is one?</p><details><summary>Show the solution</summary><p>Each posterior assigns probability one to clear glass. The estimate stays at one, predicting a pass fraction of \(0.75\).</p></details><h4>Check</h4><div class="q"><p>Which average equals the correct prior in the population?</p><button type="button">One posterior for each possible reading, equally weighted</button><p class="why" role="status" hidden>Not this one. Readings can have different frequencies.</p><button type="button" data-ok=1>The posterior averaged over the actual distribution of readings</button><p class="why" role="status" hidden>Right. This weighting cancels the marginal probability in Bayes' rule.</p><button type="button">The observed pass fraction</button><p class="why" role="status" hidden>Not this one. Either type can pass the test.</p></div><h4>How it connects</h4><ul><li><a href="empirical_bayes.html">Empirical Bayes</a>: When prior parameters can be recovered from simple population moments, matching those moments can avoid iteration.</li><li><a href="expectation_maximization.html">Expectation maximization</a>: When type-specific likelihoods also need fitting, update their parameters with the corresponding responsibility-weighted observations.</li><li><a href="marginal_likelihood.html">Marginal likelihood</a>: For a single mixing fraction, maximize the observed log-likelihood directly to compare interior and boundary solutions.</li><li><a href="tower_rule.html">Averaging in two stages</a>: Averaging a posterior mean gives the prior mean whenever the hidden quantity is integrable. Applying this to every indicator recovers the full distribution.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import isclose, prod
+
+def marginal(q):
+    return .75*q+.25*(1-q)
+
+def posterior(q,passed):
+    return q*(.75 if passed else .25)/(marginal(q) if passed else 1-marginal(q))
+
+data = [True]*3+[False]*2
+def update(q):
+    return sum(posterior(q,x) for x in data)/len(data)
+
+assert posterior(.5,True)==.75 and posterior(.5,False)==.25
+assert update(.5)==.55 and sum(data)/len(data)==.6
+assert isclose(marginal(.7),.6) and isclose(update(.7),.7)
+assert update(0)==0 and marginal(0)==.25
+assert update(1)==1 and marginal(1)==.75
+def likelihood(q):
+    return prod(marginal(q) if x else 1-marginal(q) for x in data)
+assert likelihood(0)&lt;likelihood(.7)&gt;likelihood(1)
+for i in range(101):
+    q = i/100
+    m = marginal(q)
+    assert isclose(m*posterior(q,True)+(1-m)*posterior(q,False),q)
+    assert likelihood(update(q))+1e-14 &gt;= likelihood(q)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="tower_rule.html">Averaging in two stages</a>, <a href="bayes.html">Bayes' rule</a></p><p><b>Inside.</b> <span title="">Bayesian statistics</span></p><p><b>Also connected.</b> <a href="empirical_bayes.html">Empirical Bayes</a>, <a href="expectation_maximization.html">Expectation maximization</a>, <a href="fixed_point_iteration.html">Fixed-point iteration</a>, <a href="marginal_likelihood.html">Marginal likelihood</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:32:19-06:00. -->
+</body></html>

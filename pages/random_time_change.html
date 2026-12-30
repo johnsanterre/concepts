@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Random time change</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Random time change</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A random time change generates events by running a unit-rate Poisson process on a clock whose speed can change after each event.</strong></p><p>A counter watches particles pass a sensor. To save power it switches to a slower recording mode after the first detection. A simulator needs to know when to switch. The switch time itself depends on what the simulator draws.</p>
+<p>Start with one list of random waiting times generated at a constant rate. Read this list against a clock that advances quickly when the sensor is active and slowly when it is in low-power mode. The same construction works when the recording schedule is known in advance and when an event changes the schedule.</p>
+<p><strong>A fixed schedule.</strong> Let \(Y\) be a unit-rate <a href="poisson_process.html">Poisson process</a>. For a nonnegative deterministic rate \(\lambda\) with finite integral on bounded intervals, define accumulated rate \(A(t)\) and count \(N(t)\) by</p>
+<div class="math">\[A(t)=\int_0^t\lambda(u)\,du,\qquad N(t)=Y(A(t)).\]</div>
+<p>The count from \(a\) to \(b\) is the increment of \(Y\) over a fixed interval of length \(A(b)-A(a)\). It is therefore Poisson with this mean. Disjoint intervals stay disjoint on the new clock, so their counts are independent.</p>
+<p><strong>How to handle feedback.</strong> Suppose the current state specifies the rate until the next detection. Assume the rates are bounded and deterministic between state changes.</p>
+<ol><li>Draw a fresh <a href="exponential_distribution.html">exponential</a> waiting time of mean one in accumulated-rate units.</li><li>Advance physical time until the integral of the current rate since the last event reaches that draw. If the rate stays zero forever, stop.</li><li>Record the event, update the state and repeat.</li></ol>
+<p>For constant current rate \(r&gt;0\), the waiting time is the draw divided by \(r\). Conditional on the present state, the probability of no event for time \(t\) is \(e^{-rt}\). This reflects the <a href="functional_equation_forces_form.html">multiplication rule for survival</a> over successive intervals with unchanged rate.</p>
+<p><strong>Checking the model.</strong> Reverse the calculation on fresh observations. Integrate the predicted rate over each complete gap using the actual event history. Under the correct conditional model, with a next event almost surely and a continuous integrated rate, the transformed gaps should be independent unit exponentials. Use <a href="point_process_time_rescaling.html">time rescaling</a> to check both their distribution and dependence.</p></div><div class="txt"><h4>Example</h4><p>Suppose the rate is four per second until the first detection and one per second thereafter. The first two exponential draws are \(0.8\) and \(1.2\). The first event arrives at \(0.8/4=0.2\) second. The second waits another \(1.2\) seconds, arriving at \(1.4\) seconds. Integrating the rate over the two gaps returns \(0.8\) and \(1.2\).</p>
+<p>Had the switch occurred at a fixed half second, the expected count by one second would be \(4(0.5)+1(0.5)=2.5\).</p><h4>Where it goes wrong</h4><p>With feedback the accumulated clock can depend on the same events it counts. Suppose the counter instead turns off completely at the first detection. By one second there is one recorded event with probability \(1-e^{-4}\approx0.982\) and no chance of two. No positive-mean Poisson law has that property.</p>
+<p>For \(n\) jumps with constant rates between jumps and constant-cost state updates, simulation takes \(O(n)\) work and \(O(1)\) auxiliary memory when recording events as they arrive.</p><h4>Try it</h4><p>With the slower mode still active, when does a third draw of \(0.6\) produce the next event?</p><details><summary>Show the solution</summary><p>The rate is one per second. Add \(0.6\) second to \(1.4\) seconds, giving two seconds.</p></details><h4>Check</h4><div class="q"><p>When does the fixed-interval Poisson proof apply directly?</p><button type="button" data-ok=1>The rate schedule is deterministic</button><p class="why" role="status" hidden>Right. The transformed endpoints are fixed.</p><button type="button">The sensor stops after one event</button><p class="why" role="status" hidden>Not this one. Counts are then bounded by one.</p><button type="button">The average rate is known</button><p class="why" role="status" hidden>Not this one. Feedback can still change the count law.</p></div><h4>How it connects</h4><ul><li><a href="nonhomogeneous_poisson.html">Nonhomogeneous Poisson process</a>: With a deterministic rate and only a total count needed, draw one Poisson count using the integrated mean.</li><li><a href="poisson_thinning.html">Thinning a Poisson process</a>: When integrated rates are hard to invert but a constant upper bound is available, generate candidates at that bound and accept using the current rate ratio.</li><li><a href="exponential_distribution.html">Exponential distribution</a>: The memoryless law lets a fresh clock start after each event in the piecewise constant model.</li><li><a href="point_process_time_rescaling.html">Time-rescaling theorem for point processes</a>: A final gap cut off by the observation window is censored and cannot be treated as a completed exponential wait.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import exp,isclose
+from random import Random
+
+def times(draws,slow):
+    now = 0
+    rate = 4
+    for z in draws:
+        if rate==0:
+            break
+        now += z/rate
+        yield now
+        rate = slow
+
+a,b,c = list(times([.8,1.2,.6],1))
+assert all(isclose(x,y) for x,y in zip([a,b,c],[.2,1.4,2]))
+assert isclose(4*a,.8) and isclose(b-a,1.2) and isclose(c-b,.6)
+assert 4*.5+.5==2.5
+assert round(1-exp(-4),3)==.982 and list(times([.8,1.2],0))==[.2]
+rng = Random(4)
+N = 20000
+off = []
+fixed = []
+for _ in range(N):
+    draws = iter(lambda:rng.expovariate(1),None)
+    off.append(int(next(times(draws,0))&lt;=1))
+    z,n = next(draws),0
+    while z&lt;=2.5:
+        n += 1
+        z += next(draws)
+    fixed.append(n)
+assert max(off)==1 and abs(sum(off)/N-(1-exp(-4)))&lt;.005
+assert abs(sum(fixed)/N-2.5)&lt;.05
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="exponential_distribution.html">Exponential distribution</a>, <a href="poisson_process.html">Poisson process</a></p><p><b>Inside.</b> <span title="">Random processes</span></p><p><b>Also connected.</b> <a href="functional_equation_forces_form.html">A rule of combination forces the formula</a>, <a href="nonhomogeneous_poisson.html">Nonhomogeneous Poisson process</a>, <a href="poisson_thinning.html">Thinning a Poisson process</a>, <a href="point_process_time_rescaling.html">Time-rescaling theorem for point processes</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:33:59-06:00. -->
+</body></html>

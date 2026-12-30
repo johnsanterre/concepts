@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Parallel list ranking</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Parallel list ranking</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Parallel list ranking finds positions by shortening a linked list in parallel, recording the lengths of skipped paths and restoring the removed nodes.</strong></p><p>A program has a record for every stop on a route. Each record points to the next stop, but the records are scattered through memory. To print numbered tickets, we need every stop's position. A single worker can count from the start. How can many workers begin together when most do not know their starting numbers?</p>
+<p>Assume one finite <a href="singly_linked_list.html">Singly linked list</a> with \(n\) nodes, no cycles and direct access to every record. Number the head zero. Build predecessor links in parallel. Each nonhead has exactly one predecessor, so these writes have distinct destinations. Give each link length one.</p>
+<p><strong>Contract the list.</strong> Give each surviving node an independent fair coin toss. Remove a node if it shows heads and its predecessor shows tails. The head always stays. For each removal, save its predecessor and the incoming length. Bypass it by joining its two neighbors and adding the link lengths. Removing the tail simply shortens the list. Repeat until only the head remains.</p>
+<p><strong>Restore in reverse order.</strong> Start the head at zero. Each removed node takes its saved predecessor's position plus the saved length.</p>
+<p><strong>Why it works.</strong> Two adjacent nodes cannot both qualify. Each saved predecessor therefore survives that round. Adding lengths preserves original distances between survivors. By <a href="induction.html">Mathematical induction</a> over the restoration rounds, every restored position is correct.</p></div><div class="txt"><h4>Example</h4><p>The route is \(A,B,C,D,E\). Tosses in route order are tails, heads, tails, heads, tails. Remove \(B,D\). The links \(A\to C\) and \(C\to E\) now have length two.</p>
+<p>Next use tails, heads, heads to remove \(C\), leaving \(A\to E\) of length four. Tails, heads removes \(E\). Restore \(E\) at four, then \(C\) at two. Restore \(B,D\) together at one and three.</p><h4>Where it goes wrong</h4><p>Removing both \(B\) and \(C\) simultaneously would leave \(C\) waiting for a predecessor whose rank is still missing.</p>
+<p>With one active worker per survivor, constant-time local access and no scheduling overhead, each nonhead survives each round with probability \(3/4\). By <a href="linearity_of_expectation.html">Linearity of expectation</a> the expected remaining nonheads after \(r\) rounds number \((n-1)(3/4)^r\). Summing gives \(O(n)\) expected work and the probability of needing another round is at most this count, giving \(O(\log n)\) expected rounds. Storage is \(O(n)\).</p><h4>Try it</h4><p>After the first contraction, what if all three survivors toss heads?</p><details><summary>Show the solution</summary><p>None qualifies. Three remain and we toss again.</p></details><h4>Check</h4><div class="q"><p>Why save the length into \(C\) when removing it?</p><button type="button" data-ok=1>It records two original steps</button><p class="why" role="status" hidden>Right. The bypassed stop still counts.</p><button type="button">Every link contributes one</button><p class="why" role="status" hidden>Not this one. That loses the original position.</p><button type="button">It records the processor number</button><p class="why" role="status" hidden>Not this one. Workers can change without changing ranks.</p></div><h4>How it connects</h4><ul><li><span title="">Designing algorithms</span>: A sequential walk takes \(n-1\) advances with constant auxiliary memory, preferable with one worker.</li><li><a href="parallel_prefix_scan.html">Parallel prefix scan</a>: For contiguous records already in route order, a tree scan computes offsets in linear work and logarithmic depth without random contraction.</li><li><a href="geometric_series.html">Geometric series</a>: Summing expected surviving nonheads over all rounds gives \(4(n-1)\).</li><li><a href="randomized_algorithm.html">Randomized algorithm</a>: The running time depends on coin tosses but the ranks are exact.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+active=list(&quot;ABCDE&quot;)
+dist=dict.fromkeys(active,1)
+log=[]
+def step(bits):
+    pairs=[(b,a,dist[b]) for a,b,u,v in zip(active,active[1:],bits,bits[1:]) if u+v==&quot;TH&quot;]
+    for b,a,d in pairs:
+        i=active.index(b)
+        if i+1&lt;len(active): dist[active[i+1]]+=d
+        active.remove(b)
+    log.append(pairs)
+step(&quot;THTHT&quot;)
+assert active==list(&quot;ACE&quot;) and dist[&quot;C&quot;]==dist[&quot;E&quot;]==2
+step(&quot;HHH&quot;)
+assert len(active)==3
+step(&quot;THH&quot;)
+assert active==list(&quot;AE&quot;) and dist[&quot;E&quot;]==4
+step(&quot;TH&quot;)
+rank={&quot;A&quot;:0}
+for batch in reversed(log):
+    rank.update({b:rank[a]+d for b,a,d in batch})
+assert [rank[x] for x in &quot;ABCDE&quot;]==list(range(5))
+assert &quot;B&quot; not in {&quot;A&quot;,&quot;D&quot;,&quot;E&quot;}
+for n in range(2,9):
+    totals=[]
+    for bits in product(&quot;TH&quot;,repeat=n):
+        r={i for i in range(1,n) if bits[i-1]+bits[i]==&quot;TH&quot;}
+        assert all(i-1 not in r for i in r)
+        totals.append(n-1-len(r))
+    assert sum(totals)/len(totals)==(n-1)*.75
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="singly_linked_list.html">Singly linked list</a>, <a href="parallel_work_span.html">Work and span</a></p><p><b>Inside.</b> <span title="">Designing algorithms</span></p><p><b>Also connected.</b> <a href="geometric_series.html">Geometric series</a>, <a href="linearity_of_expectation.html">Linearity of expectation</a>, <a href="induction.html">Mathematical induction</a>, <a href="parallel_prefix_scan.html">Parallel prefix scan</a>, <a href="pointer_jumping.html">Pointer jumping</a>, <a href="randomized_algorithm.html">Randomized algorithm</a>, <span title="">Designing algorithms</span></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T22:03:53-06:00. -->
+</body></html>

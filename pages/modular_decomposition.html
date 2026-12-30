@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Modular decomposition of a graph</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Modular decomposition of a graph</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A module is a set of vertices to which each outside vertex is adjacent either everywhere or nowhere. The modules that overlap no others form a unique decomposition tree.</strong></p><p>Five radio transmitters need frequency assignments. If two interfere, they must use different frequencies. Three transmitters interfere with exactly the same outside transmitters. Could we solve the problem for these three as a group and then decide how to assign frequencies inside it?</p>
+<p>In a finite simple undirected graph, a <strong>module</strong> is a nonempty set of vertices such that every vertex outside it is adjacent to all its members or to none. Internal edges can be arbitrary. A singleton and the whole graph always qualify.</p>
+<p><strong>Which groups go in the tree?</strong> Two sets overlap when they intersect but neither contains the other. A module is <strong>strong</strong> if it overlaps no module. A small graph can be decomposed by exhaustive search.</p>
+<ol><li>Enumerate all nonempty vertex subsets. For each outside vertex count its neighbors in the subset. Reject the subset if any count lies strictly between zero and the subset size.</li><li>Discard from the tree every module that overlaps another.</li><li>Put the full vertex set at the root. Attach each smaller strong module to its smallest strict strong superset.</li></ol>
+<p>The parent is unique because any two strong supersets containing the same vertex are nested. The children partition their parent because each singleton is strong. This gives a <a href="coarse_to_fine.html">coarse-to-fine</a> view of the <a href="graph_structure.html">graph</a>. Between two disjoint modules either all possible edges occur or none do. A single joining edge forces all the rest by applying the module rule on each side.</p>
+<p><strong>Why overlapping modules have a modular union.</strong> A vertex outside both must see all or none of each. Their shared vertex forces both decisions to agree, so the outside vertex treats the whole union identically.</p></div><div class="txt"><h4>Example</h4><p>Connect every transmitter in \(\{A,B,C\}\) to every transmitter in \(\{D,E\}\) and add no other edges. The graph has six edges.</p>
+<p>Every nonempty subset of one side is a module. A proper set meeting both sides fails because any omitted vertex sees the opposite side but misses its own. Thus there are eleven modules in total.</p>
+<ul><li>The five singletons.</li><li>The pairs \(AB,AC,BC,DE\).</li><li>The triple \(ABC\) and the full set \(ABCDE\).</li></ul>
+<p>The first three pairs overlap one another, leaving eight strong modules. Their tree is</p>
+<pre>ABCDE
+├── ABC
+│   ├── A
+│   ├── B
+│   └── C
+└── DE
+    ├── D
+    └── E
+</pre>
+<p>Each child group needs one frequency internally. The two children are completely joined, so their frequencies must differ. Two frequencies suffice and any edge proves at least two are needed.</p><h4>Where it goes wrong</h4><p>The four-vertex path \(A-B-C-D\) has only its four singletons and the whole set as modules. For example, \(D\) distinguishes \(B\) from \(C\). Its tree offers no smaller nontrivial problem.</p>
+<p>At a node with no edges between children, reuse colors and take the maximum child count. With all edges between children, add the counts. Other patterns can require a separate coloring optimization.</p>
+<p>With \(n\) vertices and \(m\) modules, exhaustive adjacency checks and overlap testing using Boolean membership arrays take \(O(n^2 2^n+nm^2)\) work and \(O(n^2+nm)\) space. This is a small-graph procedure.</p><h4>Try it</h4><p>Add edge \(AB\) inside the first group. How many frequencies are needed?</p><details><summary>Show the solution</summary><p>The first group needs two. The second needs one more. The triangle \(A,B,D\) confirms that three are necessary.</p></details><h4>Check</h4><div class="q"><p>Why omit \(AB\) from the original tree?</p><button type="button" data-ok=1>It overlaps \(AC\)</button><p class="why" role="status" hidden>Right. A tree cannot place one inside the other.</p><button type="button">It is not a module</button><p class="why" role="status" hidden>Not this one. Every outside vertex treats its members alike.</p><button type="button">It lacks an internal edge</button><p class="why" role="status" hidden>Not this one. Internal edges do not determine membership.</p></div><h4>How it connects</h4><ul><li><a href="graph_coloring.html">Graph coloring</a>: When modules give no reduction, solve the coloring constraints directly by assigning unequal colors to adjacent vertices.</li><li><a href="graph_isomorphism.html">Graph isomorphism</a>: An isomorphism must preserve modules, so incompatible strong-module trees can rule out a match before searching individual vertex correspondences.</li><li><a href="connected_component.html">Connected component</a>: A disconnected graph splits immediately into components whose colors can be reused.</li><li><a href="graph_structure.html">Graph structure</a>: Adjacency to outside vertices determines a module even when the induced subgraph inside is irregular.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations,product
+def modules(V,E):
+    adjacent = {(a,b) for a,b in E}|{(b,a) for a,b in E}
+    groups = []
+    for k in range(1,len(V)+1):
+        for S in combinations(V,k):
+            if all(sum((v,u) in adjacent for u in S) in (0,k)
+                   for v in set(V)-set(S)):
+                groups.append(set(S))
+    def overlaps(a,b):
+        return bool(a&amp;b and a-b and b-a)
+    strong = [a for a in groups if not any(overlaps(a,b) for b in groups)]
+    assert all(a|b in groups for a in groups for b in groups if overlaps(a,b))
+    return groups,strong
+V = &#x27;ABCDE&#x27;
+E = list(product(&#x27;ABC&#x27;,&#x27;DE&#x27;))
+all_sets,strong = modules(V,E)
+assert len(E)==6 and len(all_sets)==11 and len(strong)==8
+assert all_sets==list(map(set,[*V,&#x27;AB&#x27;,&#x27;AC&#x27;,&#x27;BC&#x27;,&#x27;DE&#x27;,&#x27;ABC&#x27;,&#x27;ABCDE&#x27;]))
+assert strong==list(map(set,[*V,&#x27;DE&#x27;,&#x27;ABC&#x27;,&#x27;ABCDE&#x27;]))
+def colors(edges):
+    for n in range(1,6):
+        for seq in product(range(n),repeat=len(V)):
+            c = dict(zip(V,seq))
+            if all(c[a]!=c[b] for a,b in edges):
+                return n
+assert colors(E)==2 and colors(E+[&#x27;AB&#x27;])==3
+assert len(modules(&#x27;ABCD&#x27;,[&#x27;AB&#x27;,&#x27;BC&#x27;,&#x27;CD&#x27;])[0])==5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="graph_coloring.html">Graph coloring</a>, <a href="graph_structure.html">Graph structure</a></p><p><b>Inside.</b> <span title="">Graph theory</span></p><p><b>Also connected.</b> <a href="coarse_to_fine.html">Coarse to fine</a>, <a href="connected_component.html">Connected component</a>, <a href="graph_isomorphism.html">Graph isomorphism</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:37:03-06:00. -->
+</body></html>

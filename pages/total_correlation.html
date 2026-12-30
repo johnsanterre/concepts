@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Total correlation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Total correlation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Total correlation measures dependence among several variables by comparing their joint entropy with the sum of their separate entropies.</strong></p><p>A device records three indicator lights. Each is on half the time. Looking at any two lights, all four patterns occur equally often. Would three independent coin flips reproduce what the device records?</p>
+<p>Suppose the third light turns on exactly when the first two disagree. Once we know those two states, there is no uncertainty left about the third. A test that examines only pairs can miss a rule governing all three.</p>
+<p><strong>What to measure.</strong> For \(d\) finite-valued variables \(X_1,\ldots,X_d\), let \(P\) be their joint law. Write \(p_i\) for the probability table of \(X_i\) alone. Under independence a tuple \(x=(x_1,\ldots,x_d)\) would have probability \(Q(x)=\prod_i p_i(x_i)\). Define total correlation in bits by</p>
+<div class="math">\[T=D(P\|Q)=\sum_{x:P(x)&gt;0}P(x)\log_2\frac{P(x)}{Q(x)}.\]</div>
+<p>Every observed tuple has positive probability under \(Q\). By the <a href="relative_entropy.html">relative entropy inequality</a>, \(T\ge0\), with equality exactly when \(P=Q\). This is mutual independence of the entire collection.</p>
+<p><strong>How to compute it.</strong> Form the marginal tables by summing the joint probabilities over the other coordinates. For any table, its entropy is the average negative base-two log probability under that table. Add the separate entropies and subtract the <a href="joint_entropy.html">joint entropy</a>.</p>
+<p>To see why this works, expand the log ratio. The average of \(\log_2 P(X)\) is minus the joint entropy. The remaining term is the average of \(-\sum_i\log_2 p_i(X_i)\). This is an <a href="additive_quantities_need_only_marginals.html">additive quantity whose average needs only the marginal laws</a>, so</p>
+<div class="math">\[T=\sum_i H(X_i)-H(X_1,\ldots,X_d),\]</div>
+<p>where \(H\) denotes entropy. Thus \(T\) measures the extra uncertainty assigned by treating the entries separately.</p></div><div class="txt"><h4>Example</h4><p>Let the first two switches be independent fair bits. The third bit is their sum modulo two. The four possible records are \(000,011,101,110\), each with probability \(1/4\). Each pair contains all four patterns once, giving two bits of joint entropy and zero mutual information.</p>
+<p>The full record also has two bits of entropy. The separate entropies add to three, so total correlation is one bit. Recording the first two lights and rebuilding the third saves exactly that bit.</p><h4>Where it goes wrong</h4><p>Reversing the ratio changes the question. The independent table gives \(001\) probability \(1/8\), while the actual table gives it zero. Thus \(D(Q\|P)\) is infinite even though \(T=1\).</p>
+<p>For \(d\) variables with \(k\) possible values each, a dense joint table has \(k^d\) entries. One scan takes \(O(dk^d)\) work and \(O(dk)\) extra storage for marginal tables. A sparse table can omit all zero entries.</p><h4>Try it</h4><p>What if the three lights always copy the same fair switch?</p><details><summary>Show the solution</summary><p>Only \(000\) and \(111\) occur. Their joint entropy is one bit, so \(T=3-1=2\) bits.</p></details><h4>Check</h4><div class="q"><p>What establishes mutual independence?</p><button type="button">Every pair is independent</button><p class="why" role="status" hidden>Not this one. The three-light rule passes this check.</p><button type="button" data-ok=1>Total correlation is zero</button><p class="why" role="status" hidden>Right. The full law then equals the product law.</p><button type="button">Each bit is fair</button><p class="why" role="status" hidden>Not this one. Three copies can all be fair.</p></div><h4>How it connects</h4><ul><li><a href="mutual_information.html">Mutual information</a>: For two variables the measures coincide. Use pairwise mutual information when the question concerns a specific pair.</li><li><a href="joint_entropy.html">Joint entropy and its chain rule</a>: Use joint entropy to compute the uncertainty remaining in a whole record, including the uncertainty from independent inputs.</li><li><a href="mean_field.html">Mean-field approximation</a>: A product approximation minimizing the reverse relative entropy can avoid configurations that the target forbids. Total correlation uses the opposite direction.</li><li><a href="additive_quantities_need_only_marginals.html">When separate distributions are enough</a>: In a circuit, expected total power is the sum of component means even when a common switch makes the readings dependent.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations, product
+from collections import Counter
+from math import log2, isclose, inf
+from random import Random
+
+def marginals(P):
+    tables = [Counter() for _ in next(iter(P))]
+    for x,p in P.items():
+        for t,v in zip(tables,x):
+            t[v] += p
+    return tables
+
+def H(P):
+    return -sum(p*log2(p) for p in P.values() if p)
+
+def total(P):
+    return sum(map(H,marginals(P)))-H(P)
+
+def D(P,Q):
+    if any(p and not Q.get(x) for x,p in P.items()):
+        return inf
+    return sum(p*log2(p/Q[x]) for x,p in P.items() if p)
+
+P = {(a,b,(a+b)%2):.25 for a,b in product(range(2),repeat=2)}
+Q = {x:.125 for x in product(range(2),repeat=3)}
+assert set(P)=={(0,0,0),(0,1,1),(1,0,1),(1,1,0)}
+for i,j in combinations(range(3),2):
+    pair = {(x[i],x[j]):p for x,p in P.items()}
+    assert len(pair)==4 and H(pair)==2 and total(pair)==0
+assert H(P)==2 and sum(map(H,marginals(P)))==3 and total(P)==D(P,Q)==1
+assert Q[0,0,1]==1/8 and (0,0,1) not in P and D(Q,P)==inf
+copies = {(0,0,0):.5,(1,1,1):.5}
+assert H(copies)==1 and total(copies)==2 and total(Q)==0
+rng = Random(42)
+for _ in range(10):
+    weights = {x:rng.random() for x in Q}
+    P = {x:p/sum(weights.values()) for x,p in weights.items()}
+    a,b,c = marginals(P)
+    independent = {x:a[x[0]]*b[x[1]]*c[x[2]] for x in P}
+    assert isclose(total(P),D(P,independent),abs_tol=1e-12)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="joint_entropy.html">Joint entropy and its chain rule</a>, <a href="relative_entropy.html">Relative entropy</a></p><p><b>Inside.</b> <span title="">Information and coding theory</span></p><p><b>Also connected.</b> <a href="mean_field.html">Mean-field approximation</a>, <a href="mutual_information.html">Mutual information</a>, <a href="additive_quantities_need_only_marginals.html">When separate distributions are enough</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:21:10-06:00. -->
+</body></html>

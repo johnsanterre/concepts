@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Disjunctive programming</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Disjunctive programming</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Disjunctive programming models alternative feasible regions by giving each region a share and a separate copy of the variables, producing an exact convex hull for bounded polyhedra.</strong></p><p>A camera mount can be bolted anywhere on either of two square plates. The plates are separated by a gap. A design program needs to represent the rule that the mount lies on one plate or the other. Imposing both sets of limits at once would leave nowhere to put it.</p>
+<p>A useful model has two versions. The first requires a definite choice of plate. The second lets a point be a weighted average of possible locations. That second version can bound the best score in a larger design problem even though some of its points fall in the gap.</p>
+<p><strong>How to write the alternatives.</strong> Let \(P_i=\{u:A_i u\le b_i\}\) be nonempty bounded polyhedra in \(d\) dimensions for \(i=1,\ldots,k\). We want \(x\) in their union. Use an <a href="extended_formulation.html">extended formulation</a>.</p>
+<ol><li>Give each piece a nonnegative weight \(\lambda_i\) with \(\sum_i\lambda_i=1\).</li><li>Introduce a vector \(y_i\) for each piece. Impose \(A_i y_i\le\lambda_i b_i\).</li><li>Set \(x=\sum_i y_i\). Require binary weights for an actual choice. Allow continuous weights to get the <a href="convex_hull.html">convex hull</a>.</li></ol>
+<p><strong>Why the hull is exact.</strong> If \(\lambda_i&gt;0\), divide the inequalities by it. They say that \(y_i/\lambda_i\) belongs to \(P_i\). If \(\lambda_i=0\), any nonzero \(y_i\) satisfying \(A_i y_i\le0\) would let us move from a point of \(P_i\) arbitrarily far along \(y_i\) without leaving the piece. Boundedness forbids this. Thus every feasible \(x\) is a weighted average of points in the pieces.</p>
+<p>Conversely, in any convex combination, group together points from the same piece. Their within-group average stays in that piece by convexity. Use each group's total weight as \(\lambda_i\) and its weighted contribution as \(y_i\). These satisfy all the equations. Binary weights therefore give exactly the original union.</p></div><div class="txt"><h4>Example</h4><p>In centimeters, the plates occupy \([0,1]^2\) and \([3,4]^2\). Call the second share \(z\). Each first-plate coordinate contribution lies between zero and \(1-z\). Each second-plate contribution lies between \(3z\) and \(4z\).</p>
+<p>Thus both coordinates of the final point \((u,v)\) lie between \(3z\) and \(1+3z\). The largest possible difference \(v-u\) is one, attained at \((0,1)\). With equal shares, \((2,2)\) also satisfies the relaxed model, although it lies on neither plate.</p><h4>Where it goes wrong</h4><p>Try a <a href="big_m_constraint.html">big-M formulation</a> with \(0\le u,v\le4\). For each coordinate \(r\), impose</p>
+<div class="math">\[3-M(1-z)\le r\le1+Mz.\]</div>
+<p>With \(M=4\), binary choices give the correct plates. With \(z=1/2\), the relaxed limits allow \(1\le r\le3\). Now \((1,3)\) scores two, twice the attainable maximum. The bound is loose because the interval width is two.</p>
+<p>If piece \(i\) has \(m_i\) inequalities, the lifted model adds \(k(d+1)\) variables. Dense per-piece storage and a full constraint check cost \(O(kd+d\sum_i m_i)\) each. Solving the resulting optimization problem adds further work.</p><h4>Try it</h4><p>Can a smaller valid constant close the gap here?</p><details><summary>Show the solution</summary><p>Yes. Taking \(M=3\) yields \(3z\le r\le1+3z\), matching the hull. A smaller constant would exclude the far corner \((4,4)\).</p></details><h4>Check</h4><div class="q"><p>What forces a zero-share vector to vanish?</p><button type="button" data-ok=1>Boundedness of its nonempty piece</button><p class="why" role="status" hidden>Right. A nonzero direction would give an infinite ray.</p><button type="button">The sum of the weights</button><p class="why" role="status" hidden>Not this one. It constrains only the scalars.</p><button type="button">The objective</button><p class="why" role="status" hidden>Not this one. The conclusion holds before choosing any objective.</p></div><h4>How it connects</h4><ul><li><a href="big_m_constraint.html">Big-M constraint</a>: Use a tight constant when it gives the hull with fewer variables, as it does for these translated squares.</li><li><a href="convex_hull.html">convex hull</a>: For a linear objective and just a few alternatives, solve each piece separately and compare their optima.</li><li><a href="formulation_strength.html">Strength of a formulation</a>: The lifted relaxation excludes the spurious point \((1,3)\) admitted by the looser constant, giving a stronger upper bound.</li><li><a href="branch_and_bound.html">Branch and bound</a>: When additional constraints make a fractional combination attractive, branching on the weights enforces a single physical choice.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from scipy.optimize import linprog
+import numpy as np
+
+# Variables are the two coordinate contributions for each plate, then z.
+def lifted(z=None):
+    rows,limits = [],[]
+    for i in [0,1]:
+        a,b,t = np.eye(5)[[i,i+2,4]]
+        rows.extend([a+t,b-4*t,3*t-b])
+        limits.extend([1,0,0])
+    return linprog([1,-1,1,-1,0],rows,limits,
+                   bounds=[(0,None)]*4+[(0,1) if z is None else (z,z)])
+
+def big_m(M,z=None):
+    rows,limits = [],[]
+    for a in np.eye(3)[:2]:
+        t = np.eye(3)[2]
+        rows.extend([a-M*t,M*t-a])
+        limits.extend([1,M-3])
+    return linprog([1,-1,0],rows,limits,
+                   bounds=[(0,4)]*2+[(0,1) if z is None else (z,z)])
+
+def on_plate(x):
+    return any(all(lo&lt;=v&lt;=lo+1 for v in x) for lo in [0,3])
+
+assert on_plate((0,1)) and on_plate((4,4))
+assert not on_plate((2,2)) and not on_plate((1,3))
+assert np.allclose(.5*np.array([0,0])+.5*np.array([4,4]),[2,2])
+for z in [0.,1.,None]:
+    assert np.isclose(-lifted(z).fun,1)
+    assert np.isclose(-big_m(3,z).fun,1)
+for z in [0.,1.]:
+    assert np.isclose(-big_m(4,z).fun,1)
+loose = big_m(4,.5)
+assert np.allclose(loose.x,[1,3,.5]) and np.isclose(-loose.fun,2)
+assert np.isclose(-big_m(4).fun,2)
+for z in np.linspace(0,1,11):
+    assert np.isclose(-lifted(z).fun,-big_m(3,z).fun)
+    assert np.allclose(big_m(3,z).x,[3*z,1+3*z,z])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="big_m_constraint.html">Big-M constraint</a>, <a href="convex_hull.html">Convex hull</a>, <a href="lp_relaxation.html">Linear relaxation</a></p><p><b>Inside.</b> <span title="">Linear and integer programming</span></p><p><b>Also connected.</b> <a href="branch_and_bound.html">Branch and bound</a>, <a href="extended_formulation.html">Lifting to a simpler problem</a>, <a href="formulation_strength.html">Strength of a formulation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:44:42-06:00. -->
+</body></html>

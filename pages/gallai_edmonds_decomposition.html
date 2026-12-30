@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gallai-Edmonds decomposition</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Gallai-Edmonds decomposition</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The Gallai-Edmonds decomposition identifies which vertices a maximum matching can leave uncovered and how the remaining vertices must be paired.</strong></p><p>A lab wants to pair instruments for simultaneous calibration. Two instruments can share a bench only if their requirements are compatible. One schedule already fits as many pairs as possible, but a particular instrument sits idle. Can it take another instrument's place without reducing the number calibrated?</p>
+<p>Represent each instrument by a vertex and each compatible pair by an edge in a finite simple undirected graph \(G\). A <a href="matching.html">Matching in a graph</a> uses each vertex at most once. Write \(\nu(G)\) for the largest possible number of pairs.</p>
+<p><strong>Find the three groups.</strong></p>
+<ol><li>Compute \(\nu(G)\). Delete each vertex \(v\) in turn from the original graph and recompute the maximum. Put \(v\) in \(D\) if \(\nu(G-v)=\nu(G)\).</li><li>Put every vertex outside \(D\) with a neighbor in \(D\) into \(A\).</li><li>Put all remaining vertices into \(C\).</li></ol>
+<p>The first test is exact. A maximum matching missing \(v\) survives deletion, and a matching in the smaller graph also works in the original. The deletion compares a <a href="marginal_equals_average.html">marginal loss with an average</a>. If there are \(n\) vertices and at least one edge, removing a vertex in \(D\) raises the number of pairs per remaining vertex. Every other deletion loses one pair, exceeding the original average \(\nu(G)/n\le1/2\).</p>
+<p><strong>What the groups reveal.</strong> We quote the Gallai-Edmonds structure theorem. Each connected component within \(D\) is factor-critical, meaning it has a perfect matching after any one of its vertices is removed. Every maximum matching pairs all of \(C\) internally. It pairs each vertex of \(A\) with a vertex in a distinct component of \(D\). Within each such component it pairs all but one vertex internally, whether that last vertex is matched externally or left uncovered.</p>
+<p><strong>Why count odd components?</strong> Each factor-critical component has odd size. Its unpaired vertex needs a partner in \(A\) to be covered. If \(D\) has \(c\) components, at most \(|A|\) can receive one. At least \(c-|A|\) vertices must remain uncovered. The theorem shows every maximum matching attains this <a href="tutte_berge_formula.html">odd-component bound</a>.</p></div><div class="txt"><h4>Example</h4><p>In a star with center \(s\) and leaves \(a,b,c\), at most one edge fits. Deleting any leaf still allows one edge. Deleting \(s\) leaves none. Thus \(D\) consists of the three isolated leaves, \(A=\{s\}\) and \(C\) is empty. Every maximum matching leaves \(3-1=2\) leaves uncovered.</p>
+<p>Attach a single tail edge \(cd\) to a triangle \(abc\). The matching \(ab,cd\) covers all four vertices. Every deletion reduces the maximum from two to one, so \(C\) contains the whole graph.</p><h4>Where it goes wrong</h4><p>One schedule cannot identify \(D\). Choosing \(sa\) in the star leaves only \(b,c\) idle, but \(a\) could also be idle. Conversely, no schedule of maximum size can leave all three idle at once.</p>
+<p>If a matching solver costs \(T\) work and \(S\) space on graphs up to this size, \(n+1\) calls cost \(O(nT)\) work plus \(O(n+m)\) for grouping on a graph with \(m\) edges. Reusing solver memory takes \(O(S+n+m)\) storage.</p><h4>Try it</h4><p>Extend the triangle's tail with edge \(de\). Which vertices can be missed?</p><details><summary>Show the solution</summary><p>Using \(de\) leaves any one triangle vertex uncovered. Using \(cd\) and \(ab\) misses \(e\). Removing \(d\) leaves only the triangle and isolated \(e\), allowing one pair. Thus \(D=\{a,b,c,e\}\) and \(A=\{d\}\). Two components minus one partner leave one uncovered.</p></details><h4>Check</h4><div class="q"><p>Which test shows a vertex can be missed?</p><button type="button" data-ok=1>Deletion preserves the maximum size</button><p class="why" role="status" hidden>Right. A schedule without that vertex already suffices.</p><button type="button">One schedule includes it</button><p class="why" role="status" hidden>Not this one. Another could omit it.</p><button type="button">It lies on a triangle</button><p class="why" role="status" hidden>Not this one. A tail can force full coverage.</p></div><h4>How it connects</h4><ul><li><a href="general_matching.html">Matching in general graphs</a>: Use one maximum matching call when only the number of feasible pairs matters.</li><li><a href="tutte_berge_formula.html">Tutte-Berge formula</a>: To certify the size without classifying individual vertices, exhibit a matching and a removed set with the same deficiency.</li><li><a href="blossom.html">Blossom</a>: A blossom algorithm contracts odd cycles while searching for augmenting paths in a general graph.</li><li><a href="bipartite_matching.html">Bipartite matching</a>: If edges run only between two separate instrument types, use a bipartite solver for the matching calls.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+
+def all_best(V,E):
+    choices = [group for k in range(len(V)//2+1)
+               for group in combinations(E,k)
+               if set(&#x27;&#x27;.join(group))&lt;=V and len(set(&#x27;&#x27;.join(group)))==2*k]
+    size = max(map(len,choices))
+    return [s for s in choices if len(s)==size]
+
+def parts(V,E):
+    V = set(V)
+    best = all_best(V,E)
+    k = len(best[0])
+    D = {v for v in V if len(all_best(V-{v},E)[0])==k}
+    A = {v for e in E if set(e)&amp;D for v in e}-D
+    C = V-D-A
+    assert D==set.union(*(V-set(&#x27;&#x27;.join(M)) for M in best))
+    remaining = D.copy()
+    count = 0
+    while remaining:
+        group = {remaining.pop()}
+        while True:
+            new = {v for e in E if group&amp;set(e) for v in e}&amp;remaining
+            if not new:
+                break
+            remaining -= new
+            group |= new
+        assert len(group)%2==1
+        count += 1
+    assert len(V)-2*k==count-len(A)
+    return k,D,A,C,count
+
+star = [&#x27;sa&#x27;,&#x27;sb&#x27;,&#x27;sc&#x27;]
+tri = [&#x27;ab&#x27;,&#x27;bc&#x27;,&#x27;ca&#x27;,&#x27;cd&#x27;]
+assert parts(&#x27;sabc&#x27;,star)==(1,set(&#x27;abc&#x27;),{&#x27;s&#x27;},set(),3)
+assert len(all_best(set(&#x27;abc&#x27;),star)[0])==0
+assert parts(&#x27;abcd&#x27;,tri)==(2,set(),set(),set(&#x27;abcd&#x27;),0)
+assert parts(&#x27;abcde&#x27;,tri+[&#x27;de&#x27;])==(2,set(&#x27;abce&#x27;),{&#x27;d&#x27;},set(),2)
+assert len(all_best(set(&#x27;abce&#x27;),tri+[&#x27;de&#x27;])[0])==1
+edges = [&#x27;&#x27;.join(pair) for pair in combinations(&#x27;abcd&#x27;,2)]
+for k in range(7):
+    for E in combinations(edges,k):
+        parts(&#x27;abcd&#x27;,E)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="matching.html">Matching in a graph</a>, <a href="general_matching.html">Matching in general graphs</a>, <a href="tutte_berge_formula.html">Tutte-Berge formula</a></p><p><b>Inside.</b> <span title="">Graph theory</span></p><p><b>Also connected.</b> <a href="marginal_equals_average.html">At the best average, the next bit equals the average</a>, <a href="bipartite_matching.html">Bipartite matching</a>, <a href="blossom.html">Blossom</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:36:35-06:00. -->
+</body></html>

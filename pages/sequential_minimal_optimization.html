@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sequential minimal optimization</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Sequential minimal optimization</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Sequential minimal optimization trains a support vector machine by optimizing two dual weights along the line on which their signed sum stays fixed.</strong></p><p>A camera sorts parts into two classes. A <a href="support_vector_machine.html">support vector machine</a> lets some training images influence its boundary more than others. To fit a large collection, can we adjust one image's weight at a time without solving a large system of equations?</p>
+<p>With a freely fitted offset, the total weight on each class must match. Changing one weight breaks that equality. Two weights are enough to make progress.</p>
+<p><strong>The constraint.</strong> For labels \(y_i=\pm1\), a positive semidefinite kernel matrix \(K\) and a common penalty \(C&gt;0\), use the standard soft-margin dual, quoted here. Set \(Q_{ij}=y_i y_j K_{ij}\) and maximize</p>
+<div class="math">\[W(\alpha)=\sum_i\alpha_i-\tfrac12\alpha^\top Q\alpha,\qquad
+0\le\alpha_i\le C,\qquad y^\top\alpha=0.\]</div>
+<p>The balance equation comes from minimizing the Lagrangian over the offset \(b\). Its term \(-b\,y^\top\alpha\) would otherwise have no finite minimum.</p>
+<p><strong>One update.</strong> Start with zero weights. Let \(g=\mathbf1-Q\alpha\) be the gradient.</p>
+<ol><li>Choose a pair \(i,j\) and a direction \(d\) with \(d_i=y_i\), \(d_j=-y_j\) and other entries zero. Then \(y^\top d=0\). Intersect the two intervals defined by \(0\le\alpha_l+t d_l\le C\) for \(l=i,j\).</li><li>Expanding the quadratic gives the improvement</li></ol>
+<div class="math">\[W(\alpha+td)-W(\alpha)=t g^\top d-\tfrac12 t^2 h,\quad
+h=d^\top Qd=K_{ii}+K_{jj}-2K_{ij}\ge0.\]</div>
+<p>For \(h&gt;0\) clip \(g^\top d/h\) to the feasible interval. For zero curvature maximize the linear expression at an endpoint.</p>
+<ol start="3"><li>Apply a profitable step, update \(g\) by subtracting \(tQd\), and choose another pair. <a href="separate_improvements_can_clash.html">Separate improvements can clash</a> if several pairs use the old gradient simultaneously.</li></ol>
+<p>For an efficient choice orient the step so \(t&gt;0\). Among indices that can move by \(+y_i\), maximize \(y_i g_i\). Among those that can move by \(-y_j\), minimize \(y_j g_j\). A positive difference gives a feasible ascent direction. Stop when no such difference exceeds tolerance.</p></div><div class="txt"><h4>Example</h4><p>Use a linear kernel on readings \(1,-1\) with labels \(1,-1\). Both weights must equal \(t\). Starting from zero gives \(g^\top d=2\) and \(h=(1-(-1))^2=4\). With \(C=1\) the maximizing step is \(1/2\). The objective rises from zero to \(2(1/2)-2(1/2)^2=1/2\).</p><h4>Where it goes wrong</h4><p>Duplicate the pair. Each copy independently proposes the same step from zero. Applying both sets all four weights to \(1/2\). The total on each side is now one, giving \(W=2-2=0\). Recomputing after the first pair would have shown no further gain.</p>
+<p>With \(n\) examples, scanning for a pair and updating the gradient take \(O(n)\) work plus up to \(2n\) kernel evaluations per step. Keeping two kernel columns costs \(O(n)\) extra space. A dense quadratic solver can need \(O(n^2)\) storage and \(O(n^3)\) work per factorization. Many small updates can still take longer on small problems.</p><h4>Try it</h4><p>Lower \(C\) to \(0.3\) in the original example. What happens?</p><details><summary>Show the solution</summary><p>Clip \(1/2\) to \(0.3\). Both weights become \(0.3\) and \(W=0.6-0.18=0.42\).</p></details><h4>Check</h4><div class="q"><p>Why must the weights move together?</p><button type="button">Every pair has the same label</button><p class="why" role="status" hidden>Not this one. Opposite labels are allowed.</p><button type="button" data-ok=1>A single nonzero change violates balance</button><p class="why" role="status" hidden>Right. Its coefficient is either one or minus one.</p><button type="button">The kernel must be invertible</button><p class="why" role="status" hidden>Not this one. The update even handles zero curvature.</p></div><h4>How it connects</h4><ul><li><a href="coordinate_descent.html">Coordinate descent</a>: For box constraints without a balance equation, update a single coordinate by minimizing its one-dimensional restriction.</li><li><a href="quadratic_program.html">Quadratic program</a>: Use a general solver when extra equalities rule out pair moves or a small dense factorization is inexpensive.</li><li><a href="kkt_conditions.html">Karush-Kuhn-Tucker conditions</a>: At an optimum a common multiplier separates indices able to increase their signed weights from those able to decrease them.</li><li><a href="kernel_trick.html">Kernel trick</a>: The curvature is the squared distance between the two feature vectors and uses only three kernel entries.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+def step(x,y,a,C,i,j):
+    K = np.outer(x,x)
+    Q = K*np.outer(y,y)
+    g = 1-Q@a
+    d = np.zeros_like(a)
+    d[i],d[j] = y[i],-y[j]
+    intervals = [sorted([-a[l]/d[l],(C-a[l])/d[l]]) for l in (i,j)]
+    lo,hi = max(z[0] for z in intervals),min(z[1] for z in intervals)
+    h,s = d@Q@d,g@d
+    t = np.clip(s/h,lo,hi) if h else (hi if s&gt;0 else lo)
+    b = a+t*d
+    assert abs(y@b)&lt;1e-10 and np.all(b&gt;=0) and np.all(b&lt;=C)
+    return b,h,s
+
+score = lambda a: a.sum()-.5*a.sum()**2
+x = np.array([1.,-1.])
+a,h,s = step(x,x,np.zeros(2),1,0,1)
+assert (h,s) == (4,2) and np.all(a==.5) and score(a)==.5
+z = np.tile(x,2)
+b,_,_ = step(z,z,np.zeros(4),1,0,1)
+c,_,_ = step(z,z,np.zeros(4),1,2,3)
+assert np.all(b+c==.5) and score(b+c)==score(np.zeros(4))==0
+assert np.allclose(step(z,z,b,1,2,3)[0],b)
+small,_,_ = step(x,x,np.zeros(2),.3,0,1)
+assert np.all(small==.3) and np.isclose(score(small),.42)
+assert step(np.ones(2),x,np.zeros(2),1,0,1)[1] == 0
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="coordinate_descent.html">Coordinate descent</a>, <a href="support_vector_machine.html">Support vector machine</a></p><p><b>Inside.</b> <span title="">Classical learners</span></p><p><b>Also connected.</b> <a href="separate_improvements_can_clash.html">Changes that help separately can hurt together</a>, <a href="kkt_conditions.html">Karush-Kuhn-Tucker conditions</a>, <a href="kernel_trick.html">Kernel trick</a>, <a href="quadratic_program.html">Quadratic program</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:22:01-06:00. -->
+</body></html>

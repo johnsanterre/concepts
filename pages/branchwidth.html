@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Branchwidth</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Branchwidth</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Branchwidth measures the smallest possible maximum number of shared vertices when the edges of a graph are divided recursively into two groups.</strong></p><p>Four radio transmitters stand around a square. Each must use a different channel from its two neighbors. Suppose one team checks the top and right sides and another checks the bottom and left sides. How much information must the teams exchange to count all valid assignments?</p>
+<p>Both teams have made a choice at the same two opposite corners. They need to compare the channels there. A choice at either of the other corners matters only to the team that checked it. On a larger network, how can we organize the checks so that few choices have to be compared at any one time?</p>
+<p><strong>Measure the boundary.</strong> In a finite simple graph with at least two edges, make a tree with one leaf for each graph edge and three links at each internal node. This is a branch decomposition.</p>
+<ol><li>Cut a tree link. Its two sides give two groups of graph edges.</li><li>Count graph vertices incident to at least one edge in each group. These are the boundary vertices.</li><li>Repeat for each link. The largest count is the width of this decomposition. <strong>Branchwidth</strong> is the smallest width over all such trees.</li></ol>
+<p>On a cycle, a cut isolating one leaf shares both endpoints of its edge, forcing width at least two. Split the cycle into consecutive arcs, then split each arc into two shorter arcs recursively. Suppress the degree-two root by joining its children. Every cut separates one arc from the complementary arc and shares just the endpoints. Thus every simple cycle has branchwidth two.</p>
+<p><strong>Count channel assignments.</strong> This is <a href="state_as_distinguishable_pasts.html">keeping just the state that later decisions can distinguish</a>. Root the decomposition by subdividing a link. For each subtree store a table indexed by assignments to its boundary. Each entry counts the valid <a href="graph_coloring.html">colorings</a> of vertices incident to its edges with that boundary assignment.</p>
+<p>At a leaf, enumerate all unequal endpoint colors and tally by boundary assignment. At a parent, pair child entries that agree on every shared vertex. Multiply their counts and add the result to the corresponding parent entry. This counts each coloring once because its two restrictions agree, and every agreeing pair combines uniquely. The root has empty boundary. Multiply by the number of color choices for each isolated vertex.</p></div><div class="txt"><h4>Example</h4><p>Use three channels on the square. Each half is a two-edge path. For the three assignments where the shared corners agree, each path has two choices for its middle transmitter. For the six assignments where they differ, each path has one. Combining gives \(3\cdot2^2+6\cdot1^2=18\) valid assignments.</p><h4>Where it goes wrong</h4><p>Each path separately has \(3\cdot2+6=12\) assignments. Multiplying without checking boundary agreement gives \(144\), including incompatible choices.</p>
+<p>For \(m\) edges, \(q\) channels and a supplied decomposition of width \(w\), each table has at most \(q^w\) entries. Comparing all child pairs takes \(O(m((w+1)q^{2w}+q^2))\) elementary operations with precomputed index lists and unit-cost counts. Keeping all tables requires \(O(mq^w)\) counters. Finding a minimum-width tree is a separate task.</p><h4>Try it</h4><p>Group opposite sides of the square together. What width results?</p><details><summary>Show the solution</summary><p>Every corner touches both groups. The central cut shares four vertices, so this decomposition has width four even though the graph's branchwidth is two.</p></details><h4>Check</h4><div class="q"><p>Which objects label the leaves?</p><button type="button" data-ok=1>Graph edges</button><p class="why" role="status" hidden>Right. The tree partitions their constraints.</p><button type="button">Graph vertices</button><p class="why" role="status" hidden>Not this one. A vertex can occur on both sides.</p><button type="button">Channel assignments</button><p class="why" role="status" hidden>Not this one. These index the tables.</p></div><h4>How it connects</h4><ul><li><a href="treewidth.html">Treewidth</a>: For graphs with at least two edges, Robertson and Seymour's comparison gives \(b\le t+1\le\max(2,\lfloor3b/2\rfloor)\) for branchwidth \(b\) and treewidth \(t\).</li><li><a href="tree_decomposition.html">Tree decomposition</a>: Use vertex bags when constraints involve whole groups of variables and those groups already fit in small bags.</li><li><a href="pathwidth.html">Pathwidth</a>: For a narrow linear layout, update one table at a time and avoid branching merges.</li><li><a href="dynamic_programming.html">Dynamic programming</a>: The same multiplication and summation combine independent subproblems conditional on shared variables in probability models.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+from collections import Counter
+
+def vertices(tree):
+    if isinstance(tree,str):
+        return set(tree)
+    return vertices(tree[0])|vertices(tree[1])
+
+def count(tree,outside,q):
+    boundary = vertices(tree)&amp;outside
+    table = Counter()
+    if isinstance(tree,str):
+        for a,b in product(range(q),repeat=2):
+            if a!=b:
+                assignment = dict(zip(tree,[a,b]))
+                key = tuple(sorted((v,assignment[v]) for v in boundary))
+                table[key] += 1
+        return table,len(boundary)
+    x,y = tree
+    A,u = count(x,outside|vertices(y),q)
+    B,v = count(y,outside|vertices(x),q)
+    for a,n in A.items():
+        for b,m in B.items():
+            merged = dict(a+b)
+            if all(merged[k]==color for k,color in a):
+                key = tuple(sorted((k,merged[k]) for k in boundary))
+                table[key] += n*m
+    return table,max(u,v,len(boundary))
+
+a,b = (&#x27;ab&#x27;,&#x27;bc&#x27;),(&#x27;cd&#x27;,&#x27;da&#x27;)
+A,_ = count(a,vertices(b),3)
+assert Counter(A.values())=={2:3,1:6}
+assert sum(A.values())==12 and sum(A.values())**2==144
+for tree,width in [((a,b),2),(((&#x27;ab&#x27;,&#x27;cd&#x27;),(&#x27;bc&#x27;,&#x27;da&#x27;)),4)]:
+    for q in range(2,6):
+        T,w = count(tree,set(),q)
+        brute = sum(a!=b and b!=c and c!=d and d!=a
+                    for a,b,c,d in product(range(q),repeat=4))
+        assert w==width and T[()]==brute
+        if q==3:
+            assert brute==18
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dynamic_programming.html">Dynamic programming</a>, <a href="graph_coloring.html">Graph coloring</a></p><p><b>Inside.</b> <span title="">Graph theory</span></p><p><b>Also connected.</b> <a href="pathwidth.html">Pathwidth</a>, <a href="state_as_distinguishable_pasts.html">State as distinguishable pasts</a>, <a href="tree_decomposition.html">Tree decomposition</a>, <a href="treewidth.html">Treewidth</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:37:18-06:00. -->
+</body></html>

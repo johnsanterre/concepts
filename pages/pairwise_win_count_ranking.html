@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ranking by counts of wins</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Ranking by counts of wins</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Ranking by wins minus losses combines repeated pairwise comparisons into one score per item. Balanced opponents let the score reflect rank even when some comparisons are wrong.</strong></p><p>A laboratory compares five motors on a test stand that holds two at a time. For each trial it records which motor finishes a standard lift first. Occasional timing errors reverse the result. How many comparisons would let us distinguish a fast motor from a much slower one?</p>
+<p><strong>Count wins and losses.</strong> Start every score at zero. For each comparison add one to the winner's score and subtract one from the loser's. Rank from largest to smallest, reporting ties. Give each motor the same number of trials against each opponent.</p>
+<p>This uses the <a href="wisdom_of_crowds.html">benefit of combining independent observations</a>. Averaging can reduce the effect of isolated timing errors. It does little to correct a schedule favoring some motors.</p>
+<p><strong>How far apart are the expected scores?</strong> Assume \(n\ge2\) items have a fixed true order, ranked from one for the best. Comparisons are independent and the better item wins with the same probability \(p&gt;1/2\) every time. Each item makes \(m\) comparisons in a balanced schedule. Its score is twice its win count minus \(m\), so ranking by win fraction gives the same order.</p>
+<p>Rank \(i\) has \(n-i\) weaker and \(i-1\) stronger opponents. Its expected win fraction is</p>
+<div class="math">\[\mu_i=\frac{(n-i)p+(i-1)(1-p)}{n-1}.\]</div>
+<p>For a specified pair \(d\) ranks apart the difference is \(g=d(2p-1)/(n-1)\). The same expectations hold if each item faces independently sampled uniform opponents in its own trials.</p>
+<p><strong>How many trials suffice?</strong> To tie or reverse the pair, either the better item's fraction must fall by at least \(g/2\) below its mean, or the worse item's must rise that far. The one-sided <a href="hoeffding_inequality.html">Hoeffding bound</a> on each probability is \(e^{-mg^2/2}\). Adding the bounds gives error at most \(2e^{-mg^2/2}\). The scores may share comparisons. The addition requires no independence between scores.</p>
+<p>For error at most \(\delta\) with \(0&lt;\delta&lt;1\), take</p>
+<div class="math">\[m\ge\frac{2}{g^2}\log(2/\delta).\]</div></div><div class="txt"><h4>Example</h4><p>Let the true order be \(A,B,C,D,E\). Every pair competes once. The only upset is \(C\) beating \(B\).</p>
+<table><tr><th>Motor</th><th>Wins</th><th>Losses</th><th>Score</th></tr><tr><td>A</td><td>4</td><td>0</td><td>4</td></tr><tr><td>B</td><td>2</td><td>2</td><td>0</td></tr><tr><td>C</td><td>3</td><td>1</td><td>2</td></tr><tr><td>D</td><td>1</td><td>3</td><td>\(-2\)</td></tr><tr><td>E</td><td>0</td><td>4</td><td>\(-4\)</td></tr></table>
+<p>The count puts \(C\) above \(B\). For a pair two ranks apart, suppose \(p=3/4\). Then \(g=1/4\). To bound that pair's error by \(0.05\), require \(m\ge32\log40\). Rounding up to complete rounds gives 120 comparisons per motor, thirty against each opponent.</p><h4>Where it goes wrong</h4><p><strong>Uneven opponents.</strong> Let \(B\) face only \(A\) twice and \(D\) face only \(E\) twice. With perfect measurements, \(B\) scores \(-2\) and \(D\) scores \(2\). Equal numbers of trials alone do not balance the comparison.</p>
+<p>For \(N\) recorded comparisons, counting and sorting take \(O(N+n\log n)\) work and \(O(n)\) storage.</p><h4>Try it</h4><p>Halve the rank separation while keeping the target error fixed. How does the bound change before rounding?</p><details><summary>Show the solution</summary><p>The gap halves, so the required trial count quadruples.</p></details><h4>Check</h4><div class="q"><p>Does the probability bound cover the whole ranking?</p><button type="button">Yes</button><p class="why" role="status" hidden>Not this one. Different pairs can be wrong on different runs.</p><button type="button" data-ok=1>It covers a specified pair</button><p class="why" role="status" hidden>Right. A simultaneous guarantee needs control across all relevant pairs.</p><button type="button">Only if the scores are independent</button><p class="why" role="status" hidden>Not this one. The union bound allows dependence.</p></div><h4>How it connects</h4><ul><li><a href="bradley_terry.html">Bradley-Terry model</a>: When opponents differ across trials, fit strengths with win probability \(s_i/(s_i+s_j)\) for positive strengths if this model is plausible and the comparisons connect the items.</li><li><a href="condorcet_cycle.html">Condorcet cycle</a>: If preferences form a cycle, no single true order can agree with every majority comparison.</li><li><a href="concentration_inequality.html">Concentration inequality</a>: With only a variance bound on the win fraction, Chebyshev's inequality still bounds the chance of a large deviation.</li><li><a href="union_bound.html">Union bound</a>: To protect all \(k\) desired comparisons at total error \(\delta\), allocate \(\delta/k\) to each.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+from math import ceil,exp,log
+def scores(games):
+    total = {x:0 for x in &#x27;ABCDE&#x27;}
+    for winner,loser in games:
+        total[winner]+=1
+        total[loser]-=1
+    return total
+games = [(b,a) if (a,b)==(&#x27;B&#x27;,&#x27;C&#x27;) else (a,b)
+         for a,b in combinations(&#x27;ABCDE&#x27;,2)]
+s = scores(games)
+assert list(s.values())==[4,0,2,-2,-4]
+assert [sum(w==x for w,l in games) for x in s]==[4,2,3,1,0]
+assert [sum(l==x for w,l in games) for x in s]==[0,2,1,3,4]
+bad = scores([&#x27;AB&#x27;,&#x27;DE&#x27;]*2)
+assert bad[&#x27;B&#x27;]==-2 and bad[&#x27;D&#x27;]==2
+p,n = .75,5
+def mu(i):
+    return ((n-i)*p+(i-1)*(1-p))/(n-1)
+g = mu(2)-mu(4)
+assert g==.25
+def need(g):
+    return 2/g**2*log(2/.05)
+assert need(g)==32*log(40) and need(g/2)==4*need(g)
+rounds = ceil(need(g)/4)
+assert rounds==30 and rounds*4==120
+assert 2*exp(-120*g*g/2)&lt;=.05
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="concentration_inequality.html">Concentration inequality</a>, <a href="expectation.html">Expectation</a></p><p><b>Inside.</b> <span title="">Theory of inference</span></p><p><b>Also connected.</b> <a href="bradley_terry.html">Bradley-Terry model</a>, <a href="condorcet_cycle.html">Condorcet cycle</a>, <a href="hoeffding_inequality.html">Hoeffding's inequality</a>, <a href="union_bound.html">Union bound</a>, <a href="wisdom_of_crowds.html">Wisdom of crowds</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:43:46-06:00. -->
+</body></html>

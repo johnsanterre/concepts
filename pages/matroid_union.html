@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Matroid union</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Matroid union</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Matroid union asks how many elements can be assigned to separate groups, each independent in its own matroid. A minimum over rank bounds gives the exact maximum.</strong></p><p>Four research stations need two separate cable networks. Each network must connect all four stations. If a cable fails, the other network must still work, so no cable can belong to both. Is having enough cables in total enough?</p>
+<p>Start by assigning a color to each network. A cable of one color that closes a loop is unnecessary for connecting that network. We can therefore require that each color forms a forest. The two forests must draw from the same supply of edges.</p>
+<p><strong>The general rule.</strong> Let \(k\) matroids share a finite ground set \(E\). A <a href="matroid.html">Matroids</a> specifies which subsets are independent. Its rank \(r_i(T)\) is the largest size of an independent subset of \(T\) in matroid \(i\).</p>
+<p>We can leave elements unused or assign each to one group \(i\), whose members must be independent in matroid \(i\). The matroid union theorem gives the maximum number assigned as</p>
+<div class="math">\[\min_{T\subseteq E}\left(|E\setminus T|+\sum_{i=1}^k r_i(T)\right).\]</div>
+<p><strong>Why this bounds every assignment.</strong> At most \(|E\setminus T|\) assigned elements lie outside \(T\). Inside \(T\), each group can take at most its own rank. Add these bounds. The converse, that an assignment reaches the smallest bound, is the difficult part of the theorem and is quoted here.</p>
+<p>This is <a href="packing_covering_duality.html">packing and covering duality</a>. To certify an answer, exhibit both an assignment and a subset giving a matching upper bound. All elements fit exactly when \(|T|\le\sum_i r_i(T)\) for every subset.</p>
+<p><strong>For two networks.</strong> Use two copies of the forest matroid. On \(n\) vertices, the rank of an edge set \(T\) is \(n-c(T)\), where \(c(T)\) counts connected components including isolated vertices. A spanning tree in each component attains that count. For a small graph, enumerate subsets and compute the displayed bound. Two edge-disjoint spanning trees exist exactly when the minimum reaches \(2(n-1)\), since neither forest can use more than \(n-1\) edges.</p></div><div class="txt"><h4>Example</h4><p>Label the stations \(A,B,C,D\). Every pair is connected by a cable. There are six cables.</p>
+<ul><li>Assign \(AB,BC,CD\) to the first network.</li><li>Assign \(AC,AD,BD\) to the second. Its path is \(C,A,D,B\).</li></ul>
+<p>Taking \(T=E\) gives \(0+3+3=6\). Our assignment reaches the bound and each forest connects all four stations.</p><h4>Where it goes wrong</h4><p>Add station \(E'\) with just one cable leading to \(A\). There are seven cables and two trees would need eight. Even adding a parallel cable between \(B\) and \(C\) to reach eight does not help.</p>
+<p>Take \(T\) to be the seven cables among the original stations. The new station is isolated inside \(T\), so its rank is three. At most \(1+3+3=7\) cables can be assigned. Both networks would need the sole cable to \(E'\).</p>
+<p>For \(m\) cables, exhaustive rank testing by graph traversal takes \(O(2^m(n+m))\) work and \(O(n+m)\) space when processing subsets individually.</p><h4>Try it</h4><p>Remove \(AB\) from the original graph. Can all five remaining cables still be assigned to two forests?</p><details><summary>Show the solution</summary><p>Yes. Remove it from the first path. Neither group gains a cycle. Only one group still spans.</p></details><h4>Check</h4><div class="q"><p>Which condition limits the two networks inside \(T\)?</p><button type="button" data-ok=1>The sum of both forest ranks</button><p class="why" role="status" hidden>Right. Each color has its own allowance.</p><button type="button">A single forest rank</button><p class="why" role="status" hidden>Not this one. The two colors together may form cycles.</p><button type="button">Only the total edge count</button><p class="why" role="status" hidden>Not this one. Local bottlenecks also matter.</p></div><h4>How it connects</h4><ul><li><a href="matroid_intersection.html">Matroid intersection</a>: To construct a large assignment, create one copy of each element per group. Intersect independence in the separate group matroids with the rule allowing at most one copy of each element.</li><li><a href="spanning_tree.html">Spanning tree</a>: When only one network is required, a traversal of a connected graph already constructs a solution.</li><li><a href="graph_arboricity.html">Graph arboricity</a>: When every edge must be assigned, arboricity asks for the smallest number of forests needed.</li><li><a href="matroid.html">Matroids</a>: The assignable subsets themselves form a matroid, another part of the union theorem.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations,product
+def rank(vertices,edges):
+    groups = [{x} for x in vertices]
+    for x,y in edges:
+        a,b = (next(g for g in groups if v in g) for v in (x,y))
+        if a!=b:
+            groups.remove(b)
+            a.update(b)
+    return len(vertices)-len(groups)
+def bound(V,E):
+    return min(len(E)-r+2*rank(V,T) for r in range(len(E)+1)
+               for T in combinations(E,r))
+def assignable(V,E):
+    for colors in product(range(2),repeat=len(E)):
+        groups = [[e for e,c in zip(E,colors) if c==color] for color in (0,1)]
+        if all(rank(V,g)==len(g) for g in groups):
+            return True
+    return False
+V = &#x27;ABCD&#x27;
+red,blue = [&#x27;AB&#x27;,&#x27;BC&#x27;,&#x27;CD&#x27;],[&#x27;AC&#x27;,&#x27;AD&#x27;,&#x27;BD&#x27;]
+E = red+blue
+assert rank(V,red)==rank(V,blue)==3
+assert bound(V,E)==len(E)==6 and assignable(V,E)
+assert rank(V,red[1:])==2 and assignable(V,E[1:]) and bound(V,E[1:])==5
+V += &#x27;E&#x27;
+T = E+[&#x27;BC&#x27;]
+bad = T+[&#x27;AE&#x27;]
+assert len(T)==7 and rank(V,T)==3 and len(bad)==8
+assert bound(V,bad)==7 and not assignable(V,bad)
+assert assignable(V,E+[&#x27;AE&#x27;])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="matroid.html">Matroids</a>, <a href="spanning_tree.html">Spanning tree</a></p><p><b>Inside.</b> <span title="">Graph theory</span></p><p><b>Also connected.</b> <a href="graph_arboricity.html">Graph arboricity</a>, <a href="matroid_intersection.html">Matroid intersection</a>, <a href="packing_covering_duality.html">Packing and covering duality</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:36:31-06:00. -->
+</body></html>

@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Traffic equilibrium</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Traffic equilibrium</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>For divisible traffic and nondecreasing road times, the route flows at which nobody can save time minimize the sum of the integrated road times.</strong></p><p>A town wants to predict how drivers will divide between two bridges. Finding the quicker bridge before rush hour misses an important effect. The bridge that looks quicker may attract so much traffic that it loses its advantage.</p>
+<p>Treat a large stream of drivers as divisible, so a single driver has a negligible effect on travel times. At a <strong>traffic equilibrium</strong>, every route that carries traffic is as quick as the fastest available route between the same endpoints. An unused route can tie. This predicts which routes drivers will accept, even when a different assignment would save time overall.</p>
+<p><strong>How to compute it.</strong> Take a finite network with fixed travel demand between each pair of endpoints under consideration. List the allowed simple routes for each pair. Suppose each road \(e\) takes time \(t_e(u)\) depending continuously and nondecreasingly on its own flow \(u\).</p>
+<ol><li>Assign each route a nonnegative flow, with the flows for each pair adding up to its demand.</li><li>For each road add the flows on routes using it to get \(x_e\).</li><li>Solve the <a href="convex_program.html">convex minimization problem</a> with objective</li></ol>
+<div class="math">\[\Phi(x)=\sum_e\int_0^{x_e}t_e(u)\,du.\]</div>
+<p><strong>Why integrate?</strong> Each integral is convex because its derivative is nondecreasing. Increasing a route's flow changes the objective at a rate equal to the sum of its current road times. Transferring a little traffic from a slower route to a faster one therefore decreases the objective. A minimum must be an equilibrium.</p>
+<p>Conversely, at equilibrium no feasible transfer can have negative first derivative. Any feasible change is a sum of transfers from used routes, so convexity gives a global minimum. To check the fastest route at fixed flows, <a href="minimize_in_stages.html">minimize in stages</a> by finding the quickest route through each possible bridge, then comparing those times.</p></div><div class="txt"><h4>Example</h4><p>Measure time in hours and set demand to one. Route one takes one hour. Route two takes \(x\) hours when it carries fraction \(x\). The objective is</p>
+<div class="math">\[1-x+x^2/2.\]</div>
+<p>Its derivative \(x-1\) stays negative until \(x=1\). Everyone takes route two, and both routes then take an hour.</p>
+<p>Total time instead equals \(1-x+x^2=(x-1/2)^2+3/4\). Splitting evenly minimizes it, but drivers assigned to route one could save half an hour by switching.</p><h4>Where it goes wrong</h4><p>A faster connection can make equilibrium trips longer. Consider two routes from \(S\) to \(T\), through \(A\) or \(B\). Roads \(SA\) and \(BT\) take their own flow in hours. Roads \(AT\) and \(SB\) each take \(1.1\) hours. With unit demand, equal splitting gives everyone \(1.6\) hours.</p>
+<p>Add a one-way connection from \(A\) to \(B\) taking \(0.05\) hour. Each variable road takes at most one hour. Using the connector with either variable road beats the corresponding fixed road. Everyone now takes \(SABT\), spending \(2.05\) hours.</p>
+<p>With \(r\) listed routes, \(m\) roads and \(L\) road occurrences in the lists, computing flows and route times takes \(O(L+m+r)\) work and storage per evaluation. The number of routes can grow exponentially. Solver iterations add further work.</p><h4>Try it</h4><p>In the first example change the constant time to \(0.6\) hour. Find both flows at equilibrium.</p><details><summary>Show the solution</summary><p>The variable route carries \(0.6\), so both times agree. The fixed route carries \(0.4\).</p></details><h4>Check</h4><div class="q"><p>What does one integral's derivative measure?</p><button type="button" data-ok=1>Current road time</button><p class="why" role="status" hidden>Right. Differentiation recovers its integrand.</p><button type="button">The total time on the road</button><p class="why" role="status" hidden>Not this one. That is flow times current time.</p><button type="button">The time at zero flow</button><p class="why" role="status" hidden>Not this one. That ignores congestion.</p></div><h4>How it connects</h4><ul><li><a href="potential_game.html">Potential game</a>: For individually significant drivers, use a discrete congestion potential formed by summing travel times over successive vehicle counts.</li><li><a href="price_of_anarchy.html">Price of anarchy</a>: To measure the cost of independent routing, compare total times under equilibrium and central assignment.</li><li><a href="convex_program.html">Convex program</a>: When a dispatcher can assign routes, minimize the total \(\sum_e x_e t_e(x_e)\) directly if these products are convex.</li><li><a href="braess_paradox.html">Braess paradox</a>: A new route expands the feasible set, so the minimum integrated objective cannot rise even when total travel time rises.</li><li><a href="shortest_path.html">Shortest path</a>: For a single driver with fixed nonnegative road times, one shortest path computation suffices.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+xs = np.linspace(0,1,101)
+for constant,target in [(1,1),(.6,.6)]:
+    potential = constant*(1-xs)+xs**2/2
+    x = xs[potential.argmin()]
+    assert np.isclose(x,target)
+    if constant==.6:
+        assert np.isclose(1-x,.4)
+total = 1-xs+xs**2
+assert xs[total.argmin()]==.5 and total.min()==.75 and total[-1]==1
+assert 1-.5==.5
+
+def network(link):
+    choices = []
+    for i in range(101):
+        for j in range(101-i) if link else [100-i]:
+            flows = np.array([i,j,100-i-j])/100
+            a,b,c = flows
+            u,v = a+c,b+c
+            phi = (u*u+v*v)/2+1.1*(a+b)+.05*c
+            times = np.array([u+1.1,1.1+v,u+.05+v])
+            choices.append((phi,flows,times))
+    phi,flows,times = min(choices,key=lambda row:row[0])
+    used = times[flows&gt;0]
+    assert np.allclose(used,min(times[:3 if link else 2]))
+    return flows,used
+for link,answer,time in [(False,[.5,.5,0],1.6),(True,[0,0,1],2.05)]:
+    flows,used = network(link)
+    assert np.allclose(flows,answer) and np.allclose(used,time)
+assert 1+.05&lt;1.1
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="convex_program.html">Convex program</a>, <a href="shortest_path.html">Shortest path</a></p><p><b>Inside.</b> <span title="">Game theory and mechanism design</span></p><p><b>Also connected.</b> <a href="braess_paradox.html">Braess paradox</a>, <a href="minimize_in_stages.html">Minimizing in stages</a>, <a href="potential_game.html">Potential game</a>, <a href="price_of_anarchy.html">Price of anarchy</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:21:47-06:00. -->
+</body></html>

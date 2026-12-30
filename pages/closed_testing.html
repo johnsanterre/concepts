@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Closed testing</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Closed testing</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Closed testing controls the chance of any false rejection by rejecting a claim only when a valid test rejects every group containing it.</strong></p><p>Three gauges are checked for bias. Reporting a gauge as biased takes it out of service. The laboratory wants to limit the chance of removing even one accurate gauge by mistake. Giving each gauge a separate five percent test could exceed that limit.</p>
+<p>For each gauge write a null hypothesis saying its readings have zero bias. A group makes the joint claim that <strong>all</strong> its members have zero bias. Evidence against that group can establish that something is wrong without telling us which gauge to remove.</p>
+<p><strong>The rule.</strong> Choose an error limit \(\alpha\) between zero and one. List every nonempty subset of the \(m\) null hypotheses, including singletons.</p>
+<ol><li>Specify a test for each group that rejects with probability at most \(\alpha\) whenever all claims in the group are true, regardless of the other claims.</li><li>Run the group tests. Reject an individual hypothesis only if every group containing it rejects.</li></ol>
+<p><strong>Why it works.</strong> In <a href="multiple_testing.html">multiple testing</a>, the true nulls may be any subset. If none are true, a false rejection is impossible. Otherwise consider the particular group consisting of all true nulls. Every false rejection requires this group's test to reject. That event has probability at most \(\alpha\). We never need to know which group it is.</p>
+<p><strong>A shortcut.</strong> Give each null a valid <a href="p_value.html">p-value</a>. For a group of size \(k\), reject when its smallest p-value is at most \(\alpha/k\). The <a href="union_bound.html">union bound</a> makes this a valid test even under dependence.</p>
+<p>Sort the p-values from smallest to largest. For the claim at position \(i\), a group containing it can begin at any position \(j\le i\). Among groups beginning there, the hardest to reject contains every position from \(j\) onward. It has the same minimum and the tightest limit. Thus check \(p_j\le\alpha/(m-j+1)\) in order, stopping at the first failure. This gives <a href="bonferroni_holm.html">Holm's procedure</a>.</p></div><div class="txt"><h4>Example</h4><p>At \(\alpha=0.05\) the three p-values are \(0.01,0.03,0.04\). The full group rejects because \(0.01&lt;0.05/3\). Both pairs containing the first gauge reject since \(0.01&lt;0.025\), and its singleton rejects too. Remove the first gauge.</p>
+<p>The test for the pair of remaining gauges does not reject because \(0.03&gt;0.025\). Both singleton tests reject, but neither gauge has every group containing it rejected.</p><h4>Where it goes wrong</h4><p>If three independent tests each falsely reject with probability \(0.05\), using singleton results alone gives chance \(1-0.95^3\approx0.143\) of at least one mistake.</p>
+<p>There are \(2^m-1\) groups. Scanning each group for its minimum and recording blocked claims takes \(O(m2^m)\) work and \(O(m)\) memory when processing one group at a time. Holm's shortcut uses \(O(m\log m)\) work and \(O(m)\) storage.</p><h4>Try it</h4><p>Change the middle p-value to \(0.02\). Which claims fall?</p><details><summary>Show the solution</summary><p>All three. The ordered values clear \(0.05/3\), \(0.025\) and \(0.05\) respectively.</p></details><h4>Check</h4><div class="q"><p>Which group is essential to the error proof?</p><button type="button">The full list</button><p class="why" role="status" hidden>Not this one. It may include false claims.</p><button type="button" data-ok=1>Exactly the true nulls, if any</button><p class="why" role="status" hidden>Right. Rejecting even one requires rejecting this true group.</p><button type="button">Only the smallest p-value</button><p class="why" role="status" hidden>Not this one. Selecting the smallest changes its distribution.</p></div><h4>How it connects</h4><ul><li><a href="bonferroni_holm.html">Bonferroni and Holm corrections</a>: Use Holm directly for Bonferroni group tests. More specialized joint tests may require checking additional subsets.</li><li><a href="multiple_testing.html">Multiple testing</a>: When a single global claim is all that matters, test that intersection alone without identifying individual failures.</li><li><a href="false_discovery_rate.html">False discovery rate</a>: Use a false discovery rate procedure when the expected fraction of errors among selected claims is the target.</li><li><a href="union_bound.html">Union bound</a>: The same sum of marginal probabilities bounds the chance of any component failing in a network without assuming independent failures.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations, product
+from math import isclose
+
+def closed(p,a=.05):
+    passed = set(range(len(p)))
+    for k in range(1,len(p)+1):
+        for group in combinations(range(len(p)),k):
+            if min(p[i] for i in group)&gt;a/k:
+                passed.difference_update(group)
+    return passed
+
+def holm(p,a=.05):
+    out = set()
+    for j,i in enumerate(sorted(range(len(p)),key=p.__getitem__)):
+        if p[i]&gt;a/(len(p)-j):
+            break
+        out.add(i)
+    return out
+
+assert .01&lt;.05/3&lt;.025&lt;.03&lt;.04&lt;.05
+assert closed([.01,.03,.04])=={0}
+assert closed([.01,.02,.04])=={0,1,2}
+assert .05/2==.025 and .02&lt;=.025
+assert round(1-.95**3,3)==.143
+for m in range(1,6):
+    assert sum(1 for k in range(1,m+1)
+               for _ in combinations(range(m),k))==2**m-1
+    for p in product([.001,.016,.025,.04,.8],repeat=m):
+        assert closed(p)==holm(p)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="multiple_testing.html">Multiple testing</a>, <a href="p_value.html">P-value</a></p><p><b>Inside.</b> <span title="">Theory of inference</span></p><p><b>Also connected.</b> <a href="bonferroni_holm.html">Bonferroni and Holm corrections</a>, <a href="false_discovery_rate.html">False discovery rate</a>, <a href="union_bound.html">Union bound</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:20:31-06:00. -->
+</body></html>

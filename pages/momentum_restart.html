@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Restarting a momentum method</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Restarting a momentum method</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Restarting an accelerated gradient method discards its previous direction, and a suitable fixed restart interval guarantees that the objective gap halves in every cycle.</strong></p><p>A calibration program adjusts two offsets. An error in the vertical offset changes the score much more than the same error horizontally. To keep the vertical correction stable, the program takes small steps. It can speed up the horizontal correction by continuing partway along the previous direction before measuring the slope again.</p>
+<p>Eventually that extra motion can carry the estimate past the minimum. How long should the program keep using an old direction?</p>
+<p><strong>One cycle.</strong> Let \(f\) be a differentiable function on \(\mathbb R^d\) with gradient Lipschitz constant \(L&gt;0\). Begin at \(x_0\) and set \(x_{-1}=x_0\).</p>
+<ol><li>At step \(k\) use momentum coefficient \(\beta_0=0\) initially and \(\beta_k=(k-1)/(k+2)\) for \(k\ge1\).</li><li>Form \(y=x_k+\beta_k(x_k-x_{k-1})\). Set \(x_{k+1}=y-\nabla f(y)/L\).</li><li>After \(q\) steps, start another cycle at the latest point. Reset the previous point to the same value and reset the step counter.</li></ol>
+<p><strong>Why a fixed interval works.</strong> Assume \(f\) is also strongly convex with constant \(m&gt;0\). Let \(x^*\) minimize it and write \(D(x)=f(x)-f(x^*)\). We use the <a href="accelerated_gradient.html">accelerated gradient bound</a> for one cycle. Strong convexity gives the second inequality.</p>
+<div class="math">\[D(x_q)\le\frac{2L\|x_0-x^*\|^2}{(q+1)^2}
+\le\frac{4L}{m(q+1)^2}D(x_0).\]</div>
+<p>Choose \(q=\lceil\sqrt{8L/m}\rceil\). Then each cycle at least halves the gap. The gap acts as a <a href="lyapunov_function.html">Lyapunov function</a> when measured at cycle boundaries, even if it rises within a cycle.</p>
+<p><strong>An alternative when \(m\) is unknown.</strong> If a trial raises the objective, discard it and restart from the last accepted point. The replacement step has zero momentum. This rule prevents increases in accepted values, but the fixed-cycle proof uses a specified interval.</p></div><div class="txt"><h4>Example</h4><p>Take \(f(u,v)=(u^2+16v^2)/2\) with \(L=16\), \(m=1\), starting at \((1,1)\). One step subtracts \((1,16)/16\), leaving \((15/16,0)\). The second coordinate stays zero. The first now multiplies each extrapolated value by \(15/16\).</p>
+<p>A fixed cycle takes \(\lceil\sqrt{128}\rceil=12\) steps. Its guaranteed gap factor is \(64/169&lt;1/2\).</p><h4>Where it goes wrong</h4><p>Continue without restarting. The first coordinate is about \(0.02385\) after 14 steps and \(-0.01021\) after 15. The next coefficient is \(14/17\). Extrapolation gives about \(-0.03826\), then the gradient step gives \(-0.03587\). The score rises from about \(0.000052\) to \(0.000643\). Restarting from step 15 gives \((15/16)(-0.01021)\approx-0.00957\) instead.</p>
+<p>Each trial needs one gradient, \(O(d)\) vector work and \(O(d)\) storage beyond the gradient routine. Adaptive checks also evaluate \(f\).</p><h4>Try it</h4><p>If the starting gap is eight, what do three fixed cycles guarantee here?</p><details><summary>Show the solution</summary><p>Three halvings leave at most one after \(3\cdot12=36\) steps.</p></details><h4>Check</h4><div class="q"><p>Why does the cycle bound shrink geometrically?</p><button type="button" data-ok=1>Every restart reuses the same bound with a smaller starting gap</button><p class="why" role="status" hidden>Right. The factors multiply.</p><button type="button">The objective falls at every step</button><p class="why" role="status" hidden>Not this one. Within-cycle increases are possible.</p><button type="button">Every restart locates the minimizer</button><p class="why" role="status" hidden>Not this one. It only resets the history.</p></div><h4>How it connects</h4><ul><li><a href="accelerated_gradient.html">Accelerated gradient method</a>: When both curvature bounds are reliable, a constant momentum tuned to their ratio also yields geometric decay without tracking cycle boundaries.</li><li><a href="momentum_method.html">Momentum</a>: For a quadratic with known curvature range, a fixed heavy-ball recurrence offers a direct way to tune its characteristic roots.</li><li><a href="linear_convergence.html">Linear convergence</a>: The sequence sampled at fixed restart times has a geometric bound, even though consecutive individual steps need no common contraction factor.</li><li><a href="gradient_descent.html">Gradient descent</a>: Use ordinary gradient steps when simplicity and a decreasing objective at each iteration matter more than acceleration.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import ceil,sqrt
+import numpy as np
+
+def f(x):
+    return (x[0]**2+16*x[1]**2)/2
+
+def run(x,n,q=None,adaptive=False):
+    prev,k = x,0
+    history = [x]
+    for _ in range(n):
+        if k==q:
+            prev,k = x,0
+        y = x+max(k-1,0)/(k+2)*(x-prev)
+        trial = y-y*np.array([1,16])/16
+        if adaptive and f(trial)&gt;f(x):
+            trial = x-x*np.array([1,16])/16
+            k = 0
+        prev,x,k = x,trial,k+1
+        history.append(x)
+    return np.array(history)
+
+q = ceil(sqrt(8*16))
+assert q==12 and 4*16/(q+1)**2==64/169&lt;.5
+x = np.ones(2)
+path = run(x,16)
+np.testing.assert_allclose(path[1],[15/16,0])
+assert np.all(path[1:,1]==0)
+assert list(np.round(path[14:,0],5))==[.02385,-.01021,-.03587]
+assert round(path[15,0]+14/17*(path[15,0]-path[14,0]),5)==-.03826
+assert [round(f(p),6) for p in path[15:]]==[.000052,.000643]
+a = run(x,16,adaptive=True)
+assert round(a[-1,0],5)==-.00957 and f(a[-1])&lt;f(a[-2])
+assert 8/2**3==1 and 3*q==36
+for start in [x,np.array([4.,0]),np.array([6.,-2.])]:
+    gaps = [f(t) for t in run(start,36,q)[::q]]
+    assert all(b&lt;=64*a/169 for a,b in zip(gaps,gaps[1:]))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="accelerated_gradient.html">Accelerated gradient method</a>, <a href="strong_convexity.html">Strong convexity</a></p><p><b>Inside.</b> <span title="">Convex and nonlinear optimization</span></p><p><b>Also connected.</b> <a href="gradient_descent.html">Gradient descent</a>, <a href="linear_convergence.html">Linear convergence</a>, <a href="lyapunov_function.html">Lyapunov function</a>, <a href="momentum_method.html">Momentum</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:22:27-06:00. -->
+</body></html>

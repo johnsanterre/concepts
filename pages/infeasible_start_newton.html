@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Newton steps from an infeasible start</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Newton steps from an infeasible start</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Newton’s method can start with violated linear equalities because its step solves for the missing amount in each equation as well as correcting the objective gradient.</strong></p><p>Two parallel wires must carry a total of three amperes. One wire has twice the resistance of the other. How should we divide the current to minimize the heat generated?</p>
+<p>A program starting from zero current in both wires faces an unusual problem. No change can reduce the heating below zero. Yet the circuit still needs all three amperes. To decide whether a proposed step helps, the program must check both the current requirement and the conditions for minimizing heat.</p>
+<p><strong>What to measure.</strong> Minimize a twice continuously differentiable convex function \(f\) of \(n\) variables subject to \(Ax=b\), with \(m\) independent rows in \(A\). Start anywhere in the open domain of \(f\) and choose a vector \(\lambda\) of \(m\) multipliers. Combine the two <a href="kkt_conditions.html">optimality conditions</a> into a single residual that should equal zero.</p>
+<div class="math">\[r(x,\lambda)=\begin{pmatrix}\nabla f(x)+A^\top\lambda\\ Ax-b\end{pmatrix}.\]</div>
+<p>The first part checks stationarity. The second measures the violation of the equations.</p>
+<p><strong>How to update.</strong> Apply <a href="local_model_principle.html">replace, solve, repeat</a> to the residual. The gradient needs a linear approximation. The equality residual is already linear apart from a constant.</p>
+<ol><li>Compute the Hessian \(H=\nabla^2 f(x)\). Assuming it is positive definite, solve for the changes \(d\) and \(w\) in the variables and multipliers.</li></ol>
+<div class="math">\[\begin{pmatrix}H&amp;A^\top\\ A&amp;0\end{pmatrix}
+\begin{pmatrix}d\\ w\end{pmatrix}=-r(x,\lambda).\]</div>
+<ol start="2"><li>Start with \(t=1\). Halve it until the trial stays in the domain and the residual norm falls by at least a fraction \(t/4\) of its current value.</li><li>Set \(x\leftarrow x+td\) and \(\lambda\leftarrow\lambda+tw\). Stop when the residual is within tolerance.</li></ol>
+<p><strong>Why a full step restores feasibility.</strong> The bottom row gives \(Ad=b-Ax\). Therefore</p>
+<div class="math">\[A(x+td)-b=(1-t)(Ax-b).\]</div>
+<p>At \(t=1\) every equation holds in exact arithmetic. For a nonzero residual the linearized residual is \((1-t)r\), with error smaller than first order in \(t\), so sufficiently short steps pass the decrease test.</p></div><div class="txt"><h4>Example</h4><p>Let the currents be \(u,v\). With resistances one and two ohms the heating power in watts is \(u^2+2v^2\). At \((0,0)\) with multiplier zero, the step equations are</p>
+<div class="math">\[2d_u+w=0,\qquad4d_v+w=0,\qquad d_u+d_v=3.\]</div>
+<p>Thus \(d_u=2d_v\), giving changes \((2,1)\) and \(w=-4\). The residual norm drops from three to zero. Power rises from zero to six watts. The new currents achieve the constrained minimum.</p><h4>Where it goes wrong</h4><p>Add a penalty \(u^4\) to the objective. The initial gradient and Hessian stay the same, so the full step still meets the current requirement. But the extra derivative at \(u=2\) is \(4(2)^3=32\). The residual norm rises to 32. Halving twice gives \(u=0.5\) and residual components \((0.5,0,-2.25)\), a sufficient decrease.</p>
+<p>A dense solve costs \(O((n+m)^3)\) work and \(O((n+m)^2)\) storage. Trial residual evaluations add work.</p><h4>Try it</h4><p>For the original wire model, take half the proposed step. How much current is still missing?</p><details><summary>Show the solution</summary><p>The first wire carries one ampere and the second carries half an ampere. The missing \(1.5\) amperes are half the original deficit.</p></details><h4>Check</h4><div class="q"><p>Which part is guaranteed to vanish after a full step?</p><button type="button" data-ok=1>The linear equality residual</button><p class="why" role="status" hidden>Right. Its local model is exact.</p><button type="button">The stationarity residual</button><p class="why" role="status" hidden>Not this one. A curved gradient can leave an error.</p><button type="button">The heat generated</button><p class="why" role="status" hidden>Not this one. Zero heat would violate the current requirement.</p></div><h4>How it connects</h4><ul><li><a href="newton_optimization.html">Newton's method for optimization</a>: When there are no equality constraints, solve the smaller Hessian system for the variables alone.</li><li><a href="phase_one.html">Phase one</a>: When feasibility of a linear program is uncertain, use a separate auxiliary problem whose optimum can certify infeasibility.</li><li><a href="kkt_conditions.html">Karush-Kuhn-Tucker conditions</a>: For convex objectives and affine equalities, a feasible stationary point is globally optimal by the supporting-plane inequality.</li><li><a href="backtracking_line_search.html">Backtracking line search</a>: Halve the step using the residual norm when descent in the objective conflicts with meeting the equations.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+A = np.ones((1,2))
+def residual(x,lam,extra):
+    u,v = x
+    grad = np.array([2*u+extra*4*u**3,4*v])
+    return np.r_[grad+A.T@lam,A@x-3]
+
+def step(x,lam,extra):
+    H = np.diag([2+extra*12*x[0]**2,4])
+    B = np.block([[H,A.T],[A,np.zeros((1,1))]])
+    r = residual(x,lam,extra)
+    d = np.linalg.solve(B,-r)
+    t = 1
+    while np.linalg.norm(residual(x+t*d[:2],lam+t*d[2:],extra))&gt;(1-t/4)*np.linalg.norm(r):
+        t /= 2
+    return d,t
+
+x,lam = np.zeros(2),np.zeros(1)
+d,t = step(x,lam,0)
+assert np.allclose(d,[2,1,-4]) and t==1
+assert np.linalg.norm(residual(x,lam,0))==3
+assert np.allclose(residual(d[:2],d[2:],0),0)
+def power(x):
+    return x[0]**2+2*x[1]**2
+assert power(x)==0 and power(d[:2])==6
+for u in np.linspace(-5,5,101):
+    assert power([u,3-u])&gt;=6
+np.testing.assert_allclose(d[:2]/2,[1,.5])
+assert (3-A@(d[:2]/2)).item()==1.5
+d,t = step(x,lam,1)
+assert np.linalg.norm(residual(d[:2],d[2:],1))==32
+assert t==.25 and t*d[0]==.5
+np.testing.assert_allclose(residual(t*d[:2],t*d[2:],1),[.5,0,-2.25])
+for t in np.linspace(0,1,11):
+    np.testing.assert_allclose(A@(x+t*d[:2])-3,(1-t)*(A@x-3),atol=1e-14)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="hessian_matrix.html">Hessian matrix</a>, <a href="kkt_conditions.html">Karush-Kuhn-Tucker conditions</a>, <a href="newton_optimization.html">Newton's method for optimization</a></p><p><b>Inside.</b> <span title="">Convex and nonlinear optimization</span></p><p><b>Also connected.</b> <a href="backtracking_line_search.html">Backtracking line search</a>, <a href="phase_one.html">Phase one</a>, <a href="local_model_principle.html">Replace, solve, repeat</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:44:01-06:00. -->
+</body></html>

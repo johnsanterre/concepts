@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Variational divergence estimation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Variational divergence estimation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Variational divergence estimation compares two samples by fitting a scoring function whose population objective is a lower bound on the divergence.</strong></p><p>Two cameras photograph the same scene under different lighting. A technician wants to compare the distributions of pixel intensities. For a high-resolution color sensor there are so many possible colors that most occur only a few times. Dividing two estimated frequencies for every color can be unreliable.</p>
+<p>Instead, give each color a score. Reward high scores on the first camera's pictures and subtract a penalty averaged over the second camera's pictures. If the score depends only on brightness, differences in hue may go undetected. Allowing more features can reveal more of the discrepancy.</p>
+<p><strong>Why a score can measure a divergence.</strong> Consider positive probability laws \(P,Q\) on the same finite set. Write \(r(x)=P(x)/Q(x)\). Choose a convex function \(f\) on nonnegative numbers with \(f(1)=0\), differentiable at all positive arguments. Its <a href="convex_conjugate.html">convex conjugate</a> is</p>
+<div class="math">\[f^*(s)=\sup_{t\ge0}\{st-f(t)\}.\]</div>
+<p>For any test function \(g\), use \(t=r(x)\) in this definition. Rearranging and averaging under \(Q\) gives</p>
+<div class="math">\[E_P[g]-E_Q[f^*(g)]\le E_Q[f(r)]=D_f(P\|Q).\]</div>
+<p>The tangent to \(f\) at \(r(x)\) lies below \(f\) everywhere. Thus \(g(x)=f'(r(x))\) makes the supremum occur at \(r(x)\), attaining equality. Maximizing over all scores recovers the <a href="f_divergence.html">f-divergence</a>.</p>
+<p><strong>How to estimate it.</strong> Choose a family of scores, replace both expectations by sample averages and maximize their difference over that family. To assess a fitted score, evaluate it again on fresh independent samples. This gives an unbiased estimate of its population objective conditional on the fit. Individual sample estimates can still exceed the divergence.</p></div><div class="txt"><h4>Example</h4><p>Compare coins with heads probabilities \(3/4\) under \(P\) and \(1/2\) under \(Q\). Use \(f(t)=(t-1)^2/2\). Maximizing over \(t\) gives \(t=\max(0,1+s)\), so for \(s\ge-1\) the conjugate is \(s+s^2/2\).</p>
+<p>The ratios for heads and tails are \(1.5\) and \(0.5\). The best scores are \(0.5\) and \(-0.5\), giving divergence \(1/8\).</p>
+<p>Restrict the tails score to zero and let the heads score be \(a\ge-1\). The objective becomes</p>
+<div class="math">\[3a/4-(a+a^2/2)/2=a/4-a^2/4.\]</div>
+<p>The maximum at \(a=1/2\) gives \(1/16\). Ignoring the contribution from tails loses half the divergence.</p><h4>Where it goes wrong</h4><p>Draw once from each of two identical fair coins. Suppose the first draw is heads and the second tails. Giving heads score 100 and tails zero yields empirical objective 100. The true divergence is zero. The fitting procedure can even increase this score without limit.</p>
+<p>For \(N\) observations in total and \(k\) fixed candidate functions with constant evaluation cost, one pass uses \(O(Nk)\) work and \(O(k)\) storage for their totals.</p><h4>Try it</h4><p>What can a constant score detect?</p><details><summary>Show the solution</summary><p>Nothing. For constant \(a\), using \(t=1\) gives \(f^*(a)\ge a\). The best difference is zero, attained at \(a=f'(1)\).</p></details><h4>Check</h4><div class="q"><p>Which is guaranteed to be a lower bound?</p><button type="button" data-ok=1>The population objective of a fixed score</button><p class="why" role="status" hidden>Right. The conjugate inequality applies point by point.</p><button type="button">The fitted sample objective</button><p class="why" role="status" hidden>Not this one. The score can memorize observed differences.</p><button type="button">Every held-out estimate</button><p class="why" role="status" hidden>Not this one. New observations still fluctuate.</p></div><h4>How it connects</h4><ul><li><a href="density_ratio_estimation.html">Density ratio estimation</a>: Estimate the ratio itself when the next task is to reweight observations for use under a new distribution.</li><li><a href="optimal_discriminator.html">Optimal discriminator</a>: Train a binary classifier when the desired score is the posterior probability of the source of a sample.</li><li><a href="f_divergence.html">f-divergence</a>: If both probability tables are available, compute the divergence directly without fitting scores.</li><li><a href="convex_conjugate.html">Convex conjugate</a>: The same supporting-line inequality gives computable bounds in convex optimization.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from itertools import product
+
+def f(t):
+    return (t-1)**2/2
+
+def conjugate(s):
+    t = max(0,1+s)
+    return s*t-f(t)
+
+def objective(p,q,g):
+    return sum(a*s-b*conjugate(s) for a,b,s in zip(p,q,g))
+
+p,q = [F(3,4),F(1,4)],[F(1,2)]*2
+r = [a/b for a,b in zip(p,q)]
+assert r==[1.5,.5]
+d = sum(b*f(t) for b,t in zip(q,r))
+assert d==objective(p,q,[t-1 for t in r])==F(1,8)
+scores = [F(i,20) for i in range(-40,41)]
+assert max((objective(p,q,[a,0]),a) for a in scores if a&gt;=-1)==(F(1,16),.5)
+assert all(objective(p,q,g)&lt;=d for g in product(scores,repeat=2))
+assert max(objective(p,q,[a,a]) for a in scores)==0
+assert objective(q,q,[0,0])==0
+assert objective([1,0],[0,1],[100,0])==100
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="convex_conjugate.html">Convex conjugate</a>, <a href="f_divergence.html">F-divergence</a></p><p><b>Inside.</b> <span title="">Information and coding theory</span></p><p><b>Also connected.</b> <a href="density_ratio_estimation.html">Density ratio estimation</a>, <a href="optimal_discriminator.html">Optimal discriminator</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:31:09-06:00. -->
+</body></html>

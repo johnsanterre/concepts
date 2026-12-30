@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Interacting multiple models</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Interacting multiple models</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An interacting multiple model filter tracks a moving object with one estimate for each motion rule, mixing the estimates before each prediction and updating the rule probabilities after each observation.</strong></p><p>A camera follows a cart along a rail. At each tick the cart either waits or moves forward one meter. The camera reports a noisy position. A jump in the reading could mean the cart started moving, or it could be a measurement error. Committing to one explanation immediately can spoil the next prediction.</p>
+<p>An <strong>interacting multiple model filter</strong> keeps both explanations. Each motion rule, called a mode, has a probability and its own estimate of the hidden position. If the cart starts moving now, it could have been waiting a moment ago. The moving filter therefore needs to consider positions estimated by the waiting filter too.</p>
+<p><strong>Mix before predicting.</strong> Let \(p_i\) be the previous mode probabilities and \(m_i,V_i\) the conditional position means and variances. Suppose mode transitions have fixed probabilities \(a_{ij}\) independent of position given the old mode. By <a href="total_probability.html">total probability</a>, the chance of entering mode \(j\) is \(c_j=\sum_i p_i a_{ij}\). Process each mode with \(c_j&gt;0\) as follows.</p>
+<ol><li>Compute the conditional chances of the old modes, \(w_i=p_i a_{ij}/c_j\).</li><li>Replace their position mixture by a normal law with mean \(m=\sum_i w_i m_i\) and variance</li></ol>
+<div class="math">\[V=\sum_i w_i\big[V_i+(m_i-m)^2\big].\]</div>
+<ol start="3"><li>Predict under rule \(j\). For a fixed displacement \(d_j\), the predicted mean is \(u_j=m+d_j\) and variance is \(V\).</li><li>For a reading \(y\) with independent normal error of variance \(R&gt;0\), compute its normal density \(L_j\) with mean \(u_j\) and variance \(V+R\). With gain \(G=V/(V+R)\), the <a href="kalman_filter.html">Kalman update</a> gives mean \(u_j+G(y-u_j)\) and variance \((1-G)V\).</li><li>Normalize the products \(c_jL_j\) across modes. Use these posterior weights in the same mixture formulas to report one position estimate.</li></ol>
+<p>The variance formula is exact. Within mode \(i\), expand the squared deviation of position \(X\) using \(X-m=(X-m_i)+(m_i-m)\). The cross term averages to zero. Approximating that mixture by one normal distribution is where information can be lost.</p></div><div class="txt"><h4>Example</h4><p>Start with equal mode probabilities, means zero and two, and variances \(1/4\). Each mode persists with probability \(3/4\). The new mode probabilities remain equal before observing the camera.</p>
+<p>Waiting mixes the old means with weights \(3/4,1/4\), giving \(0.5\). Moving reverses the weights, giving \(1.5\). Each mixture variance is \(1/4+3/4=1\). Adding displacements zero and one gives predictions \(0.5\) and \(2.5\).</p>
+<p>Observe \(2.5\) with \(R=1\). The reading variances are two. The likelihoods are proportional to \(e^{-1}\) and one, giving moving probability \(1/(1+e^{-1})\approx0.731\). Both gains are \(1/2\). The updated means are \(1.5\) and \(2.5\), so the combined estimate is \(2.231\) meters.</p><h4>Where it goes wrong</h4><p>An equal mixture of normal distributions with means \(-3\) and \(3\) and variance one each has density about \(0.0044\) at zero. The replacement normal has variance ten and density \(0.1262\) there. A reading between the two peaks can receive too much weight.</p>
+<p>With \(k\) modes, exact tracking can require \(k^t\) distinct histories after \(t\) ticks. Scalar mixing takes \(O(k^2)\) work per tick and \(O(k^2)\) memory including the transition matrix.</p><h4>Try it</h4><p>What variance accompanies the combined position estimate?</p><details><summary>Show the solution</summary><p>Each updated variance is \(0.5\). The means differ by one, so the mixture variance is about \(0.5+0.731(0.269)=0.697\) square meters.</p></details><h4>Check</h4><div class="q"><p>Why mix before predicting?</p><button type="button" data-ok=1>A new mode can follow several old modes</button><p class="why" role="status" hidden>Right. Each carries a different position estimate.</p><button type="button">The camera identifies the mode</button><p class="why" role="status" hidden>Not this one. Its reading is noisy.</p><button type="button">The modes must stay equally likely</button><p class="why" role="status" hidden>Not this one. Evidence changes their weights.</p></div><h4>How it connects</h4><ul><li><a href="kalman_filter.html">Kalman filter</a>: When the motion rule is known, one linear Gaussian filter gives exact conditional means and variances.</li><li><a href="hidden_markov_model.html">Hidden Markov model</a>: When the observations depend only on a finite mode, use the ordinary forward recursion without continuous state estimates.</li><li><a href="regime_switching.html">Switching regimes</a>: If the previous position is observed exactly, the next rule can act on that known position without mixing uncertain histories.</li><li><a href="particle_filter.html">Particle filter</a>: For a strongly multimodal position distribution, enough weighted particles can retain separate peaks instead of replacing them by one normal law.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import exp,pi,sqrt
+
+def density(x,m,v):
+    return exp(-(x-m)**2/(2*v))/sqrt(2*pi*v)
+
+def mixture(w,m,v):
+    mean = w@m
+    return mean,w@(v+(m-mean)**2)
+
+def step(p,m,v,A,d,y,R):
+    c = p@A
+    means,vars_,likelihood = [],[],[]
+    for j,prior in enumerate(c):
+        w = p*A[:,j]/prior
+        a,b = mixture(w,m,v)
+        u = a+d[j]
+        g = b/(b+R)
+        likelihood.append(density(y,u,b+R))
+        means.append(u+g*(y-u))
+        vars_.append((1-g)*b)
+    weights = c*likelihood
+    weights /= weights.sum()
+    return weights,np.array(means),np.array(vars_),likelihood
+
+p = np.array([.5,.5])
+m = np.array([0.,2.])
+v = np.array([.25,.25])
+A = np.array([[.75,.25],[.25,.75]])
+d = np.array([0.,1.])
+assert np.allclose(p@A,p)
+for i,w in enumerate(A.T):
+    x,t = mixture(w,m,v)
+    assert x==.5+i and t==1 and x+d[i]==.5+2*i
+    assert t+1==2 and t/(t+1)==.5
+r,a,b,L = step(p,m,v,A,d,2.5,1)
+assert np.isclose(L[0]/L[1],exp(-1))
+assert round(r[1],3)==.731 and round(r[0],3)==.269
+np.testing.assert_allclose([a,b],[[1.5,2.5],[.5,.5]])
+mean,var = mixture(r,a,b)
+assert round(mean,3)==2.231 and round(var,3)==.697
+q,z = mixture(p,np.array([-3,3]),np.ones(2))
+assert q==0 and z==10
+assert round((density(0,-3,1)+density(0,3,1))/2,4)==.0044
+assert round(density(0,q,z),4)==.1262
+rng = np.random.default_rng(1)
+for _ in range(20):
+    w = rng.dirichlet([1]*4)
+    m = rng.normal(size=4)
+    v = rng.uniform(size=4)
+    a,b = mixture(w,m,v)
+    assert np.isclose(b,w@(v+m*m)-a*a)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="hidden_markov_model.html">Hidden Markov model</a>, <a href="kalman_filter.html">Kalman filter</a>, <a href="total_probability.html">Law of total probability</a></p><p><b>Inside.</b> <span title="">Control</span></p><p><b>Also connected.</b> <a href="particle_filter.html">Particle filter</a>, <a href="regime_switching.html">Switching regimes</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:45:32-06:00. -->
+</body></html>

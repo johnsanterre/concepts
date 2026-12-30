@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>g-prior</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>g-prior</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A g-prior shrinks every regression coefficient by the same fraction of its least squares estimate by matching the shape of the prior covariance to the design.</strong></p><p>Two instruments help predict how much a beam bends. One reports displacement in millimeters, the other in centimeters. A penalty on the squared regression coefficients can change the predictions when we change units. How can we express a preference for smaller fitted effects without making that choice depend on the instrument scales?</p>
+<p>A <strong>g-prior</strong> uses the same geometry as least squares. It penalizes the size of the fitted signal at the observed inputs. This form of <a href="regularization.html">Regularization</a> shrinks every fitted contribution by a common fraction.</p>
+<p><strong>The model.</strong> Take \(n\) observations \(y=Xb+e\), with \(p\) linearly independent columns in \(X\) and independent normal errors of mean zero and variance \(v&gt;0\). Assume a known zero baseline. Write \(G=X^\top X\). The <a href="normal_equations.html">least squares estimate</a> \(\hat b=G^{-1}X^\top y\) has covariance \(vG^{-1}\) by applying its linear map to the errors.</p>
+<ol><li>Choose a positive number \(g\). Given \(v\), assign \(b\) a normal prior with mean zero and covariance \(gvG^{-1}\).</li><li>Compute \(\hat b\) and multiply it by \(w=g/(1+g)\) for the posterior mean.</li><li>For known \(v\), use \(wvG^{-1}\) as the posterior covariance.</li></ol>
+<p><strong>Why one factor works.</strong> The negative log posterior, dropping constants and multiplying by \(2v\), is</p>
+<div class="math">\[\|y-Xb\|^2+\|Xb\|^2/g.\]</div>
+<p>The quadratic has matrix \((1+1/g)G\) and linear term \(-2b^\top X^\top y\). Completing the square gives center \(w\hat b\) and the covariance above. The center stays the same for unknown variance whenever the marginal mean exists.</p>
+<p>In contrast, a ridge penalty \(\lambda\|b\|^2\) shrinks a direction with eigenvalue \(d\) of \(G\) by \(d/(d+\lambda)\). A g-prior preserves the relative sizes of the least squares contributions.</p></div><div class="txt"><h4>Example</h4><p>One predictor has values \((1,2,2)\) and the measured deflections are \((2,4,4)\). The squared predictor length is nine and the cross product is 18, so least squares gives two. For \(v=9\) and \(g=3\), the prior variance is three. The posterior mean is \((3/4)2=1.5\) and the variance is \(3/4\).</p><h4>Where it goes wrong</h4><p><strong>Bounded evidence.</strong> Compare the regression with a zero-signal model using the same unknown variance prior in both, with density proportional to \(v^{-3}e^{-1/v}\). Let \(P\) project onto the columns of \(X\). Integrating the coefficients gives covariance \(v(I+gP)\) in the regression. Its determinant relative to the null is \((1+g)^p\) and its inverse is \((I-wP)/v\).</p>
+<p>Integrating over \(v\) by substituting \(1/v\) gives the <a href="bayes_factor.html">Bayes factor</a></p>
+<div class="math">\[(1+g)^{-p/2}\left(\frac{2+\|y\|^2}{2+\|y\|^2-w\|Py\|^2}\right)^{2+n/2}.\]</div>
+<p>Since \(\|Py\|\le\|y\|\), with \(n=3,p=1,g=3\) this never exceeds \(4^{3.5}/2=64\), even as a perfectly fitted signal grows without limit. This fixed-\(g\) limitation depends on the variance model.</p>
+<p>Dense QR takes \(O(np^2)\) work and \(O(np)\) storage. A rank-deficient design makes the stated prior undefined.</p><h4>Try it</h4><p>What if \(g=1\)?</p><details><summary>Show the solution</summary><p>The mean is half the least squares value, giving one in the example.</p></details><h4>Check</h4><div class="q"><p>What gets the common shrinkage factor?</p><button type="button" data-ok=1>Every coefficient of the least squares fit</button><p class="why" role="status" hidden>Right. The two precision matrices are proportional.</p><button type="button">Only well-measured directions</button><p class="why" role="status" hidden>Not this one. The factor contains no eigenvalue.</p><button type="button">The data themselves</button><p class="why" role="status" hidden>Not this one. The observations remain fixed.</p></div><h4>How it connects</h4><ul><li><a href="ridge_penalty.html">Ridge penalty</a>: Use ridge for a singular design or to shrink weakly measured directions more strongly after choosing the units.</li><li><a href="conjugate_prior.html">Conjugate prior</a>: Choose a separate normal prior covariance when earlier measurements supply directional information independent of the present design.</li><li><a href="shrinkage_estimator.html">Shrinkage estimator</a>: Use a nonzero prior center when earlier experiments suggest shrinking toward a reference calibration.</li><li><a href="bayes_factor.html">Bayes factor</a>: Model comparison integrates the likelihood over the full prior, so its sensitivity to \(g\) can differ from that of a point estimate.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from scipy.integrate import quad
+
+X = np.array([[1.],[2.],[2.]])
+y = np.array([2.,4.,4.])
+v,g = 9,3
+G = X.T@X
+assert G.item()==9 and (X.T@y).item()==18
+b = np.linalg.lstsq(X,y,rcond=None)[0]
+prior = g*v*np.linalg.inv(G)
+post = np.linalg.inv(G/v+np.linalg.inv(prior))
+assert np.isclose(b[0],2) and np.isclose(prior.item(),3)
+assert np.isclose(post.item(),.75) and np.isclose((post@X.T@y/v).item(),1.5)
+assert np.isclose(b[0]/2,1)
+P = X@np.linalg.solve(G,X.T)
+w = g/(1+g)
+n,p = X.shape
+def bf(y):
+    return (1+g)**(-p/2)*((2+y@y)/(2+y@y-w*y@P@y))**(2+n/2)
+
+assert (1+g)**(2+(n-p)/2)==4**3.5/2==64
+assert all(bf(y*k)&lt;64 for k in [1,10,100])
+assert np.isclose(bf(y*1e5),64)
+def marginal(C):
+    rate = 1+y@np.linalg.solve(C,y)/2
+    value = quad(lambda t:t**(1+n/2)*np.exp(-rate*t),0,np.inf)[0]
+    return value/np.sqrt(np.linalg.det(C))
+assert np.isclose(bf(y),marginal(np.eye(n)+g*P)/marginal(np.eye(n)))
+rng = np.random.default_rng(3)
+for _ in range(10):
+    A = rng.normal(size=(7,3))
+    z = rng.normal(size=7)
+    b = np.linalg.lstsq(A,z,rcond=None)[0]
+    np.testing.assert_allclose(np.linalg.solve((1+1/g)*A.T@A,A.T@z),w*b)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conjugate_prior.html">Conjugate prior</a>, <a href="linear_regression.html">Linear regression</a>, <a href="normal_equations.html">Normal equations</a></p><p><b>Inside.</b> <span title="">Bayesian statistics</span></p><p><b>Also connected.</b> <a href="bayes_factor.html">Bayes factor</a>, <a href="regularization.html">Regularization</a>, <a href="ridge_penalty.html">Ridge penalty</a>, <a href="shrinkage_estimator.html">Shrinkage estimator</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:26:34-06:00. -->
+</body></html>

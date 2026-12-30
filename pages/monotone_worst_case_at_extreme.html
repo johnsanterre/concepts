@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>If more is never better, one extreme case settles the worst case</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>If more is never better, one extreme case settles the worst case</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><p style="margin:0 0 6px;font-size:14px;color:var(--ink-2)"><a href="index.html#field-core-ideas">Core idea</a></p><div class="txt"><p><strong>When each input can vary across its own range and its direction of effect never changes, one combination of endpoints gives the largest possible result.</strong></p><p>A machinist cuts a slot and a matching insert. Both widths can vary a little. How large could the gap between them be? The widest slot leaves the most room, but the widest insert fills that room. To get the largest gap use the widest slot and the narrowest insert.</p>
+<p>That reasoning can replace a long list of tests when an assembly has many parts. The important question is whether increasing each measurement has the same direction of effect throughout the allowed range.</p>
+<p><strong>The rule.</strong> Suppose a real function \(f\) has \(n\) inputs. Every combination of values \(a_i\le x_i\le b_i\) is allowed. For each coordinate, holding the others fixed, assume the function is nondecreasing in that coordinate for every setting of the others, or nonincreasing for every setting.</p>
+<p>Choose \(b_i\) in every nondecreasing coordinate and \(a_i\) in every nonincreasing coordinate. Starting with any allowed point, replace one coordinate at a time by the chosen endpoint. Every step remains feasible and none lowers the result. Thus the resulting corner gives a global maximum. One evaluation replaces checking up to \(2^n\) corners.</p>
+<p>Unlike a general <a href="extreme_point.html">extreme point</a> result for linear optimization, this comparison identifies the corner in advance and permits nonlinear functions.</p>
+<p><strong>Other settings.</strong> In a <a href="critical_path_method.html">fixed chain of tasks</a>, total duration is a sum, so the worst finish uses every longest duration. In a network with fixed routes and additive delays, raising a link delay leaves each route unchanged or slower. Even the shortest route cannot get faster, because every new route time is at least the old minimum.</p></div><div class="txt"><h4>Example</h4><p>A slot ranges from 21 to 22 millimeters and its insert from 18 to 20. <a href="interval_arithmetic.html">Subtracting intervals</a> gives a largest clearance of \(22-18=4\) millimeters. If the same cutting error always shifts both widths together, that corner might never occur.</p>
+<p>For a second illustration let \(x,y\) each range from zero to one. The largest sum is two. Add the restriction \(x+y\le1\) and the largest sum falls to one. The former upper corner is forbidden.</p><h4>Where it goes wrong</h4><p>A <a href="list_scheduling.html">list schedule</a> can change its order when one task finishes sooner. In Seshia's <em>Scheduling Anomalies</em>, slide 19, three processors run nine tasks with durations</p>
+<div class="math">\[3,2,2,2,4,4,4,4,9.\]</div>
+<p>Tasks 5 through 8 wait for task 4. Task 9 waits for task 1. Whenever processors become free, start the lowest numbered ready tasks. Running tasks finish uninterrupted.</p>
+<p>The original schedule finishes at 12. The published example shortens every duration by one and finishes at 13. Try shortening <strong>only task 4</strong> by one. It now finishes at time three alongside task 1. Tasks 5, 6 and 7 take the available processors. Task 9 waits until seven and finishes at 16. The change in available work defeats monotonicity.</p><h4>Try it</h4><p>Why could task 9 start at time three in the original schedule?</p><details><summary>Show the solution</summary><p>Task 4 finished at time four, so tasks 5 through 8 were still blocked. Task 9 had no ready competitor when task 1 finished.</p></details><h4>Check</h4><div class="q"><p>What must be true to attain the predicted maximum?</p><button type="button" data-ok=1>The chosen corner must be feasible</button><p class="why" role="status" hidden>Right. Otherwise it may supply only an upper bound.</p><button type="button">The function must be linear</button><p class="why" role="status" hidden>Not this one. The proof uses directions of change.</p><button type="button">Every coordinate must increase the result</button><p class="why" role="status" hidden>Not this one. Decreasing coordinates use the lower end.</p></div><h4>How it connects</h4><ul><li><a href="critical_path_method.html">Critical path method</a>: With unlimited workers, every path length is nondecreasing in task durations. Taking the longest preserves that property.</li><li><a href="list_scheduling.html">List scheduling</a>: With limited processors a priority rule may assign a newly available slot to a different job.</li><li><a href="interval_arithmetic.html">Interval arithmetic</a>: Repeated appearances of the same physical dimension can constrain which endpoints can occur together.</li><li><a href="extreme_point.html">Extreme point</a>: Linear objectives on bounded polyhedra attain a maximum at a vertex even when the feasible region has no common upper corner.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>def schedule(durations):
+    waiting = set(range(1,10))
+    finish = {}
+    prereqs = {i:[4] for i in range(5,9)}
+    prereqs[9] = [1]
+    t = 0
+    while waiting:
+        busy = sum(f&gt;t for f in finish.values())
+        ready = [i for i in sorted(waiting)
+                 if all(j in finish and finish[j]&lt;=t
+                        for j in prereqs.get(i,[]))]
+        for i in ready[:3-busy]:
+            finish[i] = t+durations[i-1]
+            waiting.remove(i)
+        t = min(f for f in finish.values() if f&gt;t)
+    return finish
+d = [3,2,2,2,4,4,4,4,9]
+original = schedule(d)
+assert original[4]==4 and original[9]-9==3 and max(original.values())==12
+assert max(schedule([x-1 for x in d]).values())==13
+d[3] = 1
+changed = schedule(d)
+assert changed[1]==changed[4]==3
+assert all(changed[i]==7 for i in [5,6,7])
+assert changed[9]==max(changed.values())==16
+from itertools import product
+assert max(x-y for x,y in product([21,22],[18,20]))==4
+corners = list(product([0,1],repeat=2))
+assert max(map(sum,corners))==2
+assert max(sum(c) for c in corners if sum(c)&lt;=1)==1
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="extreme_point.html">Extreme point</a>, <a href="interval_arithmetic.html">Interval arithmetic</a></p><p><b>Inside.</b> <span title="">Order and lattices</span></p><p><b>Also connected.</b> <a href="critical_path_method.html">Critical path method</a>, <a href="list_scheduling.html">List scheduling</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:51:52-06:00. -->
+</body></html>

@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Primal-dual witness</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Primal-dual witness</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A primal-dual witness proves a proposed sparse fit is the unique solution by checking its residual against every omitted column.</strong></p><p>A lab has several recorded vibration patterns, one for each motor in a machine. An engineer fits the measured vibration using two motors believed to be running. A third motor has a similar pattern. Would the fit change if its coefficient were also allowed to vary?</p>
+<p>A <strong>primal-dual witness</strong> answers this question using the restricted fit. The fitted coefficients are the proposed solution. A second vector certifies that using an omitted column would raise the objective. In a proof about recovery, the proposed group of columns is the true group. To check an actual fit, it can be any proposed group.</p>
+<p><strong>Construct the witness.</strong> Let \(X\) have \(n\) rows and \(p\) columns \(x_j\), and let \(y\) contain the observations. For a penalty \(\lambda&gt;0\) use the <a href="lasso.html">Lasso</a> objective</p>
+<div class="math">\[F(b)=\tfrac12\|y-Xb\|^2+\lambda\sum_j|b_j|.\]</div>
+<ol><li>Pick a set \(S\) of linearly independent columns. Minimize \(F\) with all coefficients outside \(S\) fixed at zero. Call the answer \(b\). To certify exactly \(S\), check that every coefficient in \(S\) is nonzero.</li><li>Compute the residual \(r=y-Xb\) and the scores \(z_j=x_j^\top r/\lambda\). On \(S\), the restricted optimality conditions give \(z_j=\operatorname{sign}(b_j)\) where \(b_j\ne0\) and \(|z_j|\le1\) where \(b_j=0\).</li><li>Check \(|z_j|&lt;1\) for every omitted column. This is <a href="complementary_slackness.html">complementary slackness</a> in action. A nonzero coefficient needs a score at one of the two limits.</li></ol>
+<p><strong>Why this certifies uniqueness.</strong> For any change \(h\), expanding the square gives</p>
+<div class="math">\[F(b+h)-F(b)=\tfrac12\|Xh\|^2+\lambda\sum_j(|b_j+h_j|-|b_j|-z_jh_j).\]</div>
+<p>Each term in the sum is nonnegative by the <a href="subgradient.html">Subgradient</a> inequality. A nonzero change outside \(S\) contributes at least \((1-|z_j|)|h_j|&gt;0\). If changes occur only within \(S\), independence makes the squared term positive for every nonzero change.</p></div><div class="txt"><h4>Example</h4><p>Take \(\lambda=1\), \(y=(2,2,0)\) and the first two coordinate vectors as the selected patterns. Each coefficient minimizes \((2-t)^2/2+|t|\), giving \(t=1\). Thus \(b=(1,1,0)\) and \(r=(1,1,0)\).</p>
+<p>For an additional pattern \((0.4,0.4,0.8)\), the score is \(0.8\). The restricted fit is the unique full fit.</p><h4>Where it goes wrong</h4><p>Change the extra pattern to \((0.6,0.6,0.8)\). The score becomes \(1.2\). Increasing its coefficient from zero to \(0.1\) changes the objective by \(0.1(1-1.2)+0.1^2(1.36)/2=-0.0132\). The restricted fit loses.</p>
+<p>With \(s\) selected columns, a dense coordinate sweep updating residuals costs \(O(ns)\) work. After the restricted solve, checking all scores costs \(O(np)\) work and \(O(n+p)\) extra storage. The design itself uses \(O(np)\) entries.</p><h4>Try it</h4><p>Use \((0.5,0.5,0.8)\) instead. Is the restricted solution optimal? Is it unique?</p><details><summary>Show the solution</summary><p>The score is exactly one. The expansion still proves optimality. All three columns are independent, so the squared term alone proves uniqueness even though the strict test is inconclusive.</p></details><h4>Check</h4><div class="q"><p>What else must be checked to claim all selected patterns occur?</p><button type="button" data-ok=1>The restricted coefficients are nonzero</button><p class="why" role="status" hidden>Right. The penalty can remove a selected variable.</p><button type="button">The residual vanishes</button><p class="why" role="status" hidden>Not this one. It can encode nonzero signs.</p><button type="button">Every outside score is zero</button><p class="why" role="status" hidden>Not this one. Any magnitude below one suffices.</p></div><h4>How it connects</h4><ul><li><a href="lasso.html">Lasso</a>: Use the full fit when no plausible subset is available. Its coordinate updates search for the active variables directly.</li><li><a href="dual_certificate_recovery.html">Dual certificate for exact recovery</a>: For exact equality constraints use a basis pursuit certificate. There the dual vector can be chosen freely among solutions to the sign equations.</li><li><a href="lasso_support_recovery.html">Lasso support recovery</a>: To study which designs succeed before seeing data, analyze the interaction between the true signs and the omitted columns.</li><li><a href="complementary_slackness.html">Complementary slackness</a>: Splitting each coefficient into positive and negative parts gives two nonnegative variables with dual slacks proportional to \(1-z_j\) and \(1+z_j\).</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+
+def witness(X,y,S,lam):
+    b = np.zeros(X.shape[1])
+    r = y.copy()
+    for _ in range(100):
+        old = b.copy()
+        for j in S:
+            x = X[:,j]
+            r += x*b[j]
+            u = x@r
+            b[j] = np.sign(u)*max(abs(u)-lam,0)/(x@x)
+            r -= x*b[j]
+        if np.linalg.norm(b-old)&lt;1e-12:
+            break
+    return b,r,X.T@r/lam
+
+def F(b):
+    return np.sum((y-X@b)**2)/2+np.abs(b).sum()
+
+y = np.array([2.,2,0])
+rng = np.random.default_rng(2)
+for a,score in [(.4,.8),(.6,1.2),(.5,1.)]:
+    X = np.column_stack((np.eye(3)[:,:2],[a,a,.8]))
+    b,r,z = witness(X,y,[0,1],1)
+    np.testing.assert_allclose([b,r,z],[[1,1,0],[1,1,0],[1,1,score]])
+    assert np.linalg.matrix_rank(X)==3
+    if score&gt;1:
+        assert np.isclose(X[:,2]@X[:,2],1.36)
+        assert np.isclose(F(b+[0,0,.1])-F(b),-.0132)
+    else:
+        for h in rng.normal(size=(100,3)):
+            assert F(b+h)&gt;F(b)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="lasso.html">Lasso</a>, <a href="subgradient.html">Subgradient</a></p><p><b>Inside.</b> <span title="">Theory of inference</span></p><p><b>Also connected.</b> <a href="complementary_slackness.html">Complementary slackness</a>, <a href="dual_certificate_recovery.html">Dual certificate for exact recovery</a>, <a href="lasso_support_recovery.html">Lasso support recovery</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:23:16-06:00. -->
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Verma constraint</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Verma constraint</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A Verma constraint is an equality among observed probabilities that a causal graph with hidden causes can impose beyond ordinary conditional independences.</strong></p><p>A controller chooses a fan setting \(A\). That setting changes a vibration reading \(B\), which triggers a correction \(C\) that affects a warning light \(D\). An unrecorded bearing condition \(U\) affects both vibration and the warning light. The engineer suspects the setting also affects the light directly. How can the records challenge the proposed wiring diagram?</p>
+<p>Comparing warning rates at fixed vibration and correction can mislead. If two fans show the same vibration at different settings, their hidden bearing conditions may differ. The setting can therefore help predict the warning within a group even without a direct connection.</p>
+<p><strong>The test.</strong> Assume finite variables with graph \(A\to B\to C\to D\) and \(B\leftarrow U\to D\). Assume the joint law factorizes according to this graph, so \(A\) and \(U\) are independent. Require positive probabilities for the observed conditioning events.</p>
+<ol><li>Fix a correction \(c\) and warning outcome \(d\).</li><li>For each setting \(a\), average the conditional warning probabilities over vibrations, using the vibration frequencies at that setting <strong>before</strong> conditioning on the correction.</li></ol>
+<div class="math">\[q(a,c,d)=\sum_b P(b\mid a)P(d\mid a,b,c).\]</div>
+<ol start="3"><li>Compare the results across settings. The graph requires them to agree for every \(c,d\).</li></ol>
+<p><strong>Why this survives hidden causes.</strong> The <a href="closed_coarse_description.html">test for a closed description</a> asks whether different hidden explanations with the same observable information give the same answer. Here the observable sum determines a particular average over the hidden cause.</p>
+<p>Since \(C\) depends only on \(B\), learning \(c\) adds nothing about \(U\) given \(a,b\). Expand the last factor over \(U\) and multiply by \(P(b\mid a)\).</p>
+<div class="math">\[q(a,c,d)=\sum_u P(d\mid c,u)\sum_b P(b,u\mid a)
+=\sum_u P(d\mid c,u)P(u).\]</div>
+<p>The setting has disappeared. The <a href="truncated_factorization.html">intervention formula</a> identifies this as the warning probability if we set the correction to \(c\).</p></div><div class="txt"><h4>Example</h4><p>Take independent fair bits \(A,U\). When \(A=0\), let \(B=U\). When \(A=1\), draw \(B\) independently with probability \(3/4\) of one. Set</p>
+<div class="math">\[P(C=1\mid b)=0.25+0.5b,\qquad P(D=1\mid c,u)=0.2+0.2c+0.4u.\]</div>
+<p>For \(c=d=1\) and \(A=0\), the warning probabilities at \(B=0,1\) are \(0.4,0.8\). Equal weights give \(0.6\). At \(A=1\), both probabilities are \(0.6\), so weights \(1/4,3/4\) also give \(0.6\).</p>
+<p>At fixed \(B=0,C=1\) the warning probabilities differ. The equality holds after a particular averaging operation, beyond the ordinary <a href="d_separation.html">conditional independences</a> among recorded variables.</p><h4>Where it goes wrong</h4><p>Add a direct arrow \(A\to D\) by adding \(0.1a\) to the warning probability. The averages become \(0.6\) and \(0.7\). This breaks the equality while preserving independence of \(A\) and \(C\) given \(B\).</p>
+<p>For at most \(k\) values per observed variable, a full observed table needs \(O(k^4)\) storage. Computing all sums takes \(O(k^4)\) work.</p><h4>Try it</h4><p>In the original model what is the averaged warning probability for \(c=0\)?</p><details><summary>Show the solution</summary><p>Average \(0.2\) and \(0.6\) equally over the bearing condition. Both settings give \(0.4\).</p></details><h4>Check</h4><div class="q"><p>Which vibration weights recover the hidden population mixture?</p><button type="button" data-ok=1>\(P(b\mid a)\)</button><p class="why" role="status" hidden>Right. Summing restores the full bearing distribution.</p><button type="button">\(P(b\mid a,c)\)</button><p class="why" role="status" hidden>Not this one. Selecting a correction changes the vibration mixture.</p><button type="button">Always one half</button><p class="why" role="status" hidden>Not this one. Vibration probabilities depend on the setting.</p></div><h4>How it connects</h4><ul><li><a href="testable_implications.html">Testable implications of a causal graph</a>: Test an ordinary conditional independence directly when a separating set exists. This weighted check can detect violations missed by those tests.</li><li><a href="latent_confounder_graph.html">Causal graphs with hidden common causes</a>: Marginalizing the bearing condition gives a bidirected edge between vibration and warning.</li><li><a href="truncated_factorization.html">Truncated factorization</a>: When all causes are measured, remove the correction mechanism directly and sum the remaining factors.</li><li><a href="d_separation.html">D-separation</a>: Conditioning on vibration opens the path through the hidden cause because the two arrows meet at vibration.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+from collections import defaultdict
+import numpy as np
+
+def table(extra):
+    p = defaultdict(float)
+    for a,u,b,c,d in product(range(2),repeat=5):
+        pb = u if a==0 else .75
+        pc = .25+.5*b
+        pd = .2+.2*c+.4*u+extra*a
+        p[a,b,c,d] += .25*(pb if b else 1-pb)*(pc if c else 1-pc)*(pd if d else 1-pd)
+    return np.array([p[i] for i in product(range(2),repeat=4)]).reshape((2,)*4)
+
+def observed(p):
+    w = p.sum(axis=(2,3))/p.sum(axis=(1,2,3))[:,None]
+    d = p[:,:,:,1]/p.sum(axis=3)
+    c = p[:,:,1,:].sum(axis=2)/p.sum(axis=(2,3))
+    np.testing.assert_allclose(c,[[.25,.75],[.25,.75]])
+    return w,d,np.einsum(&#x27;ab,abc-&gt;ac&#x27;,w,d)
+
+w,d,q = observed(table(0))
+np.testing.assert_allclose(w,[[.5,.5],[.25,.75]])
+np.testing.assert_allclose(d[:,:,1],[[.4,.8],[.6,.6]])
+np.testing.assert_allclose(q,[[.4,.6],[.4,.6]])
+np.testing.assert_allclose(observed(table(.1))[2][:,1],[.6,.7])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="latent_confounder_graph.html">Causal graphs with hidden common causes</a>, <a href="testable_implications.html">Testable implications of a causal graph</a></p><p><b>Inside.</b> <span title="">Causal models and discovery</span></p><p><b>Also connected.</b> <a href="closed_coarse_description.html">Closed coarse description</a>, <a href="d_separation.html">D-separation</a>, <a href="truncated_factorization.html">Truncated factorization</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:28:27-06:00. -->
+</body></html>

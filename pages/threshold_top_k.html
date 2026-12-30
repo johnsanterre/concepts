@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Early stopping for the largest totals</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Early stopping for the largest totals</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The threshold algorithm finds the largest combined scores by comparing complete totals with an upper bound for every item still absent from the sorted lists.</strong></p><p>An observatory ranks possible telescope sites by adding a sky clarity score to a score for the number of clear nights. One list ranks all sites by clarity. Another ranks them by clear nights. A site near the top of both lists might beat either list's winner.</p>
+<p>Do we have to calculate both scores for every site? Halfway down a sorted list we already know something about every site still below us. None of them can score higher on that measure than the last site we read.</p>
+<p><strong>How to search.</strong> Suppose each of \(m\) lists contains the same \(n\) items once, sorted from high to low on its own score. Given an item name, assume we can look up any of its scores directly. Choose \(1\le k\le n\). Let the combined score \(F\) be nondecreasing in every input.</p>
+<ol><li>Read one more entry from each list per round.</li><li>For every newly encountered item, look up its other scores and compute its full total. Keep the best \(k\) totals seen so far in a <a href="priority_queue.html">priority queue</a> with the smallest retained total on top.</li><li>Apply \(F\) to the last scores read from the lists to get the threshold. Stop once \(k\) items reach or exceed it, or all items have been evaluated. Return the retained items. Any choice among equal totals is allowed.</li></ol>
+<p><strong>Why it works.</strong> For each list the <a href="stale_bound_stays_valid.html">last score remains an upper bound</a> for an item never encountered anywhere. Applying \(F\) preserves these inequalities. The threshold can combine numbers from different items, but it bounds the total of every unseen item. Once the smallest retained total meets it, no unseen item can do better.</p></div><div class="txt"><h4>Example</h4><p>Find the two sites with the highest sums. The lists in descending order are</p>
+<ul><li>Clarity gives A 10, B 9, C 8, D 5 and E 1.</li><li>Clear nights gives B 10, A 8, C 6, D 4 and E 1.</li></ul>
+<p>Round one finds A with total 18 and B with 19. The threshold is \(10+10=20\), so continue. Round two encounters both names again. Their totals stay fixed while the threshold falls to \(9+8=17\). Return B and A. No complete lookup was needed for C, D or E.</p><h4>Where it goes wrong</h4><p>Reverse the ordering of the names across two lists. Let A, B, C, D have first scores \((4,3,2,1)\) and second scores \((1,2,3,4)\). Every total is five. Even for one winner, the first threshold is eight. Round two evaluates the remaining two sites. All scores have now been accessed through scans or lookups.</p>
+<p>For a full sequential scan, request all four sites with both lists in identical order. The last site first appears in round four.</p>
+<p>After \(r\) rounds with \(s\) distinct items encountered, constant-time lookups and a linear-time score function give \(O(rm+s(m+\log(k+1)))\) work and \(O(s+k+m)\) extra storage with a hash set, in expectation.</p><h4>Try it</h4><p>Would the same threshold work for the first score minus the second? Use two sites with scores \((10,10)\) and \((9,0)\).</p><details><summary>Show the solution</summary><p>No. The first site leads both lists. Its total and the threshold both equal zero, so the rule stops. The unseen site scores nine. Subtraction decreases as its second input increases.</p></details><h4>Check</h4><div class="q"><p>Why can the threshold use scores from different sites?</p><button type="button" data-ok=1>Each separately bounds a coordinate of every unseen site</button><p class="why" role="status" hidden>Right. Monotonicity combines these bounds.</p><button type="button">Some site must attain the threshold</button><p class="why" role="status" hidden>Not this one. The two leaders can differ.</p><button type="button">Every site has the same ranking</button><p class="why" role="status" hidden>Not this one. The method permits distinct orders.</p></div><h4>How it connects</h4><ul><li><a href="branch_and_bound.html">Branch and bound</a>: Use separate bounds for groups of candidates when a single threshold leaves too many possibilities.</li><li><a href="inverted_index.html">Inverted index</a>: For sparse document retrieval, ordered lists of document scores per term allow scanning only documents with contributions.</li><li><a href="priority_queue.html">Priority queue</a>: For unsorted inputs with full totals already available, a bounded heap alone retains the largest \(k\) in a single pass.</li><li><a href="stale_bound_stays_valid.html">An old bound that is still true</a>: If one list advances less often, its older boundary still bounds unseen items as long as its order stays fixed.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import heapq
+
+def search(columns,k,F=sum):
+    names = range(len(columns[0]))
+    lists = [sorted(names,key=lambda i:-c[i]) for c in columns]
+    heap,seen,thresholds = [],set(),[]
+    for row in zip(*lists):
+        for i in row:
+            if i not in seen:
+                seen.add(i)
+                heapq.heappush(heap,(F([c[i] for c in columns]),i))
+                if len(heap)&gt;k:
+                    heapq.heappop(heap)
+        bound = F([c[i] for c,i in zip(columns,row)])
+        thresholds.append(bound)
+        if len(seen)==len(names) or (len(heap)==k and heap[0][0]&gt;=bound):
+            break
+    return sorted(heap,reverse=True),thresholds,len(seen)
+
+cols = [[10,9,8,5,1],[8,10,6,4,1]]
+assert search(cols,2)==([(19,1),(18,0)],[20,17],2)
+reverse = [[4,3,2,1],[1,2,3,4]]
+assert search(reverse,1)[1:]==([8,6],4)
+assert all(sum(pair)==5 for pair in zip(*reverse))
+assert len(search([reverse[0]]*2,4)[1])==4
+diff = lambda x:x[0]-x[1]
+assert search([[10,9],[10,0]],1,diff)==([(0,0)],[0],1)
+assert diff([9,0])==9
+
+from random import Random
+rng = Random(7)
+for k in range(1,11):
+    cols = [[rng.randrange(20) for _ in range(10)] for _ in range(3)]
+    result,_,_ = search(cols,k)
+    assert [v for v,i in result]==sorted(map(sum,zip(*cols)),reverse=True)[:k]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="branch_and_bound.html">Branch and bound</a>, <a href="priority_queue.html">Priority queue</a></p><p><b>Inside.</b> <span title="">Designing algorithms</span></p><p><b>Also connected.</b> <a href="stale_bound_stays_valid.html">An old bound that is still true</a>, <a href="inverted_index.html">Inverted index</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:38:09-06:00. -->
+</body></html>

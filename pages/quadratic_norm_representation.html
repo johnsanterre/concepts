@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A norm as a smallest weighted square</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>A norm as a smallest weighted square</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An absolute value or Euclidean length can be written as the infimum of weighted quadratic expressions. Updating the weight turns a nonsmooth penalty into a sequence of quadratic problems.</strong></p><p>A sensor reports the amplitude of a vibration. We want to suppress weak readings that could be noise while preserving larger ones. An absolute-value penalty can set a weak estimate exactly to zero. But suppose the fitting software accepts only squared penalties. Can we express the same preference by changing a weight?</p>
+<p>For a real number \(w\) and a positive scale \(s\), consider</p>
+<div class="math">\[Q(w,s)=\frac12\left(\frac{w^2}{s}+s\right).\]</div>
+<p>The first term charges more for a large estimate when the scale is small. The second charges for choosing a large scale. For each fixed \(s\) the dependence on \(w\) is quadratic.</p>
+<p><strong>Why this represents an absolute value.</strong> Complete the square,</p>
+<div class="math">\[Q(w,s)-|w|=\frac{(s-|w|)^2}{2s}\ge0.\]</div>
+<p>If \(w\ne0\), choosing \(s=|w|\) attains equality. The same proof works for a vector if \(w^2\) becomes the sum of its squared entries and \(|w|\) becomes its Euclidean length. One scale then controls the entire block.</p>
+<p><strong>Apply it to the <a href="lasso.html">Lasso</a>.</strong> Let \(y\) be the reading and \(\lambda&gt;0\) the penalty strength. We want to minimize</p>
+<div class="math">\[\tfrac12(y-w)^2+\lambda|w|.\]</div>
+<p>By <a href="minimize_in_stages.html">minimizing in stages</a>, replacing \(|w|\) by \(Q(w,s)\) and taking the infimum over both variables gives the same optimal value. To compute it in this scalar case, start with \(s&gt;0\) and alternate.</p>
+<ol><li>Hold \(s\) fixed. The derivative in \(w\) is \(w-y+\lambda w/s\), so choose \(w=ys/(s+\lambda)\).</li><li>Hold \(w\) fixed. Set \(s=|w|\). If \(w=0\), stop.</li></ol>
+<p>For \(y\ne0\), the reciprocal scale \(r=1/s\) obeys \(r_{\rm new}=(1+\lambda r)/|y|\). If \(|y|&gt;\lambda\) this affine update contracts to \(1/(|y|-\lambda)\). Otherwise the reciprocals grow without bound and \(w\) tends to zero. Thus the limit keeps the sign of \(y\) and shrinks its magnitude by \(\lambda\), stopping at zero.</p></div><div class="txt"><h4>Example</h4><p>With \(y=3\) and \(\lambda=1\), start at \(s=1\).</p>
+<ul><li>First fit. Set \(w=3/(1+1)=1.5\). Update \(s\) to \(1.5\).</li><li>Second fit. Set \(w=3(1.5)/2.5=1.8\).</li></ul>
+<p>The reciprocal scale tends to \(1/2\). The estimate tends to two. The original objective there is \((3-2)^2/2+2=2.5\).</p><h4>Where it goes wrong</h4><p>At \(w=0\), \(Q(0,s)=s/2\) approaches zero but never reaches it for \(s&gt;0\). Setting \(s=0\) would divide by zero.</p>
+<p>For \(y=0.5\) with the same penalty and start, the first two estimates are \(1/4\) and \(1/10\). Every finite iterate stays positive although the exact answer is zero. Use a stopping tolerance or the direct scalar solution.</p>
+<p>For \(k\) rounds the scalar algorithm takes \(O(k)\) time and constant space. Computing the scale of a \(d\)-entry block takes \(O(d)\) work.</p><h4>Try it</h4><p>Which scale represents the length of the vector \((3,4)\) exactly?</p><details><summary>Show the solution</summary><p>Its length is five. The scale \(s=5\) gives \((25/5+5)/2=5\).</p></details><h4>Check</h4><div class="q"><p>Which expression is always equal to \(|w|\)?</p><button type="button" data-ok=1>The infimum over positive scales</button><p class="why" role="status" hidden>Right. A limiting value suffices at zero.</p><button type="button">The value at scale one</button><p class="why" role="status" hidden>Not this one. Equality there needs magnitude one.</p><button type="button">The value at scale zero</button><p class="why" role="status" hidden>Not this one. The quotient is undefined.</p></div><h4>How it connects</h4><ul><li><a href="am_gm.html">Arithmetic and geometric means</a>: The arithmetic mean of \(w^2/s\) and \(s\) bounds their geometric mean \(|w|\) and equality fixes the scale.</li><li><a href="lasso.html">Lasso</a>: For one coordinate with unit squared loss curvature, direct soft thresholding produces exact zeros in one operation.</li><li><a href="iteratively_reweighted.html">Iteratively reweighted least squares</a>: In generalized linear regression, reweight individual observations using the variance function to obtain a sequence of weighted least-squares fits.</li><li><a href="group_fused_lasso.html">Group and fused penalties</a>: For a group penalty, one weight per block gives each coefficient in that block the same quadratic penalty.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from math import isclose
+def Q(w,s):
+    return (w*w/s+s)/2
+for j in range(-10,11):
+    for s in (.1,.5,1,2,5):
+        assert isclose(Q(j,s)-abs(j),(s-abs(j))**2/(2*s),abs_tol=1e-12)
+    if j:
+        assert Q(j,abs(j))==abs(j)
+def fit(y,n,penalty=1):
+    s = 1
+    for _ in range(n):
+        w = y*s/(s+penalty)
+        yield w
+        if w==0:
+            break
+        s = abs(w)
+assert list(fit(3,2))==[1.5,1.8]
+assert list(fit(.5,2))==[1/4,1/10]
+assert (3-2)**2/2+2==2.5
+for y in [3,-3,.5,-.5,0]:
+    result = list(fit(y,80))[-1]
+    assert isclose(result,max(0,y-1)+min(0,y+1),abs_tol=1e-12)
+assert all(w&gt;0 for w in fit(.5,100))
+try:
+    Q(0,0)
+except ZeroDivisionError:
+    pass
+else:
+    raise AssertionError
+assert 3**2+4**2==25 and Q(5,5)==5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="am_gm.html">Arithmetic and geometric means</a>, <a href="lasso.html">Lasso</a>, <a href="minimize_in_stages.html">Minimizing in stages</a></p><p><b>Inside.</b> <span title="">Convex and nonlinear optimization</span></p><p><b>Also connected.</b> <a href="group_fused_lasso.html">Group and fused penalties</a>, <a href="iteratively_reweighted.html">Iteratively reweighted least squares</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script><!-- Updated by Codex at 2026-12-29T21:33:12-06:00. -->
+</body></html>
