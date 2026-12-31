@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Horn-Schunck optical flow</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Horn-Schunck optical flow</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The Horn-Schunck method finds a motion vector for every pixel by balancing the brightness constancy equation against a penalty on differences between neighboring vectors.</strong></p><p>A fixed camera films a rubber strap under steady light. The strap has a printed mark near each end and is plain in between. When it is pulled, the marks move at different speeds, but the plain rubber looks the same in every frame. How fast did each point of it move?</p>
+<p>The <a href="optical_flow.html">brightness constancy equation</a> links the motion \((u,v)\) at a pixel, in pixels per frame, to the derivatives of the brightness \(I\):</p>
+<div class="math">\[I_xu+I_yv+I_t=0 .\]</div>
+<p>That is one equation for two unknowns, and on plain rubber it reads \(0=0\). <a href="lucas_kanade.html">Lucas-Kanade tracking</a> solves for each small window alone, so a window on plain rubber has no answer. Berthold Horn and Brian Schunck (1981) solved for all pixels together.</p>
+<p><strong>The objective.</strong> Choose \(\alpha&gt;0\) and minimize</p>
+<div class="math">\[E=\sum_p(I_xu_p+I_yv_p+I_t)^2+\alpha^2\sum_{p\sim q}\big[(u_p-u_q)^2+(v_p-v_q)^2\big].\]</div>
+<p>The derivatives are taken at pixel \(p\), and \(p\sim q\) runs once over each pair of side-by-side pixels. This is <a href="regularization.html">regularization</a>: the data leave many flow fields possible, and the penalty selects a smooth one.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Estimate \(I_x,I_y,I_t\) at every pixel from the two frames.</li><li>Start with \(u=v=0\).</li><li>At each pixel, average the current values of its \(d_p\) neighbors to get \(\bar u,\bar v\), and compute \(r=I_x\bar u+I_y\bar v+I_t\).</li><li>Replace all vectors at once by</li></ol>
+<div class="math">\[u=\bar u-\frac{I_x\,r}{\alpha^2d_p+I_x^2+I_y^2},\qquad v=\bar v-\frac{I_y\,r}{\alpha^2d_p+I_x^2+I_y^2}.\]</div>
+<ol start="5"><li>Repeat steps 3 and 4 until the changes are small.</li></ol>
+<p>Step 4 sets the derivatives of \(E\) in \(u_p\) and \(v_p\) to zero with the neighbors held fixed. Where the picture is flat, the vector becomes the average of its neighbors.</p>
+<p><strong>Why it works.</strong> \(E\) is a convex quadratic. Its second-order part vanishes only for a constant field \(w\) with \(w\cdot\nabla I=0\) at every pixel. So on a connected image the minimizer is unique exactly when the gradients do not all lie along one line. The sweep is a <a href="jacobi_iteration.html">Jacobi iteration</a> with \(2\times2\) blocks. It converges under the same condition, because the quadratic form with \(|w_p+w_q|^2\) in place of \(|w_p-w_q|^2\) is then positive too.</p></div><div class="txt"><h4>Example</h4><p>Model the strap by four pixels in a row that move only along it, so \(v=0\). Let \(\alpha^2=1\), \(I_x=(1,0,0,1)\) and \(I_t=(-0.2,0,0,-0.5)\). The marks alone say \(0.2\) and \(0.5\).</p>
+<p>The sweeps from zero give</p>
+<ul><li>\((0.1,\ 0,\ 0,\ 0.25)\),</li><li>\((0.1,\ 0.05,\ 0.125,\ 0.25)\),</li><li>\((0.125,\ 0.1125,\ 0.15,\ 0.3125)\).</li></ul>
+<p><strong>The limit.</strong> Each inner pixel is the average of its neighbors, so the values rise by equal steps \(s\). The ends satisfy \(u_1-0.2=s\) and \(0.5-u_4=s\). With \(u_4=u_1+3s\) we get \(5s=0.3\), so \(s=0.06\) and</p>
+<div class="math">\[u=(0.26,\ 0.32,\ 0.38,\ 0.44).\]</div>
+<p>The plain part is filled in. The penalty has also pulled the ends toward each other.</p><h4>Where it goes wrong</h4><p><strong>Borders between motions.</strong> Six textured pixels have \(I_x=1\). The left three are still and the right three move at \(0.6\). With \(\alpha^2=1\) the result is about \(0.03,0.07,0.17,0.43,0.53,0.57\). The jump is smeared because the squared penalty charges less for several small steps than for one large step of the same total.</p>
+<p><strong>Large blank regions.</strong> Work per sweep and memory are proportional to the number of pixels, but the sweeps are many. In a blank square of \(L\times L\) pixels with fixed surroundings, the slowest error shrinks by \(\cos\frac{\pi}{L+1}\) per sweep. A hundredfold reduction takes 92 sweeps for \(L=9\) and 9331 for \(L=99\).</p>
+<p><strong>Large motions.</strong> The derivatives describe small displacements only. The usual remedy is to work <a href="coarse_to_fine.html">from coarse to fine</a>.</p><h4>Try it</h4><p>For the strap, (a) find the limit with \(\alpha^2=3\). (b) Return to \(\alpha^2=1\) and erase the right mark, so \(I_x=I_t=0\) there. What is the limit?</p><details><summary>Show the solution</summary><p>(a) Now \(u_1-0.2=3s\) and \(0.5-u_4=3s\), so \(9s=0.3\) and \(s=\frac1{30}\). The flow is about \((0.3,\ 0.333,\ 0.367,\ 0.4)\), which is flatter.</p>
+<p>(b) The constant field \(0.2\) makes both parts of \(E\) zero, so it is the minimizer. The report for the right end is wrong, since it moved at \(0.5\).</p></details><h4>Check</h4><div class="q"><p>A picture shows only vertical stripes, so \(I_y=0\) everywhere, and some \(I_x\neq0\). The sweeps start from zero. What do they report for \(v\)?</p><button type="button">The true vertical motion</button><p class="why" role="status" hidden>Not this one. Vertical motion leaves these stripes unchanged.</p><button type="button" data-ok=1>Zero, whatever the true vertical motion is</button><p class="why" role="status" hidden>Right. \(v\) is only replaced by averages of zeros, and any other constant \(v\) gives the same \(E\).</p><button type="button">Nothing, because step 4 divides by zero</button><p class="why" role="status" hidden>Not this one. The denominator is at least \(\alpha^2d_p&gt;0\).</p></div><h4>How it connects</h4><ul><li><a href="regularization.html">Regularization</a>: The penalty on neighboring differences settles what brightness constancy leaves open, and \(\alpha^2\) sets how much misfit is accepted for a smoother field.</li><li><a href="lucas_kanade.html">Lucas-Kanade tracking</a>: It solves a \(2\times2\) system per window and is the better choice for tracking a few textured corners. Horn-Schunck gives a vector everywhere, but its values in blank areas are filled in and not measured.</li><li><a href="total_variation_denoising.html">Total variation denoising</a>: Charging \(|u_p-u_q|\) in place of the square lets the flow jump at the border of a moving object. It is the better choice when sharp motion borders matter, and the equations are then no longer linear.</li><li><a href="laplace_equation.html">Laplace equation</a>: In a blank region the limit satisfies the discrete Laplace equation, with the flow around the region as boundary values.</li><li><a href="multigrid.html">Multigrid method</a>: It solves the same linear system and removes the slow, smooth errors on coarser grids, where they span few pixels.</li><li><a href="markov_random_field.html">Markov random field</a>: With Gaussian errors in the constraint, \(E\) is, up to scale and a constant, the negative log posterior of a field whose neighbors tend to agree.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+def grad(n): return np.diff(np.eye(n),axis=0)
+def solve(gx,gt,a2):
+    D=grad(len(gx)); return np.linalg.solve(np.diag(gx**2)+a2*D.T@D,-gx*gt)
+gx=np.array([1,0,0,1.]); gt=np.array([-.2,0,0,-.5])
+def sweep(u,v,Ix,Iy,It,a2):            # images of any shape; neighbors inside the image only
+    def av(z):
+        s=np.zeros_like(z); d=np.zeros_like(z)
+        s[1:]+=z[:-1]; d[1:]+=1; s[:-1]+=z[1:]; d[:-1]+=1
+        s[:,1:]+=z[:,:-1]; d[:,1:]+=1; s[:,:-1]+=z[:,1:]; d[:,:-1]+=1
+        return s/d,d
+    (ub,d),(vb,_)=av(u),av(v); q=(Ix*ub+Iy*vb+It)/(a2*d+Ix**2+Iy**2)
+    return ub-Ix*q,vb-Iy*q
+u=v=np.zeros((1,4)); seen=[]
+for k in range(400):
+    u,v=sweep(u,v,gx[None],0*gx[None],gt[None],1.); seen.append(u[0])
+assert np.allclose(seen[:3],[[.1,0,0,.25],[.1,.05,.125,.25],[.125,.1125,.15,.3125]])
+assert np.allclose(u[0],[.26,.32,.38,.44]) and np.allclose(solve(gx,gt,1),u[0])
+assert np.allclose(solve(gx,gt,3),[.3,1/3,11/30,.4])
+assert np.allclose(solve(np.array([1,0,0,0.]),np.array([-.2,0,0,0]),1),.2)
+# failure: a motion border is smeared
+assert np.allclose(solve(np.ones(6),-np.array([0,0,0,.6,.6,.6]),1),[.03,.07,.17,.43,.53,.57],atol=.005)
+# slowest factor in a blank square, and the sweep counts
+L=9; P=np.diag(np.ones(L-1),1); P=P+P.T; J=(np.kron(P,np.eye(L))+np.kron(np.eye(L),P))/4
+assert np.isclose(np.linalg.eigvalsh(J)[-1],np.cos(np.pi/(L+1)))
+for L,n in ((9,92),(99,9331)): assert np.ceil(np.log(100)/-np.log(np.cos(np.pi/(L+1))))==n
+# random 2D case: sweeps reach the unique minimizer
+rng=np.random.default_rng(0); h,w=4,5; n=h*w; Ix,Iy,It=rng.normal(size=(3,h,w))
+G=np.vstack([np.kron(grad(h),np.eye(w)),np.kron(np.eye(h),grad(w))]); K=.7*G.T@G
+X,Y,T=(np.diag(z.ravel()) for z in (Ix,Iy,It)); o=np.ones(n)
+H=np.block([[X@X+K,X@Y],[X@Y,Y@Y+K]]); s=np.linalg.solve(H,-np.r_[X@T@o,Y@T@o])
+u=v=np.zeros((h,w))
+for _ in range(3000): u,v=sweep(u,v,Ix,Iy,It,.7)
+assert np.allclose(np.r_[u.ravel(),v.ravel()],s)
+# all gradients along one line: v stays zero and the matrix is singular
+H0=np.block([[X@X+K,0*K],[0*K,K]]); assert np.linalg.matrix_rank(H0)==2*n-1
+u=v=np.zeros((h,w))
+for _ in range(50): u,v=sweep(u,v,Ix,0*Iy,It,.7)
+assert np.all(v==0)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="jacobi_iteration.html">Jacobi iteration</a>, <a href="optical_flow.html">Optical flow</a>, <a href="regularization.html">Regularization</a></p><p><b>Inside.</b> <span title="">Seeing</span></p><p><b>Also connected.</b> <a href="coarse_to_fine.html">Coarse to fine</a>, <a href="laplace_equation.html">Laplace equation</a>, <a href="lucas_kanade.html">Lucas-Kanade tracking</a>, <a href="markov_random_field.html">Markov random field</a>, <a href="multigrid.html">Multigrid method</a>, <a href="total_variation_denoising.html">Total variation denoising</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

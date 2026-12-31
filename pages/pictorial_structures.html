@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pictorial structures</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Pictorial structures</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A pictorial structure describes an object as parts with their own appearance, joined by springs that prefer certain relative positions. When the joints form a tree, dynamic programming finds the best placement of all the parts exactly.</strong></p><p>A museum wants to find a desk lamp in photographs of old offices. One program scores how much each place looks like a lamp base, and another how much it looks like a shade. The best shade score may belong to a bowl far from any base. How can we also use the usual distance between a shade and its base?</p>
+<p><strong>The model.</strong> The object has \(n\) parts with \(h\) possible locations each. Part \(i\) at location \(l_i\) has a <strong>match cost</strong> \(m_i(l_i)\), low where the picture looks like that part. Some pairs are joined by a spring with cost \(d_{ij}(l_i,l_j)\), low where the relative position is right. Minimize</p>
+<div class="math">\[E(l_1,\dots,l_n)=\sum_i m_i(l_i)+\sum_{\text{joined }i,j}d_{ij}(l_i,l_j).\]</div>
+<p>Trying every placement takes \(h^n\) evaluations.</p>
+<p><strong>The steps,</strong> when the joints form a tree:</p>
+<ol><li>Choose a root part.</li><li>From the leaves inward, compute for each part \(j\) with parent \(i\)</li></ol>
+<div class="math">\[B_j(l_i)=\min_{l_j}\Big(m_j(l_j)+d_{ij}(l_i,l_j)+\sum_{c}B_c(l_j)\Big),\]</div>
+<p>where \(c\) runs over the children of \(j\). Store the minimizing \(l_j\) for every \(l_i\).</p>
+<ol start="3"><li>Place the root \(r\) where \(m_r(l_r)+\sum_cB_c(l_r)\) is least, with \(c\) over its children.</li><li>Move outward and read each part's stored location.</li></ol>
+<p><strong>Why it is exact.</strong> Fix the location of a part. Its branches then share no variable, so each can be minimized separately. This is how <a href="distributive_law_saves_work.html">the distributive law saves work</a> applies: a cost that does not depend on \(l_j\) moves outside the minimum over \(l_j\). The order of work is that of a <a href="tree_dynamic_program.html">dynamic programming on trees</a>.</p>
+<p><strong>The time.</strong> Step 2 compares all pairs of locations, so for an arbitrary spring the total is \(O(nh^2)\). It falls to \(O(nh)\) for springs of a special form. In one dimension let \(d_{ij}=a\,(l_j-l_i-o)^2\) with \(a&gt;0\) and preferred offset \(o\). Then \(B_j(l_i)=D(l_i+o)\), where</p>
+<div class="math">\[D(p)=\min_q\big(f(q)+a(p-q)^2\big)\]</div>
+<p>and \(f\) is the rest of the cost of part \(j\). Each \(q\) gives a parabola of the same width, and two of these cross exactly once. A sweep builds their lower envelope, adding each parabola once and removing it at most once, so all values of \(D\) cost \(O(h)\). In several dimensions the spring must be a sum of such squares, one for each coordinate. Coordinates may first be transformed if the results lie on a grid of about \(h\) points.</p>
+<p>Fischler and Elschlager introduced the model in 1973. Felzenszwalb and Huttenlocher gave the linear-time method for these springs.</p></div><div class="txt"><h4>Example</h4><p>Places on a shelf are numbered 0 to 5. The match costs are \(m=(6,0,3,5,4,6)\) for the base and \(f=(5,4,4,1,6,0)\) for the shade. The spring is \((q-l-1)^2\) for base \(l\) and shade \(q\).</p>
+<p><strong>Separately,</strong> the best base is at 1 and the best shade at 5. Together they cost \(0+0+(5-1-1)^2=9\).</p>
+<p><strong>The envelope,</strong> with \(a=1\), keeps the parabolas from \(q=0,1,3,5\). They cross at \(0\), \(1.25\) and \(3.75\). Hence \(D(1),\dots,D(6)=4,2,1,1,0,1\).</p>
+<p><strong>The base.</strong> The totals \(m(l)+D(l+1)\) are \(10,2,4,6,4,7\). The least is 2, with base 1 and shade 3.</p><h4>Where it goes wrong</h4><p><strong>Counting one thing twice.</strong> A lamp has two shades with the same match cost \(f\) and preferred offsets 1 and 2. The best placement has the base at 1 and total cost 3, and it puts both shades at place 3. No spring joins the shades. A spring between them makes a cycle, and the steps above no longer apply.</p>
+<p><strong>Expecting linear time for every spring.</strong> A table of arbitrary costs needs all \(h^2\) pairs.</p>
+<p>The stored tables take \(O(nh)\) memory.</p><h4>Try it</h4><p>Replace the spring by \(|q-l-1|\). Compute \(D(p)=\min_q(f(q)+|p-q|)\) with two sweeps over the shelf. Where do the parts go?</p><details><summary>Show the solution</summary><p>Left to right, take the smaller of each value and its updated left neighbor plus 1: \(5,4,4,1,2,0\). Right to left, use the right neighbor: \(4,3,2,1,1,0\). Beyond the shelf, \(D(6)=1\).</p>
+<p>The totals are \(9,2,4,6,4,7\). The base is at 1 and the shade at 3, with cost 2. This spring also takes linear time.</p></details><h4>Check</h4><div class="q"><p>Five parts form a tree, each with 1000 locations, and every spring is an arbitrary table. What holds?</p><button type="button">About 5000 steps suffice</button><p class="why" role="status" hidden>Not this one. That needs a special spring, such as a squared distance.</p><button type="button" data-ok=1>About 4 million comparisons give the exact best placement</button><p class="why" role="status" hidden>Right. Each of the four springs needs every pair of locations once.</p><button type="button">The answer is only approximate</button><p class="why" role="status" hidden>Not this one. The tree makes it exact for any spring.</p></div><h4>How it connects</h4><ul><li><a href="distributive_law_saves_work.html">The distributive law saves work</a>: Adding a fixed cost distributes over taking a minimum, so each branch of the tree is minimized once for each location of its parent and never again.</li><li><a href="pose_estimation.html">Position of a body from its joints</a>: Methods there may find candidate joints first and group them afterward. Here every location stays possible until appearance and springs have been added together.</li><li><a href="markov_random_field.html">Markov random field</a>: \(e^{-E}\), normalized, is a field on the graph of parts, and the best placement is its most probable configuration.</li><li><a href="moreau_envelope.html">Moreau envelope</a>: The table \(D\) is the envelope of \(f\) on a grid. The same formula on the real line smooths a convex function.</li><li><a href="loopy_belief_propagation.html">Loopy belief propagation</a>: It passes the same messages on a graph with cycles, for example with a spring between the shades. It may fail to converge or give a wrong placement, so use it when the extra springs matter more than a guarantee.</li><li><a href="hough_transform.html">Hough transform</a>: Each detected part votes for the position of the object and the votes are added. This is quick and tolerates missing parts, but it does not minimize a joint cost with one location per part.</li><li><a href="active_shape_model.html">A shape that may bend only in learned ways</a>: Shape varies along a few learned directions that couple all points, and the fit starts from a guess. It suits objects of one general outline, while springs suit jointed ones.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np, itertools
+def envelope(f,a=1.0):
+    v=[0]; z=[-np.inf]
+    for q in range(1,len(f)):
+        while True:
+            r=v[-1]; s=((f[q]+a*q*q)-(f[r]+a*r*r))/(2*a*(q-r))
+            if s&lt;=z[-1]: v.pop(); z.pop()
+            else: break
+        v.append(q); z.append(s)
+    return v,z
+def dt(f,ps,a=1.0):
+    v,z=envelope(f,a); k=0; out=[]
+    for p in ps:
+        while k+1&lt;len(v) and z[k+1]&lt;p: k+=1
+        out.append(f[v[k]]+a*(p-v[k])**2)
+    return out
+m=[6,0,3,5,4,6]; f=[5,4,4,1,6,0]; H=range(6)
+assert m[1]+f[5]+(5-1-1)**2==9 and np.argmin(m)==1 and np.argmin(f)==5
+v,z=envelope(f); assert v==[0,1,3,5] and z[1:]==[0,1.25,3.75]
+D=dt(f,range(1,8)); assert D[:6]==[4,2,1,1,0,1]
+assert [m[l]+D[l] for l in H]==[10,2,4,6,4,7]
+E=lambda l,q:m[l]+f[q]+(q-l-1)**2
+assert min((E(l,q),l,q) for l in H for q in H)==(2,1,3)
+# two identical shades collapse on one place
+best=sorted((m[l]+f[q]+f[r]+(q-l-1)**2+(r-l-2)**2,l,q,r) for l in H for q in H for r in H)
+assert best[0]==(3,1,3,3) and best[1][0]&gt;3
+# absolute-value spring in two sweeps
+d=f[:]
+for i in range(1,6): d[i]=min(d[i],d[i-1]+1)
+assert d==[5,4,4,1,2,0]
+for i in range(4,-1,-1): d[i]=min(d[i],d[i+1]+1)
+assert d==[4,3,2,1,1,0]==[min(f[q]+abs(p-q) for q in H) for p in H]
+t=[m[l]+(d+[1])[l+1] for l in H]; assert t==[9,2,4,6,4,7] and min(f[q]+abs(6-q) for q in H)==1
+assert min((m[l]+f[q]+abs(q-l-1),l,q) for l in H for q in H)==(2,1,3)
+assert (5-1)*1000**2==4*10**6
+# random checks: envelope, separable plane transform, exactness on a random tree
+g=np.random.default_rng(0)
+for _ in range(200):
+    F=g.integers(0,30,12).astype(float); a=g.choice([.25,.5,1,3])
+    assert np.allclose(dt(F,range(12),a),[min(F[q]+a*(p-q)**2 for q in range(12)) for p in range(12)])
+G=g.random((7,8))*20; R=np.array([dt(r,range(8),2.0) for r in G]); R=np.array([dt(c,range(7),.5) for c in R.T]).T
+for y in range(7):
+    for x in range(8):
+        assert np.isclose(R[y,x],min(G[b,c]+.5*(y-b)**2+2*(x-c)**2 for b in range(7) for c in range(8)))
+for _ in range(20):
+    h=4; par=[None,0,0,1]; M=g.random((4,h)); S=g.random((4,h,h))   # S[j][parent place][place]
+    T=M.copy()
+    for j in (3,2,1): T[par[j]]+= (S[j]+T[j]).min(1)
+    brute=min(sum(M[i][l[i]] for i in range(4))+sum(S[j][l[par[j]]][l[j]] for j in (1,2,3)) for l in itertools.product(range(h),repeat=4))
+    assert np.isclose(T[0].min(),brute)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="dynamic_programming.html">Dynamic programming</a>, <a href="detection.html">Object detection</a>, <a href="tree_graph.html">Trees as graphs</a></p><p><b>Inside.</b> <span title="">Seeing</span></p><p><b>Holds.</b> <span title="The table of the least value of a cost plus squared distance, taken over all positions of a grid">Generalized distance transform</span></p><p><b>Also connected.</b> <a href="active_shape_model.html">A shape that may bend only in learned ways</a>, <a href="tree_dynamic_program.html">Dynamic programming on trees</a>, <a href="hough_transform.html">Hough transform</a>, <a href="loopy_belief_propagation.html">Loopy belief propagation</a>, <a href="markov_random_field.html">Markov random field</a>, <a href="moreau_envelope.html">Moreau envelope</a>, <a href="pose_estimation.html">Position of a body from its joints</a>, <a href="distributive_law_saves_work.html">The distributive law saves work</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

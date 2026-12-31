@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anderson acceleration</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Anderson acceleration</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Anderson acceleration speeds up a fixed-point iteration by combining its last few outputs, with weights that sum to one and make the same combination of the residuals as short as possible.</strong></p><p>A building simulation takes a guess for the temperatures of two rooms, in degrees above the outside air, and returns an improved guess. An engineer feeds each output back in until nothing changes. Each run is slow and closes only a tenth of the first room's gap. Can the runs already made show where the process is heading?</p>
+<p>Write \(g\) for the program and \(f(x)=g(x)-x\) for the <strong>residual</strong>, the change that one run makes. Plain <a href="fixed_point_iteration.html">fixed-point iteration</a> uses only the last output.</p>
+<p><strong>The steps.</strong> Choose a memory \(m\ge1\) and a start \(x_0\), and set \(x_1=g(x_0)\). For \(k\ge1\), let \(j\) run over the last \(\min(m,k)+1\) indices up to \(k\).</p>
+<ol><li>Compute \(g(x_k)\) and \(f_k=g(x_k)-x_k\).</li><li>Find weights \(w_j\) with \(\sum_jw_j=1\) that make \(\big\lVert\sum_jw_jf_j\big\rVert\) smallest, in the Euclidean norm, a small <a href="least_squares.html">least squares</a> problem. Weights may be negative.</li><li>Set \(x_{k+1}=\sum_jw_j\,g(x_j)\).</li></ol>
+<p>Stop when \(\lVert f_k\rVert\) is small enough. Write \(\bar x_k=\sum_jw_jx_j\). A damped version goes only part of the way from \(\bar x_k\) to \(x_{k+1}\).</p>
+<p><strong>Why it works.</strong> Suppose first that \(g(x)=Bx+c\). Because the weights sum to one, \(f(\bar x_k)=\sum_jw_jf_j\). So step 2 finds the affine combination of stored points with the shortest residual, without running the program there, and step 3 gives \(g(\bar x_k)\). For a differentiable \(g\), <a href="linear_approximation.html">linear approximation</a> near the fixed point makes this nearly true.</p>
+<p><strong>The exact relation to GMRES.</strong> Let \(g(x)=Bx+c\) with \(A=I-B\) invertible, so the fixed point solves \(Ax=c\). Keep all past points, without damping, and start <a href="gmres.html">GMRES</a> at \(x_0\). If the GMRES residuals got strictly shorter at each of the steps \(1,\dots,k-1\), then</p>
+<div class="math">\[\bar x_k=x_k^{\text{GMRES}},\qquad x_{k+1}=g\big(x_k^{\text{GMRES}}\big).\]</div>
+<p><em>Proof.</em> Both minimize the residual, so it suffices that the affine combinations of \(x_0,\dots,x_k\) fill the GMRES search set \(x_0+\mathcal K_k(A,f_0)\). This holds for \(k=1\). If it holds for \(k\), then \(x_{k+1}=x_k^{\text{GMRES}}+r_k\), where \(r_k\) is the GMRES residual. It leaves the search set exactly when \(x_k^{\text{GMRES}}\) lies outside the previous one, which a strictly shorter residual guarantees.</p>
+<p>If \(\lVert B\rVert_2&lt;1\), the condition always holds until the solution is found. Also \(\lVert r_k\rVert\le\lVert B\rVert_2^k\lVert f_0\rVert\), because GMRES may choose the residual \(B^kf_0\) of plain iteration.</p>
+<p>Donald G. Anderson introduced the method in 1965. Walker and Ni published the GMRES relation in 2011.</p></div><div class="txt"><h4>Example</h4><p>Let \(g(x,y)=(0.9x+1,\ 0.5y+1)\), with fixed point \((10,2)\). Start at \((0,0)\) with \(m=2\).</p>
+<p><strong>Two runs.</strong> \(f_0=x_1=(1,1)\), \(g(x_1)=(1.9,1.5)\) and \(f_1=(0.9,0.5)\). With weights \(1-w\) and \(w\) the combined residual \((1-0.1w,\ 1-0.5w)\) is shortest at \(w=\frac{0.6}{0.26}=\frac{30}{13}\). So</p>
+<div class="math">\[x_2=-\tfrac{17}{13}(1,1)+\tfrac{30}{13}(1.9,1.5)=\big(\tfrac{40}{13},\tfrac{28}{13}\big)\approx(3.08,2.15).\]</div>
+<p><strong>Third run.</strong> \(f_2=(\frac9{13},-\frac1{13})\). The weights \(9,\ -\frac{50}3,\ \frac{26}3\) make the combined residual zero and give \(x_3=(10,2)\), the exact answer.</p>
+<p>Three plain runs reach \((2.71,1.75)\), and 66 are needed to bring the first room within \(0.01\).</p><h4>Where it goes wrong</h4><p><strong>A pause becomes a stop.</strong> Let \(g(x,y)=(x-y+1,\ y-x)\), with fixed point \((0,1)\). From \((0,0)\), \(f_0=(1,0)\) and \(f_1=(1,-1)\). The best weights are \(1\) and \(0\), so \(x_2=g(x_0)=x_1\). Every later point is the same. GMRES also pauses in step 1, but finishes in step 2.</p>
+<p><strong>No global promise.</strong> Let \(g(x)=-0.9x\) for \(|x|\le1\), \(0.9x-1.8\) for \(x&gt;1\) and \(0.9x+1.8\) for \(x&lt;-1\). This is a <a href="contraction_mapping.html">contraction</a> with factor \(0.9\), so plain iteration converges to 0. With \(m=1\) from \(3\), the points are \(0.9,\ -8.31,\ -2.73,\ 18,\dots\) They approach a cycle through \(\pm18\) and about \(\pm4.25\). A common safeguard is a plain step when the residual grows.</p>
+<p><strong>Unstable weights.</strong> Nearly parallel residuals can give huge weights of opposite sign, which magnify rounding errors. Dropping old points helps.</p>
+<p><strong>Cost.</strong> For \(n\) unknowns a step takes one run of \(g\), at most \(O(nm^2)\) work for the weights, and \(O(nm)\) memory.</p><h4>Try it</h4><p>For \(g(x)=\frac6{1+x}\), start at \(x_0=1\) and find \(x_2\) with \(m=1\). Compare it with two plain steps. The positive fixed point is 2.</p><details><summary>Show the solution</summary><p>\(f_0=3-1=2\) and \(x_1=3\). Then \(f_1=1.5-3=-1.5\). Solving \(2w_0-1.5w_1=0\) with \(w_0+w_1=1\) gives \(w_0=\frac37\) and \(w_1=\frac47\). So \(x_2=\frac37\cdot3+\frac47\cdot1.5=\frac{15}7\approx2.143\). The plain step gives \(1.5\), \(3.5\) times as far from 2.</p></details><h4>Check</h4><div class="q"><p>Why must the weights sum to one?</p><button type="button">To keep the new point between the old ones</button><p class="why" role="status" hidden>Not this one. The weights \(-\frac{17}{13}\) and \(\frac{30}{13}\) move far outside.</p><button type="button" data-ok=1>So that, for an affine map, the combined residual is the residual of the combined point</button><p class="why" role="status" hidden>Right. The constant \(c\) is then counted exactly once.</p><button type="button">To make the least-squares problem solvable</button><p class="why" role="status" hidden>Not this one. Without it, all weights zero would solve the problem and tell us nothing.</p></div><h4>How it connects</h4><ul><li><a href="linear_approximation.html">Linear approximation</a>: Near a fixed point a differentiable map is almost affine, so a weighted combination of residuals predicts the residual of the combined point, and this lets the method choose a better point without running the map there.</li><li><a href="gmres.html">GMRES</a>: When \(g\) is affine and \(A\) is available, use GMRES directly. It minimizes the same residual with an orthonormal basis and does not get stuck when one step brings no progress.</li><li><a href="broyden_method.html">Broyden's method</a>: Broyden's method corrects an \(n\times n\) matrix with one secant equation at a time. If the residual differences are independent, the Anderson step uses the approximate inverse Jacobian of \(f\) that is closest to \(-I\) and satisfies the last \(\min(m,k)\) secant equations together. Choose Broyden when a good starting Jacobian is known and \(n^2\) numbers fit in memory.</li><li><a href="aitken_acceleration.html">Aitken acceleration</a>: Aitken's formula extrapolates one number whose error shrinks by a nearly constant factor. For a single unknown and \(m=1\), the Anderson step is a <a href="secant_method.html">secant step</a> for \(f(x)=0\).</li><li><a href="nonexpansive_map.html">Nonexpansive map</a>: Averaging with a fixed weight between 0 and 1 converges from every start if a fixed point exists. It is the safer choice when no fallback test is available.</li><li><a href="contraction_mapping.html">Contraction mapping theorem</a>: Toth and Kelley proved a local result, quoted here. For a contraction with a Lipschitz continuous derivative, a close enough start and bounded weights, the residuals shrink at least about as fast as the contraction factor guarantees.</li><li><a href="operator_splitting.html">Operator splitting</a>: One sweep through several partial solvers defines a map \(g\). Anderson acceleration can speed up repeating such a sweep to a steady state, but it keeps any splitting error in the fixed point.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+def anderson(g,x0,m,steps):
+    X=[np.array(x0,float)];G=[];bar=[];W=[]
+    for k in range(steps):
+        G.append(g(X[-1])); i=range(max(0,k-m),k+1)
+        F=np.array([G[j]-X[j] for j in i])
+        c=np.linalg.lstsq((F[1:]-F[0]).T,-F[0],rcond=1e-10)[0] if k else np.zeros(0)
+        w=np.r_[1-c.sum(),c]; W.append(w)
+        bar.append(sum(a*X[j] for a,j in zip(w,i)))
+        X.append(sum(a*G[j] for a,j in zip(w,i)))
+    return np.array(X),bar,W
+def gmres(A,c,x0,k):
+    r=c-A@x0; K=np.array([np.linalg.matrix_power(A,j)@r for j in range(k)]).T
+    return x0+K@np.linalg.lstsq(A@K,r,rcond=None)[0]
+D=np.array([.9,.5]); g=lambda x:D*x+1
+X,bar,W=anderson(g,[0,0],2,3)
+assert np.allclose(X,[[0,0],[1,1],[40/13,28/13],[10,2]])
+assert np.allclose(g(X[1]),[1.9,1.5]) and np.allclose(g(X[2])-X[2],[9/13,-1/13])
+assert np.allclose(W[1],[-17/13,30/13]) and np.allclose(W[2],[9,-50/3,26/3])
+x=np.zeros(2);P=[x]
+for k in range(70): x=g(x);P.append(x)
+assert np.allclose(P[3],[2.71,1.75]) and next(k for k in range(71) if abs(P[k][0]-10)&lt;=.01)==66
+# relation to GMRES, and the bound, on random maps with norm 0.8
+rng=np.random.default_rng(0)
+for t in range(20):
+    B=rng.normal(size=(5,5)); B*=.8/np.linalg.norm(B,2)
+    c,x0=rng.normal(size=(2,5)); A=np.eye(5)-B; f0=c-A@x0
+    X,bar,W=anderson(lambda x:B@x+c,x0,9,5)
+    for k in range(1,5):
+        y=gmres(A,c,x0,k)
+        assert np.allclose(bar[k],y,atol=1e-6) and np.allclose(X[k+1],B@y+c,atol=1e-6)
+        assert np.linalg.norm(c-A@y)&lt;=.8**k*np.linalg.norm(f0)+1e-12
+    # multisecant form of the step from x_3
+    f=[B@v+c-v for v in X[:4]]; dX=np.diff(X[:4],axis=0).T; dF=np.diff(f,axis=0).T
+    H=-np.eye(5)+(dX+dF)@np.linalg.pinv(dF)
+    assert np.allclose(H@dF,dX) and np.allclose(X[4],X[3]-H@f[3],atol=1e-6)
+# stagnation
+S=np.array([[0.,1],[1,0]]); c=np.array([1.,0]); s=lambda x:x-S@x+c
+X,_,W=anderson(s,[0,0],9,6)
+assert np.allclose(X[1:],[1,0]) and np.allclose(s(X[1])-X[1],[1,-1]) and np.allclose(W[1],[1,0])
+assert np.allclose(gmres(S,c,np.zeros(2),1),0) and np.allclose(gmres(S,c,np.zeros(2),2),[0,1])
+# a contraction on which m=1 cycles
+h=lambda x:-.9*x if abs(x[0])&lt;=1 else .9*x-1.8*np.sign(x)
+X=anderson(h,[3],1,60)[0].ravel()
+assert np.allclose(X[1:5],[.9,-8.31,-2.73,18],atol=.005)
+assert np.allclose(sorted(abs(X[-4:])),[4.25,4.25,18,18],atol=.001)
+u=np.linspace(-5,5,401); v=np.array([h(np.array([a]))[0] for a in u])
+assert (abs(np.diff(v))&lt;=.9*np.diff(u)+1e-12).all()
+X=anderson(lambda x:6/(1+x),[1],1,2)[0].ravel()
+assert np.allclose(X,[1,3,15/7]) and np.isclose((2-1.5)/(15/7-2),3.5)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="fixed_point_iteration.html">Fixed-point iteration</a>, <a href="krylov_subspace.html">Krylov subspaces</a>, <a href="least_squares.html">Least squares</a></p><p><b>Inside.</b> <span title="">Convex and nonlinear optimization</span></p><p><b>Also connected.</b> <a href="aitken_acceleration.html">Aitken acceleration</a>, <a href="broyden_method.html">Broyden's method</a>, <a href="contraction_mapping.html">Contraction mapping theorem</a>, <a href="gmres.html">GMRES</a>, <a href="linear_approximation.html">Linear approximation</a>, <a href="nonexpansive_map.html">Nonexpansive map</a>, <a href="operator_splitting.html">Operator splitting</a>, <a href="secant_method.html">Secant method</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

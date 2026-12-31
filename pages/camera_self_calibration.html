@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Camera self-calibration</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Camera self-calibration</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Camera self-calibration recovers the internal parameters of a camera from matched points in several views of an unknown still scene, with no calibration object.</strong></p><p>An old film shows a fountain while the camera walks around it. The camera is lost, so nobody can film a marked board with it, as <a href="camera_calibration.html">camera calibration</a> requires. The lens setting stayed fixed during the shot. Can the film alone reveal the focal length?</p>
+<p>Let \(K\) be the matrix of <a href="camera_intrinsics.html">internal parameters</a>, with five unknowns, and put \(\omega^*=KK^{\mathsf T}\). For any rotation \(R\),</p>
+<div class="math">\[(KR)(KR)^{\mathsf T}=KRR^{\mathsf T}K^{\mathsf T}=KK^{\mathsf T}.\]</div>
+<p>So \(\omega^*\) is the same in every view, however the camera turns. This is the core idea of <a href="invariance.html">invariance</a>. Geometrically, \((\omega^*)^{-1}\) is the image of the <em>absolute conic</em>, the directions with \(X^2+Y^2+Z^2=0\), which has no real points.</p>
+<p><strong>If the camera only turns.</strong> Matches give the homography \(H=KRK^{-1}\), scaled so that \(\det H=1\). Then \(H\omega^*H^{\mathsf T}=\omega^*\), which is linear in \(\omega^*\).</p>
+<p><strong>If the camera also moves.</strong> Matches give the fundamental matrix \(F=K^{-\mathsf T}[t]_\times RK^{-1}\), up to scale, and the epipole \(e'=Kt\). Here \([a]_\times b=a\times b\). The rule \([Kt]_\times=\det(K)\,K^{-\mathsf T}[t]_\times K^{-1}\) gives</p>
+<div class="math">\[F\omega^*F^{\mathsf T}\ \propto\ [e']_\times\,\omega^*\,[e']_\times^{\mathsf T},\]</div>
+<p>because both sides are multiples of \(K^{-\mathsf T}[t]_\times[t]_\times^{\mathsf T}K^{-1}\). These <strong>Kruppa equations</strong> give at most two independent conditions per pair.</p>
+<p><strong>Steps.</strong></p>
+<ol><li>Match points and estimate \(F\) for each pair of views.</li><li>Write the equations with one shared \(\omega^*\). Three views have three pairs, so at most six conditions for five unknowns.</li><li>Solve by nonlinear least squares, and keep a positive definite \(\omega^*\).</li><li>Factor \(\omega^*=KK^{\mathsf T}\) with \(K\) upper triangular and \(K_{33}=1\).</li><li>Refine everything by <a href="bundle_adjustment.html">bundle adjustment</a>.</li></ol>
+<p>The count is necessary and not sufficient. Faugeras, Luong and Maybank presented this approach in 1992.</p></div><div class="txt"><h4>Example</h4><p>A camera pans by an unknown angle. Assume square pixels, no skew, and pixels measured from a known principal point, so \(K=\mathrm{diag}(f,f,1)\). Matches give</p>
+<div class="math">\[H=\begin{pmatrix}0.8&amp;0&amp;300\\0&amp;1&amp;0\\-0.0012&amp;0&amp;0.8\end{pmatrix}.\]</div>
+<p>For a pan by \(\theta\), the corner entries of \(KRK^{-1}\) are \(f\sin\theta\) and \(-\sin\theta/f\). Their ratio is \(-f^2\). So \(f^2=300/0.0012=250000\) and \(f=500\) pixels. The angle has \(\cos\theta=0.8\), about \(36.87^\circ\).</p><h4>Where it goes wrong</h4><p><strong>No rotation.</strong> If the camera only slides, then \(F\propto[e']_\times\). The two sides agree for every \(\omega^*\), and nothing is learned about \(K\).</p>
+<p><strong>All rotations about parallel axes.</strong> Let \(a\) be the axis and \(v=Ka\). Then \(KRK^{-1}v=v\), and</p>
+<div class="math">\[\omega^*+\mu\,vv^{\mathsf T}\]</div>
+<p>satisfies every equation for every \(\mu\), whatever the translations. Driving on a flat floor is such a motion, and so is circling an object at a fixed tilt. In the example \(v=(0,500,0)\), and \(\mu=3\) changes \(f_y\) from 500 to 1000 while \(H\) stays the same. Only the assumption of square pixels excluded this.</p>
+<p><strong>Centers on a sphere, all viewing axes through its center.</strong> The Kruppa equations then leave \(K\) undetermined, although other self-calibration equations can still succeed (a result of Sturm, quoted here).</p>
+<p><strong>Near these motions,</strong> small matching errors cause large errors in \(K\).</p>
+<p><strong>Cost.</strong> For \(m\) views, each solver step takes at most \(O(m^2)\) work and memory, a constant per pair. Matching usually costs far more.</p><h4>Try it</h4><p>A camera rolls by \(90^\circ\) about its viewing axis. With pixels measured from the principal point and no skew, \(H=\begin{pmatrix}0&amp;-1.25&amp;0\\0.8&amp;0&amp;0\\0&amp;0&amp;1\end{pmatrix}\). What do we learn about \(f_x\) and \(f_y\)?</p><details><summary>Show the solution</summary><p>\(KRK^{-1}\) has the entries \(-f_x/f_y\) and \(f_y/f_x\), so \(f_x/f_y=1.25\). The size stays unknown: \((500,400)\) and \((1000,800)\) give the same \(H\).</p></details><h4>Check</h4><div class="q"><p>All five internal parameters are unknown and constant. Which recording can determine them?</p><button type="button">A cart rolls straight ahead without turning</button><p class="why" role="status" hidden>Not this one. There is no rotation, so the equations hold for every \(K\).</p><button type="button">A tripod pans left and right many times</button><p class="why" role="status" hidden>Not this one. All axes are parallel, and one free number remains.</p><button type="button">A robot drives curves on a flat floor</button><p class="why" role="status" hidden>Not this one. Every rotation axis is vertical, so the same number remains free.</p><button type="button" data-ok=1>A person walks around and also tilts and rolls the camera</button><p class="why" role="status" hidden>Right. Different axes remove the free number, unless another special arrangement occurs.</p></div><h4>How it connects</h4><ul><li><a href="invariance.html">Invariance</a>: The matrix \(KK^{\mathsf T}\) does not change when the camera turns or moves, so every pair of views gives conditions on the same five numbers.</li><li><a href="camera_calibration.html">Camera calibration</a>: A target of known shape gives known points and is usually more accurate. Use it when the camera is available.</li><li><a href="vanishing_point.html">Vanishing point</a>: Two vanishing points \(p,q\) of perpendicular directions satisfy \(p^{\mathsf T}(\omega^*)^{-1}q=0\). A single picture is enough if it shows enough such pairs, as pictures of buildings often do.</li><li><a href="eight_point_algorithm.html">Eight-point algorithm</a>: It supplies the matrix \(F\) of each pair from matches, before anything is known about \(K\).</li><li><a href="structure_from_motion.html">Structure from motion</a>: With \(K\) known, the same matches give the scene up to position, orientation and size. Without \(K\), two views determine it only up to a projective transformation of space.</li><li><a href="null_space.html">Null space</a>: Critical motions are those for which the conditions leave a free direction. For parallel axes the matrix \(vv^{\mathsf T}\) is that direction.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation as Ro
+sk=lambda t:np.array([[0,-t[2],t[1]],[t[2],0,-t[0]],[-t[1],t[0],0]])
+# example: a pan
+f=500; K=np.diag([f,f,1.]); R=np.array([[.8,0,.6],[0,1,0],[-.6,0,.8]])
+H=K@R@np.linalg.inv(K); assert np.allclose(H,[[.8,0,300],[0,1,0],[-.0012,0,.8]])
+assert np.isclose(-H[0,2]/H[2,0],250000) and abs(np.degrees(np.arccos(.8))-36.87)&lt;.005
+v=K@[0,1,0]; w=K@K.T; assert np.allclose(H@v,v) and np.allclose(v,[0,500,0]) and np.allclose(H@w@H.T,w)
+K2=np.diag([500,1000,1.]); assert np.allclose(w+3*np.outer(v,v),K2@K2.T)
+assert np.allclose(K2@R@np.linalg.inv(K2),H)
+# exercise: a roll
+for k in ([500,400,1.],[1000,800,1.]):
+    k=np.diag(k); assert np.allclose(k@np.array([[0,-1,0],[1,0,0],[0,0,1]])@np.linalg.inv(k),[[0,-1.25,0],[.8,0,0],[0,0,1]])
+# Kruppa equations with five unknowns, lengths in units of 500 pixels
+par=lambda p:np.array([[p[0],p[2],p[3]],[0,p[1],p[4]],[0,0,1]])
+true=np.array([1,1.04,.008,.04,-.03]); K=par(true); Ki=np.linalg.inv(K)
+t=np.array([.3,-.5,.7]); assert np.allclose(sk(K@t),np.linalg.det(K)*Ki.T@sk(t)@Ki)
+def pairs(Rs,Cs):
+    out=[]
+    for i in range(len(Rs)):
+        for j in range(i+1,len(Rs)):
+            t=Rs[j]@(Cs[i]-Cs[j]); out.append((Ki.T@sk(t)@Rs[j]@Rs[i].T@Ki,K@t))
+    return out
+def res(p,P):
+    w=par(p)@par(p).T; r=[]
+    for F,e in P:
+        a=F@w@F.T; b=sk(e)@w@sk(e).T
+        r+=list((a/np.linalg.norm(a)-b/np.linalg.norm(b))[np.triu_indices(3)])
+    return np.array(r)
+def rank(P,h=1e-6):
+    J=np.array([(res(true+h*e,P)-res(true-h*e,P))/(2*h) for e in np.eye(5)]).T
+    return np.linalg.matrix_rank(J,tol=1e-6)
+rng=np.random.default_rng(1)
+Rs=[Ro.from_rotvec(r).as_matrix() for r in ([0,0,0],[.5,.2,.1],[-.3,.6,.2])]
+P=pairs(Rs,np.array([[0,0,0],[1,.2,.3],[.2,1,-.4]])); assert rank(P)==5 and rank(P[:1])==2
+s=least_squares(res,[.8,.8,0,0,0],args=(P,),xtol=1e-15,ftol=1e-15,gtol=1e-15).x; assert np.allclose(s,true)
+C=rng.normal(size=(5,3)); ax=np.array([.1,.9,.2])/np.linalg.norm([.1,.9,.2])
+assert rank(pairs([np.eye(3)]*5,C))==0                                             # sliding only
+par5=pairs([Ro.from_rotvec(ax*a).as_matrix() for a in (0,.4,-.5,.9,1.3)],C); assert rank(par5)==4
+v=K@ax
+for mu in (-.2,.5,3):                                                              # the free family
+    w=K@K.T+mu*np.outer(v,v)
+    for F,e in par5:
+        a=F@w@F.T; b=sk(e)@w@sk(e).T; assert np.allclose(a/np.linalg.norm(a),b/np.linalg.norm(b))
+def look(c):
+    z=-c/np.linalg.norm(c); x=np.cross(rng.normal(size=3),z); x/=np.linalg.norm(x); return np.array([x,np.cross(z,x),z])
+n=np.linalg.norm(C,axis=1)[:,None]
+S=3*C/n; assert rank(pairs([look(c) for c in S],S))==4                             # sphere
+S=(3+np.arange(5)[:,None])*C/n; assert rank(pairs([look(c) for c in S],S))==5      # different distances
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="camera_intrinsics.html">Camera intrinsics</a>, <a href="epipolar_constraint.html">Epipolar constraint</a>, <a href="planar_homography.html">Homography</a></p><p><b>Inside.</b> <span title="">Seeing</span></p><p><b>Holds.</b> <span title="Conditions on each pair of views that tie the fundamental matrix to the internal parameters">Kruppa equations</span></p><p><b>Also connected.</b> <a href="bundle_adjustment.html">Bundle adjustment</a>, <a href="camera_calibration.html">Camera calibration</a>, <a href="eight_point_algorithm.html">Eight-point algorithm</a>, <a href="invariance.html">Invariance</a>, <a href="null_space.html">Null space</a>, <a href="structure_from_motion.html">Structure from motion</a>, <a href="vanishing_point.html">Vanishing point</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
