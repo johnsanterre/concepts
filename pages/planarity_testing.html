@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linear-time planarity testing</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Linear-time planarity testing</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>One depth-first search reduces drawing a graph without crossings to choosing a side for each leftover edge, and the choices can be made, or shown to contradict each other, in time proportional to the number of vertices.</strong></p><p>A program receives the list of connections for a circuit board with one layer. It must return a layout without crossings or a proof that none exists. With 100 parts and three connections at each, there are \(2^{100}\) ways to order the connections around the parts. Is there a faster way?</p>
+<p>Let the graph be connected, with \(n\) vertices and no loops or repeated edges.</p>
+<p><strong>A search tree leaves few choices.</strong> Run a <a href="depth_first_search.html">depth-first search</a>. Every edge outside the tree is a <em>back edge</em> from a vertex up to one of its ancestors. The <em>level</em> of a vertex is the number of vertices on its tree path from the root. In a plane drawing with the root on the outer boundary, the cycle down the tree and back along a back edge runs clockwise or counterclockwise. Call the two cases <em>right</em> and <em>left</em>.</p>
+<p><strong>The rule.</strong> For a tree edge \(e\) down from \(v\), let \(R(e)\) be the back edges that start at its lower end or below and end at a level smaller than that of \(v\). For a back edge \(e\) up from \(v\), let \(R(e)=\{e\}\). Let \(\operatorname{low}(e)\) be the smallest level reached by \(R(e)\). For every two edges \(e_1,e_2\) from the same \(v\), both with nonempty \(R\):</p>
+<ul><li>all edges of \(R(e_1)\) that end at a level greater than \(\operatorname{low}(e_2)\) have one side;</li><li>all edges of \(R(e_2)\) that end at a level greater than \(\operatorname{low}(e_1)\) have the other side.</li></ul>
+<p>Hubert de Fraysseix and Pierre Rosenstiehl found that the graph is planar exactly when some choice of sides meets every rule.</p>
+<p><strong>Why the sides must differ.</strong> Take one edge from each list, with cycles \(C_1\) and \(C_2\), and suppose they have the same side. Both cycles run down the tree edge into \(v\), so one encloses the other, say \(C_2\) encloses \(C_1\). The branch through \(e_1\) then starts inside \(C_2\). But some edge of \(R(e_1)\) ends at level \(\operatorname{low}(e_1)\), at an ancestor of the top of \(C_2\), which lies outside. By the <a href="jordan_curve_theorem.html">Jordan curve theorem</a> the branch crosses \(C_2\). Edges within one list agree for a similar reason. We quote the converse, that consistent sides always give a drawing.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>If \(n\ge3\) and there are more than \(3n-6\) edges, answer "not planar" and keep any \(3n-5\) of them for step 6.</li><li>Search the graph, and compute each \(\operatorname{low}\) as the search returns.</li><li>At each vertex, write down what the rule requires: "same side" or "opposite sides".</li><li>Pass sides along the requirements. Read "same" as 0 and "opposite" as 1. Sides exist exactly when every cycle of requirements sums to 0 modulo 2, by <a href="cycle_sums_decide_consistency.html">can local comparisons all be true at once?</a>.</li><li>If sides exist, put right branches on one side of the edge from the parent and left branches on the other, with larger \(\operatorname{low}\) closer to that edge (ties: see the code). At its upper end, a back edge goes next to the branch it came from, on its own side. This order fixes a plane drawing.</li><li>If not, delete edges one at a time and undo each deletion that makes the graph planar. The remaining edges form a subdivision of \(K_5\) or \(K_{3,3}\), as <a href="kuratowski_theorem.html">Kuratowski's theorem</a> promises.</li></ol>
+<p><strong>Cost.</strong> Step 3 can list on the order of \(n^2\) requirements. The linear algorithm keeps them as a stack of paired ranges of back edges and merges ranges as the search returns. We quote that it needs \(O(n)\) time and memory. Step 6 takes \(O(n^2)\) time as written, and linear methods exist.</p></div><div class="txt"><h4>Example</h4><p><strong>Three houses and three wells.</strong> In \(K_{3,3}\), let the search visit \(1,\dots,6\) along one path, with odd numbers as houses. Levels equal vertex numbers.</p>
+<table><tr><th>Vertex</th><th>Edge and its \(R\)</th><th>low</th><th>Requirement</th></tr><tr><td>6</td><td>\(6\to1\) alone; \(6\to3\) alone</td><td>1; 3</td><td>none</td></tr><tr><td>5</td><td>\(5\to2\) alone; tree edge to 6 with \(6\to1\), \(6\to3\)</td><td>2; 1</td><td>\(5\to2\) and \(6\to3\) opposite</td></tr><tr><td>4</td><td>\(4\to1\) alone; tree edge to 5 with \(5\to2\), \(6\to1\), \(6\to3\)</td><td>1; 1</td><td>\(5\to2\) and \(6\to3\) same</td></tr></table>
+<p>These two requirements form a cycle with sum \(1+0=1\), so the graph is not planar.</p>
+<p>Remove the edge between 3 and 6. Both requirements disappear, and step 5 gives a drawing with \(2-6+8=4\) regions.</p><h4>Where it goes wrong</h4><p><strong>Fixing sides too early.</strong> A program that puts every back edge on the left and never flips it rejects planar graphs, such as the next one.</p><h4>Try it</h4><p>A search visits \(1,\dots,6\) along one path and finds the back edges \(3\to1\), \(5\to2\), \(6\to1\) and \(6\to4\). Is the graph planar? If so, how many regions does it have?</p><details><summary>Show the solution</summary><p>At vertex 5, the edge \(5\to2\) has low 2, and the tree edge has \(R=\{6\to1,6\to4\}\) and low 1. So \(5\to2\) and \(6\to4\) take opposite sides. At vertices 6 and 3 the rule names one edge each, \(6\to4\) and \(5\to2\), which adds nothing. The single requirement can be met, so the graph is planar, with \(2-6+9=5\) regions. It is a triangular prism.</p></details><h4>Check</h4><div class="q"><p>For back edges \(a,b,c,d\) the rule requires \(a,b\) opposite, \(b,c\) opposite, \(c,d\) opposite, and \(d,a\) on the same side. What follows?</p><button type="button">The graph is planar, because each requirement can be met</button><p class="why" role="status" hidden>Not this one. All four cannot be met together.</p><button type="button" data-ok=1>The graph is not planar</button><p class="why" role="status" hidden>Right. The sum around the cycle is \(1+1+1+0=3\), which is 1 modulo 2.</p><button type="button">Nothing, because another search tree might differ</button><p class="why" role="status" hidden>Not this one. The criterion holds for every depth-first search tree.</p></div><h4>How it connects</h4><ul><li><a href="cycle_sums_decide_consistency.html">Can local comparisons all be true at once?</a>: The sides are values modulo 2 on the back edges, and the graph is planar exactly when the required differences sum to zero around every cycle of requirements.</li><li><a href="depth_first_search.html">Depth-first search</a>: In an undirected graph it leaves no edge between separate branches, so two back edges can interfere only where their branches part. John Hopcroft and Robert Tarjan built the first published linear-time test on this search in 1974.</li><li><a href="planar_euler_formula.html">Euler's formula for plane drawings</a>: Counting edges takes one comparison and can only say no. It is the right first step, and \(K_{3,3}\) passes it, since \(9\le3\cdot6-6=12\).</li><li><a href="kuratowski_theorem.html">Kuratowski's theorem</a>: It guarantees that step 6 ends with one of two subdivisions, which anyone can check without trusting the program. Searching for the subdivision directly, by trying sets of branch vertices and paths, is far slower than this test.</li><li><a href="dirichlet_problem.html">Dirichlet problem</a>: Tutte's barycentric method pins one face of a 3-connected planar graph to a convex polygon and puts every other vertex at the average of its neighbors. It gives straight edges, but it solves a linear system and needs a face to start from.</li><li><a href="two_sat.html">Two-satisfiability</a>: "Same" and "opposite" are pairs of two-literal clauses, so a general solver would also work. It would read the full list of requirements, whose length can grow like \(n^2\).</li><li><a href="bridge_edge.html">Bridge</a>: The same kind of low value, computed in the same pass, finds the edges whose removal disconnects the graph.</li><li><a href="genus.html">Genus</a>: On a torus a closed curve need not separate the surface, so the argument about sides fails and other methods are needed.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+from itertools import combinations
+def test(n,E):
+    &quot;&quot;&quot;Order of the neighbors around each vertex, or None. Lists all requirements, so it is not the linear version.&quot;&quot;&quot;
+    adj=[[] for _ in range(n)]
+    for a,b in E: adj[a].append(b); adj[b].append(a)
+    h=[0]*n; par=[None]*n; out=[[] for _ in range(n)]; R={}; roots=[]
+    def dfs(v):
+        for w in adj[v]:
+            if w==par[v] or (w,v) in R: continue
+            out[v].append(w); R[v,w]=[(v,w)]
+            if not h[w]:
+                h[w]=h[v]+1; par[w]=v; dfs(w)
+                R[v,w]=[b for x in out[w] for b in R[w,x] if h[b[1]]&lt;h[v]]
+    for r in range(n):
+        if not h[r]: h[r]=1; roots.append(r); dfs(r)
+    end=lambda b:h[b[1]]
+    low={e:min(map(end,B)) for e,B in R.items() if B}; req=[]; extra=[]
+    def same(A,L): L+=[(A[0],x,0) for x in A[1:]]
+    for v in range(n):
+        for e,f in combinations([(v,w) for w in out[v] if R[v,w]],2):
+            A=[x for x in R[e] if end(x)&gt;low[f]]; B=[x for x in R[f] if end(x)&gt;low[e]]; same(A,req); same(B,req)
+            if A and B: req.append((A[0],B[0],1))
+    for e in low: same([x for x in R[e] if end(x)==low[e]],extra)     # harmless choice used for the order
+    nb={}; side={}
+    for x,y,d in req+extra: nb.setdefault(x,[]).append((y,d)); nb.setdefault(y,[]).append((x,d))
+    back=[e for e in R if par[e[1]]!=e[0]]; test.req=req; test.back=back
+    for b in back:
+        if b in side: continue
+        side[b]=0; st=[b]
+        while st:
+            x=st.pop()
+            for y,d in nb.get(x,[]):
+                if y not in side: side[y]=side[x]^d; st.append(y)
+                elif side[y]!=side[x]^d: return None
+    def key(e):                                                       # ties in low: a single return level comes first
+        if not R[e]: return 2*n+5
+        return (1-2*side[max(R[e],key=end)])*(2*low[e]+(len(set(map(end,R[e])))&gt;1))
+    rot=[[] for _ in range(n)]; left=[None]*n; right=[None]*n
+    for v in range(n): out[v].sort(key=lambda w:key((v,w))); rot[v]=[par[v]]*(par[v] is not None)+out[v]
+    def place(v):
+        for w in out[v]:
+            if par[w]==v: left[v]=right[v]=w; place(w)
+            elif side[v,w]==0: rot[w].insert(rot[w].index(right[w])+1,v)
+            else: rot[w].insert(rot[w].index(left[w]),v); left[w]=v
+    for r in roots: place(r)
+    return rot
+def regions(rot):                                                     # walk around every region once
+    todo={(v,w) for v in range(len(rot)) for w in rot[v]}; f=0
+    while todo:
+        f+=1; s=v,w=min(todo)
+        while True:
+            todo.discard((v,w)); r=rot[w]; v,w=w,r[(r.index(v)+1)%len(r)]
+            if (v,w)==s: break
+    return f
+def parts(n,E):
+    p=list(range(n))
+    def f(x): return x if p[x]==x else f(p[x])
+    for a,b in E: p[f(a)]=f(b)
+    return sum(f(x)==x for x in range(n))
+def certificate(n,E):                                                 # step 6, then remove the vertices of degree 2
+    E=[tuple(e) for e in E]
+    for e in E[:]:
+        F=[x for x in E if x!=e]
+        if test(n,F) is None: E=F
+    G={v:{a+b-v for a,b in E if v in (a,b)} for v in range(n)}
+    for v in range(n):
+        if len(G[v])==2:
+            a,b=G.pop(v); assert b not in G[a]; G[a]^={v,b}; G[b]^={v,a}
+    G={v:s for v,s in G.items() if s}; d=sorted(map(len,G.values()))
+    if d==[4]*5: return &quot;K5&quot;
+    assert d==[3]*6; v=min(G); S=G[v]; assert all(G[x]==set(G)-S for x in S); return &quot;K33&quot;
+P=[(i,i+1) for i in range(5)]; z=lambda L:[(a-1,b-1) for a,b in L]
+K=P+z([(4,1),(5,2),(6,1),(6,3)]); assert len(K)==9 and test(6,K) is None and certificate(6,K)==&quot;K33&quot;
+assert set(test.back)&lt;=set(z([(4,1),(5,2),(6,1),(6,3)]))
+test(6,K); o,t=z([(5,2),(6,3)]); assert sorted((set((x,y))=={o,t},d) for x,y,d in test.req)==[(True,0),(True,1)]
+r=test(6,K[:-1]); assert not test.req and regions(r)==4==2-6+8
+M=P+z([(3,1),(5,2),(6,1),(6,4)]); r=test(6,M); assert regions(r)==5==2-6+9
+assert [(set(q[:2]),q[2]) for q in test.req]==[(set(z([(5,2),(6,4)])),1)]
+assert certificate(5,list(combinations(range(5),2)))==&quot;K5&quot;
+def nested(k): return [(i,i+1) for i in range(2*k-1)]+[(k+j,j) for j in range(k-1)]        # planar, 2k vertices
+for k in (5,20,40): assert regions(test(2*k,nested(k)))==k and len(test.req)==(k-2)*(k-3)//2
+random.seed(3); seen={}
+for _ in range(1500):                                                 # every answer is checked by its certificate
+    n=random.randint(3,10); Q=list(combinations(range(n),2)); E=random.sample(Q,random.randint(0,min(len(Q),3*n-6)))
+    r=test(n,E)
+    if r is None: k=certificate(n,E)
+    else:
+        k=&quot;planar&quot;; lone=sum(not x for x in r); assert all(sorted(r[v])==sorted(a+b-v for a,b in E if v in (a,b)) for v in range(n))
+        assert n-len(E)+regions(r)+lone==2*parts(n,E)                 # Euler&#x27;s formula in every part
+    seen[k]=seen.get(k,0)+1
+assert min(seen[k] for k in (&quot;planar&quot;,&quot;K33&quot;,&quot;K5&quot;))&gt;=5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="depth_first_search.html">Depth-first search</a>, <a href="kuratowski_theorem.html">Kuratowski's theorem</a>, <a href="planar_graph.html">Planar graph</a></p><p><b>Inside.</b> <a href="planar_graph.html">Planar graph</a></p><p><b>Also connected.</b> <a href="bridge_edge.html">Bridge</a>, <a href="cycle_sums_decide_consistency.html">Can local comparisons all be true at once?</a>, <a href="dirichlet_problem.html">Dirichlet problem</a>, <a href="planar_euler_formula.html">Euler's formula for plane drawings</a>, <a href="genus.html">Genus</a>, <a href="jordan_curve_theorem.html">Jordan curve theorem</a>, <a href="two_sat.html">Two-satisfiability</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

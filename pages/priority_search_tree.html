@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Priority search trees</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Priority search trees</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A priority search tree splits points by one coordinate and keeps the smallest second coordinate on top in every subtree. It finds all points between two limits on the first coordinate and below one limit on the second.</strong></p><p>Cameras stand along a trail. A ranger knows the position of each in kilometers and its battery charge in percent. Which cameras between kilometers 4 and 8 have 20 percent or less? How can a program avoid checking every camera?</p>
+<p>A list sorted by position finds the stretch quickly, but the stretch may hold thousands of full batteries. A list sorted by charge finds the weak batteries, but most may stand elsewhere.</p>
+<p><strong>The question.</strong> Given \(n\) points \((x,y)\), report all with \(x_1\le x\le x_2\) and \(y\le y_0\). This is a <strong>three-sided query</strong>. Assume that all \(x\) differ.</p>
+<p><strong>Build.</strong></p>
+<ol><li>Put the point with the smallest \(y\) in the root.</li><li>Sort the other points by \(x\) and cut the list into halves. Store in the root the number \(m\), the largest \(x\) of the left half.</li><li>Build a subtree from each half in the same way.</li></ol>
+<p>Every subtree is in <a href="heap.html#heap_order">heap order</a> by \(y\), and the numbers \(m\) guide a search by \(x\) as in a <a href="search_tree.html">search tree</a>. The halving gives \(\lfloor\log_2n\rfloor+1\) levels. There is one node per point, so the memory is \(O(n)\). Building takes \(O(n\log n)\) time.</p>
+<p><strong>Search.</strong> At each node, starting with the root:</p>
+<ol><li>If the node is empty or its point has \(y&gt;y_0\), stop on this branch.</li><li>Report the point if \(x_1\le x\le x_2\).</li><li>Go left if \(x_1\le m\). Go right if \(x_2&gt;m\).</li></ol>
+<p><strong>Why nothing is missed.</strong> Step 1 is a case of <a href="necessary_check_rules_out_group.html">a cheap necessary check can rule out a whole group</a>. Every point below a node has a \(y\) at least as large, so if the node fails the limit on \(y\), all of them fail. Step 3 skips only sides whose whole range of \(x\) lies outside the limits.</p>
+<p><strong>Why it is fast.</strong> Let \(k\) be the number of points reported and \(L\) the number of levels. The numbers \(m\) give each node a range of \(x\). On each level at most two visited nodes have a range cut by \(x_1\) or \(x_2\). Every other visited node has its range inside the limits, so its point is reported unless \(y&gt;y_0\). The search therefore continues below at most \(2L+k\) nodes, each with at most two children. It visits at most \(2(2L+k)+1\) nodes, which is \(O(\log n+k)\) in the worst case.</p></div><div class="txt"><h4>Example</h4><p>Seven cameras, written as (kilometer, percent):</p>
+<div class="math">\[(1,40),\ (2,15),\ (4,18),\ (5,25),\ (6,90),\ (8,10),\ (9,55).\]</div>
+<p><strong>Build.</strong> The smallest charge is 10, so \((8,10)\) is the root. The others have \(x=1,2,4\) and \(x=5,6,9\), so \(m=4\). In the left half \((2,15)\) is on top, with \(m=1\) and the children \((1,40)\) and \((4,18)\). In the right half \((5,25)\) is on top, with \(m=6\) and the children \((6,90)\) and \((9,55)\).</p>
+<p><strong>Ask for \(4\le x\le8\) and \(y\le20\).</strong></p>
+<ul><li>\((8,10)\) passes both tests. Report it. Since \(4\le m\) and \(8&gt;m\), go both ways.</li><li>\((2,15)\) has a weak battery outside the stretch. Since \(4&gt;m=1\), go right only.</li><li>\((4,18)\) passes both tests. Report it.</li><li>\((5,25)\) has more than 20 percent. Stop. The two cameras below it are never looked at.</li></ul>
+<p>The search visited four of the seven nodes and reported two cameras.</p><h4>Where it goes wrong</h4><p><strong>Letting the point be its own divider.</strong> If each node splits the others at its own \(x\), the points alone fix the shape, as in a <a href="treap.html">treap</a>. For the points \((i,i)\) with \(i=1,\dots,1000\) the tree is a chain. Asking for \(x\ge1000\) and \(y\le1000\) walks through all 1000 nodes to report one point. With separate numbers \(m\) there are 10 levels.</p>
+<p><strong>Adding a fourth limit.</strong> With the same points, ask for \(1000\le y\le1000\) and any \(x\). The tree can use only the upper limit. It visits all 1000 nodes and finds 999 unwanted points.</p>
+<p><strong>Equal values of \(x\).</strong> Order equal \(x\) by a second key, such as the number of the camera.</p>
+<p><strong>Points that come and go.</strong> A new point moves down from the root, and at each node the point with the smaller \(y\) stays. The tree must also be rebalanced. McCreight introduced the structure in 1985, with insertion and deletion in \(O(\log n)\) time and \(O(n)\) memory.</p><h4>Try it</h4><p>A telescope log holds observations as [start, end] in hours: \(A=[1,4]\), \(B=[2,9]\), \(C=[3,5]\), \(D=[6,8]\), \(E=[7,11]\). Which were running at hour 9? State the query, build the tree, and list the visited nodes.</p><details><summary>Show the solution</summary><p>An observation runs at hour 9 if it starts by 9 and ends at 9 or later. Let \(x\) be the start and \(y\) the end with a minus sign. The query is \(x\le9\), \(y\le-9\), and the latest end is on top.</p>
+<p>The root is \(E\). The other starts split into \(1,2\) and \(3,6\), so \(m=2\). On the left \(B\) stands above \(A\). On the right \(D\) stands above \(C\).</p>
+<p>The search reports \(E\) and \(B\). It stops at \(A\), which ends at 4, and at \(D\), which ends at 8. It never visits \(C\).</p></details><h4>Check</h4><div class="q"><p>A search visits a node whose point has \(y\le y_0\) but lies outside \(x_1\le x\le x_2\). What must it do?</p><button type="button">Stop, because the point does not match</button><p class="why" role="status" hidden>Not this one. Points below it can match, as \((4,18)\) did in the example.</p><button type="button" data-ok=1>Report nothing and continue on each side that \(m\) allows</button><p class="why" role="status" hidden>Right. Only \(m\) separates the points below, and the \(x\) of this point does not.</p><button type="button">Continue only on the side of its own \(x\)</button><p class="why" role="status" hidden>Not this one. The point was chosen for its small \(y\), not to divide the subtree.</p></div><h4>How it connects</h4><ul><li><a href="necessary_check_rules_out_group.html">A cheap necessary check can rule out a whole group</a>: A node holds the smallest \(y\) of its subtree, so one failed comparison with \(y_0\) proves that the whole group fails.</li><li><a href="aligned_blocks_cover_interval.html">A few aligned blocks cover any interval</a>: The limits on \(x\) select at most two whole subtrees per level, in which only \(y\) has to be tested. The points stored in the nodes above them are tested one by one.</li><li><a href="treap.html">Treap</a>: It has the same two orders with the point as divider. It suits data in which \(y\) is a random number, chosen to keep the tree shallow.</li><li><a href="orthogonal_range_tree.html">Range tree</a>: It accepts all four limits in \(O(\log n+k)\) time with linked lists, but needs \(O(n\log n)\) memory. Choose it if both coordinates have two limits.</li><li><a href="kd_tree.html">K-d trees</a>: It handles all four limits with \(O(n)\) memory, but a query can take on the order of \(\sqrt n+k\) steps.</li><li><a href="segment_tree.html">Segment tree</a>: With the points sorted by \(x\) and the smallest \(y\) stored for each block, a search can enter only blocks with a minimum of at most \(y_0\). Each report can need its own path to a leaf, which gives \(O((k+1)\log n)\). It is a good choice if only the values \(y\) change.</li><li><a href="heap.html">Heap</a>: With \(x_1=-\infty\) and \(x_2=\infty\) the search lists all entries of a heap up to \(y_0\) in \(O(k+1)\) steps.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+from math import floor, log2
+def build(P):                                   # P sorted by x
+    if not P: return None
+    i=min(range(len(P)),key=lambda k:P[k][1]); R=P[:i]+P[i+1:]; h=(len(R)+1)//2
+    return (P[i],R[h-1][0] if R else P[i][0],build(R[:h]),build(R[h:]))
+def query(t,x1,x2,y0):
+    out,seen,todo=[],[],[t]
+    while todo:
+        v=todo.pop()
+        if v is None: continue
+        p,m,l,r=v; seen.append(p)
+        if p[1]&gt;y0: continue
+        if x1&lt;=p[0]&lt;=x2: out.append(p)
+        if x2&gt;m: todo.append(r)
+        if x1&lt;=m: todo.append(l)
+    return out,seen
+def levels(t):
+    d,row=0,[t]
+    while row: d+=1; row=[c for v in row for c in v[2:] if c]
+    return d
+t=build([(1,40),(2,15),(4,18),(5,25),(6,90),(8,10),(9,55)])
+assert t[:2]==((8,10),4) and t[2][:2]==((2,15),1) and t[3][:2]==((5,25),6)
+assert [t[2][2][0],t[2][3][0],t[3][2][0],t[3][3][0]]==[(1,40),(4,18),(6,90),(9,55)]
+assert query(t,4,8,20)==([(8,10),(4,18)],[(8,10),(2,15),(4,18),(5,25)])
+# the point as its own divider: a chain
+def own(P):                                     # iterative, P = (i,i) sorted by y
+    root=None
+    for p in P:
+        new=[p,p[0],None,None]
+        if root is None: root=new; continue
+        v=root
+        while True:
+            s=2 if p[0]&lt;v[1] else 3
+            if v[s] is None: v[s]=new; break
+            v=v[s]
+    return root
+D=[(i,i) for i in range(1,1001)]; c,g=own(D),build(D); inf=float(&#x27;inf&#x27;)
+assert levels(c)==1000 and levels(g)==10
+o,s=query(c,1000,inf,1000); assert o==[(1000,1000)] and len(s)==1000
+o,s=query(g,1000,inf,1000); assert o==[(1000,1000)] and len(s)&lt;=2*(2*10+1)+1
+o,s=query(g,-inf,inf,1000); assert len(s)==1000 and len([p for p in o if p[1]&gt;=1000])==1
+# observations running at hour 9
+I={(1,-4):&#x27;A&#x27;,(2,-9):&#x27;B&#x27;,(3,-5):&#x27;C&#x27;,(6,-8):&#x27;D&#x27;,(7,-11):&#x27;E&#x27;}; u=build(sorted(I))
+assert u[1]==2
+o,s=query(u,-inf,9,-9); assert [I[p] for p in o]==[&#x27;E&#x27;,&#x27;B&#x27;] and [I[p] for p in s]==[&#x27;E&#x27;,&#x27;B&#x27;,&#x27;A&#x27;,&#x27;D&#x27;]
+# random tests against a full scan, with the bound on visited nodes
+random.seed(1)
+for _ in range(3000):
+    n=random.randint(1,60); P=[(x,random.randint(0,30)) for x in sorted(random.sample(range(100),n))]
+    v=build(P); L=levels(v); assert L==floor(log2(n))+1
+    a,b=sorted(random.choices(range(-5,105),k=2)); y=random.randint(-2,32); o,s=query(v,a,b,y)
+    assert sorted(o)==[p for p in P if a&lt;=p[0]&lt;=b and p[1]&lt;=y] and len(s)&lt;=2*(2*L+len(o))+1
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="binary_search.html">Binary search</a>, <a href="search_tree.html">Search tree</a></p><p><b>Inside.</b> <a href="search_tree.html">Search tree</a></p><p><b>Holds.</b> <span title="A request for all points with one coordinate between two limits and the other on one side of a single limit">Three-sided query</span></p><p><b>Also connected.</b> <a href="necessary_check_rules_out_group.html">A cheap necessary check can rule out a whole group</a>, <a href="aligned_blocks_cover_interval.html">A few aligned blocks cover any interval</a>, <a href="heap.html">Heap</a>, <a href="interval_tree.html">Interval trees</a>, <a href="kd_tree.html">K-d trees</a>, <a href="orthogonal_range_tree.html">Range tree</a>, <a href="segment_tree.html">Segment tree</a>, <a href="treap.html">Treap</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

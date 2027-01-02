@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Partial evaluation</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Partial evaluation</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Partial evaluation carries out the steps of a program that depend only on the inputs already known, and writes the remaining steps as a new program for the inputs still to come.</strong></p><p>A weather station runs the same small script on every new reading. Each time its <a href="interpreter.html">interpreter</a> fetches an instruction, asks which kind it is and carries it out. The script never changes. Could the fetching and asking be done once, leaving a program that only does the arithmetic?</p>
+<p><strong>Partial evaluation</strong> does this for any program \(p\) with two inputs, where \(s\) is known now and \(d\) comes later. The tool is traditionally called <code>mix</code>. It returns a new program \(p_s\), the <strong>residual program</strong>, with</p>
+<div class="math">\[p_s(d)=p(s,d)\qquad\text{for every }d.\]</div>
+<p>Whatever can be computed from \(s\) alone is called <strong>static</strong>. Everything else is <strong>dynamic</strong>.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Mark the variables. A variable that ever receives a value computed from a dynamic one is dynamic.</li><li>Follow \(p\) from its start. Carry out each static assignment. Write out each dynamic assignment, with the static values filled in.</li><li>At a static test, follow the branch taken. At a dynamic test, write out the test and continue along both branches.</li><li>At the head of a loop, write a jump to the block for the pair (place in \(p\), static values). Put the pair on a list if it has no block yet.</li><li>Make a block for each pair on the list until none is left.</li></ol>
+<p><strong>Why the result is right.</strong> Run \(p\) and \(p_s\) side by side on the same \(d\). The static values do not depend on \(d\), so <code>mix</code> used the values that \(p\) would have had. The dynamic steps occur in both runs in the same order, so by <a href="induction.html">mathematical induction</a> the dynamic variables always agree. This assumes that <code>mix</code> finishes and that static steps have no side effects. It pays because the static work is <a href="pay_once_answer_many.html">prepared once</a> and serves every later \(d\).</p>
+<p><strong>Specializing an interpreter.</strong> Let \(p\) be an interpreter <code>int</code> and let the known input be a source program. The residual program does what the source does, and it is written in the language of <code>int</code>. So the source has been compiled, as Yoshihiko Futamura described in 1971. Since <code>mix</code> also has two inputs, the equation can be used again:</p>
+<ul><li><code>mix(int, source)</code> is a compiled program, the first <strong>Futamura projection</strong>.</li><li><code>mix(mix, int)</code> is a compiler, because given a source it returns the compiled program.</li><li><code>mix(mix, mix)</code> turns interpreters into compilers, because given <code>int</code> it returns <code>mix(mix, int)</code>.</li></ul>
+<p>The last two need a <code>mix</code> that can process its own text.</p></div><div class="txt"><h4>Example</h4><p>The source program adds the numbers from \(n\) down to 1. It starts with \(t=0\).</p>
+<pre>0: add       t = t + n
+1: dec       n = n - 1
+2: jpos 0    if n &gt; 0, go to 0
+3: stop      return t
+</pre>
+<p>The interpreter is one loop.</p>
+<pre>loop: op = prog[pc]
+      if op is add:   t = t + n;  pc = pc + 1;  goto loop
+      if op is dec:   n = n - 1;  pc = pc + 1;  goto loop
+      if op is jpos:  if n &gt; 0:  pc = target;  goto loop
+                      else:      pc = pc + 1;  goto loop
+      return t
+</pre>
+<p><strong>Mark.</strong> <code>prog</code>, <code>pc</code> and <code>op</code> are static, and <code>t</code> and <code>n</code> are dynamic. The test <code>n &gt; 0</code> is dynamic, but each branch gives <code>pc</code> a known value, 0 or 3.</p>
+<p><strong>Follow.</strong> Start with the pair (<code>loop</code>, 0), where 0 is the value of <code>pc</code>. Fetch and test the instruction. Write <code>t = t + n</code>, set <code>pc</code> to 1, and write a jump to the pair (<code>loop</code>, 1). At <code>pc</code> = 2 one branch leads back to (<code>loop</code>, 0), which already has a block. Four pairs are reached:</p>
+<pre>L0: t = t + n;  goto L1
+L1: n = n - 1;  goto L2
+L2: if n &gt; 0 goto L0 else goto L3
+L3: return t
+</pre>
+<p>No trace of <code>prog</code>, <code>pc</code> or <code>op</code> is left.</p>
+<p><strong>Count.</strong> Each assignment, test and return is one step, and jumps are free. The interpreter needs 4 steps for <code>add</code>, 5 for <code>dec</code>, 6 for <code>jpos</code> and 5 for <code>stop</code>. For \(n\ge1\) that is \(15n+5\) steps, against \(3n+1\) in the residual program. For \(n=3\) it is 50 against 10, and both return 6. The 17 static steps were carried out once, by <code>mix</code>.</p><h4>Where it goes wrong</h4><p><strong>Static values that never stop changing.</strong> Let the interpreter also count instructions with <code>k = k + 1</code>, starting from 0. By step 1 <code>k</code> is static. The values of (<code>pc</code>, <code>k</code>) run through (0,0), (1,1), (2,2), (0,3), (1,4) and so on. Each gives a new block, so <code>mix</code> never ends, although the interpreter stops for every \(n\). The cure is to mark <code>k</code> as dynamic. <code>pc</code> is safe because it has only four values. When the static values are many but finite, <code>mix</code> ends but may write a very long program.</p>
+<p><strong>Losing a static value.</strong> Write the jump as one assignment, <code>pc = (target if n &gt; 0 else pc + 1)</code>. Now <code>pc</code> and <code>op</code> depend on <code>n</code> and are dynamic, and the residual program still fetches and tests every instruction.</p>
+<p><strong>Expecting a better algorithm.</strong> The residual program still loops \(n\) times, and <code>mix</code> does not discover \(n(n+1)/2\). The gain here is a factor of 5 for every \(n\ge1\).</p><h4>Try it</h4><p>This program computes \(x^n\) for whole \(n\ge0\) when it starts with \(r=1\).</p>
+<pre>loop: if n = 0: return r
+      if n is odd: r = r * x
+      n = n // 2;  x = x * x;  goto loop
+</pre>
+<p>Mark \(r\) as dynamic. Specialize it to \(n=5\). What happens if \(x=2\) is known instead and \(n\) comes later?</p><details><summary>Show the solution</summary><p>With \(n=5\) all tests are static, and \(n\) runs through 5, 2, 1, 0:</p>
+<pre>r = 1;  r = r * x;  x = x * x;  x = x * x;  r = r * x;  x = x * x;  return r
+</pre>
+<p>For \(x=3\) it returns 243. <code>mix</code> keeps the last squaring, which is never used. A later <a href="compiler_optimization.html">optimization</a> can remove it.</p>
+<p>With \(x=2\) known, \(x\) runs through 2, 4, 16, 256 and so on. Each value gives a new block, and the unknown \(n\) decides when to stop. So <code>mix</code> does not end unless \(x\) is marked as dynamic.</p></details><h4>Check</h4><div class="q"><p><code>int</code> interprets the language A. Both <code>int</code> and <code>mix</code> are written in B, and <code>mix</code> processes programs in B. What is <code>mix(mix, int)</code>?</p><button type="button">One program of A, translated into B</button><p class="why" role="status" hidden>Not this one. That is <code>mix(int, source)</code>, which needs the source.</p><button type="button" data-ok=1>A program that translates programs of A into B</button><p class="why" role="status" hidden>Right. Given a source, it returns <code>mix(int, source)</code>.</p><button type="button">A faster interpreter for A</button><p class="why" role="status" hidden>Not this one. It returns a program and not a result.</p><button type="button">A program that turns interpreters into compilers</button><p class="why" role="status" hidden>Not this one. That is <code>mix(mix, mix)</code>.</p></div><h4>How it connects</h4><ul><li><a href="pay_once_answer_many.html">Prepare once, then answer many questions cheaply</a>: The static steps are the preparation and each later input is a question, so specializing pays once the steps saved per run add up to more than the work of <code>mix</code>.</li><li><a href="universal_machine.html">Universal machine</a>: An interpreter is one fixed program that can run every program. Partial evaluation goes the other way and fixes its first input for good.</li><li><a href="code_generation.html">Code generation</a>: A compiler written by hand can use special machine instructions and is often the better choice for speed. It must be kept in agreement with the interpreter, while here the interpreter is the only definition of the language.</li><li><a href="jit_compilation.html">Just-in-time compilation</a>: It decides during the run which parts to translate and can bet on values seen so far, protected by guards. Partial evaluation uses only values that are certain, so it needs no guards.</li><li><a href="metaprogramming.html">Metaprogramming</a>: There a programmer writes a generator for one task by hand. Here one tool produces the specialized version of any program it can process.</li><li><a href="currying.html">Currying</a>: Supplying the first of two inputs also gives a function of the second, but no step is carried out early.</li><li><a href="recursion_theorem.html">Recursion theorem</a>: Its proof stores a fixed input inside a program. The same construction gives some \(p_s\) for every \(p\) and \(s\), but it saves no step.</li><li><a href="abstract_interpretation.html">Abstract interpretation</a>: Marking the variables can be done as such an analysis with two descriptions, "known now" and "perhaps known later".</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import operator as o
+# A program maps a label to (assignments, jump). Expressions are nested tuples, and (&#x27;c&#x27;, v) is a constant.
+F={&#x27;+&#x27;:o.add,&#x27;-&#x27;:o.sub,&#x27;*&#x27;:o.mul,&#x27;//&#x27;:o.floordiv,&#x27;%&#x27;:o.mod,&#x27;==&#x27;:o.eq,&#x27;&gt;&#x27;:o.gt,&#x27;at&#x27;:lambda a,i:a[i],&#x27;if&#x27;:lambda b,x,y:x if b else y}
+def ev(e,env):                       # (True, value), or (False, expression with the known parts filled in)
+    if isinstance(e,str): return (True,env[e]) if e in env else (False,e)
+    if e[0]==&#x27;c&#x27;: return True,e[1]
+    a=[ev(x,env) for x in e[1:]]
+    if all(k for k,_ in a): return True,F[e[0]](*[v for _,v in a])
+    return False,(e[0],)+tuple((&#x27;c&#x27;,v) if k else v for k,v in a)
+def run(prog,start,env):             # the ordinary run: result and number of steps
+    env=dict(env); at=start; n=0
+    while True:
+        body,j=prog[at]
+        for x,e in body: env[x]=ev(e,env)[1]; n+=1
+        if j[0]==&#x27;goto&#x27;: at=j[1]; continue
+        n+=1
+        if j[0]==&#x27;return&#x27;: return ev(j[1],env)[1],n
+        at=j[2] if ev(j[1],env)[1] else j[3]
+def mix(prog,start,static,heads,limit=40):   # heads: loop label -&gt; static variables that matter there
+    res={}; work=[0]; key=lambda at,env:(at,tuple(env[x] for x in heads[at]))
+    first=(&#x27;start&#x27;,()); todo=[(first,start,static)]
+    while todo:
+        name,at0,env0=todo.pop(0)
+        if name in res: continue
+        if len(res)&gt;=limit: raise RuntimeError(&#x27;still making new blocks&#x27;)
+        out={}
+        def follow(at,env,lab,begin=False):
+            body,j=prog[at]; env=dict(env); code=[]
+            while True:
+                if at in heads and not begin:
+                    todo.append((key(at,env),at,env)); out[lab]=(code,(&#x27;goto&#x27;,key(at,env))); return
+                begin=False
+                for x,e in body:
+                    k,v=ev(e,env)
+                    if x in static: assert k; env[x]=v; work[0]+=1
+                    else: code.append((x,(&#x27;c&#x27;,v) if k else v))
+                if j[0]==&#x27;return&#x27;:
+                    k,v=ev(j[1],env); out[lab]=(code,(&#x27;return&#x27;,(&#x27;c&#x27;,v) if k else v)); return
+                if j[0]==&#x27;goto&#x27;: at=j[1]
+                else:
+                    k,v=ev(j[1],env)
+                    if not k:
+                        A,B=(lab,&#x27;yes&#x27;),(lab,&#x27;no&#x27;); out[lab]=(code,(&#x27;if&#x27;,v,A,B))
+                        follow(j[2],env,A); follow(j[3],env,B); return
+                    work[0]+=1; at=j[2] if v else j[3]
+                body,j=prog[at]
+        follow(at0,env0,name,at0 in heads and name!=first); res[name]=out
+    return {l:b for r in res.values() for l,b in r.items()},[k for k in res if k!=first],work[0]
+START=(&#x27;start&#x27;,())
+instr=lambda i:(&#x27;at&#x27;,(&#x27;at&#x27;,&#x27;prog&#x27;,&#x27;pc&#x27;),(&#x27;c&#x27;,i)); nxt=(&#x27;pc&#x27;,(&#x27;+&#x27;,&#x27;pc&#x27;,(&#x27;c&#x27;,1)))
+def interpreter(count=False,hidden=False):
+    k=[(&#x27;k&#x27;,(&#x27;+&#x27;,&#x27;k&#x27;,(&#x27;c&#x27;,1)))] if count else []
+    jp=([(&#x27;pc&#x27;,(&#x27;if&#x27;,(&#x27;&gt;&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,0)),instr(1),(&#x27;+&#x27;,&#x27;pc&#x27;,(&#x27;c&#x27;,1))))],(&#x27;goto&#x27;,&#x27;loop&#x27;)) if hidden else ([],(&#x27;if&#x27;,(&#x27;&gt;&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,0)),&#x27;jump&#x27;,&#x27;next&#x27;))
+    return {&#x27;loop&#x27;:([(&#x27;op&#x27;,instr(0))]+k,(&#x27;if&#x27;,(&#x27;==&#x27;,&#x27;op&#x27;,(&#x27;c&#x27;,&#x27;add&#x27;)),&#x27;add&#x27;,&#x27;t2&#x27;)),
+      &#x27;t2&#x27;:([],(&#x27;if&#x27;,(&#x27;==&#x27;,&#x27;op&#x27;,(&#x27;c&#x27;,&#x27;dec&#x27;)),&#x27;dec&#x27;,&#x27;t3&#x27;)), &#x27;t3&#x27;:([],(&#x27;if&#x27;,(&#x27;==&#x27;,&#x27;op&#x27;,(&#x27;c&#x27;,&#x27;jpos&#x27;)),&#x27;jpos&#x27;,&#x27;stop&#x27;)),
+      &#x27;add&#x27;:([(&#x27;t&#x27;,(&#x27;+&#x27;,&#x27;t&#x27;,&#x27;n&#x27;)),nxt],(&#x27;goto&#x27;,&#x27;loop&#x27;)), &#x27;dec&#x27;:([(&#x27;n&#x27;,(&#x27;-&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,1))),nxt],(&#x27;goto&#x27;,&#x27;loop&#x27;)),
+      &#x27;jpos&#x27;:jp, &#x27;jump&#x27;:([(&#x27;pc&#x27;,instr(1))],(&#x27;goto&#x27;,&#x27;loop&#x27;)), &#x27;next&#x27;:([nxt],(&#x27;goto&#x27;,&#x27;loop&#x27;)), &#x27;stop&#x27;:([],(&#x27;return&#x27;,&#x27;t&#x27;))}
+src=((&#x27;add&#x27;,0),(&#x27;dec&#x27;,0),(&#x27;jpos&#x27;,0),(&#x27;stop&#x27;,0)); INT=interpreter(); known={&#x27;prog&#x27;:src,&#x27;pc&#x27;:0,&#x27;op&#x27;:None}
+T,pairs,work=mix(INT,&#x27;loop&#x27;,known,{&#x27;loop&#x27;:[&#x27;pc&#x27;]})
+assert pairs==[(&#x27;loop&#x27;,(i,)) for i in range(4)] and work==17
+L=[(&#x27;loop&#x27;,(i,)) for i in range(4)]
+assert T[L[0]]==([(&#x27;t&#x27;,(&#x27;+&#x27;,&#x27;t&#x27;,&#x27;n&#x27;))],(&#x27;goto&#x27;,L[1])) and T[L[1]]==([(&#x27;n&#x27;,(&#x27;-&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,1)))],(&#x27;goto&#x27;,L[2])) and T[L[3]]==([],(&#x27;return&#x27;,&#x27;t&#x27;))
+c,j=T[L[2]]; assert c==[] and j[1]==(&#x27;&gt;&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,0)) and T[j[2]]==([],(&#x27;goto&#x27;,L[0])) and T[j[3]]==([],(&#x27;goto&#x27;,L[3]))
+for n in range(1,30):
+    a,b=run(INT,&#x27;loop&#x27;,{**known,&#x27;t&#x27;:0,&#x27;n&#x27;:n}),run(T,START,{&#x27;t&#x27;:0,&#x27;n&#x27;:n})
+    assert a==(n*(n+1)//2,15*n+5) and b==(n*(n+1)//2,3*n+1) and a[1]==5*b[1]
+assert run(INT,&#x27;loop&#x27;,{**known,&#x27;t&#x27;:0,&#x27;n&#x27;:3})==(6,50) and run(T,START,{&#x27;t&#x27;:0,&#x27;n&#x27;:3})==(6,10)
+def endless(f):
+    try: f()
+    except RuntimeError: return True
+# a static counter k: the interpreter stops, mix does not; with k dynamic, mix ends
+C=interpreter(count=True); assert run(C,&#x27;loop&#x27;,{**known,&#x27;k&#x27;:0,&#x27;t&#x27;:0,&#x27;n&#x27;:3})[0]==6
+assert endless(lambda:mix(C,&#x27;loop&#x27;,{**known,&#x27;k&#x27;:0},{&#x27;loop&#x27;:[&#x27;pc&#x27;,&#x27;k&#x27;]}))
+Tc,pc_,_=mix(C,&#x27;loop&#x27;,known,{&#x27;loop&#x27;:[&#x27;pc&#x27;]}); assert len(pc_)==4 and run(Tc,START,{&#x27;k&#x27;:0,&#x27;t&#x27;:0,&#x27;n&#x27;:3})[0]==6
+# a jump hidden in one expression: pc and op are dynamic, so every step of the interpreter remains
+Hd=interpreter(hidden=True); Th,_,w=mix(Hd,&#x27;loop&#x27;,{&#x27;prog&#x27;:src},{&#x27;loop&#x27;:[]})
+a,b=run(Hd,&#x27;loop&#x27;,{**known,&#x27;t&#x27;:0,&#x27;n&#x27;:3}),run(Th,START,{&#x27;pc&#x27;:0,&#x27;op&#x27;:None,&#x27;t&#x27;:0,&#x27;n&#x27;:3}); assert a==b and w==0 and a[0]==6
+# powers
+P={&#x27;begin&#x27;:([(&#x27;r&#x27;,(&#x27;c&#x27;,1))],(&#x27;goto&#x27;,&#x27;loop&#x27;)),&#x27;loop&#x27;:([],(&#x27;if&#x27;,(&#x27;&gt;&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,0)),&#x27;odd&#x27;,&#x27;end&#x27;)),&#x27;end&#x27;:([],(&#x27;return&#x27;,&#x27;r&#x27;)),
+   &#x27;odd&#x27;:([],(&#x27;if&#x27;,(&#x27;==&#x27;,(&#x27;%&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,2)),(&#x27;c&#x27;,1)),&#x27;mul&#x27;,&#x27;half&#x27;)),&#x27;mul&#x27;:([(&#x27;r&#x27;,(&#x27;*&#x27;,&#x27;r&#x27;,&#x27;x&#x27;))],(&#x27;goto&#x27;,&#x27;half&#x27;)),
+   &#x27;half&#x27;:([(&#x27;n&#x27;,(&#x27;//&#x27;,&#x27;n&#x27;,(&#x27;c&#x27;,2))),(&#x27;x&#x27;,(&#x27;*&#x27;,&#x27;x&#x27;,&#x27;x&#x27;))],(&#x27;goto&#x27;,&#x27;loop&#x27;))}
+R,_,_=mix(P,&#x27;begin&#x27;,{&#x27;n&#x27;:5},{})
+sq,mu=(&#x27;x&#x27;,(&#x27;*&#x27;,&#x27;x&#x27;,&#x27;x&#x27;)),(&#x27;r&#x27;,(&#x27;*&#x27;,&#x27;r&#x27;,&#x27;x&#x27;))
+assert R=={START:([(&#x27;r&#x27;,(&#x27;c&#x27;,1)),mu,sq,sq,mu,sq],(&#x27;return&#x27;,&#x27;r&#x27;))} and run(R,START,{&#x27;x&#x27;:3})[0]==243==3**5
+assert all(run(R,START,{&#x27;x&#x27;:x})[0]==run(P,&#x27;begin&#x27;,{&#x27;n&#x27;:5,&#x27;x&#x27;:x})[0]==x**5 for x in range(-5,6))
+assert run(P,&#x27;begin&#x27;,{&#x27;n&#x27;:5,&#x27;x&#x27;:2})[0]==32 and endless(lambda:mix(P,&#x27;begin&#x27;,{&#x27;x&#x27;:2},{&#x27;loop&#x27;:[&#x27;x&#x27;]},limit=12))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="control_flow.html">Control flow</a>, <a href="interpreter.html">Interpreter</a>, <a href="recursion.html">Recursion</a></p><p><b>Inside.</b> <a href="metaprogramming.html">Metaprogramming</a></p><p><b>Holds.</b> <span title="Marking each variable as known now or known later before a program is specialized">Binding-time analysis</span>, <span title="Specializing an interpreter gives a compiled program, and specializing the specializer gives a compiler">Futamura projections</span></p><p><b>Also connected.</b> <a href="abstract_interpretation.html">Abstract interpretation</a>, <a href="code_generation.html">Code generation</a>, <a href="compiler_optimization.html">Compiler optimization</a>, <a href="currying.html">Currying</a>, <a href="jit_compilation.html">Just-in-time compilation</a>, <a href="induction.html">Mathematical induction</a>, <a href="metaprogramming.html">Metaprogramming</a>, <a href="pay_once_answer_many.html">Prepare once, then answer many questions cheaply</a>, <a href="recursion_theorem.html">Recursion theorem</a>, <a href="universal_machine.html">Universal machine</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

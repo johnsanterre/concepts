@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Weight-balanced trees</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Weight-balanced trees</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A weight-balanced tree keeps the sizes of the two subtrees at every node within a fixed ratio, which makes its height logarithmic and lets the stored sizes also answer questions about rank.</strong></p><p>A museum gives each new object the next inventory number and keeps the numbers in a <a href="search_tree.html">search tree</a>. Every node also stores how many keys lie in its subtree, so that staff can ask for the 500th object. New numbers always arrive at the right end, so a plain tree grows into one long chain. Can the stored counts show where to repair it?</p>
+<p><strong>The rule.</strong> Let the <strong>weight</strong> of a subtree be its number of keys plus 1. An empty subtree weighs 1, and a node weighs as much as its two subtrees together. At every node, neither subtree may weigh more than 3 times the other. Each subtree then has between \(\frac14\) and \(\frac34\) of its parent's weight.</p>
+<p><strong>Why the tree is shallow.</strong> With \(n\) keys the root weighs \(n+1\). Each step down leaves at most \(\frac34\) of the weight, and a node that holds a key weighs at least 2. If such a node lies \(k\) links down, then</p>
+<div class="math">\[2\le\left(\tfrac34\right)^k(n+1),\qquad\text{so}\qquad k\le\log_{4/3}\frac{n+1}2\approx2.41\,\log_2\frac{n+1}2.\]</div>
+<p>The <a href="logarithm_laws.html">logarithm</a> turns a repeated factor into a number of steps.</p>
+<p><strong>Repair by rotation.</strong> Insert or delete as usual. Then go back up the path, updating each count and comparing the two weights. Suppose a right subtree is too heavy. Let \(y\) be its root, \(p\) the weight of the inner (left) subtree of \(y\), and \(q\) the weight of the outer one.</p>
+<ul><li>If \(p&lt;2q\), make one left <a href="tree_rotation.html">rotation</a>, which lifts \(y\).</li><li>If \(p\ge2q\), make a <a href="tree_rotation.html#double_rotation">double rotation</a>, which lifts the root of the inner subtree.</li></ul>
+<p>A heavy left side is the mirror image. Nievergelt and Reingold introduced such trees in 1972 with other constants. A theorem of Hirai and Yamamoto, quoted here, says that 3 and 2 restore the rule after every insertion or deletion. The code tests all such trees with at most 8 keys.</p>
+<p><strong>Repair by rebuilding.</strong> Alternatively, find the highest node on the path that breaks the rule, and rebuild its subtree so that the two weights at every node differ by at most 1. The work is proportional to the subtree's weight \(W\).</p>
+<p>Why is that affordable? The lighter side weighs less than \(W/4\), so the weights differ by more than \(W/2\). They differed by at most 1 when the node was new or last rebuilt, and each update below changes the difference by 1. So more than \(W/2-1\) updates have passed through it. A broken node has \(W\ge5\), which makes \(W/2-1\ge0.3\,W\). Charge the rebuild to those updates, at most \(\frac{10}3\) units each. An update is charged at most once per level, so its <a href="amortized_analysis.html">amortized</a> cost is \(O(\log n)\), where \(n\) is the largest size so far.</p></div><div class="txt"><h4>Example</h4><p>Insert 1, 2, 3, 4, 5, 6 and repair by rotation.</p>
+<ul><li><strong>1, 2, 3</strong> form a chain. At 1 the weights are 1 and 3, which is allowed.</li><li><strong>4</strong> makes the weights at 1 equal to 1 and 4. Here \(y=2\), \(p=1\) and \(q=3\). Since \(1&lt;2\cdot3\), rotate once. The root is now 2.</li><li><strong>5</strong> makes the weights at 2 equal to 2 and 4, and at 3 equal to 1 and 3. Both are fine.</li><li><strong>6</strong> makes the weights at 3 equal to 1 and 4. Rotate once there.</li></ul>
+<p>The root 2 has children 1 and 4. Node 4 has children 3 and 5, and 6 is the right child of 5.</p><h4>Where it goes wrong</h4><p><strong>Leaving out the 1.</strong> A node with one child has subtree sizes 0 and 1. No multiple of 0 reaches 1, so every two-key tree would break the rule.</p>
+<p><strong>Changing the constants.</strong> Allow a ratio of at most 2 and keep the test \(p&lt;2q\). Take root 20 with children 10 and 50, where 50 has children 40 and 60. Insert 30. The weights at 20 are 2 and 5, with \(p=3\) and \(q=2\), so one rotation lifts 50. Its subtrees weigh 5 and 2, and the rule is still broken.</p><h4>Try it</h4><p>Insert 10, 40, 30, 20 into an empty tree. Where does the rule break, and which rotation repairs it?</p><details><summary>Show the solution</summary><p>When 20 arrives, 10 has right child 40, which has left child 30. The weights at 10 become 1 and 4, with \(y=40\), \(p=3\) and \(q=1\). Since \(3\ge2\), make a double rotation. It lifts 30 to the root, with children 10 and 40, and 20 goes to the right of 10. The root weights are 3 and 2.</p>
+<p>A single rotation would put 40 at the root with weights 4 and 1.</p></details><h4>Check</h4><div class="q"><p>A weight-balanced tree with ratio 3 holds 1023 keys. At most how many keys lie in a subtree three links below the root?</p><button type="button">127</button><p class="why" role="status" hidden>Not this one. This is the size when every split is even.</p><button type="button" data-ok=1>431</button><p class="why" role="status" hidden>Right. The weight is at most \(1024\cdot\left(\frac34\right)^3=432\), and the number of keys is one less.</p><button type="button">1020</button><p class="why" role="status" hidden>Not this one. This would need a chain.</p></div><h4>How it connects</h4><ul><li><a href="logarithm_laws.html">Laws of logarithms</a>: Every step down multiplies the weight by at most \(\frac34\), and the logarithm converts that factor into a bound on the number of steps.</li><li><a href="order_statistic_tree.html">Augmented search tree</a>: That page uses stored sizes to find ranks. Here the same sizes also decide when to rotate, so a tree that answers rank questions needs no height or color.</li><li><a href="avl_tree.html">AVL tree</a>: It compares heights and is shallower in the worst case, about \(1.44\log_2n\) links. With a million keys its height is at most 27, against 44 here. Prefer it when searches far outnumber updates and ranks are not needed.</li><li><a href="red_black_tree.html">Red-black tree</a>: One bit per node and at most \(2\log_2(n+1)-1\) links. An insertion needs at most two rotations, while here one insertion can call for repairs at several nodes of the path.</li><li><a href="treap.html">Treap</a>: Random priorities give expected logarithmic depth without any balance test. The rule here gives a guarantee that does not depend on chance.</li><li><a href="amortized_analysis.html">Amortized analysis</a>: The rebuilding proof charges one large repair to the updates that caused the imbalance, and it holds for every sequence of updates.</li><li><a href="orthogonal_range_tree.html">Range tree</a>: There each node carries a sorted list of its whole subtree, so a rotation forces long lists to be made again. The argument above shows that heavy nodes need repair rarely.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import math
+def size(t): return 0 if t is None else t[3]
+def w(t): return size(t) + 1
+def mk(l, k, r): return (l, k, r, size(l) + size(r) + 1)
+def fix(l, k, r, D, G):
+    if w(r) &gt; D*w(l):
+        a, y, b, _ = r
+        if w(a) &lt; G*w(b): return mk(mk(l, k, a), y, b)
+        c, z, d, _ = a; return mk(mk(l, k, c), z, mk(d, y, b))
+    if w(l) &gt; D*w(r):
+        a, y, b, _ = l
+        if w(b) &lt; G*w(a): return mk(a, y, mk(b, k, r))
+        c, z, d, _ = b; return mk(mk(a, y, c), z, mk(d, k, r))
+    return mk(l, k, r)
+def ins(t, x, D=3, G=2):
+    if t is None: return mk(None, x, None)
+    l, k, r, _ = t
+    return fix(ins(l, x, D, G), k, r, D, G) if x &lt; k else fix(l, k, ins(r, x, D, G), D, G)
+def popmin(t):
+    l, k, r, _ = t
+    if l is None: return k, r
+    m, l = popmin(l); return m, fix(l, k, r, 3, 2)
+def dele(t, x):
+    l, k, r, _ = t
+    if x &lt; k: return fix(dele(l, x), k, r, 3, 2)
+    if x &gt; k: return fix(l, k, dele(r, x), 3, 2)
+    if l is None or r is None: return l or r
+    m, r = popmin(r); return fix(l, m, r, 3, 2)
+def ok(t, D=3):
+    return t is None or (w(t[0]) &lt;= D*w(t[2]) and w(t[2]) &lt;= D*w(t[0]) and ok(t[0], D) and ok(t[2], D))
+def keys(t): return [] if t is None else keys(t[0]) + [t[1]] + keys(t[2])
+def height(t): return -1 if t is None else 1 + max(height(t[0]), height(t[2]))
+def shapes(n, off=0):                       # every tree with n keys that obeys the rule
+    if n == 0: yield None; return
+    for i in range(n):
+        if i + 1 &lt;= 3*(n - i) and n - i &lt;= 3*(i + 1):
+            right = list(shapes(n - 1 - i, off + i + 1))
+            for a in shapes(i, off):
+                for b in right: yield mk(a, off + i, b)
+least = {}
+for n in range(9):                          # constants 3 and 2 on all small trees
+    for t in shapes(n):
+        least.setdefault(height(t), n)
+        for p in range(n + 1):
+            u = ins(t, p - .5); assert ok(u) and keys(u) == sorted(list(range(n)) + [p - .5])
+        for p in range(n):
+            u = dele(t, p); assert ok(u) and keys(u) == [k for k in range(n) if k != p]
+W = [2]                                     # least weight for each height
+while W[-1] &lt;= 10**6 + 1: W.append(W[-1] + max(1, -(-W[-1]//3)))
+assert [v - 1 for v in W[:6]] == [1, 2, 3, 5, 7, 10] and len(W) - 2 == 44
+assert all(W[h] - 1 == n for h, n in least.items() if h &gt;= 0)
+assert 44 &lt;= math.log((10**6 + 1)/2, 4/3) &lt; 46 and abs(1/math.log2(4/3) - 2.41) &lt; .001
+A = [1, 2]
+while A[-1] &lt;= 10**6: A.append(1 + A[-1] + A[-2])
+assert len(A) - 2 == 27
+leaf = lambda k: mk(None, k, None)
+T = {}; t = None                            # worked example
+for i in range(1, 7): t = ins(t, i); T[i] = t
+assert T[3] == mk(None, 1, mk(None, 2, leaf(3))) and T[4] == mk(leaf(1), 2, mk(None, 3, leaf(4)))
+assert (w(T[5][0]), w(T[5][2]), w(T[5][2][0]), w(T[5][2][2])) == (2, 4, 1, 3)
+assert T[6] == mk(leaf(1), 2, mk(leaf(3), 4, mk(None, 5, leaf(6))))
+q = mk(leaf(10), 20, mk(leaf(40), 50, leaf(60)))     # ratio 2 fails
+u = ins(q, 30, 2, 2); assert ok(q, 2) and u[1] == 50 and (w(u[0]), w(u[2])) == (5, 2) and not ok(u, 2)
+t = None                                    # Try it
+for i in (10, 40, 30): t = ins(t, i)
+assert t == mk(None, 10, mk(leaf(30), 40, None))
+v = mk(None, 10, mk(mk(leaf(20), 30, None), 40, None)); a, y, b, _ = v[2]
+assert (w(v[0]), w(v[2]), w(a), w(b)) == (1, 4, 3, 1)
+assert ins(t, 20) == mk(mk(None, 10, leaf(20)), 30, leaf(40))
+s = mk(mk(None, 10, a), y, b); assert (w(s[0]), w(s[2])) == (4, 1)
+assert 1024*27//64 - 1 == 431 and 1024//8 - 1 == 127 and 1023 - 3 == 1020
+# rebuilding: increasing keys, the work is checked against the proved charge
+def even(ks):
+    if not ks: return None
+    m = len(ks)//2; return mk(even(ks[:m]), ks[m], even(ks[m+1:]))
+work = charge = 0
+def add(t, x):
+    if t is None: return leaf(x)
+    l, k, r, _ = t
+    return mk(add(l, x), k, r) if x &lt; k else mk(l, k, add(r, x))
+def repair(t, x):
+    global work, charge
+    charge += 1                             # one charge for each node on the path
+    l, k, r, _ = t
+    if w(l) &gt; 3*w(r) or w(r) &gt; 3*w(l): work += w(t); return even(keys(t))
+    if x == k: return t
+    return mk(repair(l, x), k, r) if x &lt; k else mk(l, k, repair(r, x))
+t = None
+for i in range(1, 1001):
+    t = repair(add(t, i), i); assert ok(t)
+assert keys(t) == list(range(1, 1001)) and work &lt;= 10/3*charge
+assert all(W_/2 - 1 &gt;= .3*W_ - 1e-12 for W_ in range(5, 2000))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="amortized_analysis.html">Amortized analysis</a>, <a href="logarithm_laws.html">Laws of logarithms</a>, <a href="tree_rotation.html">Rotation</a></p><p><b>Inside.</b> <a href="balanced_tree.html">Balanced tree</a></p><p><b>Holds.</b> <span title="Replacing one lopsided subtree by an evenly split one and charging the work to the updates that made it lopsided">Partial rebuilding</span></p><p><b>Also connected.</b> <a href="avl_tree.html">AVL tree</a>, <a href="order_statistic_tree.html">Augmented search tree</a>, <a href="orthogonal_range_tree.html">Range tree</a>, <a href="red_black_tree.html">Red-black tree</a>, <a href="tree_rotation.html">Rotation</a>, <a href="search_tree.html">Search tree</a>, <a href="treap.html">Treap</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finger trees</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Finger trees</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A finger tree stores a sequence with pointers near both ends and ever larger blocks toward the middle, so that the ends are cheap to change and a cut costs a number of steps logarithmic in its distance from the nearer end.</strong></p><p>A radio editor keeps a long line of recordings and mostly adds or removes them at the two ends. Now and then the editor cuts the line at a given minute, and yesterday's version must stay readable. An array is fast at the ends, but a cut that keeps the old version means copying. A <a href="balanced_tree.html">balanced tree</a> cuts quickly, but every change walks down from the root. Can one structure do both?</p>
+<p><strong>The structure.</strong> A <em>finger</em> is a pointer kept near a place of frequent use. A <strong>finger tree</strong> keeps one at each end. It is empty, or holds one item, or has three parts:</p>
+<ul><li>a front <em>digit</em> of 1 to 4 items;</li><li>a middle, which is again a finger tree;</li><li>a back digit of 1 to 4 items.</li></ul>
+<p>The items of the middle are blocks of 2 or 3 items from the level above. So a block on level \(k\) holds between \(2^k\) and \(3^k\) recordings. Every block and every middle stores its total length. This form is due to Hinze and Paterson (2006).</p>
+<p><strong>Add at the back.</strong> If the back digit has fewer than four items, append the new one. Otherwise pack its first three items into a block, add that block to the back of the middle by the same rule, and keep the fourth item and the new one.</p>
+<p><strong>Remove at the back.</strong> Take the last item. If the digit is now empty, unpack the last block of the middle, or divide the front digit if the middle is empty. The front works alike.</p>
+<p><strong>Cut at minute \(c\).</strong> Add stored totals from the front, enter the first part where the running total reaches \(c\), and repeat inside it. The parts on each side form two new trees.</p>
+<p><strong>Why it is correct.</strong> Packing moves brackets and never changes the order. By <a href="order_free_computation.html">associativity</a>, every bracketing has the same total. Any associative summary can replace minutes.</p>
+<p><strong>Why the ends are cheap.</strong> Call a digit of 1 or 4 items <em>dangerous</em>. Going down a level turns a 4 into a 2, or a 1 into a 2 or 3. So each of the \(r\) levels passed loses one dangerous digit, and the level where it stops gains at most two. With the number of dangerous digits as the potential in the <a href="potential_method.html">potential method</a>, a change to the latest version has an amortized cost of at most \((r+1)-r+2=3\) levels.</p>
+<p><strong>Why a cut is cheap.</strong> At either end, the digits on levels 0 to \(k-1\) hold at least \(1+2+\dots+2^{k-1}=2^k-1\) items. So the item in place \(d\) from the nearer end lies on a level \(k\) with \(2^k\le d\), and the search visits \(O(\log d)\) levels. Hinze and Paterson show that cutting and joining take amortized time logarithmic in the size of the smaller piece (quoted here).</p></div><div class="txt"><h4>Example</h4><p>Nine recordings of 3, 5, 4, 2, 6, 3, 7, 5 and 4 minutes are added at the back, one by one.</p>
+<table><tr><th>Level</th><th>Front digit</th><th>Back digit</th><th>Total</th></tr><tr><td>0</td><td>3</td><td>5, 4</td><td>39</td></tr><tr><td>1</td><td>(5, 4, 2)</td><td>(6, 3, 7)</td><td>27</td></tr></table>
+<p><strong>Cut at minute 22.</strong></p>
+<ol><li>The front digit gives 3, and the middle brings the total to \(3+27=30\). The cut is inside the middle.</li><li>On level 1, the first block brings the total to \(3+11=14\) and the second to \(14+16=30\). Open the second.</li><li>Inside, \(14+6=20\) and \(20+3=23\). The sixth recording is playing.</li></ol>
+<p>The front piece is 3, 5, 4, 2, 6 and reuses the block (5, 4, 2). The back piece is 7, 5, 4, and \(20+3+16=39\).</p><h4>Where it goes wrong</h4><p><strong>Starting again and again from one old version.</strong> Take a version whose back digits have four items on levels 0 to 7, with nothing below. One addition at the back touches 9 levels. A thousand additions to this same version touch 9,000. If each middle is left as a delayed computation, as in <a href="lazy_evaluation.html">lazy evaluation</a>, the amortized bounds hold for old versions too, as Hinze and Paterson show.</p>
+<p><strong>Storing a summary that cannot be combined.</strong> The mean of the block (5, 4, 2) is \(\frac{11}3\). Averaging it with a single 3 gives \(\frac{10}3\), but the mean of the four is \(3.5\).</p><h4>Try it</h4><p>The back digits on levels 0, 1 and 2 have four items each, and the middle below level 2 is empty. How many levels does one addition at the back touch? How many do the next 27 touch together?</p><details><summary>Show the solution</summary><p>Levels 0, 1 and 2 each send a block down and keep two items, and level 3 receives one. Four levels are touched.</p>
+<p>From two items, every third addition sends a block down and leaves two again. So every third reaches level 1, every ninth level 2 and every 27th level 3. Together they touch \(27+9+3+1=40\) levels. By the <a href="geometric_series.html">geometric series</a> \(1+\frac13+\frac19+\dots=\frac32\), additions at one end of an empty tree average less than \(\frac32\) levels.</p></details><h4>Check</h4><div class="q"><p>In a finger tree of 1,000,000 recordings, how many levels at most does a search for place 100 from the back enter?</p><button type="button">About 20, because \(\log_2 1{,}000{,}000\approx20\)</button><p class="why" role="status" hidden>Not this one. That is the path from the root of a balanced tree.</p><button type="button" data-ok=1>7</button><p class="why" role="status" hidden>Right. The level \(k\) satisfies \(2^k\le100\), so \(k\le6\), and the levels are numbered from 0.</p><button type="button">100</button><p class="why" role="status" hidden>Not this one. The search passes whole blocks by their stored totals.</p></div><h4>How it connects</h4><ul><li><a href="order_free_computation.html">Order-free computation</a>: Associativity makes the stored total of a block independent of how its items were packed, so digits and blocks can be regrouped after every change.</li><li><a href="potential_method.html">Potential method</a>: The number of digits with 1 or 4 items is a potential that falls by one on every level an operation passes.</li><li><a href="persistent_structure.html">Persistent structure</a>: An addition writes new digits only on the levels it touches and shares all other blocks, so the old root still leads to the old line.</li><li><a href="lazy_evaluation.html">Lazy evaluation</a>: Delaying the work on the middle keeps the amortized bounds valid when several changes start from the same old version.</li><li><a href="balanced_tree.html">Balanced tree</a>: With stored sizes it finds and cuts any place in \(O(\log n)\) worst-case steps. It is the plainer choice when no place is used more than others, and it pays \(O(\log n)\) at the ends as well.</li><li><a href="circular_buffer.html">Circular buffer</a>: It changes either end and reaches any place in constant time. It is better when old versions are not needed and cuts are rare, because a cut copies at least the shorter piece.</li><li><a href="splay_tree.html">Splay tree</a>: It also favors recently used places, with \(O(\log n)\) amortized cost. A search rewrites the tree, so it suits a single current version.</li><li><a href="segment_tree.html">Segment tree</a>: It stores the same kind of summaries over a fixed row of places, so items can change but cannot be added or cut off.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+touched = 0
+def m(x): return x[1] if x else 0                       # stored minutes of a block or tree
+def I(d): return (&#x27;i&#x27;, d)
+def node(xs): return (&#x27;n&#x27;, sum(map(m, xs)), tuple(xs))
+def deep(p, mid, s): return (&#x27;D&#x27;, sum(map(m, p)) + m(mid) + sum(map(m, s)), tuple(p), mid, tuple(s))
+def push(t, x, back=True):
+    global touched; touched += 1
+    if t is None: return (&#x27;S&#x27;, m(x), x)
+    if t[0] == &#x27;S&#x27;: return deep((t[2],), None, (x,)) if back else deep((x,), None, (t[2],))
+    p, mid, s = t[2:]
+    if back: return deep(p, mid, s+(x,)) if len(s) &lt; 4 else deep(p, push(mid, node(s[:3])), (s[3], x))
+    return deep((x,)+p, mid, s) if len(p) &lt; 4 else deep((x, p[0]), push(mid, node(p[1:]), False), s)
+def small(xs):
+    if len(xs) &lt; 2: return (&#x27;S&#x27;, m(xs[0]), xs[0]) if xs else None
+    return deep(xs[:len(xs)//2], None, xs[len(xs)//2:])
+def mk(p, mid, s):                                      # one digit may be empty
+    if p and s: return deep(p, mid, s)
+    if mid is None: return small(p or s)
+    b, rest = pop(mid, bool(p)); return deep(p, rest, b[2]) if p else deep(b[2], rest, s)
+def pop(t, back=True):
+    global touched; touched += 1
+    if t[0] == &#x27;S&#x27;: return t[2], None
+    p, mid, s = t[2:]
+    return (s[-1], mk(p, mid, s[:-1])) if back else (p[0], mk(p[1:], mid, s))
+def flat(x):
+    if x is None: return []
+    if x[0] == &#x27;i&#x27;: return [x[1]]
+    parts = {&#x27;n&#x27;: lambda: x[2], &#x27;S&#x27;: lambda: (x[2],), &#x27;D&#x27;: lambda: x[2]+(x[3],)+x[4]}[x[0]]()
+    return [v for y in parts for v in flat(y)]
+def cut(xs, c, seen):
+    for i, x in enumerate(xs):
+        if seen + m(x) &gt;= c: return xs[:i], x, xs[i+1:], seen
+        seen += m(x)
+def split(t, c, seen=0, lev=0):                         # before, item, after, minutes before, level
+    if t[0] == &#x27;S&#x27;: return None, t[2], None, seen, lev
+    p, mid, s = t[2:]; a = seen + sum(map(m, p))
+    if a &gt;= c: l, x, r, q = cut(p, c, seen); return small(l), x, mk(r, mid, s), q, lev
+    if a + m(mid) &gt;= c:
+        ml, b, mr, q, k = split(mid, c, a, lev+1); l, x, r, q = cut(b[2], c, q)
+        return mk(p, ml, l), x, mk(r, mr, s), q, k
+    l, x, r, q = cut(s, c, a + m(mid)); return mk(p, mid, l), x, small(r), q, lev
+def digits(t):
+    out = []
+    while t and t[0] == &#x27;D&#x27;: out.append((len(t[2]), len(t[4]))); t = t[3]
+    return out
+phi = lambda t: sum((a in (1, 4)) + (b in (1, 4)) for a, b in digits(t))
+# the example
+L = [3,5,4,2,6,3,7,5,4]; t = None
+for d in L: t = push(t, I(d))
+mid = t[3]; assert digits(t) == [(1,2),(1,1)] and t[1] == 39 and mid[1] == 27 and mid[3] is None
+assert flat(mid[2][0]) == [5,4,2] and mid[2][0][1] == 11 and flat(mid[4][0]) == [6,3,7] and mid[4][0][1] == 16
+l, x, r, q, k = split(t, 22)
+assert (flat(l), x[1], flat(r), q, k) == ([3,5,4,2,6], 3, [7,5,4], 20, 1) and l[1] == 20 and r[1] == 16
+assert l[3][2] is mid[2][0] and flat(t) == L            # the block is shared, the old version is intact
+# random use of both ends: correct, and at most 3 levels amortized
+random.seed(1)
+for _ in range(60):
+    t, ref, total, pb = None, [], 0, random.random()
+    for j in range(1, 301):
+        b = random.random() &lt; .5; before = phi(t); touched = 0
+        if not ref or random.random() &lt; pb: t = push(t, I(j), b); ref = ref+[j] if b else [j]+ref
+        else: y, t = pop(t, b); assert y[1] == ref.pop(-1 if b else 0)
+        total += touched; assert touched + phi(t) - before &lt;= 3 and total &lt;= 3*j
+    assert flat(t) == ref
+# the level of place d, and every cut
+for n in (1, 2, 9, 100, 700):
+    t = None
+    for j in range(n): t = push(t, I(1), random.random() &lt; .5)
+    for i in range(1, n+1):
+        l, x, r, q, k = split(t, i); assert q == i-1 == len(flat(l)) and len(flat(r)) == n-i and 2**k &lt;= min(i, n+1-i)
+assert 2**6 &lt;= 100 &lt; 2**7
+# full back digits
+def block(h): return I(1) if h == 0 else node([block(h-1)]*3)
+def full(D):
+    t = None
+    for h in reversed(range(D)): t = deep([block(h)]*2, t, [block(h)]*4)
+    return t
+f = full(8); assert f[1] == 19680 and digits(f) == [(2,4)]*8; touched = 0
+for _ in range(1000): push(f, I(1))
+assert touched == 9000
+g = full(3); touched = 0; g = push(g, I(1)); assert touched == 4 and digits(g) == [(2,2)]*3
+touched = 0
+for _ in range(27): g = push(g, I(1))
+assert touched == 40
+t = None; touched = 0
+for j in range(1, 3001): t = push(t, I(1)); assert touched &lt; 1.5*j
+assert abs((11/3+3)/2 - 10/3) &lt; 1e-12 and (3+5+4+2)/4 == 3.5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="balanced_tree.html">Balanced tree</a>, <a href="persistent_structure.html">Persistent structure</a>, <a href="potential_method.html">Potential method</a></p><p><b>Inside.</b> <a href="persistent_structure.html">Persistent structure</a></p><p><b>Also connected.</b> <a href="circular_buffer.html">Circular buffer</a>, <a href="geometric_series.html">Geometric series</a>, <a href="lazy_evaluation.html">Lazy evaluation</a>, <a href="order_free_computation.html">Order-free computation</a>, <a href="segment_tree.html">Segment tree</a>, <a href="splay_tree.html">Splay tree</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

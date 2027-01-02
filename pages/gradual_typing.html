@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gradual typing</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Gradual typing</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Gradual typing lets typed and untyped code run in one program. Checks at the places where they meet protect the typed code, and a failed check names the less precisely typed side.</strong></p><p>A weather station runs on a script without types. Its author has added types to one routine, <code>twice_at_seven</code>, which takes a function from integers to integers, calls it with 7 and doubles the result. One day the script passes it this function:</p>
+<p><code>late = fun x -&gt; if x &gt; 5 then &quot;late&quot; else x</code></p>
+<p>Where doubling a text repeats it, the routine returns <code>&quot;latelate&quot;</code>, although its type promises an integer. How can the program stop at the broken promise and name the side that broke it?</p>
+<p><strong>The unknown type.</strong> Gradual typing, introduced by Siek and Taha in 2006, reads every missing type as \(?\), the type of values about which nothing is known. Where an ordinary <a href="type_system.html">type system</a> asks for equal types, the checker asks for <strong>consistency</strong>, written \(\sim\). For any type \(T\) and any basic type \(B\), such as \(\text{Int}\) or \(\text{Bool}\),</p>
+<div class="math">\[?\sim T,\qquad T\sim\,?,\qquad B\sim B,\qquad S_1\to S_2\sim T_1\to T_2\ \text{ when }\ S_1\sim T_1,\ S_2\sim T_2.\]</div>
+<p>No other pairs are consistent.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Before the run, check the program with \(\sim\) and reject definite clashes such as <code>1 + true</code>.</li><li>Where two types are consistent but different, insert a <strong>cast</strong> from one to the other. Its two sides are the <em>value</em> that passes through and the <em>context</em>, the code that receives it.</li><li>During the run, a cast from \(?\) to a basic type tests the kind of the value. A failure stops the program and <strong>blames the value</strong>. A cast from a basic type to \(?\) does nothing.</li><li>No test shows what a function returns for every input, so a cast of \(f\) from \(S_1\to S_2\) to \(T_1\to T_2\) makes a wrapper. Called with \(x\), the wrapper casts \(x\) from \(T_1\) to \(S_1\), calls \(f\), and casts the result from \(S_2\) to \(T_2\). In the cast of \(x\) <strong>the two sides trade places</strong>, because the context supplied \(x\).</li><li>A cast between \(?\) and a function type goes through \(?\to?\). Coming from \(?\), it first tests that the value is a function.</li></ol>
+<p><strong>Who can be blamed?</strong> Call \(T'\) <em>less precise</em> than \(T\) if it is \(T\) with some parts, or none, replaced by \(?\).</p>
+<p><em>Claim.</em> Suppose every cast joins a type \(T\) to a less precise \(T'\). Then no cast ever blames the side of \(T\).</p>
+<p><em>Proof.</em> A test fails only in a cast from \(?\) to \(T\), and it blames the value, which is on the side of \(?\). A call of a wrapper replaces its cast by casts of the two parts, and each part of \(T'\) is less precise than the same part of \(T\). In the argument cast the direction turns round and the sides trade places, so the side of \(T\) stays with the part of \(T\). The assumption is therefore a <a href="state_invariant.html">invariants</a>. \(\square\)</p>
+<p>Wadler and Findler proved this for a full language in 2009, under the title "Well-typed programs can't be blamed".</p></div><div class="txt"><h4>Example</h4><p><strong>A function enters typed code.</strong> The script passes <code>late</code>, which is cast from \(?\) to \(\text{Int}\to\text{Int}\). The value is the script's, and the context is the typed routine.</p>
+<ul><li><code>late</code> is a function, so the first test passes and a wrapper is made.</li><li>The routine calls the wrapper with 7, which passes untested.</li><li><code>late</code> returns <code>&quot;late&quot;</code>. The cast from \(?\) to \(\text{Int}\) fails and blames the value's side, the script.</li></ul>
+<p>The program stops before the doubling. With 3 in place of 7 nothing fails, and the answer is 6.</p>
+<p><strong>A function leaves typed code.</strong> A typed <code>half</code> of type \(\text{Int}\to\text{Int}\) is cast to \(?\), and the script calls it with <code>&quot;six&quot;</code>. The argument cast, from \(?\) to \(\text{Int}\) with the sides exchanged, fails and blames the context of <code>half</code>, again the script.</p><h4>Where it goes wrong</h4><p><strong>Chaining consistency.</strong> \(\text{Int}\sim\,?\) and \(?\sim\text{Bool}\), but \(\text{Int}\not\sim\text{Bool}\). If consistency were transitive, any two types would be consistent and the checker would reject nothing.</p>
+<p><strong>Types that are not comparable.</strong> \(\text{Int}\to\,?\) and \(?\to\text{Bool}\) are consistent, but neither is less precise than the other. A cast between them can blame either side.</p>
+<p><strong>Reading blame as guilt.</strong> Blame says who departed from the written type. The type itself may have been too narrow.</p>
+<p><strong>Crossing often.</strong> Let a function of type \(\text{Int}\to\text{Int}\) go out to \(?\) and come back 1000 times. It carries 2000 wrappers, and one call performs 2000 tests. Some systems merge wrappers.</p><h4>Try it</h4><p>A typed routine <code>count</code> has type \((\text{Int}\to\text{Bool})\to\text{Int}\) and calls its argument with 4. The script passes <code>fun n -&gt; n + 1</code>. Which test fails, and who is blamed? What if the body of <code>count</code> calls its argument with <code>true</code>?</p><details><summary>Show the solution</summary><p><code>count</code> is cast to \(?\), with the script as its context. In the argument cast the sides trade places, so the script's function is the value. The test for a function passes, and the number 4 needs no test. The result 5 is cast from \(?\) to \(\text{Bool}\), which fails and blames the script.</p>
+<p>In the second case nothing runs. Both types are known, and \(\text{Bool}\not\sim\text{Int}\), so the checker rejects <code>count</code>.</p></details><h4>Check</h4><div class="q"><p>An untyped function passes the cast from \(?\) to \(\text{Int}\to\text{Int}\). What is known at that moment?</p><button type="button">It returns an integer for every integer</button><p class="why" role="status" hidden>Not this one. No finite test could establish this.</p><button type="button" data-ok=1>It is a function, and each result will be tested when it is returned</button><p class="why" role="status" hidden>Right. The wrapper delays that check until a call.</p><button type="button">It can no longer cause blame</button><p class="why" role="status" hidden>Not this one. A later call may return a text.</p></div><h4>How it connects</h4><ul><li><a href="state_invariant.html">Invariants</a>: "Every cast joins a type to a less precise one" holds at the start and survives every step, and under it a failed test can blame only the less precise side.</li><li><a href="type_inference.html">Type inference</a>: It finds types from the program alone and rejects what does not fit, and the run needs no casts. Prefer it when the whole program can be typed. Gradual typing accepts the part that cannot.</li><li><a href="static_checking.html">Static checking</a>: Optional types can also be checked and then erased, which adds no tests to the run. A wrong value from untyped code then travels on, as <code>&quot;latelate&quot;</code> did, and the error appears far from its cause.</li><li><a href="program_contract.html">Program contract</a>: A cast is a contract written as a type. Contracts for functions, from Findler and Felleisen, use the same wrapper and the same exchange of sides. They can test any computable condition, but they are usually not checked before the run.</li><li><a href="assume_guarantee_contracts.html">Assume-guarantee reasoning</a>: The typed side's guarantee holds under assumptions about what it receives. The cast tests those assumptions, since nobody has proved them.</li><li><a href="subtyping.html">Subtyping</a>: Both relations compare functions part by part. Subtyping reverses the input part and is transitive, while consistency is symmetric and not transitive.</li><li><a href="type_soundness.html">Type soundness</a>: Typed code still never applies an operation to a value of the wrong kind. Progress gains a third outcome, in which the program has stopped with blame.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+Q, I, B = &quot;?&quot;, &quot;Int&quot;, &quot;Bool&quot;; Ar = lambda s, t: (&quot;-&gt;&quot;, s, t)
+class Blame(Exception): pass
+fn = lambda t: t[0] == &quot;-&gt;&quot;
+def consistent(s, t): return Q in (s,t) or s == t or (fn(s) and fn(t) and consistent(s[1],t[1]) and consistent(s[2],t[2]))
+kind = lambda v: &quot;-&gt;&quot; if callable(v) else B if isinstance(v, bool) else I if isinstance(v, int) else &quot;Text&quot;
+tests = [0]
+def cast(v, s, t, value, around):                # value and around name the two sides
+    assert consistent(s, t)
+    if s == t: return v
+    if s == Q:
+        tests[0] += 1
+        if kind(v) != (t if not fn(t) else &quot;-&gt;&quot;): raise Blame(value)
+        if not fn(t): return v
+        s = Ar(Q, Q)
+    elif not fn(s): return v                     # a basic type to ?
+    if t == Q: t = Ar(Q, Q)
+    if s == t: return v
+    return lambda x: cast(v(cast(x, t[1], s[1], around, value)), s[2], t[2], value, around)
+def blamed(run):
+    try: run(); return None
+    except Blame as b: return b.args[0]
+late = lambda x: &quot;late&quot; if x &gt; 5 else x
+twice_at = lambda n: lambda f: f(n)*2
+assert twice_at(7)(late) == &quot;latelate&quot;                                   # no checks
+g = cast(late, Q, Ar(I,I), &quot;script&quot;, &quot;typed&quot;)                            # the boundary test passes
+assert blamed(lambda: twice_at(7)(g)) == &quot;script&quot; and twice_at(3)(g) == 6
+h = cast(lambda x: x//2, Ar(I,I), Q, &quot;typed&quot;, &quot;script&quot;)
+assert h(6) == 3 and blamed(lambda: h(&quot;six&quot;)) == &quot;script&quot;
+assert consistent(I,Q) and consistent(Q,B) and not consistent(I,B) and consistent(Ar(I,Q),Ar(Q,B)) and not consistent(Ar(I,I),Ar(B,I))
+f = lambda x: x+1
+for _ in range(1000): f = cast(cast(f, Ar(I,I), Q, &quot;typed&quot;, &quot;script&quot;), Q, Ar(I,I), &quot;script&quot;, &quot;typed&quot;)
+import sys; sys.setrecursionlimit(20000)
+tests[0] = 0; assert f(1) == 2 and tests[0] == 2000
+count = cast(lambda p: int(p(4)), Ar(Ar(I,B),I), Q, &quot;typed&quot;, &quot;script&quot;)
+assert blamed(lambda: count(lambda n: n+1)) == &quot;script&quot; and count(lambda n: n &gt; 3) == 1
+# random test of the claim: each side keeps to its own type, and only the less precise side is blamed
+R = random.Random(5)
+def rtype(d): return R.choice([I,B]) if d == 0 or R.random() &lt; .3 else Ar(rtype(d-1), rtype(d-1))
+def blur(t): return Q if R.random() &lt; .3 else Ar(blur(t[1]), blur(t[2])) if fn(t) else t
+def make(t, d=3):                                # a value of type t, and anything at all for ?
+    if t == Q: t = R.choice([I, B, &quot;Text&quot;] + [Ar(Q,Q)]*(2*(d &gt; 0)))
+    if t == I: return R.randint(-9, 9)
+    if t == B: return R.random() &lt; .5
+    if t == &quot;Text&quot;: return &quot;abc&quot;
+    def f(x): use(x, t[1], d-1); return make(t[2], d-1)
+    return f
+def use(v, t, d=3):                              # code that relies on t and on nothing more
+    if t == Q: t = Ar(Q,Q) if callable(v) else kind(v)
+    assert kind(v) == (&quot;-&gt;&quot; if fn(t) else t)     # typed code never meets a value of the wrong kind
+    if fn(t) and d &gt; 0: use(v(make(t[1], d-1)), t[2], d-1)
+seen = {None: 0, &quot;less&quot;: 0}
+for _ in range(20000):
+    T = rtype(3); L = blur(T)
+    seen[blamed(lambda: use(cast(make(T), T, L, &quot;precise&quot;, &quot;less&quot;), L))] += 1
+    seen[blamed(lambda: use(cast(make(L), L, T, &quot;less&quot;, &quot;precise&quot;), T))] += 1
+assert min(seen.values()) &gt; 1000
+# types that are not comparable: either side can be blamed
+S, T = Ar(I,Q), Ar(Q,B); assert consistent(S, T)
+assert blamed(lambda: cast(lambda x: x, S, T, &quot;value&quot;, &quot;around&quot;)(&quot;six&quot;)) == &quot;around&quot;
+assert blamed(lambda: cast(lambda x: x, S, T, &quot;value&quot;, &quot;around&quot;)(6)) == &quot;value&quot;
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="function_type.html">Function type</a>, <a href="type_soundness.html">Type soundness</a>, <a href="type_system.html">Type system</a></p><p><b>Inside.</b> <a href="type_system.html">Type system</a></p><p><b>Holds.</b> <span title="The side of a cast that a failed check names as having broken the stated type">Blame</span>, <span title="Two types agree wherever neither of them says unknown">Consistency of types</span></p><p><b>Also connected.</b> <a href="assume_guarantee_contracts.html">Assume-guarantee reasoning</a>, <a href="state_invariant.html">Invariants</a>, <a href="program_contract.html">Program contract</a>, <a href="static_checking.html">Static checking</a>, <a href="subtyping.html">Subtyping</a>, <a href="type_inference.html">Type inference</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

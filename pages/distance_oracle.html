@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Distance oracles</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Distance oracles</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A distance oracle stores far fewer numbers than a full table of distances and answers every question about two points in a few steps, with an answer that is never too short and at most a fixed factor too long.</strong></p><p>A park has 10,000 trail junctions. Hikers' phones keep asking a server for the walking distance between two of them. Searching the map each time is slow. A table of all pairs has 49,995,000 entries. If answers may be up to three times too long, how little can the server store and still answer at once?</p>
+<p>Take a finite connected graph with \(n\) vertices and positive lengths on its undirected edges. Let \(d(u,v)\) be the length of a <a href="shortest_path.html">shortest path</a>. An oracle has <strong>stretch</strong> \(t\) if each answer lies between \(d(u,v)\) and \(t\,d(u,v)\). The construction below is by Mikkel Thorup and Uri Zwick.</p>
+<p><strong>What to store, for stretch 3.</strong></p>
+<ol><li>Put each vertex into a set \(A\) of landmarks with chance \(1/\sqrt n\), independently. Draw again if \(A\) is empty.</li><li>Store \(d(a,v)\) for every landmark \(a\) and every vertex \(v\).</li><li>For each \(v\) store its nearest landmark \(p(v)\), the <strong>pivot</strong>. Write \(d(v,A)\) for its distance.</li><li>For each \(v\) store its <strong>bunch</strong>: all \(w\) with \(d(v,w)&lt;d(v,A)\), with their distances, in a <a href="hash_table.html">hash table</a>.</li></ol>
+<p><strong>How to answer \((u,v)\).</strong> If \(v\) is in the bunch of \(u\), return the stored \(d(u,v)\). Otherwise return \(d(u,p(u))+d(p(u),v)\).</p>
+<p><strong>Why the stretch is 3.</strong> In the second case \(v\) is not in the bunch, so \(d(u,p(u))\le d(u,v)\). By the <a href="triangle_inequality.html">triangle inequality</a>,</p>
+<div class="math">\[d(p(u),v)\le d(p(u),u)+d(u,v)\le2\,d(u,v).\]</div>
+<p>The answer is at most \(3\,d(u,v)\). It is the length of a route, so it is never too short.</p>
+<p><strong>Why the memory is small.</strong> List the vertices by distance from \(v\). The bunch ends before the first landmark. Each vertex is a landmark with chance \(1/\sqrt n\), so on average fewer than \(\sqrt n\) come before it. The landmark table and the bunches together hold about \(2n^{3/2}\) numbers or fewer.</p>
+<p><strong>Trading stretch for memory.</strong> Use nested sets \(V=A_0\supseteq A_1\supseteq\dots\supseteq A_{k-1}\). Each keeps a member of the last with chance \(n^{-1/k}\). The bunch of \(v\) holds the members of \(A_i\) that are nearer to \(v\) than all of \(A_{i+1}\), for each \(i\), and all of \(A_{k-1}\). To answer, start with \(w=u\) and \(i=0\). While \(w\) is not in the bunch of \(v\), raise \(i\) by 1, exchange \(u\) and \(v\), and let \(w\) be the member of \(A_i\) nearest to the new \(u\). Then return \(d(u,w)+d(w,v)\). Each round adds at most \(d(u,v)\) to \(d(u,w)\), and there are at most \(k-1\) rounds. So the stretch is \(2k-1\), with about \(k\,n^{1+1/k}\) numbers. Building all this from \(m\) links takes expected time of order \(k\,m\,n^{1/k}\), a bound quoted here.</p>
+<p><strong>Why stretch below 3 saves nothing.</strong> Split \(n\) vertices into two halves and choose any of the \(n^2/4\) possible links between them, each of length 1. Across the halves, linked vertices are at distance 1. Unlinked ones are at distance at least 3, or have no route. Stretch below 3 tells these cases apart, so the data determine all the links. There are \(2^{n^2/4}\) choices, and some of them need at least \(n^2/4\) bits.</p></div><div class="txt"><h4>Example</h4><p>Junctions 0 to 9 form a ring with links of length 1. Let \(A=\{0,4\}\).</p>
+<table><tr><th>\(v\)</th><th>1</th><th>2</th><th>3</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr><tr><td>\(d(v,A)\)</td><td>1</td><td>2</td><td>1</td><td>1</td><td>2</td><td>3</td><td>2</td><td>1</td></tr><tr><td>bunch</td><td>1</td><td>1, 2, 3</td><td>3</td><td>5</td><td>5, 6, 7</td><td>5 to 9</td><td>7, 8, 9</td><td>9</td></tr></table>
+<ul><li><em>From 7 to 9.</em> The bunch of 7 contains 9. The answer 2 is exact.</li><li><em>From 3 to 8.</em> The bunch of 3 lacks 8, and \(p(3)=4\). The answer \(1+4=5\) is exact.</li><li><em>From 1 to 2.</em> Here \(p(1)=0\). The answer \(1+2=3\) is three times the true distance.</li></ul>
+<p>The bunches hold 18 numbers and the table 20, against 45 pairs. The saving grows with \(n\). For the park:</p>
+<table><tr><th>\(k\)</th><th>stretch</th><th>numbers, about</th></tr><tr><td>1</td><td>1</td><td>49,995,000</td></tr><tr><td>2</td><td>3</td><td>2,000,000</td></tr><tr><td>3</td><td>5</td><td>646,000</td></tr><tr><td>4</td><td>7</td><td>400,000</td></tr></table><h4>Where it goes wrong</h4><p><strong>One-way streets.</strong> The proof used \(d(p(u),u)=d(u,p(u))\). Let the ring run one way only, from each number to the next. From 1 to 2 the distance is 1. From 1 to landmark 0 it is 9, and from there to 2 it is 2, so the answer is 11.</p>
+<p><strong>Comparing two answers.</strong> The oracle reports 3 for the pair 1, 2 and 2 for the pair 7, 9. The true order is the reverse.</p>
+<p><strong>An unlucky set of landmarks.</strong> With \(A=\{0\}\) every answer is still within a factor 3, but the bunches hold 41 numbers. Draw again when the memory is too large.</p>
+<p><strong>Expecting to save on a sparse map.</strong> With 15,000 trails, the map is far smaller than two million numbers. The oracle then only buys speed.</p><h4>Try it</h4><p>A map has \(n\) junctions on the left, \(n\) on the right and some one-way links from left to right, each of length 1. An oracle may have any finite stretch and must return \(\infty\) when there is no route. Show that for some map it needs at least \(n^2\) bits.</p><details><summary>Show the solution</summary><p>The distance from a left junction to a right one is 1 if the link exists and \(\infty\) otherwise. A finite answer means "linked", whatever the stretch. The data determine each of the \(n^2\) possible links. The \(2^{n^2}\) maps need different data, and fewer than \(2^{n^2}\) strings are shorter than \(n^2\) bits. So some map needs \(n^2\) bits or more.</p></details><h4>Check</h4><div class="q"><p>In the version with stretch 3, the set \(A\) is chosen badly. What can suffer?</p><button type="button">The stretch</button><p class="why" role="status" hidden>Not this one. The proof holds for every nonempty \(A\).</p><button type="button" data-ok=1>The memory</button><p class="why" role="status" hidden>Right. With no landmark near \(v\), its bunch can hold almost all vertices.</p><button type="button">The number of steps for an answer</button><p class="why" role="status" hidden>Not this one. It is one lookup and at most two stored distances.</p><button type="button">The rule that answers are never too short</button><p class="why" role="status" hidden>Not this one. Every answer is the length of a route.</p></div><h4>How it connects</h4><ul><li><a href="triangle_inequality.html">Triangle inequality</a>: The detour through the pivot costs at most twice the distance to the pivot more than the direct path, and a missed bunch proves that the pivot is near.</li><li><a href="graph_spanners.html">Graph spanners</a>: A spanner offers the same exchange of stretch \(2k-1\) for about \(n^{1+1/k}\) edges. It is a smaller map, so each question still needs a search. Choose it when routes are wanted and time is not short.</li><li><a href="all_pairs_path.html">All-pairs shortest paths</a>: The full table is exact and answers in one step. It is the better choice while \(n^2\) numbers fit in memory.</li><li><a href="dijkstra_algorithm.html">Dijkstra's algorithm</a>: It stores only the map and is exact. Use it when questions are few or the map keeps changing, since one new link can make stored distances wrong.</li><li><a href="lowest_common_ancestor.html">Lowest common ancestor</a>: On a tree, the distance from each vertex to the root and a fast ancestor lookup give exact answers from about \(n\) numbers.</li><li><a href="incompressibility_argument.html">Incompressibility argument</a>: The lower bound counts maps that must have different data. For stretch below 5, maps without cycles of fewer than 6 links give order \(n^{3/2}\) bits. For stretch below \(2k+1\) in general, the matching bound needs the girth conjecture of Erdős, which is proved only in part (search of January 2027).</li><li><a href="bourgain_embedding.html">Bourgain's embedding theorem</a>: Distances to random sets also give each vertex a short list of coordinates. The stretch there is of order \(\ln n\), and here it can be fixed in advance.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import heapq, random
+from itertools import product
+INF=float(&#x27;inf&#x27;)
+def dist(adj,s):
+    D={v:INF for v in adj}; D[s]=0; h=[(0,s)]
+    while h:
+        x,u=heapq.heappop(h)
+        if x&gt;D[u]: continue
+        for v,w in adj[u]:
+            if x+w&lt;D[v]: D[v]=x+w; heapq.heappush(h,(x+w,v))
+    return D
+def oracle(D,A):                                  # stretch 3: pivots and bunches from exact distances
+    V=list(D); piv={v:min(sorted(A),key=lambda a:D[v][a]) for v in V}
+    B={v:{w:D[v][w] for w in V if D[v][w]&lt;D[v][piv[v]]} for v in V}
+    def ask(u,v):
+        return B[u][v] if v in B[u] else D[u][piv[u]]+D[piv[u]][v]
+    return piv,B,ask
+n=10; ring={v:[((v+1)%n,1),((v-1)%n,1)] for v in range(n)}; D={v:dist(ring,v) for v in ring}
+piv,B,ask=oracle(D,{0,4})
+assert [D[v][piv[v]] for v in (1,2,3,5,6,7,8,9)]==[1,2,1,1,2,3,2,1]
+assert [sorted(B[v]) for v in (1,2,3,5,6,7,8,9)]==[[1],[1,2,3],[3],[5],[5,6,7],[5,6,7,8,9],[7,8,9],[9]]
+assert ask(7,9)==2==D[7][9] and ask(3,8)==5==D[3][8] and ask(1,2)==3 and D[1][2]==1 and piv[3]==4
+assert sum(map(len,B.values()))==18 and 2*n==20 and n*(n-1)//2==45
+_,B1,ask1=oracle(D,{0}); assert sum(map(len,B1.values()))==41
+assert all(D[u][v]&lt;=ask1(u,v)&lt;=3*D[u][v] for u in D for v in D if u!=v)
+one={v:[((v+1)%n,1)] for v in range(n)}; E={v:dist(one,v) for v in one}
+assert E[1][2]==1 and E[1][0]==9 and E[1][0]+E[0][2]==11
+N=10**4; assert N*(N-1)//2==49995000 and round(2*N**1.5)==2000000
+assert round(3*N**(4/3),-3)==646000 and round(4*N**1.25)==400000
+# general k on random graphs with random lengths
+def build(D,k,rng):
+    V=list(D); n=len(V); A=[set(V)]
+    while len(A)&lt;k:
+        S={v for v in A[-1] if rng.random()&lt;n**(-1/k)}
+        if not S: A=[set(V)]; continue
+        A.append(S)
+    near=[{v:min(S,key=lambda a:(D[v][a],a)) for v in V} for S in A]
+    B={v:{w for i in range(k) for w in A[i] if (i==k-1 or D[v][w]&lt;D[v][near[i+1][v]])} for v in V}
+    def ask(u,v):
+        w,i=u,0
+        while w not in B[v]: i+=1; u,v=v,u; w=near[i][u]
+        assert i&lt;=k-1
+        return D[u][w]+D[w][v]
+    return B,ask
+rng=random.Random(1); n=60
+for rep in range(4):
+    g={v:[] for v in range(n)}
+    for v in range(n):
+        for u in ([rng.randrange(v)] if v else [])+[rng.randrange(n) for _ in range(2)]:
+            if u!=v: l=rng.randint(1,20); g[v].append((u,l)); g[u].append((v,l))
+    D={v:dist(g,v) for v in g}
+    for k in (1,2,3,4):
+        size=0
+        for _ in range(12):
+            B,ask=build(D,k,rng); size+=sum(map(len,B.values()))/12
+            if _&lt;3: assert all(D[u][v]&lt;=ask(u,v)&lt;=(2*k-1)*D[u][v] for u in D for v in D)
+        assert size&lt;=1.35*k*n**(1+1/k)            # the mean is near k n^(1+1/k) or below it
+    for _ in range(3):
+        A={v for v in g if rng.random()&lt;n**-.5} or {0}; ask=oracle(D,A)[2]
+        assert all(D[u][v]&lt;=ask(u,v)&lt;=3*D[u][v] for u in D for v in D)
+for m in (100,10**4): q=m**-.5; assert sum((1-q)**j for j in range(1,m))&lt;m**.5
+# lower bound: all 2^9 networks between two groups of three are told apart by &quot;below 3&quot;
+pairs=[(i,3+j) for i in range(3) for j in range(3)]; seen=set()
+for bits in product((0,1),repeat=9):
+    g={v:[] for v in range(6)}
+    for b,(i,j) in zip(bits,pairs):
+        if b: g[i].append((j,1)); g[j].append((i,1))
+    pat=tuple(dist(g,i)[j]&lt;3 for i,j in pairs); assert pat==tuple(b==1 for b in bits); seen.add(pat)
+assert len(seen)==2**9
+# a map with no cycle shorter than 6: the seven-point plane. Without one link its ends are 5 apart
+lines=[{i,(i+1)%7,(i+3)%7} for i in range(7)]; links=[(x,7+l) for l in range(7) for x in lines[l]]; assert len(links)==21
+for cut in links:
+    g={v:[] for v in range(14)}
+    for a,b in links:
+        if (a,b)!=cut: g[a].append((b,1)); g[b].append((a,1))
+    assert dist(g,cut[0])[cut[1]]==5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="hash_table.html">Hash table</a>, <a href="shortest_path.html">Shortest path</a>, <a href="triangle_inequality.html">Triangle inequality</a></p><p><b>Inside.</b> <a href="shortest_path.html">Shortest path</a></p><p><b>Also connected.</b> <a href="all_pairs_path.html">All-pairs shortest paths</a>, <a href="bourgain_embedding.html">Bourgain's embedding theorem</a>, <a href="dijkstra_algorithm.html">Dijkstra's algorithm</a>, <a href="graph_spanners.html">Graph spanners</a>, <a href="incompressibility_argument.html">Incompressibility argument</a>, <a href="lowest_common_ancestor.html">Lowest common ancestor</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

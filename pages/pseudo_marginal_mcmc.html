@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pseudo-marginal sampling</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Pseudo-marginal sampling</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Pseudo-marginal sampling runs Metropolis-Hastings with a random estimate in place of a likelihood that cannot be computed. If the estimate is never negative, is right on average and is kept until the next accepted move, the chain still has exactly the right stationary law.</strong></p><p>A rover crosses a sandy plain. On a share \(\theta\) of its steps the wheels slip and it stays in place. It sends a few inexact position reports. We want the posterior law of \(\theta\). The likelihood adds over every route the rover may have taken, and there are too many to list. Simulating a few routes gives a rough value of that sum. If we put it into <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a>, do we get a rough posterior?</p>
+<p>The answer is no, under two conditions and one rule for storing the estimate.</p>
+<p><strong>The setting.</strong> Let \(p(\theta)\) be the prior and \(L(\theta)\) the likelihood of the fixed data. The target is proportional to \(p(\theta)L(\theta)\). We cannot compute \(L(\theta)\), but we can draw a random number \(\hat L(\theta)\) with</p>
+<div class="math">\[\hat L(\theta)\ge0,\qquad E[\hat L(\theta)]=L(\theta)\quad\text{for every }\theta .\]</div>
+<p>For the rover, draw \(N\) routes from the model with slip rate \(\theta\) and average the chance of the reports given each route. This is right on average, even for \(N=1\). <a href="importance_sampling.html">Importance sampling</a> gives other estimates of this kind.</p>
+<p><strong>The steps.</strong> Start at some \(\theta\) with a positive draw \(\ell\) of \(\hat L(\theta)\).</p>
+<ol><li>Propose \(\theta'\) from \(q(\theta'\mid\theta)\).</li><li>Draw a value \(\ell'\) of \(\hat L(\theta')\) with new random numbers.</li><li>Accept with probability</li></ol>
+<div class="math">\[\min\left(1,\ \frac{p(\theta')\,\ell'\,q(\theta\mid\theta')}{p(\theta)\,\ell\,q(\theta'\mid\theta)}\right).\]</div>
+<ol start="4"><li>If accepted, store \(\theta'\) and \(\ell'\). If not, record \(\theta\) again and keep the <strong>old</strong> \(\ell\).</li></ol>
+<p><strong>Why the target is exact.</strong> The state of the chain is the pair \((\theta,\ell)\). This is <a href="state_augmentation.html">enlarging the state</a>: \(\theta\) alone does not settle the next step, and the pair does. Let \(g_\theta(\ell)\) be the chance that \(\hat L(\theta)\) takes the value \(\ell\). Give the pairs the law</p>
+<div class="math">\[\tilde\pi(\theta,\ell)\ \propto\ p(\theta)\,g_\theta(\ell)\,\ell .\]</div>
+<p>It is never negative because \(\ell\ge0\). The pair \((\theta',\ell')\) is proposed with chance \(q(\theta'\mid\theta)\,g_{\theta'}(\ell')\). The Metropolis-Hastings ratio for \(\tilde\pi\) is therefore</p>
+<div class="math">\[\frac{p(\theta')\,g_{\theta'}(\ell')\,\ell'\;q(\theta\mid\theta')\,g_\theta(\ell)}{p(\theta)\,g_\theta(\ell)\,\ell\;q(\theta'\mid\theta)\,g_{\theta'}(\ell')} .\]</div>
+<p>Both factors \(g\) cancel, and the ratio of step 3 is left. So \(\tilde\pi\) is stationary. Its share for \(\theta\) is</p>
+<div class="math">\[p(\theta)\sum_\ell g_\theta(\ell)\,\ell=p(\theta)\,E[\hat L(\theta)]=p(\theta)\,L(\theta).\]</div>
+<p>For continuous estimates the sum becomes an integral.</p>
+<p>"Exact" describes the stationary law. A finite run still has the usual errors from its start and length, and the chain must be able to reach every \(\theta\) of positive weight.</p>
+<p>Mark Beaumont introduced the method. Christophe Andrieu and Gareth Roberts developed its general theory.</p></div><div class="txt"><h4>Example</h4><p>The slip rate is either low or high, with equal prior chances. In some unit, \(L(\text{low})=1\) and \(L(\text{high})=2\), so the posterior is \(\frac13,\frac23\). The estimate for low is always 1. For high it is 1 or 3, each with chance \(\frac12\). Each step proposes the other rate.</p>
+<table><tr><th>pair</th><th>\(g\,\ell\)</th><th>stationary share</th><th>chance to leave</th></tr><tr><td>low, 1</td><td>\(1\)</td><td>\(\frac13\)</td><td>\(1\)</td></tr><tr><td>high, 1</td><td>\(\frac12\)</td><td>\(\frac16\)</td><td>\(1\)</td></tr><tr><td>high, 3</td><td>\(\frac32\)</td><td>\(\frac12\)</td><td>\(\frac13\)</td></tr></table>
+<p>From low, each high pair is entered with chance \(\frac12\), a flow of \(\frac13\cdot\frac12=\frac16\). The flows back are \(\frac16\cdot1\) and \(\frac12\cdot\frac13\), also \(\frac16\). The share of high is \(\frac16+\frac12=\frac23\), as it should be, although no estimate was ever equal to 2.</p><h4>Where it goes wrong</h4><p><strong>Drawing the old estimate again.</strong> Refreshing \(\ell\) at every step looks more careful. In the example the chain would then leave high with chance \(\frac12\cdot1+\frac12\cdot\frac13=\frac23\) and low with chance 1. The shares become \(\frac25\) and \(\frac35\), which is wrong. This variant is called Monte Carlo within Metropolis. Here its error shrinks when more estimates are averaged.</p>
+<p><strong>Getting stuck.</strong> Let the estimate for high be 200 with chance \(\frac1{100}\) and 0 otherwise. The mean is still 2 and the target exact. But the chain waits 100 steps on average to enter high, and then 200 steps to leave. With the exact likelihood these times are 1 and 2. In 10,000 steps it makes about 33 visits to high and not 3333.</p>
+<p><strong>Choosing \(N\).</strong> Averaging more routes reduces the sticking and makes each step cost \(N\) simulated routes. Arnaud Doucet and coauthors recommend an \(N\) for which \(\ln\hat L\) has a standard deviation between about 1.0 and 1.7. The advice, quoted here, assumes normal noise in \(\ln\hat L\) with the same variance for every \(\theta\).</p>
+<p><strong>Negative estimates.</strong> Then \(\tilde\pi\) is not a probability law. Replacing negative values by 0 changes the mean, and with it the target.</p><h4>Try it</h4><p>For high, a program estimates \(\ln L\) without bias. It returns \(0\) or \(\ln4\), each with chance \(\frac12\). For low it always returns 0. The chain uses \(e\) to that power as \(\hat L\). Which posterior does it have, and why?</p><details><summary>Show the solution</summary><p>The values of \(\hat L(\text{high})\) are 1 and 4, with mean \(\frac52\) and not 2. The proof shows that the stationary share of \(\theta\) is proportional to \(p(\theta)E[\hat L(\theta)]\), whatever that mean is. So the ratio is \(1:\frac52\), which gives \(\frac27\) and \(\frac57\approx0.714\). The correct share is \(0.667\).</p>
+<p>By <a href="jensen_inequality.html">Jensen's inequality</a>, the exponential of an unbiased noisy logarithm is too large on average. The likelihood itself must be estimated without bias.</p></details><h4>Check</h4><div class="q"><p>For every \(\theta\) an estimator has mean \(5L(\theta)\). The estimates are nonnegative and stored correctly. What is the stationary law of \(\theta\)?</p><button type="button" data-ok=1>The exact posterior</button><p class="why" role="status" hidden>Right. The factor 5 is the same for every \(\theta\) and disappears when the weights are scaled to sum to 1.</p><button type="button">A posterior with the likelihood raised to the fifth power</button><p class="why" role="status" hidden>Not this one. The factor multiplies the likelihood and is not an exponent.</p><button type="button">The posterior only when \(N\) is large</button><p class="why" role="status" hidden>Not this one. The argument holds for each fixed \(N\).</p><button type="button">A wrong law, because the estimator is biased</button><p class="why" role="status" hidden>Not this one. Only a bias factor that changes with \(\theta\) changes the target.</p></div><h4>How it connects</h4><ul><li><a href="state_augmentation.html">Enlarging the state</a>: The stored estimate becomes part of the state. On pairs the method is ordinary Metropolis-Hastings, and adding over the estimates leaves the wanted law.</li><li><a href="exact_correction_separates_cost_from_correctness.html">An exact correction makes a bad guess slow, not wrong</a>: The quality of the estimates decides how long the chain waits, and the acceptance rule keeps the target right.</li><li><a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a>: If the sum over hidden routes can be computed, use it directly. An estimate without noise turns this method into that one.</li><li><a href="gibbs_sampling.html">Gibbs sampling</a>: Keep one hidden route in the state, and draw the route given \(\theta\) and \(\theta\) given the route in turn. No estimate is needed. Prefer it when both draws are easy. It moves slowly when the route nearly fixes \(\theta\).</li><li><a href="approximate_bayesian_computation.html">Approximate Bayesian computation</a>: It needs only a simulator and accepts a changed target. Its Markov chain form is this method with \(\hat L=1\) when simulated data fall within the tolerance and \(\hat L=0\) otherwise.</li><li><a href="particle_filter.html">Particle filter</a>: For a hidden state that moves in time, multiplying the average weights of all time steps, before they are scaled to sum to 1, gives an unbiased estimate of the likelihood, a fact quoted here. For long records it is usually far less noisy than averaging whole routes.</li><li><a href="unbiased_coupled_chains.html">Unbiased estimates from coupled chains</a>: There the output of a chain is made unbiased. Here an unbiased number goes into the chain, and its averages are still biased by the start.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from fractions import Fraction as F
+from itertools import product
+from math import comb, log, exp
+def chain(est,prior,q,redraw=False):              # est[t] = {value: chance}; q[t][t&#x27;] = proposal chance
+    st=[t for t in est] if redraw else [(t,l) for t in est for l in est[t] if l&gt;0]
+    P={s:{r:F(0) for r in st} for s in st}
+    for s in st:
+        for t2 in est:
+            t=s if redraw else s[0]
+            if t2==t and redraw: continue
+            for l2,g2 in est[t2].items():
+                for l,g in (est[t].items() if redraw else [(s[1],F(1))]):
+                    num,den=prior[t2]*l2*q[t2][t],prior[t]*l*q[t][t2]
+                    a=F(0) if num==0 else (F(1) if den==0 else min(F(1),F(num)/F(den)))
+                    r=t2 if redraw else (t2,l2)
+                    if a&gt;0 and r!=s: P[s][r]+=q[t][t2]*g2*g*a
+        P[s][s]=1-sum(P[s].values())
+    return st,P
+def stationary(st,P):
+    A=np.array([[float(P[s][r]) for r in st] for s in st]).T-np.eye(len(st)); A[-1]=1
+    return dict(zip(st,np.linalg.solve(A,[0]*(len(st)-1)+[1])))
+h=F(1,2); pr={&#x27;low&#x27;:h,&#x27;high&#x27;:h}; q={&#x27;low&#x27;:{&#x27;low&#x27;:0,&#x27;high&#x27;:1},&#x27;high&#x27;:{&#x27;low&#x27;:1,&#x27;high&#x27;:0}}
+est={&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:{1:h,3:h}}
+st,P=chain(est,pr,q); pi={(&#x27;low&#x27;,1):F(1,3),(&#x27;high&#x27;,1):F(1,6),(&#x27;high&#x27;,3):F(1,2)}
+assert all(sum(pi[s]*P[s][r] for s in st)==pi[r] for r in st)
+assert [1-P[s][s] for s in pi]==[1,1,F(1,3)] and P[&#x27;low&#x27;,1][&#x27;high&#x27;,1]==P[&#x27;low&#x27;,1][&#x27;high&#x27;,3]==h
+assert all(pi[s]*P[s][r]==F(1,6) for s,r in (((&#x27;low&#x27;,1),(&#x27;high&#x27;,1)),((&#x27;low&#x27;,1),(&#x27;high&#x27;,3)),((&#x27;high&#x27;,1),(&#x27;low&#x27;,1)),((&#x27;high&#x27;,3),(&#x27;low&#x27;,1))))
+# the old estimate drawn again: wrong shares, and the error shrinks with better estimates
+st,R=chain(est,pr,q,redraw=True); assert R[&#x27;high&#x27;][&#x27;low&#x27;]==F(2,3) and R[&#x27;low&#x27;][&#x27;high&#x27;]==1
+w=stationary(st,R); assert np.isclose(w[&#x27;low&#x27;],.4) and np.isclose(w[&#x27;high&#x27;],.6)
+err=[]
+for N in (1,4,16):
+    e={F(N+2*k,N):F(comb(N,k),2**N) for k in range(N+1)}
+    st,R=chain({&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:e},pr,q,redraw=True); err.append(abs(stationary(st,R)[&#x27;high&#x27;]-2/3))
+    s2,P2=chain({&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:e},pr,q); v=stationary(s2,P2); assert np.isclose(v[&#x27;low&#x27;,1],1/3)
+assert err[0]&gt;err[1]&gt;err[2]
+# sticking
+st,S=chain({&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:{200:F(1,100),0:F(99,100)}},pr,q); v=stationary(st,S)
+assert np.isclose(v[&#x27;high&#x27;,200],2/3) and 1/(1-S[&#x27;low&#x27;,1][&#x27;low&#x27;,1])==100 and 1/(1-S[&#x27;high&#x27;,200][&#x27;high&#x27;,200])==200
+assert round(10000/300)==33 and round(10000/3)==3333
+ex,X=chain({&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:{2:F(1)}},pr,q); assert X[&#x27;low&#x27;,1][&#x27;high&#x27;,2]==1 and X[&#x27;high&#x27;,2][&#x27;low&#x27;,1]==h
+# unbiased logarithm, and a constant factor 5
+assert np.isclose((0+log(4))/2,log(2)) and np.isclose((exp(0)+exp(log(4)))/2,2.5)
+st,T=chain({&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:{1:h,4:h}},pr,q); v=stationary(st,T)
+assert np.isclose(v[&#x27;low&#x27;,1],2/7) and round(1-v[&#x27;low&#x27;,1],3)==.714 and round(2/3,3)==.667
+st,T=chain({&#x27;low&#x27;:{5:F(1)},&#x27;high&#x27;:{5:h,15:h}},pr,q); assert np.isclose(stationary(st,T)[&#x27;low&#x27;,5],1/3)
+# negative values cut at 0: estimate -2 or 6 has mean 2, after the cut the mean is 3
+st,T=chain({&#x27;low&#x27;:{1:F(1)},&#x27;high&#x27;:{0:h,6:h}},pr,q); assert np.isclose(stationary(st,T)[&#x27;low&#x27;,1],1/4)
+# a small rover: 3 steps, slip rate t, final position z, one report y=2 that is off by one or more at times
+rates=[F(1,5),F(1,2),F(4,5)]; pz=lambda z,t: comb(3,z)*(1-t)**z*t**(3-z); py=[F(1,20),F(1,5),F(3,5),F(1,4)]
+L={t:sum(pz(z,t)*py[z] for z in range(4)) for t in rates}; prior={rates[0]:F(1,2),rates[1]:F(1,4),rates[2]:F(1,4)}
+Q={rates[0]:dict(zip(rates,(0,F(2,3),F(1,3)))),rates[1]:dict(zip(rates,(h,F(1,4),F(1,4)))),rates[2]:dict(zip(rates,(F(1,4),h,F(1,4))))}
+for N in (1,2,3):                                 # N simulated routes, exact law of their average
+    e={t:{} for t in rates}
+    for t in rates:
+        for zs in product(range(4),repeat=N):
+            l=sum(py[z] for z in zs)/N; g=F(1)
+            for z in zs: g*=pz(z,t)
+            e[t][l]=e[t].get(l,0)+g
+        assert sum(l*g for l,g in e[t].items())==L[t]
+    st,P=chain(e,prior,Q); v=stationary(st,P); Z=sum(prior[t]*L[t] for t in rates)
+    for t in rates: assert np.isclose(sum(v[s] for s in st if s[0]==t),float(prior[t]*L[t]/Z))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="estimator_bias.html">Bias</a>, <a href="likelihood.html">Likelihood</a>, <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a></p><p><b>Inside.</b> <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a></p><p><b>Also connected.</b> <a href="exact_correction_separates_cost_from_correctness.html">An exact correction makes a bad guess slow, not wrong</a>, <a href="approximate_bayesian_computation.html">Approximate Bayesian computation</a>, <a href="state_augmentation.html">Enlarging the state</a>, <a href="gibbs_sampling.html">Gibbs sampling</a>, <a href="importance_sampling.html">Importance sampling</a>, <a href="jensen_inequality.html">Jensen's inequality</a>, <a href="particle_filter.html">Particle filter</a>, <a href="unbiased_coupled_chains.html">Unbiased estimates from coupled chains</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

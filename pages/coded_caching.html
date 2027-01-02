@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Coded caching</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Coded caching</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Coded caching stores different parts of each file with different users before the requests are known, so that one mixed broadcast later gives each of several users a part they lack.</strong></p><p>Two research huts on a glacier share one slow radio channel from a base station. The base has two weather reports, \(A\) and \(B\), of equal length. At night the channel is idle, and each hut can store the equivalent of one whole report. In the morning each hut asks for one report, and nobody knows at night which. What should they store so that the morning broadcast is short?</p>
+<p>Suppose both huts store the first half of \(A\) and the first half of \(B\). If hut 1 asks for \(A\) and hut 2 asks for \(B\), the base must send both second halves, the length of one full report.</p>
+<p>Now let the huts store <em>different</em> halves. Hut 1 stores \(A_1,B_1\), and hut 2 stores \(A_2,B_2\). Hut 1 lacks \(A_2\), and hut 2 lacks \(B_1\). The base sends the single message \(A_2\oplus B_1\), where \(\oplus\) adds bit by bit modulo 2 as in <a href="network_coding.html">network coding</a>. Hut 1 knows \(B_1\) and removes it, and hut 2 removes \(A_2\). Half a report serves both huts, with the same storage as before.</p>
+<p><strong>Why one message is enough.</strong> <a href="only_confusable_choices_need_labels.html">Only choices that a receiver might confuse need different labels</a>. Two possible pairs \((A_2,B_1)\) with the same sum are either equal or differ in both parts. Each hut knows one part, so it never has to choose between two such pairs.</p>
+<p><strong>The general scheme.</strong> There are \(N\) files of equal size and \(K\) users, each with storage for \(M\) files. One broadcast without errors reaches everyone. Suppose \(t=KM/N\) is a whole number from 0 to \(K\).</p>
+<ol><li><em>Store, before the requests.</em> Cut every file \(W\) into \(\binom Kt\) equal parts, one part \(W_T\) for each set \(T\) of \(t\) users. User \(k\) stores \(W_T\) for every file and every \(T\) that contains \(k\).</li><li><em>Send, after the requests.</em> For every set \(S\) of \(t+1\) users, send one sum modulo 2. Each user \(k\) in \(S\) contributes one term, the part labeled \(S\setminus\{k\}\) of the file that \(k\) requested.</li></ol>
+<p><strong>Why every user can decode.</strong> Each user stores a share \(t/K=M/N\) of every file, which fills the storage exactly. In the message for \(S\), the term of another user \(j\) has the label \(S\setminus\{j\}\), which contains \(k\). So user \(k\) knows every term except their own. The sets \(S\) that contain \(k\) together supply every missing part.</p>
+<p><strong>The length.</strong> There are \(\binom K{t+1}\) messages, each as long as one part. Measured in files, the broadcast has length</p>
+<div class="math">\[R=\frac{\binom K{t+1}}{\binom Kt}=\frac{K-t}{t+1}=K\Bigl(1-\frac MN\Bigr)\cdot\frac1{1+KM/N}.\]</div>
+<p>The first factor is the cost of sending every missing part separately. The second is the gain from mixing, because each message helps \(t+1\) users.</p>
+<p>Mohammad Ali Maddah-Ali and Urs Niesen published this scheme in 2014. If \(N\ge K\) and users store only unmixed pieces of files, no scheme has a smaller worst-case length. That result is quoted here without proof. Storing mixtures can do better at some values of \(M\) in between, such as \(M=\frac12\) with \(N=K=2\).</p></div><div class="txt"><h4>Example</h4><p>Take \(K=N=3\) and \(M=1\), so \(t=1\). Each file has three parts of one bit, and user \(k\) stores part \(k\) of every file. The files are \(A=101\), \(B=110\) and \(C=011\). Users 1, 2 and 3 request \(A\), \(B\) and \(C\).</p>
+<table><tr><th>Set \(S\)</th><th>Message</th><th>Value</th></tr><tr><td>\(\{1,2\}\)</td><td>\(A_2\oplus B_1\)</td><td>\(0\oplus1=1\)</td></tr><tr><td>\(\{1,3\}\)</td><td>\(A_3\oplus C_1\)</td><td>\(1\oplus0=1\)</td></tr><tr><td>\(\{2,3\}\)</td><td>\(B_3\oplus C_2\)</td><td>\(0\oplus1=1\)</td></tr></table>
+<p>User 1 stores \(A_1=1\), \(B_1=1\) and \(C_1=0\). The first message gives \(A_2=1\oplus1=0\), and the second gives \(A_3=1\oplus0=1\).</p>
+<p>The three messages have the length of one file. Sending the missing parts separately takes \(3\cdot\frac23=2\) files.</p><h4>Where it goes wrong</h4><p><strong>Requests at different times.</strong> A mixed message helps only users who are waiting together. A single user needs the missing share \(1-M/N\), and mixing saves nothing.</p>
+<p><strong>Too many parts.</strong> With 40 users and \(M/N=\frac14\), each file is cut into \(\binom{40}{10}=847{,}660{,}528\) parts. A file of \(8\cdot10^9\) bits then has fewer than 10 bits per part.</p><h4>Try it</h4><p>There are four users and four files, and \(M=2\). Find \(t\), the number of parts per file and the length \(R\). What is sent for \(S=\{1,2,3\}\) if these users request \(A\), \(B\) and \(C\)? What length can be reached with \(M=\frac32\)?</p><details><summary>Show the solution</summary><p>Here \(t=2\) and each file has \(\binom42=6\) parts. The message is \(A_{23}\oplus B_{13}\oplus C_{12}\). There are \(\binom43=4\) messages of one sixth of a file, so \(R=\frac23\). Sending separately takes \(4\cdot\frac12=2\).</p>
+<p>For \(M=\frac32\), \(t\) is not whole. Cut every file in half. Use the scheme for \(M=1\), which has \(R=\frac32\), on the first halves and the scheme for \(M=2\) on the second. The storage is \(\frac12(1+2)=\frac32\), and the length is \(\frac12(\frac32+\frac23)=\frac{13}{12}\). This is called <strong>memory sharing</strong>.</p></details><h4>Check</h4><div class="q"><p>Ten users each store the same fifth of each of ten files, and then request ten different files. What is the shortest broadcast, in files, that always works?</p><button type="button">\(\frac83\)</button><p class="why" role="status" hidden>Not this one. This is the formula with \(t=2\), which requires users to store different parts.</p><button type="button" data-ok=1>8</button><p class="why" role="status" hidden>Right. All users hold the same data, so anything one can decode, all can decode. The broadcast must carry all ten missing pieces of \(\frac45\) file.</p><button type="button">\(\frac45\)</button><p class="why" role="status" hidden>Not this one. This is enough for one user, but the others request different files.</p></div><h4>How it connects</h4><ul><li><a href="only_confusable_choices_need_labels.html">Only choices the receiver might confuse need different labels</a>: The stored parts ensure that each user is unsure about only one term of a sum, so all combinations with the same sum can share one message.</li><li><a href="network_coding.html">Network coding</a>: There the routes of the network decide what each listener already has. Here the storage rule is designed so that the listeners hold different parts.</li><li><a href="index_coding.html">Index coding</a>: Once storage and requests are fixed, finding the shortest broadcast is an index coding problem. Coded caching also chooses what is stored. If the users are not known in advance, each can store a random share \(M/N\) of the bits of every file, and the base mixes bits according to who holds them. For long files the worked example then needs about \(\frac{38}{27}\approx1.41\) files in place of 1.</li><li><a href="content_delivery.html">Content delivery</a>: If each user has a separate link and a few files receive most requests, storing whole popular files nearby is the better choice. A mixed message has no second listener there.</li><li><a href="fountain_code.html">Fountain code</a>: If all listeners want the same file and lose different packets, random mixtures serve them without a storage plan. Coded caching serves different requests.</li><li><a href="binomial_coefficient.html">Binomial coefficients</a>: For a fixed share \(M/N\) strictly between 0 and 1, the number of parts \(\binom K{KM/N}\) grows exponentially with \(K\), which limits the scheme to small groups.</li><li><a href="broadcast_channel.html">Broadcast channel</a>: That theory asks which rates noise permits when receivers get different messages. Here the broadcast has no errors, and the gain comes from stored data.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+from fractions import Fraction as Q
+from itertools import combinations, product
+from math import comb
+def plan(K, t): return list(combinations(range(1, K+1), t))
+def deliver(files, d, K, t):                 # files: name -&gt; {T: int}; d: user -&gt; name
+    out = {}
+    for S in plan(K, t+1):
+        m = 0
+        for k in S: m ^= files[d[k]][tuple(j for j in S if j != k)]
+        out[S] = m
+    return out
+def decode(k, files, d, msgs):               # uses only parts whose label contains k
+    own = {(n, T): v for n, f in files.items() for T, v in f.items() if k in T}
+    got = {T: v for (n, T), v in own.items() if n == d[k]}
+    for S, m in msgs.items():
+        if k in S:
+            for j in S:
+                if j != k: m ^= own[d[j], tuple(i for i in S if i != j)]
+            got[tuple(i for i in S if i != k)] = m
+    return got
+random.seed(2)
+for K in (2, 3, 4):
+    for t in range(K+1):
+        P = plan(K, t); assert len(P) == comb(K, t)
+        files = {n: {T: random.getrandbits(8) for T in P} for n in range(K)}
+        assert all(Q(sum(k in T for T in P), len(P)) == Q(t, K) for k in range(1, K+1))
+        for dem in product(range(K), repeat=K):
+            d = dict(zip(range(1, K+1), dem)); ms = deliver(files, d, K, t)
+            assert Q(len(ms), len(P)) == Q(K-t, t+1) == K*(1-Q(t, K))/(1+t)
+            assert all(decode(k, files, d, ms) == files[d[k]] for k in d)
+# the example
+F = {n: {(i+1,): int(b) for i, b in enumerate(s)} for n, s in dict(A=&quot;101&quot;, B=&quot;110&quot;, C=&quot;011&quot;).items()}
+assert deliver(F, {1: &quot;A&quot;, 2: &quot;B&quot;, 3: &quot;C&quot;}, 3, 1) == {(1, 2): 1, (1, 3): 1, (2, 3): 1}
+assert Q(3, 3) == 1 and 3*Q(2, 3) == 2
+# fewest labels for two one-bit halves: different stores need 2, equal stores need 4
+def labels(conf):
+    V = list(product((0, 1), repeat=2)); E = [(u, v) for u, v in combinations(V, 2) if conf(u, v)]
+    return next(c for c in range(1, 5) if any(all(dict(zip(V, a))[u] != dict(zip(V, a))[v] for u, v in E) for a in product(range(c), repeat=4)))
+assert labels(lambda u, v: (u[0] == v[0]) != (u[1] == v[1])) == 2     # one part is known, the other differs
+assert labels(lambda u, v: u != v) == 4                              # nobody knows either part
+# two files, two users, M = 1/2: user i stores A_i + B_i, and two half files serve every request
+send = {&quot;AB&quot;: lambda a, b: (b[0], a[1]), &quot;BA&quot;: lambda a, b: (a[0], b[1]), &quot;AA&quot;: lambda a, b: a, &quot;BB&quot;: lambda a, b: b}
+for dem, f in send.items():
+    for i in (0, 1):
+        seen = {}
+        for a, b in product(product((0, 1), repeat=2), repeat=2):
+            assert seen.setdefault((a[i] ^ b[i], f(a, b)), dict(A=a, B=b)[dem[i]]) == dict(A=a, B=b)[dem[i]]
+assert 2*Q(1, 2) == 1 &lt; (2+Q(1, 2))/2       # memory sharing between M = 0 and M = 1 needs 5/4
+# costs, random storage, exercise, check
+assert comb(40, 10) == 847660528 and 9 &lt; 8e9/comb(40, 10) &lt; 10
+q = Q(1, 3); r = sum(comb(3, s)*q**(s-1)*(1-q)**(3-s+1) for s in (1, 2, 3))   # leftover bits known to exactly s-1 others
+assert r == Q(38, 27) == (1-q)/q*(1-(1-q)**3) and round(float(r), 2) == 1.41
+n, got = 60000, [0]*8                        # one long file per user, random storage
+pos = [[sum((random.random() &lt; 1/3) &lt;&lt; k for k in range(3)) for _ in range(n)] for _ in range(3)]
+L = sum(max(sum(1 for m in pos[k] if m == S &amp; ~(1 &lt;&lt; k)) for k in range(3) if S &gt;&gt; k &amp; 1) for S in range(1, 8))
+assert abs(L/n - 38/27) &lt; .02
+assert comb(4, 2) == 6 and Q(comb(4, 3), 6) == Q(2, 3) and 4*Q(1, 2) == 2 and Q(3, 2) == Q(4-1, 1+1)
+assert (Q(3, 2)+Q(2, 3))/2 == Q(13, 12) and Q(10-2, 3) == Q(8, 3) and 10*Q(4, 5) == 8
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="binomial_coefficient.html">Binomial coefficients</a>, <a href="network_coding.html">Network coding</a>, <a href="subset.html">Subset</a></p><p><b>Inside.</b> <a href="network_coding.html">Network coding</a></p><p><b>Holds.</b> <span title="Splitting files and storage between two schemes to reach the storage sizes that lie between them">Memory sharing</span></p><p><b>Also connected.</b> <a href="broadcast_channel.html">Broadcast channel</a>, <a href="content_delivery.html">Content delivery</a>, <a href="fountain_code.html">Fountain code</a>, <a href="index_coding.html">Index coding</a>, <a href="only_confusable_choices_need_labels.html">Only choices the receiver might confuse need different labels</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

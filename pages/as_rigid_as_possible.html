@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mesh deformation that keeps shapes rigid</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Mesh deformation that keeps shapes rigid</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>As-rigid-as-possible deformation moves a few chosen vertices of a mesh and lets the rest follow, by alternately choosing the best rotation for each small patch and solving one linear system for the positions.</strong></p><p>An animator has a <a href="triangle_mesh.html">triangle mesh</a> of a lizard. The tail is held still and the head is dragged to one side. Where should the other vertices go, so that the body bends and small details keep their shape?</p>
+<p>A first attempt asks every edge to keep its old direction and length as well as it can, which is one linear least squares problem. But a part that turns must change the direction of its edges, and the rule counts this as an error.</p>
+<p><strong>The remedy.</strong> Give each vertex \(i\) a rotation \(R_i\), and compare the new edges with the <em>rotated</em> old edges. Let \(p_i\) be the old positions, \(p'_i\) the new ones, and \(N(i)\) the neighbors of \(i\). Minimize</p>
+<div class="math">\[E(p',R)=\sum_i\sum_{j\in N(i)}w_{ij}\,\big\lVert(p'_i-p'_j)-R_i(p_i-p_j)\big\rVert^2 .\]</div>
+<p>The weights \(w_{ij}=w_{ji}\) come from the old mesh. The usual choice is the <a href="discrete_laplace_beltrami.html">cotangent weights</a>, which can be negative for some edges. Turning a whole patch adds nothing to \(E\). Stretching or shearing it does.</p>
+<p><strong>Steps</strong> (Sorkine and Alexa, 2007). Fix the new positions of the <em>handles</em>, the vertices that the user controls, with at least one in each connected piece. Choose a starting guess for the others.</p>
+<ol><li><strong>Rotations.</strong> For each \(i\) compute \(M_i=\sum_jw_{ij}(p'_i-p'_j)(p_i-p_j)^{\mathsf T}\) and its singular value decomposition \(U\Sigma V^{\mathsf T}\), with the largest value first. Set \(R_i=U\operatorname{diag}(1,1,s)V^{\mathsf T}\) with \(s=\det(UV^{\mathsf T})\).</li><li><strong>Positions.</strong> For all free vertices \(i\) together, solve</li></ol>
+<div class="math">\[\sum_{j\in N(i)}w_{ij}(p'_i-p'_j)=\sum_{j\in N(i)}\frac{w_{ij}}2(R_i+R_j)(p_i-p_j).\]</div>
+<ol start="3"><li>Repeat until \(E\) hardly falls.</li></ol>
+<p><strong>Why it works.</strong> The idea is <a href="minimize_in_stages.html">minimizing in stages</a>. For fixed positions, each \(R_i\) can be chosen alone, and step 1 gives the exact best one. For fixed rotations, \(E\) is quadratic in the positions, and setting its derivative to zero gives step 2. Each edge lies in the patches of both its ends, so their rotations are averaged.</p>
+<p>Neither step can raise \(E\). If no weight is negative, \(E\ge0\), so the values of \(E\) converge. The limit need not be the smallest possible value.</p>
+<p><strong>Why it is fast.</strong> The matrix in step 2 contains only the weights. It is positive definite for cotangent weights and for any positive weights. For a given set of handles it is factored once, and each round changes only the right side.</p></div><div class="txt"><h4>Example</h4><p>A square sheet has its center \(O\) at the origin and corners \(A=(1,0)\), \(B=(0,1)\), \(C=(-1,0)\), \(D=(0,-1)\). Four triangles meet at \(O\). The cotangent weights are 1 for the four spokes and 0 for the sides. Hold \(O\) and move \(A\) to \((0,1)\), a quarter turn. The other corners are free and start at their old places.</p>
+<p><strong>Keeping the edges.</strong> With all \(R_i=I\), the best place for \(B\) is \((0,1)\), where \(A\) now is. The triangle \(OAB\) collapses.</p>
+<p><strong>Round 1, rotations.</strong> At the center,</p>
+<div class="math">\[M_O=\begin{pmatrix}1&amp;0\\1&amp;2\end{pmatrix}.\]</div>
+<p>The best angle satisfies \(\tan\theta=\frac{1-0}{1+2}=\frac13\), so \(\theta=18.4^\circ\). The patches of \(B\), \(C\) and \(D\) have one spoke each, which has not turned yet, so their rotation is \(I\).</p>
+<p><strong>Round 1, positions.</strong> The corner \(B\) goes to</p>
+<div class="math">\[\tfrac12(R_O+I)\begin{pmatrix}0\\1\end{pmatrix}=\tfrac12\begin{pmatrix}-0.316+0\\0.949+1\end{pmatrix}=\begin{pmatrix}-0.158\\0.974\end{pmatrix}.\]</div>
+<table><tr><th>After round</th><th>Angle of \(R_O\)</th><th>Angle of spoke \(B\)</th><th>\(E\)</th></tr><tr><td>1</td><td>18.4°</td><td>9.2°</td><td>1.521</td></tr><tr><td>2</td><td>26.8°</td><td>18.0°</td><td>1.239</td></tr><tr><td>10</td><td>67.6°</td><td>63.9°</td><td>0.176</td></tr><tr><td>30</td><td>88.4°</td><td>88.2°</td><td>0.0009</td></tr></table>
+<p>The limit is the whole sheet turned by 90° with \(E=0\).</p><h4>Where it goes wrong</h4><p><strong>Stopping early.</strong> Suppose the three free spokes still lack a small angle \(b\). The center balances four spokes and lacks \(\frac34b\). Averaging leaves \(\frac12(\frac34b+b)=\frac78b\), so a round removes only an eighth of the error.</p>
+<p><strong>A bad start.</strong> Move \(A\) to \((-1,0)\) instead, a half turn. Then \(M_O=\operatorname{diag}(0,2)\), the best rotation is \(I\), and nothing moves. \(E\) stays at 4, although a half turn of the sheet would give 0. If the free corners start turned by 1°, the method finds it. Move handles in small steps.</p>
+<p><strong>Trusting the stiffness.</strong> Roll a flat grid with spacing \(h\) onto a cylinder of radius 1. Away from the border, \(E\) per unit area is about \(h^2/2\): \(0.0050\) for \(h=0.1\) and \(0.0012\) for \(h=0.05\). A stretch of 10 percent in one direction gives \(0.02\) for both. On a finer mesh bending adds almost nothing.</p>
+<p><strong>Expecting no overlaps.</strong> Triangles may fold over or pass through each other.</p><h4>Try it</h4><p>Use the same sheet. Hold \(C\) at \((-1,0)\) and pull \(A\) to \((3,0)\). Start with all \(R_i=I\) and do step 2. What does the next round change, and what happens to the width?</p><details><summary>Show the solution</summary><p>The corners \(B\) and \(D\) have one spoke each, so \(B'=O'+(0,1)\) and \(D'=O'-(0,1)\). At the center the four old spokes add to zero, so \(4O'=A'+C'+B'+D'=(2,0)+2O'\). This gives \(O'=(1,0)\), \(B'=(1,1)\) and \(D'=(1,-1)\).</p>
+<p>Now \(M_O=\operatorname{diag}(4,2)\), and its best rotation is \(I\). No spoke has turned, so nothing changes. Two spokes now have length 2 in place of 1, and each counts in two patches, so \(E=4\).</p>
+<p>The sheet is twice as long and exactly as wide as before. Rubber would become narrower. \(E\) measures a change of shape and does not model a material.</p></details><h4>Check</h4><div class="q"><p>The user drags the same handle a little farther, and the method runs again. Which part of the system in step 2 must be computed anew?</p><button type="button" data-ok=1>Only the right side</button><p class="why" role="status" hidden>Right. It holds the handle positions and the rotations, while the matrix holds the old weights.</p><button type="button">The matrix, because the rotations are new</button><p class="why" role="status" hidden>Not this one. They appear only on the right side.</p><button type="button">The matrix, because the triangles have other angles</button><p class="why" role="status" hidden>Not this one. The weights come from the old mesh.</p><button type="button">Nothing</button><p class="why" role="status" hidden>Not this one. The positions would then stay as they are.</p></div><h4>How it connects</h4><ul><li><a href="minimize_in_stages.html">Minimizing in stages</a>: For given positions the best rotations follow one patch at a time, which leaves an energy of the positions alone with the same minimum.</li><li><a href="orthogonal_procrustes.html">Orthogonal Procrustes problem</a>: Step 1 is this problem for the edges at one vertex, including the sign that excludes mirror images.</li><li><a href="discrete_laplace_beltrami.html">Cotangent Laplacian</a>: Its matrix is the one in step 2. Solving once with all \(R_i=I\) is the linear method. It is enough when handles only shift or turn very little.</li><li><a href="coordinate_descent.html">Coordinate descent</a>: The method is the version with two blocks. The set of rotations is not convex, so a resting point need not be a minimum.</li><li><a href="skeletal_animation.html">Skeletal animation</a>: There a designer places bones and weights, and each pose costs one weighted sum per vertex. It is better for a character with known joints, and this method is better for shapes without a skeleton.</li><li><a href="finite_element.html">Finite element method</a>: It computes stresses for a given material. Choose it when forces and stiffness must be right.</li><li><a href="cholesky_factorization.html">Cholesky factorization</a>: One sparse factor serves every round. Each round then needs two triangular solves for each of the three coordinates.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import cos, sin, radians, degrees, atan2, hypot
+P = np.array([[0,0],[1,0],[0,1],[-1,0],[0,-1]], float); F = [(0,1,2),(0,2,3),(0,3,4),(0,4,1)]
+W = np.zeros((5,5))                                    # cotangent weights
+for f in F:
+    for a in range(3):
+        i, j, k = f[a], f[(a+1)%3], f[(a+2)%3]; u, v = P[i]-P[k], P[j]-P[k]
+        c = u@v/abs(u[0]*v[1]-u[1]*v[0])/2; W[i,j] += c; W[j,i] += c
+assert np.allclose(W[0,1:], 1) and np.allclose(W[1:,1:], 0)
+L = np.diag(W.sum(1))-W; n = range(5)
+def best(M):
+    U, s, Vt = np.linalg.svd(M); D = np.eye(len(M)); D[-1,-1] = np.linalg.det(U@Vt); return U@D@Vt
+def cell(p, i): return sum(W[i,j]*np.outer(p[i]-p[j], P[i]-P[j]) for j in n)
+def rotations(p): return [best(cell(p, i)) for i in n]
+def energy(p, R): return sum(W[i,j]*((p[i]-p[j]-R[i]@(P[i]-P[j]))**2).sum() for i in n for j in n)
+def positions(R, fix):
+    b = np.array([sum(W[i,j]/2*(R[i]+R[j])@(P[i]-P[j]) for j in n) for i in n])
+    h = list(fix); f = [i for i in n if i not in fix]; p = np.zeros((5,2)); p[h] = [fix[i] for i in h]
+    assert np.linalg.eigvalsh(L[np.ix_(f,f)])[0] &gt; 0
+    p[f] = np.linalg.solve(L[np.ix_(f,f)], b[f]-L[np.ix_(f,h)]@p[h]); return p
+def run(fix, p, T):
+    p = p.copy(); log = []; last = np.inf
+    for i in fix: p[i] = fix[i]
+    for _ in range(T):
+        R = rotations(p); e = energy(p, R); p = positions(R, fix); e2 = energy(p, R)
+        assert e2 &lt;= e+1e-12 &lt;= last+2e-12; last = e2
+        q = p[2]-p[0]; log.append((degrees(atan2(R[0][1,0], R[0][0,0])), degrees(atan2(-q[0], q[1])), e2))
+    return p, log
+I = [np.eye(2)]*5; quarter = {0:(0,0), 1:(0,1)}
+assert np.allclose(positions(I, quarter)[2], [0,1])     # keeping the edges puts B on A
+s = P.copy(); s[1] = (0,1); assert np.allclose(cell(s,0), [[1,0],[1,2]])
+p, log = run(quarter, P, 1); assert np.allclose(p[2].round(3), [-.158,.974])
+c = 3/hypot(1,3); assert round(c,3) == .949 and round(c/3,3) == .316
+p, log = run(quarter, P, 60)
+for t, a, b, e, d in ((1,18.4,9.2,1.521,3),(2,26.8,18.0,1.239,3),(10,67.6,63.9,.176,3),(30,88.4,88.2,.0009,4)):
+    assert (round(log[t-1][0],1), round(log[t-1][1],1), round(log[t-1][2],d)) == (a,b,e)
+assert abs((90-log[50][1])/(90-log[49][1])-7/8) &lt; 1e-4
+p, log = run(quarter, P, 200); assert np.allclose(p, [[0,0],[0,1],[-1,0],[0,-1],[1,0]]) and log[-1][2] &lt; 1e-12
+half = {0:(0,0), 1:(-1,0)}; s = P.copy(); s[1] = (-1,0); assert np.allclose(cell(s,0), np.diag([0,2]))
+p, log = run(half, P, 50); assert np.allclose(p[2:], P[2:]) and np.isclose(log[-1][2], 4)
+t = radians(1); s = P@np.array([[cos(t),-sin(t)],[sin(t),cos(t)]]).T
+p, log = run(half, s, 200); assert np.allclose(p, -P) and log[-1][2] &lt; 1e-9
+pull = {3:(-1,0), 1:(3,0)}; p = positions(I, pull)
+assert np.allclose(p, [[1,0],[3,0],[1,1],[-1,0],[1,-1]]) and np.allclose(cell(p,0), np.diag([4,2]))
+assert np.allclose(rotations(p), I) and np.isclose(energy(p, I), 4)
+for h, want in ((.1,.0050),(.05,.0012)):               # one grid vertex and its four neighbors in space
+    a = np.array([[h,0,0],[0,h,0],[-h,0,0],[0,-h,0]])
+    b = np.array([[sin(h),0,cos(h)-1],[0,h,0],[-sin(h),0,cos(h)-1],[0,-h,0]])
+    e = ((b-a@best(b.T@a).T)**2).sum()/h**2; assert round(e,4) == want and abs(e/(h*h/2)-1) &lt; .01
+    g = a*[1.1,1,1]; assert np.isclose(((g-a@best(g.T@a).T)**2).sum()/h**2, .02)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="discrete_laplace_beltrami.html">Cotangent Laplacian</a>, <a href="orthogonal_procrustes.html">Orthogonal Procrustes problem</a>, <a href="triangle_mesh.html">Triangle mesh</a></p><p><b>Inside.</b> <a href="triangle_mesh.html">Triangle mesh</a></p><p><b>Also connected.</b> <a href="cholesky_factorization.html">Cholesky factorization</a>, <a href="coordinate_descent.html">Coordinate descent</a>, <a href="finite_element.html">Finite element method</a>, <a href="minimize_in_stages.html">Minimizing in stages</a>, <a href="skeletal_animation.html">Skeletal animation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

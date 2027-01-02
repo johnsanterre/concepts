@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dominator trees</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Dominator trees</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>One point of a graph dominates another if every path from the entry to the second passes the first. Each point has a closest dominator, and these links form a tree that compilers use to place variables and to reuse results.</strong></p><p>Visitors enter a building at one door, walk along one-way corridors, and some reach the archive. You want to hang a notice that all of those have passed. Which rooms will do? Loops make the list of routes endless.</p>
+<p>A compiler asks the same question about a <a href="flow_graph_of_program.html">control flow graph</a>. If block \(d\) computes a value, is it surely there whenever block \(v\) runs?</p>
+<p>Let \(r\) be the entry. Assume that every vertex can be reached from \(r\) and that no arrow enters \(r\). Vertex \(d\) <strong>dominates</strong> \(v\) if every path from \(r\) to \(v\) contains \(d\). If also \(d\ne v\), the dominance is <em>strict</em>.</p>
+<p><strong>Why there is a tree.</strong> Let \(a\ne b\) strictly dominate \(v\). Then one of them dominates the other. Take a path from \(r\) to \(v\) without repeated vertices, and say that \(a\) comes before \(b\) on it. If some path to \(b\) avoided \(a\), we could follow it and then take the rest of the first path to \(v\). That route avoids \(a\), which is impossible. So the strict dominators of \(v\) form a chain. The last one is the <strong>immediate dominator</strong> \(\text{idom}(v)\). Joining each \(v\ne r\) to \(\text{idom}(v)\) gives the dominator tree, and \(d\) dominates \(v\) exactly when \(d\) lies on the tree path from \(r\) to \(v\).</p>
+<p><strong>The equations.</strong> Let \(D(v)\) be the set of dominators of \(v\). A path to \(v\ne r\) arrives through some predecessor \(p\), so</p>
+<div class="math">\[D(r)=\{r\},\qquad D(v)=\{v\}\cup\bigcap_{p\to v}D(p).\]</div>
+<p>Of several possible solutions, the dominators are the largest, a greatest <a href="lattice_fixed_point.html">fixed point</a>. Let sets \(S(v)\) solve the equations, and let \(d\in S(v)\). Follow any path back from \(v\). At each step either the vertex is \(d\), or \(d\) also belongs to \(S\) of the vertex before. Since \(S(r)=\{r\}\), the path must meet \(d\). So \(S(v)\subseteq D(v)\).</p>
+<p><strong>The steps.</strong> Cooper, Harvey and Kennedy (2001) store only the tree.</p>
+<ol><li>Search depth-first from \(r\). Number the vertices in the reverse of the order in which it finishes them.</li><li>Set \(\text{idom}(r)=r\) and leave the others empty.</li><li>Visit the others in order of their numbers. For \(v\), take all predecessors that have an idom and find their closest common ancestor in the present tree: while two vertices differ, replace the one with the larger number by its idom. Store the result as \(\text{idom}(v)\).</li><li>Repeat step 3 until a full pass changes nothing.</li></ol>
+<p>The walk in step 3 finds the intersection of two sets without listing them. The stored sets never lose a true dominator (quoted), and at the end they solve the equations, so they are correct.</p>
+<p><strong>Placing variables.</strong> In <a href="single_assignment.html">static single assignment</a> form a variable needs a phi function where different assignments can meet. The <strong>dominance frontier</strong> of \(d\) contains each \(v\) such that \(d\) dominates a predecessor of \(v\) but does not strictly dominate \(v\). Put a phi at the frontier of each block that assigns the variable. A phi is itself an assignment, so repeat with the new blocks. Cytron, Ferrante, Rosen, Wegman and Zadeck proved in 1991 that these places are enough if the entry counts as assigning every variable (quoted).</p></div><div class="txt"><h4>Example</h4><p>The arrows are \(A\to B\), \(B\to C\), \(B\to D\), \(C\to E\), \(D\to E\), \(D\to F\), \(E\to G\), \(F\to G\), \(G\to B\) and \(G\to H\). The entry is \(A\). One search gives the order \(A,B,D,F,C,E,G,H\), numbered 1 to 8.</p>
+<table><tr><th>vertex</th><th>predecessors used</th><th>walk</th><th>idom</th></tr><tr><td>\(B\)</td><td>\(A\) (\(G\) is still empty)</td><td>none</td><td>\(A\)</td></tr><tr><td>\(D\)</td><td>\(B\)</td><td>none</td><td>\(B\)</td></tr><tr><td>\(F\)</td><td>\(D\)</td><td>none</td><td>\(D\)</td></tr><tr><td>\(C\)</td><td>\(B\)</td><td>none</td><td>\(B\)</td></tr><tr><td>\(E\)</td><td>\(C,D\)</td><td>\(C\to B\), \(D\to B\)</td><td>\(B\)</td></tr><tr><td>\(G\)</td><td>\(E,F\)</td><td>\(E\to B\), \(F\to D\to B\)</td><td>\(B\)</td></tr><tr><td>\(H\)</td><td>\(G\)</td><td>none</td><td>\(G\)</td></tr></table>
+<p>In the second pass \(B\) also uses \(G\), and the walk \(G\to B\to A\) changes nothing. Every visitor at \(H\) has passed \(A\), \(B\) and \(G\).</p>
+<p><strong>Phi functions.</strong> Let \(x\) be assigned in \(A\) and in \(F\). The frontier of \(F\) is \(\{G\}\), and that of \(G\) is \(\{B\}\). So phis go to \(G\) and \(B\). Block \(E\) needs none, because both of its paths bring the same \(x\).</p><h4>Where it goes wrong</h4><p><strong>Stopping after one pass.</strong> Take \(S\to P\), \(S\to Q\), \(P\to R\), \(Q\to R\), \(R\to Q\), visited in the order \(S,P,R,Q\). At \(R\) only \(P\) is known, so the first pass stores \(\text{idom}(R)=P\). But \(S\to Q\to R\) avoids \(P\). The second pass corrects it to \(S\).</p>
+<p><strong>Starting from empty sets.</strong> In the example, that gives \(D(B)=\{B\}\), a solution that denies that \(A\) comes first.</p>
+<p><strong>Cost.</strong> For \(n\) vertices and \(m\) arrows, the tree needs \(n\) numbers, where the sets may need \(n^2\) bits. One pass makes at most \(m\) walks of at most \(2n\) steps. If each loop has a single way in, the first pass is already right.</p><h4>Try it</h4><p>The corridors are \(S\to P\), \(S\to Q\), \(P\to R\), \(Q\to R\), \(R\to T\) and \(P\to T\).</p>
+<ol><li>Find all immediate dominators and the frontier of \(P\).</li><li>The corridor \(S\to Q\) is replaced by \(P\to Q\). What changes?</li></ol><details><summary>Show the solution</summary><ol><li>\(P\) and \(Q\) have only the predecessor \(S\). The walks from \(P\) and \(Q\) meet at \(S\), and so do those from \(R\) and \(P\). All four have idom \(S\). \(P\) dominates only itself and has arrows to \(R\) and \(T\), so its frontier is \(\{R,T\}\).</li><li>Now \(\text{idom}(P)=S\) and \(\text{idom}(Q)=P\). For \(R\), the walk from \(Q\) reaches \(P\), so \(\text{idom}(R)=P\). In the same way \(\text{idom}(T)=P\). The frontier of \(P\) is now empty.</li></ol></details><h4>Check</h4><div class="q"><p>Two different vertices \(d\) and \(e\) both strictly dominate \(v\). What must be true?</p><button type="button">One of them has an arrow to \(v\)</button><p class="why" role="status" hidden>Not this one. In the example \(A\) and \(B\) dominate \(G\), and neither has an arrow to it.</p><button type="button" data-ok=1>One of them dominates the other</button><p class="why" role="status" hidden>Right. The strict dominators of a vertex form a chain.</p><button type="button">Every run that visits \(d\) and \(e\) later visits \(v\)</button><p class="why" role="status" hidden>Not this one. Dominance makes no promise about the future. In the example, a run through \(D\) may never see \(F\).</p></div><h4>How it connects</h4><ul><li><a href="lattice_fixed_point.html">Fixed points on a complete lattice</a>: The equations preserve inclusion, so they have a greatest solution. It is the set of true dominators, and it is reached by shrinking from above.</li><li><a href="single_assignment.html">Static single assignment</a>: That page explains what a phi function does. The dominance frontier says at which joins one is needed.</li><li><a href="dataflow_analysis.html">Dataflow analysis</a>: Solving the same equations with one bit per pair of vertices is easier to write and fits a general solver. It takes \(n^2\) bits, so the tree is better for large graphs.</li><li><a href="graph_traversal.html">Graph traversal</a>: To find what one vertex \(d\) dominates, delete it and search from \(r\). The vertices no longer reached are the answer. This is best for a single \(d\). For all of them it takes \(n\) searches, of order \(nm\) steps.</li><li><a href="depth_first_search.html">Depth-first search</a>: The method of Lengauer and Tarjan (1979) gets the whole tree from one such search and a second sweep, in order \(m\log n\) steps in its simple form. It is the better choice when the graph is large and its loops have many ways in.</li><li><a href="lowest_common_ancestor.html">Lowest common ancestor</a>: The dominators shared by two predecessors are the ancestors of their lowest common ancestor in the tree.</li><li><a href="loop_invariant_motion.html">Loop-invariant code motion</a>: A loop with one way in is found from an arrow \(t\to h\) whose target \(h\) dominates \(t\). A calculation may then be moved to a new block just before \(h\).</li><li><a href="menger_theorem.html">Menger's theorem</a>: If \(r\) has no arrow to \(v\), then \(\text{idom}(v)=r\) exactly when two paths from \(r\) to \(v\) share no other vertex.</li><li><a href="cut_vertex.html">Cut vertices and blocks</a>: It separates an undirected graph into pieces. Dominance fixes one starting point and respects the direction of the arrows.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+from functools import reduce
+def order(G,r):
+    seen,out=set(),[]
+    def go(v):
+        seen.add(v)
+        for w in G[v]:
+            if w not in seen: go(w)
+        out.append(v)
+    go(r); return out[::-1]
+def idoms(G,r,limit=None):
+    o=order(G,r); num={v:i for i,v in enumerate(o)}; pred={v:[u for u in o if v in G[u]] for v in o}; I={r:r}; passes=0
+    def meet(x,y):
+        while x!=y:
+            if num[x]&gt;num[y]: x=I[x]
+            else: y=I[y]
+        return x
+    while True:
+        old=dict(I); passes+=1
+        for v in o[1:]: I[v]=reduce(meet,[p for p in pred[v] if p in I])
+        if I==old or passes==limit: return I,passes
+def doms(G,r):                                   # by deleting each vertex and searching
+    def reach(x):
+        s=[] if x==r else [r]; t=set(s)
+        while s:
+            for w in G[s.pop()]:
+                if w!=x and w not in t: t.add(w); s.append(w)
+        return t
+    R={x:reach(x) for x in G}; V=reach(None); return {v:{d for d in V if d==v or v not in R[d]} for v in V}
+def up(I,v):
+    s={v}
+    while I[v]!=v: v=I[v]; s.add(v)
+    return s
+def frontier(G,r,d): D=doms(G,r); return {v for v in D if any(v in G[p] and d in D[p] for p in D) and not (d in D[v] and d!=v)}
+G=dict(A=&#x27;B&#x27;,B=&#x27;CD&#x27;,C=&#x27;E&#x27;,D=&#x27;EF&#x27;,E=&#x27;G&#x27;,F=&#x27;G&#x27;,G=&#x27;BH&#x27;,H=&#x27;&#x27;)
+assert order(G,&#x27;A&#x27;)==list(&#x27;ABDFCEGH&#x27;); I,k=idoms(G,&#x27;A&#x27;)
+assert k==2 and I==dict(A=&#x27;A&#x27;,B=&#x27;A&#x27;,D=&#x27;B&#x27;,F=&#x27;D&#x27;,C=&#x27;B&#x27;,E=&#x27;B&#x27;,G=&#x27;B&#x27;,H=&#x27;G&#x27;) and idoms(G,&#x27;A&#x27;,1)[0]==I and doms(G,&#x27;A&#x27;)[&#x27;H&#x27;]==set(&#x27;ABGH&#x27;)
+def phis(G,r,A):
+    P=set(); todo=list(A)
+    while todo:
+        for v in frontier(G,r,todo.pop()):
+            if v not in P: P.add(v); todo.append(v)
+    return P
+assert frontier(G,&#x27;A&#x27;,&#x27;F&#x27;)=={&#x27;G&#x27;} and frontier(G,&#x27;A&#x27;,&#x27;G&#x27;)=={&#x27;B&#x27;} and phis(G,&#x27;A&#x27;,&#x27;AF&#x27;)=={&#x27;G&#x27;,&#x27;B&#x27;}
+def sets(G,r,start):                             # the set equations, from a chosen start
+    S={v:set(start) for v in G}; S[r]={r}
+    while True:
+        old={v:set(s) for v,s in S.items()}
+        for v in order(G,r)[1:]: S[v]={v}|set.intersection(*[S[p] for p in G if v in G[p]])
+        if S==old: return S
+assert sets(G,&#x27;A&#x27;,G)==doms(G,&#x27;A&#x27;) and sets(G,&#x27;A&#x27;,&#x27;&#x27;)[&#x27;B&#x27;]=={&#x27;B&#x27;}
+W=dict(S=&#x27;PQ&#x27;,P=&#x27;R&#x27;,Q=&#x27;R&#x27;,R=&#x27;Q&#x27;); assert order(W,&#x27;S&#x27;)==list(&#x27;SPRQ&#x27;) and idoms(W,&#x27;S&#x27;,1)[0][&#x27;R&#x27;]==&#x27;P&#x27; and idoms(W,&#x27;S&#x27;)==(dict(S=&#x27;S&#x27;,P=&#x27;S&#x27;,R=&#x27;S&#x27;,Q=&#x27;S&#x27;),3)
+H=dict(S=&#x27;PQ&#x27;,P=&#x27;RT&#x27;,Q=&#x27;R&#x27;,R=&#x27;T&#x27;,T=&#x27;&#x27;); assert idoms(H,&#x27;S&#x27;)[0]==dict.fromkeys(&#x27;SPQRT&#x27;,&#x27;S&#x27;) and frontier(H,&#x27;S&#x27;,&#x27;P&#x27;)=={&#x27;R&#x27;,&#x27;T&#x27;}
+H=dict(S=&#x27;P&#x27;,P=&#x27;RTQ&#x27;,Q=&#x27;R&#x27;,R=&#x27;T&#x27;,T=&#x27;&#x27;); assert idoms(H,&#x27;S&#x27;)[0]==dict(S=&#x27;S&#x27;,P=&#x27;S&#x27;,Q=&#x27;P&#x27;,R=&#x27;P&#x27;,T=&#x27;P&#x27;) and frontier(H,&#x27;S&#x27;,&#x27;P&#x27;)==set()
+random.seed(2)
+for _ in range(800):                             # random graphs: tree = deletion test, and dominators form a chain
+    n=random.randint(3,8); q=random.choice((.15,.3,.5)); X={i:[j for j in range(1,n) if j!=i and random.random()&lt;q] for i in range(n)}
+    V=order(X,0); X={v:X[v] for v in V}; I,k=idoms(X,0); D=doms(X,0)
+    assert all(up(I,v)==D[v] for v in V) and sets(X,0,V)==D
+    assert all(a in D[b] or b in D[a] for v in V for a in D[v]-{v} for b in D[v]-{v})
+    # phi rule: simulate names on random walks; outside the phi blocks all arriving names agree
+    A={0,random.choice(V)}; P=phis(X,0,A); name={}; v=0; cur=None
+    for _ in range(300):
+        if v in P: cur=(&#x27;phi&#x27;,v)
+        assert name.setdefault(v,cur)==cur
+        if v in A: cur=(&#x27;set&#x27;,v)
+        if not X[v]: v,cur=0,None; continue
+        v=random.choice(X[v])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="flow_graph_of_program.html">Control flow graph</a>, <a href="may_and_must_facts.html">May and must facts</a>, <a href="tree_graph.html">Trees as graphs</a></p><p><b>Inside.</b> <a href="flow_graph_of_program.html">Control flow graph</a></p><p><b>Holds.</b> <span title="The points just past the region that a given point dominates">Dominance frontier</span>, <span title="The closest point, other than the point itself, that every path from the entry must pass">Immediate dominator</span></p><p><b>Also connected.</b> <a href="cut_vertex.html">Cut vertices and blocks</a>, <a href="dataflow_analysis.html">Dataflow analysis</a>, <a href="depth_first_search.html">Depth-first search</a>, <a href="lattice_fixed_point.html">Fixed points on a complete lattice</a>, <a href="graph_traversal.html">Graph traversal</a>, <a href="loop_invariant_motion.html">Loop-invariant code motion</a>, <a href="lowest_common_ancestor.html">Lowest common ancestor</a>, <a href="menger_theorem.html">Menger's theorem</a>, <a href="single_assignment.html">Static single assignment</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Oblivious memory access</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Oblivious memory access</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An oblivious memory answers each read or write by touching places that look random and are independent of the request, so that an observer of the addresses learns only how many requests were made.</strong></p><p>A phone keeps its notes on a storage server, and every note is encrypted. The server still sees which addresses the phone reads. An address that is read every Monday morning reveals a habit. How can the phone use its notes so that the addresses say nothing?</p>
+<p>One safe answer is to read and rewrite all \(N\) notes for each request. Shuffling them once is cheaper, but a repeated request then goes to the same place, and the repetition shows.</p>
+<p>An <strong>oblivious memory</strong>, or oblivious RAM, moves a note every time it is used. This version, by Stefanov and coauthors, is called Path ORAM.</p>
+<p><strong>The layout.</strong> Let \(N=2^L\). The server holds a binary tree with \(N\) leaves and levels \(0\) to \(L\). Each node is a <em>bucket</em> with room for \(Z\) blocks, and a note is one block. Dummy blocks fill the empty room. Everything is encrypted, so dummies and notes look alike. The phone keeps a small private <em>stash</em> and a <em>position map</em>, which gives each block a leaf drawn uniformly at random. Every block lies in the stash or in a bucket on the path from the root to its leaf.</p>
+<p><strong>One request for block \(a\).</strong></p>
+<ol><li>Look up the leaf \(x\) of \(a\). Draw a new uniform leaf for \(a\) at once.</li><li>Read every bucket on the path to \(x\) into the stash.</li><li>Read or change \(a\) in the stash.</li><li>Rewrite the same path from the leaf up to the root. Put into each bucket up to \(Z\) stash blocks whose own paths pass through it, and fill up with dummies. Encrypt every block afresh.</li></ol>
+<p><strong>Why the addresses say nothing.</strong> The server sees the leaf \(x\) and then always the same pattern of reads and writes. The leaf was drawn when \(a\) was last used and has influenced only encrypted contents since. Given all earlier leaves and all requests, \(x\) is therefore still uniform. This is how <a href="fresh_randomness_each_step.html">fresh randomness</a> stays fair whatever came before it. Over \(T\) requests, every sequence of \(T\) leaves has probability \(N^{-T}\), whatever the requests were. A <a href="simulation_paradigm.html">simulator</a> that knows only \(T\) could print such a sequence itself.</p>
+<p>The argument needs secure encryption and a stash that does not run over. For \(Z=5\), its inventors proved that after any request the stash holds more than \(R\) blocks with probability at most \(14\cdot0.6002^R\). This bound is quoted.</p>
+<p><strong>The cost.</strong> With the position map on the phone, a request moves \(2Z(L+1)\) blocks, which grows like \(\log N\).</p></div><div class="txt"><h4>Example</h4><p>Take \(N=4\), \(Z=1\) and leaves 0 to 3. Blocks A, B, C, D have leaves 2, 0, 2, 3. A, B and D lie in their leaves, and C lies in the node above leaves 2 and 3.</p>
+<p><strong>Request A.</strong> Its leaf is 2, and the new draw gives 1. The phone reads the path, and the stash holds A and C. Rewriting from below, C goes into leaf 2. The path of A now leads to leaf 1, so A fits only in the root.</p>
+<p><strong>Request A again.</strong> The phone reads the path to leaf 1 and finds A in the root.</p>
+<p>The server saw leaf 2 and then leaf 1. Requests for two different blocks could have produced the same record. For two blocks and three requests, the code lists all random choices. Each of the \(4^3=64\) leaf sequences is equally likely for A, A, A, for A, B, A and for A, A, B.</p><h4>Where it goes wrong</h4><p><strong>Keeping the old leaf.</strong> Without the new draw, two requests for A always show the same leaf. Requests for A and then B do so with probability \(\frac14\).</p>
+<p><strong>Buckets that are too small.</strong> In one simulation, 256 blocks were requested in turn for ten rounds after a warm-up. The largest stash was 61 blocks for \(Z=1\) and 4 for \(Z=4\).</p>
+<p><strong>Expecting more than it promises.</strong> The number of requests and their times stay visible. A server that alters data needs a separate defense, such as a <a href="merkle_tree.html">Merkle tree</a>.</p><h4>Try it</h4><p>A phone stores \(N=2^{20}\) blocks with \(Z=4\). How many blocks does one request move, and how many bits does the position map need? For which \(N=2^L\) is it cheaper to read and rewrite everything?</p><details><summary>Show the solution</summary><p>A request moves \(2\cdot4\cdot21=168\) blocks, against \(2\cdot2^{20}=2{,}097{,}152\) for the full pass. The map needs 20 bits for each block, \(20\cdot2^{20}\) bits or about 2.6 million bytes. A second, smaller oblivious memory can hold it.</p>
+<p>For \(N=16\) the full pass moves 32 blocks against 40, and for \(N=32\) it moves 64 against 48. It is cheaper up to \(N=16\).</p></details><h4>Check</h4><div class="q"><p>Why may the phone use leaf \(x\) openly in step 2?</p><button type="button">The server cannot see which path is read</button><p class="why" role="status" hidden>Not this one. It sees the path.</p><button type="button" data-ok=1>The leaf is an unseen random draw, and the next use will have a new one</button><p class="why" role="status" hidden>Right. Its distribution is the same for every request.</p><button type="button">The leaf is encrypted</button><p class="why" role="status" hidden>Not this one. Only the blocks are encrypted.</p></div><h4>How it connects</h4><ul><li><a href="fresh_randomness_each_step.html">Fresh randomness lets the present be treated as fixed</a>: The leaf opened for a request is an unused random draw, so its distribution is uniform for every choice of request, even one based on earlier answers.</li><li><a href="deferred_decisions.html">Deferred decisions</a>: A leaf that nobody has seen can be treated as drawn at the moment it is opened, which is the step that makes the visible leaves independent.</li><li><a href="constant_time_code.html">Constant-time code</a>: It fixes the addresses in advance, so nothing needs hiding. Prefer it when the program can be written that way. An oblivious memory serves any program, at a logarithmic factor.</li><li><a href="homomorphic_encryption.html">Homomorphic encryption</a>: The server can select a block under encryption and send little data. In the basic form it must calculate with all \(N\) blocks for each request.</li><li><a href="oblivious_transfer.html">Oblivious transfer</a>: The choice is hidden there too, but the data belongs to the sender, who must also be sure that the other message stays hidden.</li><li><a href="communication_lower_bound.html">Communication lower bound</a>: Larsen and Nielsen proved in 2018 that an oblivious memory which answers requests one at a time must move on average \(\Omega(\log N)\) times the requested data, if the client stores at most \(N^{1-\varepsilon}\) bits for a fixed \(\varepsilon&gt;0\). Asharov and coauthors reached this order in 2020, assuming that one-way functions exist.</li><li><a href="cache_oblivious_algorithms.html">Cache-oblivious algorithms</a>: The word has another meaning there. Such an algorithm does not know the cache size, and its addresses may reveal the data.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import itertools, math, random
+from collections import Counter
+class Memory:
+    def __init__(s, L, Z, draw, names, fresh=True):
+        s.L, s.Z, s.draw, s.fresh = L, Z, draw, fresh
+        s.bucket = {(l, i): [] for l in range(L + 1) for i in range(2**l)}
+        s.pos = {a: draw() for a in names}; s.stash = set(names)
+        s.data = {}; s.seen = []; s.moved = 0
+    def request(s, a, new=None):
+        x = s.pos[a]; s.seen.append(x)
+        if s.fresh: s.pos[a] = s.draw()
+        path = [(l, x &gt;&gt; (s.L - l)) for l in range(s.L + 1)]
+        for k in path: s.stash |= set(s.bucket[k]); s.bucket[k] = []
+        assert a in s.stash                          # the rule of the layout
+        if new is not None: s.data[a] = new
+        for l, i in reversed(path):
+            fit = sorted(c for c in s.stash if s.pos[c] &gt;&gt; (s.L - l) == i)[:s.Z]
+            s.bucket[l, i] = fit; s.stash -= set(fit)
+        s.moved += 2*s.Z*(s.L + 1)
+        return s.data.get(a)
+# worked example
+it = iter([1, 3]); m = Memory(2, 1, lambda: next(it), &quot;&quot;)
+m.pos = dict(A=2, B=0, C=2, D=3)
+m.bucket.update({(2, 2): [&quot;A&quot;], (1, 1): [&quot;C&quot;], (2, 3): [&quot;D&quot;], (2, 0): [&quot;B&quot;]})
+m.request(&quot;A&quot;)
+assert m.bucket[2, 2] == [&quot;C&quot;] and m.bucket[1, 1] == [] and m.bucket[0, 0] == [&quot;A&quot;] and not m.stash
+m.request(&quot;A&quot;); assert m.seen == [2, 1]
+# exact law of the visible leaves: run through all random choices
+def law(req, fresh):
+    out = Counter()
+    for ch in itertools.product(range(4), repeat=2 + len(req)*fresh):
+        it = iter(ch); m = Memory(2, 1, lambda: next(it), &quot;AB&quot;, fresh)
+        for a in req: m.request(a)
+        out[tuple(m.seen)] += 1
+    return out
+for req in (&quot;AAA&quot;, &quot;ABA&quot;, &quot;AAB&quot;):
+    c = law(req, True); assert len(c) == 64 and set(c.values()) == {16}
+c = law(&quot;AA&quot;, False); assert sum(v for k, v in c.items() if k[0] == k[1]) == sum(c.values())
+c = law(&quot;AB&quot;, False); assert 4*sum(v for k, v in c.items() if k[0] == k[1]) == sum(c.values())
+# stash sizes, and correct answers
+def largest(Z):
+    R = random.Random(1); N = 256; m = Memory(8, Z, lambda: R.randrange(N), range(N)); big = 0
+    for a in range(N): m.request(a, a*a)
+    for r in range(2):
+        for a in range(N): m.request(a)
+    for r in range(10):
+        for a in range(N): assert m.request(a) == a*a; big = max(big, len(m.stash))
+    assert m.moved == 13*N*2*Z*9
+    return big
+assert largest(1) == 61 and largest(4) == 4
+assert 2*4*21 == 168 and 2*2**20 == 2097152 and 20*2**20/8 == 2621440
+assert [(2*2**L, 8*(L + 1)) for L in (4, 5)] == [(32, 40), (64, 48)]
+assert all((2*2**L &lt; 8*(L + 1)) == (L &lt;= 4) for L in range(0, 30))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conditional_probability.html">Conditional probability</a>, <a href="randomized_encryption.html">Randomized encryption</a>, <a href="side_channel.html">Side channel</a>, <a href="uniform_distribution.html">Uniform distribution</a></p><p><b>Inside.</b> <a href="side_channel.html">Side channel</a></p><p><b>Holds.</b> <span title="An oblivious memory kept as a tree of buckets, in which every request reads and rewrites one path chosen at random">Path ORAM</span></p><p><b>Also connected.</b> <a href="cache_oblivious_algorithms.html">Cache-oblivious algorithms</a>, <a href="communication_lower_bound.html">Communication lower bound</a>, <a href="constant_time_code.html">Constant-time code</a>, <a href="deferred_decisions.html">Deferred decisions</a>, <a href="fresh_randomness_each_step.html">Fresh randomness lets the present be treated as fixed</a>, <a href="homomorphic_encryption.html">Homomorphic encryption</a>, <a href="merkle_tree.html">Merkle tree</a>, <a href="oblivious_transfer.html">Oblivious transfer</a>, <a href="simulation_paradigm.html">Simulation paradigm</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Transactional memory</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Transactional memory</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Transactional memory lets a programmer mark a block of code as one step, runs such blocks side by side on private copies, and undoes and repeats a block whose reads another block has changed.</strong></p><p>One thread scales sensor readings to a window with ends <code>lo</code> and <code>hi</code>, and divides by <code>hi - lo</code>. Another thread sometimes moves the window from \([2,4]\) to \([4,6]\). Each end has its own lock. Yet the first thread can read <code>hi</code> as 4, pause while the window moves, read <code>lo</code> as 4, and divide by zero. How can two reads, or two writes, become one step without the programmer choosing locks?</p>
+<p>With <strong>transactional memory</strong> the programmer marks a block, <code>atomic { ... }</code>. Marked blocks run at the same time, and the result equals that of some order in which they run one by one. This is <a href="serializability.html">serializability</a> for code that shares memory.</p>
+<p>Blocks that touch separate cells can run together, because <a href="disjoint_changes_commute.html">disjoint changes commute</a>. Only a block that read a cell which another block then wrote must be caught.</p>
+<p><strong>The steps.</strong> They simplify TL2, by Dice, Shalev and Shavit (2006). There is one shared counter \(G\). Each cell has a value, a stamp and a lock.</p>
+<ol><li><strong>Start.</strong> Copy \(G\) into the start number \(r\).</li><li><strong>Read.</strong> Take the cell's value, stamp and lock in one indivisible step. If it is locked or its stamp exceeds \(r\), undo the attempt and restart. Read your own earlier writes from the private copy.</li><li><strong>Write.</strong> Keep the new value in a private copy.</li><li><strong>Commit.</strong> A block without writes is finished. Any other block locks the cells it wrote, adds 1 to \(G\) and takes the result as its commit number \(c\). It checks that every cell it read still has a stamp of at most \(r\) and no other block's lock. Then it stores its values with stamp \(c\) and unlocks. If a lock is taken or the check fails, it unlocks and restarts.</li></ol>
+<p><strong>Why it works.</strong> Assume that all single steps happen in one common order.</p>
+<p><em>Each attempt sees one moment.</em> A commit numbered at most \(r\) locked its cells before the attempt started. If such a cell is now unlocked, the value is in place. The value of a later commit has a stamp above \(r\) and is refused. So every accepted read shows memory as commits 1 to \(r\) left it.</p>
+<p><em>The commit numbers give a serial order.</em> Could a commit numbered between \(r\) and \(c\) have changed a cell that block \(c\) read? It locked that cell before \(G\) reached \(c\). The check of block \(c\) comes later and finds the lock or the new stamp. So a block that passes has read what commits 1 to \(c-1\) left. A block without writes takes its place right after commit \(r\).</p></div><div class="txt"><h4>Example</h4><p>At the start \(G=7\).</p>
+<table><tr><th>Reader</th><th>Mover</th><th>\(G\)</th><th><code>lo</code> (stamp)</th><th><code>hi</code> (stamp)</th></tr><tr><td>starts, \(r=7\), reads <code>hi</code> \(=4\)</td><td></td><td>7</td><td>2 (3)</td><td>4 (5)</td></tr><tr><td></td><td>starts, \(r=7\), reads both, keeps 4 and 6</td><td>7</td><td>2 (3)</td><td>4 (5)</td></tr><tr><td></td><td>locks both, \(c=8\), checks, stores</td><td>8</td><td>4 (8)</td><td>6 (8)</td></tr><tr><td>reads <code>lo</code>, stamp \(8&gt;7\), is undone</td><td></td><td>8</td><td>4 (8)</td><td>6 (8)</td></tr><tr><td>starts again, \(r=8\), reads 6 and 4</td><td></td><td>8</td><td>4 (8)</td><td>6 (8)</td></tr></table>
+<p>The reader computes \(1/(6-4)=\frac12\). A check only at the end would have come too late, after the division \(1/(4-4)\).</p>
+<p>Blocks also combine: one block around "raise <code>lo</code>" and "raise <code>hi</code>" is atomic. Two procedures with a lock each leave the window \([4,4]\) visible between them.</p><h4>Where it goes wrong</h4><p><strong>Actions that cannot be undone.</strong> The reader ran twice. A line printed inside its block would appear twice.</p>
+<p><strong>A long block among short ones.</strong> A block reads 1000 cells, one per tick, and then writes their total. Another thread changes one of these cells every 100 ticks, so no attempt ever commits. With a lock it would finish.</p>
+<p><strong>Shared data used outside blocks.</strong> An ordinary write that sets <code>lo</code> to 4 leaves the stamp at 3. A reader with \(r=7\) and <code>hi</code> \(=4\) accepts it, and the width is 0.</p>
+<p><strong>Expecting steady progress.</strong> No block waits for a lock, so there is no <a href="deadlock.html">deadlock</a>, but two blocks can undo each other repeatedly.</p>
+<p><strong>The cost.</strong> Each attempt that reads \(m\) cells and writes \(w\) needs \(O(m+w)\) extra steps and records.</p><h4>Try it</h4><p>Cells \(x\) and \(y\) are 0 with stamp 0, and \(G=0\). Block \(P\) sets \(y=x+1\), and \(Q\) sets \(x=y+1\). Both read before either commits.</p>
+<ol><li>What do the two serial orders give?</li><li>\(P\) commits before \(Q\) tries to. What happens to \(Q\)?</li><li>Each locks its cell before either checks. What then?</li></ol><details><summary>Show the solution</summary><ol><li>\(P\) first gives \((x,y)=(2,1)\). \(Q\) first gives \((1,2)\).</li><li>The stamp of \(y\) is now 1, above the start number 0 of \(Q\). So \(Q\) is undone, runs again, reads \(y=1\) and sets \(x=2\).</li><li>Say \(P\) checks first. It finds \(x\) locked and is undone. If \(Q\) checks before \(P\) unlocks \(y\), it is undone as well. Otherwise \(Q\) commits.</li></ol></details><h4>Check</h4><div class="q"><p>A block with start number 12 has read cell \(a\) with stamp 10. It now reads cell \(b\), unlocked, with stamp 13. No other block is running. What happens?</p><button type="button" data-ok=1>The block is undone and runs again</button><p class="why" role="status" hidden>Right. The commit that changed \(b\) may also have changed \(a\) after it was read.</p><button type="button">It accepts \(b\), because nobody can interfere</button><p class="why" role="status" hidden>Not this one. The two values may already come from different moments.</p><button type="button">It accepts \(b\) if \(a\) still has stamp 10</button><p class="why" role="status" hidden>Not this one. This would be safe, but the steps above do not do it.</p></div><h4>How it connects</h4><ul><li><a href="disjoint_changes_commute.html">Changes that do not touch each other can be made in either order</a>: Blocks with no read or write in the other's written cells give the same result in either order, so the system can let them overlap and need only look for the remaining cases.</li><li><a href="optimistic_control.html">Optimistic concurrency control</a>: It is the same plan for database transactions, with one check before the commit. In a running program each read is checked too, because a mixture of old and new values can crash it or keep it in a loop.</li><li><a href="serializability.html">Serializability</a>: This is the promise to the programmer, and the commit numbers supply the serial order. Two commits that write the same cell also store in that order, because the second can lock the cell only after the first has unlocked it.</li><li><a href="critical_section.html">Critical section</a>: A lock makes others wait and runs each block once, so it suits frequent conflicts, long blocks and actions that cannot be undone. Transactional memory suits blocks that rarely share cells.</li><li><a href="lock_free_structure.html">Lock-free data structure</a>: A structure designed by hand around one pointer can avoid the extra records, but each needs its own proof, and two of its operations do not combine into one step.</li><li><a href="compare_and_swap.html">Compare and swap</a>: It is a check and a write on a single cell. Herlihy and Moss (1993) proposed processor instructions that do this for several cells, and Shavit and Touitou (1995) did it in software. A processor that keeps the private copies in its cache undoes every block too large for the cache, so such a block needs a lock as a fallback.</li><li><a href="multiversion_control.html">Multiversion concurrency control</a>: It keeps old values, so a long reader can finish with its starting moment where the steps above would undo it. The old copies take memory.</li><li><a href="lock_contention.html">Lock contention</a>: The shared counter \(G\) is a place where all writing blocks meet, even if their cells are separate.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import permutations
+# A block is a list of (&quot;r&quot;, cell) or (&quot;w&quot;, cell, function of the values read). A cell is (value, stamp, locked by).
+# An attempt is (position, start number, reads, private copies, commit number, result). One call = one indivisible step.
+NEW = (0, None, (), (), None, None)
+def step(G, mem, p, prog, me, check=True):
+    pc, r, rd, buf, c, _ = p; mem, buf = dict(mem), dict(buf); k = pc - 1
+    W = sorted(buf); R = [o[1] for o in prog if o[0] == &quot;r&quot;]
+    give = lambda pc, rd=rd, c=c, end=None: (G, tuple(sorted(mem.items())), (pc, r, rd, tuple(sorted(buf.items())), c, end))
+    if pc == 0: r = G; return give(1)
+    if pc == -1:                                     # unlock after a failure
+        for a in W:
+            if mem[a][2] == me: mem[a] = mem[a][:2] + (None,)
+        return give(-1, end=&quot;undone&quot;)
+    if k &lt; len(prog):
+        o = prog[k]
+        if o[0] == &quot;w&quot;: buf[o[1]] = o[2](dict(rd)); return give(pc+1)
+        v, s, l = mem[o[1]]
+        if o[1] in buf: v = buf[o[1]]
+        elif check and (l is not None or s &gt; r): return give(-1, end=&quot;undone&quot;)
+        return give(pc+1, rd + ((o[1], v),))
+    if not W: return give(pc, c=r, end=&quot;done&quot;)
+    k -= len(prog)
+    if k &lt; len(W):                                   # lock what was written
+        v, s, l = mem[W[k]]
+        if l is not None: return give(-1)
+        mem[W[k]] = (v, s, me); return give(pc+1)
+    if k == len(W): G += 1; return give(pc+1, c=G)
+    k -= len(W) + 1
+    if k &lt; len(R):                                   # check what was read
+        v, s, l = mem[R[k]]
+        return give(-1) if s &gt; r or l not in (None, me) else give(pc+1)
+    k -= len(R); mem[W[k]] = (buf[W[k]], c, None)    # store and unlock
+    return give(pc+1, end=&quot;done&quot; if k == len(W)-1 else None)
+
+def explore(G, mem, progs, check=True):              # every interleaving of one attempt per block
+    start = (G, tuple(sorted(mem.items())), (NEW,)*len(progs)); seen, stack, ends, views = {start}, [start], [], set()
+    while stack:
+        G, m, ps = stack.pop(); views |= {(i, p[2]) for i, p in enumerate(ps)}
+        if all(p[5] for p in ps): ends.append((m, ps))
+        for i, p in enumerate(ps):
+            if not p[5]:
+                g, n, q = step(G, m, p, progs[i], i, check); t = (g, n, ps[:i] + (q,) + ps[i+1:])
+                if t not in seen: seen.add(t); stack.append(t)
+    return ends, views
+def serial(mem, progs, order):
+    val, reads = {a: x[0] for a, x in mem.items()}, {}
+    for i in order:
+        rd, buf = (), {}
+        for o in progs[i]:
+            if o[0] == &quot;r&quot;: rd += ((o[1], buf.get(o[1], val[o[1]])),)
+            else: buf[o[1]] = o[2](dict(rd))
+        val.update(buf); reads[i] = rd
+    return val, reads
+def check_all(G, mem, progs):                        # commit numbers give a serial order with the same reads and result
+    ends, views = explore(G, mem, progs); results = set()
+    for m, ps in ends:
+        done = [i for i, p in enumerate(ps) if p[5] == &quot;done&quot;]
+        order = sorted(done, key=lambda i: (ps[i][4], not ps[i][3]))     # writers first among equal numbers
+        val, reads = serial(mem, progs, order)
+        assert val == {a: x[0] for a, x in m} and all(reads[i] == ps[i][2] for i in done) and all(x[2] is None for _, x in m)
+        results.add((tuple(p[5] for p in ps), tuple(val.values())))
+    return results, views
+up = lambda a: lambda rd: rd[a] + 2
+W0 = {&quot;lo&quot;: (2, 3, None), &quot;hi&quot;: (4, 5, None)}
+reader = [(&quot;r&quot;, &quot;hi&quot;), (&quot;r&quot;, &quot;lo&quot;)]; mover = [(&quot;r&quot;, &quot;lo&quot;), (&quot;r&quot;, &quot;hi&quot;), (&quot;w&quot;, &quot;lo&quot;, up(&quot;lo&quot;)), (&quot;w&quot;, &quot;hi&quot;, up(&quot;hi&quot;))]
+width = lambda views: {dict(v)[&quot;hi&quot;] - dict(v)[&quot;lo&quot;] for i, v in views if i == 0 and len(v) == 2}
+assert width(check_all(7, W0, [reader, mover])[1]) == {2} == width(check_all(7, W0, [reader, mover, mover])[1])
+assert 0 in width(explore(7, W0, [reader, mover], check=False)[1])       # without the test in step 2
+# the table
+G, m, p, q = 7, tuple(sorted(W0.items())), NEW, NEW
+for _ in range(2): G, m, p = step(G, m, p, reader, 0)
+assert p[1] == 7 and p[2] == ((&quot;hi&quot;, 4),)
+while not q[5]: G, m, q = step(G, m, q, mover, 1)
+assert G == 8 == q[4] and dict(m) == {&quot;lo&quot;: (4, 8, None), &quot;hi&quot;: (6, 8, None)}
+G, m, p = step(G, m, p, reader, 0); assert p[5] == &quot;undone&quot;
+p = NEW
+while not p[5]: G, m, p = step(G, m, p, reader, 0)
+assert p[5] == &quot;done&quot; and p[1] == 8 and dict(p[2]) == {&quot;hi&quot;: 6, &quot;lo&quot;: 4} and 1/(6-4) == .5
+# an ordinary write leaves the stamp at 3
+G, m, p = 7, tuple(sorted(W0.items())), NEW
+for _ in range(2): G, m, p = step(G, m, p, reader, 0)
+m = dict(m); m[&quot;lo&quot;] = (4, 3, None); m = tuple(sorted(m.items()))
+while not p[5]: G, m, p = step(G, m, p, reader, 0)
+assert p[5] == &quot;done&quot; and dict(p[2])[&quot;hi&quot;] - dict(p[2])[&quot;lo&quot;] == 0
+# long block: every stretch of 1000 ticks contains a change
+assert all(any((t+i) % 100 == 0 for i in range(1000)) for t in range(100))
+# the problem: P sets y = x+1, Q sets x = y+1
+Z = {&quot;x&quot;: (0, 0, None), &quot;y&quot;: (0, 0, None)}
+P = [(&quot;r&quot;, &quot;x&quot;), (&quot;w&quot;, &quot;y&quot;, lambda d: d[&quot;x&quot;]+1)]; Q = [(&quot;r&quot;, &quot;y&quot;), (&quot;w&quot;, &quot;x&quot;, lambda d: d[&quot;y&quot;]+1)]
+assert serial(Z, [P, Q], (0, 1))[0] == {&quot;x&quot;: 2, &quot;y&quot;: 1} and serial(Z, [P, Q], (1, 0))[0] == {&quot;x&quot;: 1, &quot;y&quot;: 2}
+res, _ = check_all(0, Z, [P, Q])
+assert {r for s, r in res if s == (&quot;done&quot;, &quot;done&quot;)} == {(2, 1), (1, 2)} and ((&quot;undone&quot;, &quot;undone&quot;), (0, 0)) in res
+G, m, p, q = 0, tuple(sorted(Z.items())), NEW, NEW
+for _ in range(2): G, m, p = step(G, m, p, P, 0); G, m, q = step(G, m, q, Q, 1)
+assert p[2] == ((&quot;x&quot;, 0),) and q[2] == ((&quot;y&quot;, 0),)     # both have read
+m1, G1, p1 = m, G, p
+while not p1[5]: G1, m1, p1 = step(G1, m1, p1, P, 0)
+assert p1[5] == &quot;done&quot; and dict(m1)[&quot;y&quot;] == (1, 1, None)
+while not q[5]: G1, m1, q = step(G1, m1, q, Q, 1)
+assert q[5] == &quot;undone&quot;
+q = NEW
+while not q[5]: G1, m1, q = step(G1, m1, q, Q, 1)
+assert q[5] == &quot;done&quot; and dict(m1)[&quot;x&quot;][0] == 2
+# separate cells: no interleaving undoes anything
+A = [(&quot;r&quot;, &quot;x&quot;), (&quot;w&quot;, &quot;x&quot;, lambda d: d[&quot;x&quot;]+1)]; B = [(&quot;r&quot;, &quot;y&quot;), (&quot;w&quot;, &quot;y&quot;, lambda d: d[&quot;y&quot;]+1)]
+assert check_all(0, Z, [A, B])[0] == {((&quot;done&quot;, &quot;done&quot;), (1, 1))}
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="critical_section.html">Critical section</a>, <a href="optimistic_control.html">Optimistic concurrency control</a>, <a href="serializability.html">Serializability</a></p><p><b>Inside.</b> <span title="">Concurrency and parallel programs</span></p><p><b>Holds.</b> <span title="Finished blocks fit one serial order that respects real time, and even an attempt that will be undone sees the memory of one moment">Opacity</span></p><p><b>Also connected.</b> <a href="disjoint_changes_commute.html">Changes that do not touch each other can be made in either order</a>, <a href="compare_and_swap.html">Compare and swap</a>, <a href="deadlock.html">Deadlock</a>, <a href="lock_contention.html">Lock contention</a>, <a href="lock_free_structure.html">Lock-free data structure</a>, <a href="multiversion_control.html">Multiversion concurrency control</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

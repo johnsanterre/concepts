@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Value of a training point</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Value of a training point</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The data Shapley score of a training point is the change in a model's test performance when the point joins the training set, averaged over all orders in which the points could arrive.</strong></p><p>Three volunteers each measure the water on a path and note whether people could pass. A and B both report "10 cm, open". C reports "50 cm, blocked". A model trained on the three reports predicts the state of the path from the depth. How much did each report help?</p>
+<p>The first idea is <a href="leave_one_out.html">leave-one-out</a>: remove one report, train again, and record the drop in accuracy. Without A nothing changes, because B says the same. Without B nothing changes either. Both get the score 0, although the model cannot learn what an open path looks like without one of them.</p>
+<p><strong>The score.</strong> Fix a learning method, a test set and a measure of performance. Let \(V(S)\) be the performance after training on the subset \(S\) of the \(n\) training points \(N\), with a stated value \(V(\emptyset)\) for no training. Let the points arrive in a random order. The <strong>data Shapley score</strong> of point \(i\) is the average change at its arrival:</p>
+<div class="math">\[\phi_i=\frac1n\sum_{S\subseteq N\setminus\{i\}}\frac{V(S\cup\{i\})-V(S)}{\binom{n-1}{|S|}} .\]</div>
+<p>This is the <a href="shapley_value_game.html">Shapley value</a> with training points as players. Ghorbani and Zou gave it this name in 2019.</p>
+<p><strong>Steps.</strong></p>
+<ol><li>Draw a random order of the training points.</li><li>Add them one at a time. Train after each addition and measure \(V\).</li><li>Record for each point the change in \(V\) at its arrival.</li><li>Repeat with new orders and average the changes of each point.</li></ol>
+<p>Each order gives an unbiased estimate of every score. In practice an order is often stopped once \(V\) is close to \(V(N)\), and the remaining changes are set to 0. That saves work and adds a small bias.</p>
+<p><strong>Why the scores add up.</strong> In any one order the changes form a <a href="telescoping_sum.html">telescoping sum</a>: each middle value of \(V\) is added once and subtracted once. What remains is \(V(N)-V(\emptyset)\). An average over orders keeps this total, so</p>
+<div class="math">\[\sum_i\phi_i=V(N)-V(\emptyset).\]</div>
+<p>Two points that change every subset in the same way get equal scores, because exchanging them turns one order into another.</p></div><div class="txt"><h4>Example</h4><p>The model is a nearest neighbor rule: it copies the state of the training report with the closest depth. The test depths are 0 and 20 cm (open) and 40 and 60 cm (blocked). Performance is the share of right answers. Without data the model tosses a coin, so \(V(\emptyset)=\frac12\).</p>
+<p>With only A and B, every answer is "open" and \(V=\frac12\). With only C, every answer is "blocked" and again \(V=\frac12\). With C and at least one of A and B, all four answers are right and \(V=1\). So each order has one change of \(\frac12\).</p>
+<table><tr><th>Order</th><th>Who brings the change</th></tr><tr><td>A, B, C and B, A, C</td><td>C</td></tr><tr><td>A, C, B and B, C, A</td><td>C</td></tr><tr><td>C, A, B</td><td>A</td></tr><tr><td>C, B, A</td><td>B</td></tr></table>
+<p>The scores are \(\phi_A=\phi_B=\frac16\cdot\frac12=\frac1{12}\) and \(\phi_C=\frac46\cdot\frac12=\frac13\). They add to \(\frac12=V(N)-V(\emptyset)\). Leaving one out gives \(0,0,\frac12\).</p><h4>Where it goes wrong</h4><p><strong>Deleting a group by its scores.</strong> A and B have the lowest scores, with a sum of \(\frac16\). Deleting both lowers the accuracy by \(\frac12\). Scores add up, but the effects of deletions do not.</p>
+<p><strong>Reading it as a property of the point.</strong> If B had sent nothing, A would have the score \(\frac14\). The score depends on the other points, the method, the test set and the measure.</p>
+<p><strong>The cost.</strong> The exact sum needs \(V\) for all \(2^n\) subsets. For \(V\) between 0 and 1 each change lies between \(-1\) and 1. By the <a href="hoeffding_inequality.html">Hoeffding's inequality</a>, \(m\ge\frac2{\varepsilon^2}\ln\frac{2n}{\delta}\) full orders bring all \(n\) estimates within \(\varepsilon\) with probability at least \(1-\delta\). For \(n=1000\), \(\varepsilon=0.01\) and \(\delta=0.05\) this is 211,933 orders of 1000 trainings each.</p>
+<p><strong>Random training.</strong> If \(V\) changes with the random seed by more than one point changes it, the recorded changes are mostly noise.</p><h4>Try it</h4><p>A fourth volunteer, D, reports "60 cm, open", which is a mistake. Find the four scores. Which report would you check first?</p><details><summary>Show the solution</summary><p>D changes the answers only when C is present. Then the test depth 60 gets the wrong answer "open", and \(V\) falls by \(\frac14\). So the new \(V\) is the old one, minus \(\frac14\) for every set that holds both C and D.</p>
+<p>Scores for a sum of two functions add. The second part treats C and D alike and ignores A and B, so C and D get \(-\frac18\) each. The scores are</p>
+<div class="math">\[\phi_A=\phi_B=\tfrac1{12},\qquad\phi_C=\tfrac13-\tfrac18=\tfrac5{24},\qquad\phi_D=-\tfrac18 .\]</div>
+<p>They add to \(\frac14=\frac34-\frac12=V(N)-V(\emptyset)\). Check D first. The conflict lowers the score of C by the same \(\frac18\), although C is right.</p></details><h4>Check</h4><div class="q"><p>An exact copy of a training point is added. The learning method ignores repeated points. What is certain?</p><button type="button">The copy gets the score 0</button><p class="why" role="status" hidden>Not this one. That is its leave-one-out score. The copy can bring a change when it arrives before the original.</p><button type="button" data-ok=1>The copy and the original get the same score</button><p class="why" role="status" hidden>Right. They change every subset in the same way, so they are interchangeable.</p><button type="button">The two scores add up to the old score of the original</button><p class="why" role="status" hidden>Not this one. Without B, A has the score \(\frac14\). With the copy B the two scores add to only \(\frac16\).</p></div><h4>How it connects</h4><ul><li><a href="telescoping_sum.html">Telescoping sum</a>: The changes along one order cancel except at the ends, so the scores always add up to \(V(N)-V(\emptyset)\), even for a sample of full orders.</li><li><a href="shapley_value_game.html">Shapley value</a>: It proves that only this rule has the four properties: full total, equal treatment, zero for a point without effect, and additivity. Here the number \(V(S)\) attached to a group is the performance of a trained model.</li><li><a href="leave_one_out.html">Leave-one-out</a>: It needs \(n+1\) trainings and uses only the last place in the order. Both scores agree when a point adds the same amount to every subset. They differ when points can replace each other, like A and B.</li><li><a href="influence_function_data.html">Influence of training cases</a>: It estimates the leave-one-out change from one trained model and its curvature. It suits large smooth models, but like leaving one out it asks only about removals from the full set.</li><li><a href="banzhaf_index.html">Banzhaf power index</a>: This average gives all subsets the same weight. In the example it gives \(\frac18,\frac18,\frac38\), which does not add up to \(\frac12\). Wang and Jia showed that it is the most robust to noise in \(V\), in a sense they define, among averages whose weights depend only on the size of the subset.</li><li><a href="nearest_neighbour.html">Nearest neighbor</a>: Here the scores need no training. Sort the \(n\) points by distance to one test case, and let \(v_i\) be 1 if the \(i\)th has the right answer and 0 if not. With one neighbor and \(V(\emptyset)=0\), \(\phi_n=\frac{v_n}n\) and \(\phi_i=\phi_{i+1}+\frac{v_i-v_{i+1}}i\). Jia and coauthors gave such a rule for \(k\) neighbors in 2019, with the share of right votes as the performance.</li><li><a href="shapley_attribution.html">Shapley attribution</a>: It uses the same average with the input features as players, to explain one prediction instead of a training set.</li><li><a href="label_error.html">Label error</a>: A negative score, like that of D, marks a point whose label is worth checking. It is a hint and not a proof, as the lowered score of C shows.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from itertools import permutations, combinations
+from math import comb, log, ceil
+import random
+pts = {&#x27;A&#x27;: (10, 0), &#x27;B&#x27;: (10, 0), &#x27;C&#x27;: (50, 1), &#x27;D&#x27;: (60, 0)}   # depth, blocked?
+test = [(0, 0), (20, 0), (40, 1), (60, 1)]
+def right(S, q, lab): return int(pts[min(S, key=lambda i: (abs(pts[i][0]-q), i))][1] == lab)
+def V(S): return F(1, 2) if not S else F(sum(right(S, q, l) for q, l in test), 4)
+def orders(V, N):
+    P = list(permutations(N)); x = dict.fromkeys(N, F(0))
+    for o in P:
+        ch = [V(o[:k+1]) - V(o[:k]) for k in range(len(o))]; assert sum(ch) == V(o) - V(())
+        for i, c in zip(o, ch): x[i] += c / len(P)
+    return x
+def formula(V, N):
+    n = len(N); out = {}
+    for i in N:
+        R = [j for j in N if j != i]
+        out[i] = sum((V(S+(i,)) - V(S)) / comb(n-1, k) for k in range(n) for S in combinations(R, k)) / n
+    return out
+assert V(&#x27;AB&#x27;) == V(&#x27;A&#x27;) == V(&#x27;C&#x27;) == F(1, 2) and V(&#x27;AC&#x27;) == V(&#x27;BC&#x27;) == V(&#x27;ABC&#x27;) == 1
+s = orders(V, &#x27;ABC&#x27;); assert s == formula(V, &#x27;ABC&#x27;) == {&#x27;A&#x27;: F(1,12), &#x27;B&#x27;: F(1,12), &#x27;C&#x27;: F(1,3)}
+who = {o: [o[k] for k in range(3) if V(o[:k+1]) != V(o[:k])] for o in map(&#x27;&#x27;.join, permutations(&#x27;ABC&#x27;))}
+assert who == {&#x27;ABC&#x27;: [&#x27;C&#x27;], &#x27;BAC&#x27;: [&#x27;C&#x27;], &#x27;ACB&#x27;: [&#x27;C&#x27;], &#x27;BCA&#x27;: [&#x27;C&#x27;], &#x27;CAB&#x27;: [&#x27;A&#x27;], &#x27;CBA&#x27;: [&#x27;B&#x27;]}
+loo = lambda N: [V(N) - V([j for j in N if j != i]) for i in N]
+assert loo(&#x27;ABC&#x27;) == [0, 0, F(1, 2)] and V(&#x27;ABC&#x27;) - V(&#x27;C&#x27;) == F(1, 2) and s[&#x27;A&#x27;] + s[&#x27;B&#x27;] == F(1, 6)
+assert orders(V, &#x27;AC&#x27;)[&#x27;A&#x27;] == F(1, 4)
+# the wrong report
+for k in range(4):
+    for S in combinations(&#x27;ABC&#x27;, k): assert V(S+(&#x27;D&#x27;,)) - V(S) == (-F(1, 4) if &#x27;C&#x27; in S else 0)
+d = orders(V, &#x27;ABCD&#x27;); assert d == formula(V, &#x27;ABCD&#x27;) == {&#x27;A&#x27;: F(1,12), &#x27;B&#x27;: F(1,12), &#x27;C&#x27;: F(5,24), &#x27;D&#x27;: -F(1,8)}
+assert sum(d.values()) == F(1, 4) == V(&#x27;ABCD&#x27;) - V(())
+# equal weight for every subset
+bz = [sum(V(S+(i,)) - V(S) for k in range(3) for S in combinations([j for j in &#x27;ABC&#x27; if j != i], k)) / 4 for i in &#x27;ABC&#x27;]
+assert bz == [F(1,8), F(1,8), F(3,8)] and sum(bz) != F(1, 2)
+# number of orders
+n, e, dl = 1000, .01, .05; assert ceil(2/e**2*log(2*n/dl)) == 211933
+# the shortcut for one nearest neighbor, on random right/wrong lists
+random.seed(3)
+for _ in range(60):
+    n = random.randint(1, 6); v = [random.randint(0, 1) for _ in range(n)]
+    W = lambda S: F(v[min(S)]) if S else F(0)
+    phi = [F(0)]*n; phi[-1] = F(v[-1], n)
+    for i in range(n-2, -1, -1): phi[i] = phi[i+1] + F(v[i]-v[i+1], i+1)
+    assert formula(W, tuple(range(n))) == dict(enumerate(phi))
+# sampled full orders keep the exact total
+t = dict.fromkeys(&#x27;ABCD&#x27;, F(0))
+for _ in range(200):
+    o = random.sample(&#x27;ABCD&#x27;, 4)
+    for k in range(4): t[o[k]] += (V(o[:k+1]) - V(o[:k])) / 200
+assert sum(t.values()) == F(1, 4) and abs(t[&#x27;D&#x27;] + F(1, 8)) &lt; F(1, 20)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="leave_one_out.html">Leave-one-out</a>, <a href="nearest_neighbour.html">Nearest neighbor</a>, <a href="shapley_value_game.html">Shapley value</a></p><p><b>Inside.</b> <a href="shapley_value_game.html">Shapley value</a></p><p><b>Also connected.</b> <a href="banzhaf_index.html">Banzhaf power index</a>, <a href="hoeffding_inequality.html">Hoeffding's inequality</a>, <a href="influence_function_data.html">Influence of training cases</a>, <a href="label_error.html">Label error</a>, <a href="shapley_attribution.html">Shapley attribution</a>, <a href="telescoping_sum.html">Telescoping sum</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

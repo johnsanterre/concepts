@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Context tree weighting</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Context tree weighting</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Context tree weighting predicts each bit by averaging over every rule that says how many recent bits matter after each past, and it does so with one small update for each possible context length.</strong></p><p>A door sensor sends one bit each minute, 1 for open and 0 for closed. Sender and receiver both predict each bit from the earlier ones, because good predictions make the message short. Perhaps only the last minute matters after a 1, and the last two after a 0. How can they predict well without knowing this?</p>
+<p><strong>Rules as trees.</strong> Fix a largest depth \(D\). A <em>context</em> is a string of at most \(D\) of the latest bits, in order of arrival. A <strong>context tree</strong> is a set of contexts such that every past ends in exactly one. The tree \(\{1,00,10\}\) looks at one bit after a 1 and at two after a 0. Each context has its own unknown chance of a 1.</p>
+<p><strong>One context.</strong> Suppose that \(a\) zeros and \(b\) ones have followed the context \(s\). The <strong>Krichevsky-Trofimov estimator</strong> predicts a 1 with probability \(\frac{b+1/2}{a+b+1}\). Let \(P_e(s)\) be the product of its probabilities for the bits seen after \(s\).</p>
+<p><strong>All trees together.</strong> Willems, Shtarkov and Tjalkens published the method in 1995. Set \(P_w(s)=P_e(s)\) for a context of length \(D\). For a shorter one set</p>
+<div class="math">\[P_w(s)=\tfrac12P_e(s)+\tfrac12P_w(0s)\,P_w(1s),\]</div>
+<p>where \(0s\) and \(1s\) are \(s\) with one older bit in front. A context that has not occurred has \(P_e=P_w=1\). For each new bit:</p>
+<ol><li>Find the \(D+1\) contexts that end the past.</li><li>From the longest to the empty one, multiply \(P_e\) by the prediction for this bit, count the bit, and recompute \(P_w\).</li><li>Let \(\lambda\) be the empty context. The new \(P_w(\lambda)\) divided by the old one is the probability that the method gives to this bit.</li></ol>
+<p>Before a bit is sent, both sides try step 2 with 0 and with 1. The two probabilities add to 1, because a bit changes only one of \(0s\) and \(1s\), and an <a href="arithmetic_coding.html">arithmetic coder</a> uses them.</p>
+<p><strong>Why it works.</strong> Unfolding the recursion gives</p>
+<div class="math">\[P_w(\lambda)=\sum_T2^{-\Gamma(T)}\prod_{s\in T}P_e(s),\]</div>
+<p>a sum over all context trees \(T\) of depth at most \(D\). Here \(\Gamma(T)\) counts the branching points of \(T\) and its contexts shorter than \(D\). At each shorter context a tree either stops, which gives \(\frac12P_e(s)\), or splits, and then any subtree on one side may go with any on the other. So <a href="distributive_law_saves_work.html">the distributive law</a> turns the sum over all pairs into a product of two sums. Induction from depth \(D\) upward gives the formula. For \(D=5\) there are 458,330 trees, and a bit changes only 6 contexts.</p>
+<p>The sum is at least as large as each of its terms. So the method spends at most \(\Gamma(T)\) bits more than prediction with any one tree \(T\). A quoted bound says that on the \(n_s\ge1\) bits after \(s\), the estimator spends at most \(\frac12\log_2n_s+1\) bits more than the best fixed chance. So the excess on \(n\) bits is at most of order \(\log n\), and per bit it goes to 0.</p></div><div class="txt"><h4>Example</h4><p>Take \(D=2\). After the earlier bits 0 and 1 comes the record 010101.</p>
+<table><tr><th>Context \(s\)</th><th>Bits that followed</th><th>\(P_e(s)\)</th><th>\(P_w(s)\)</th></tr><tr><td>01</td><td>0, 0, 0</td><td>5/16</td><td>5/16</td></tr><tr><td>10</td><td>1, 1, 1</td><td>5/16</td><td>5/16</td></tr><tr><td>11 and 00</td><td>none</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0, 0, 0</td><td>5/16</td><td>5/16</td></tr><tr><td>0</td><td>1, 1, 1</td><td>5/16</td><td>5/16</td></tr><tr><td>empty</td><td>0, 1, 0, 1, 0, 1</td><td>5/1024</td><td>105/2048</td></tr></table>
+<p>Here \(\frac5{16}=\frac12\cdot\frac34\cdot\frac56\). The last entry is \(\frac12\cdot\frac5{1024}+\frac12\left(\frac5{16}\right)^2=\frac{105}{2048}\), or 4.29 bits. Without memory the estimator spends \(\log_2\frac{1024}5\approx7.68\) bits.</p>
+<p><strong>The same number from the five trees.</strong> The tree without memory has weight \(\frac12\). The others have weight \(\frac18\) and product \(\frac{25}{256}\) each. The sum is \(\frac5{2048}+4\cdot\frac18\cdot\frac{25}{256}=\frac{105}{2048}\).</p>
+<p><strong>The next bit.</strong> If it is 0, the root becomes \(\frac{90}{2048}\), so 0 has probability \(\frac{90}{105}=\frac67\). This agrees with the trees. The one without memory now has \(\frac5{105}=\frac1{21}\) of the weight and says \(\frac12\). The others say \(\frac78\), and \(\frac1{21}\cdot\frac12+\frac{20}{21}\cdot\frac78=\frac67\).</p><h4>Where it goes wrong</h4><p><strong>A depth that is too small.</strong> Let each bit repeat the bit five places earlier, flipped with chance 0.1. The entropy rate is 0.469. In ten simulated records of 4000 readings, \(D=4\) spends 1.00 bits per reading, and \(D=5\) and \(D=7\) both spend 0.51.</p>
+<p><strong>A gap in the memory.</strong> A context tree must split on the four useless bits to reach the fifth. It learns 32 chances where one rule would do.</p>
+<p><strong>The work.</strong> A record of \(n\) bits needs \((D+1)n\) updates and at most that many stored contexts. Programs store logarithms, because a number such as \(2^{-2000}\) becomes 0 in floating point.</p><h4>Try it</h4><p>Take \(D=1\). The bit before the record is 1, and the record is 0011. Find \(P_w(\lambda)\) and the bits spent. What share of the weight does the tree without memory then hold?</p><details><summary>Show the solution</summary><p>Contexts 0 and 1 were each followed by 0 and later by 1, so each has \(P_e=\frac12\cdot\frac14=\frac18\). For the empty context \(P_e(\lambda)=\frac12\cdot\frac34\cdot\frac16\cdot\frac38=\frac3{128}\). Then</p>
+<div class="math">\[P_w(\lambda)=\tfrac12\cdot\tfrac3{128}+\tfrac12\cdot\tfrac1{64}=\tfrac5{256},\]</div>
+<p>or 5.68 bits, more than the record's own 4 bits. The tree without memory holds \(\frac3{256}\big/\frac5{256}=\frac35\) of the weight.</p></details><h4>Check</h4><div class="q"><p>Raising \(D\) from 5 to 6 raises the number of context trees from 458,330 to about 210 billion. What happens to the work for each new bit?</p><button type="button">It grows like the number of trees</button><p class="why" role="status" hidden>Not this one. The recursion never lists them.</p><button type="button">It doubles</button><p class="why" role="status" hidden>Not this one. The possible contexts about double in number, but a bit changes one of each length.</p><button type="button" data-ok=1>It grows from 6 context updates to 7</button><p class="why" role="status" hidden>Right. The past ends in one context of each length from 0 to 6.</p></div><h4>How it connects</h4><ul><li><a href="distributive_law_saves_work.html">The distributive law saves work</a>: The subtrees on the two sides of a split are chosen independently, so one product of two sums replaces the sum over all pairs of subtrees.</li><li><a href="prediction_is_compression.html">Prediction is compression</a>: The ratios of successive values of \(P_w(\lambda)\) multiply to the probability of the whole record, whose negative logarithm is the code length to within a bit or two.</li><li><a href="bayesian_model_averaging.html">Bayesian model averaging</a>: The method is this average with prior weight \(2^{-\Gamma(T)}\) on each tree. That page adds the models one at a time, which is possible only for a short list.</li><li><a href="partial_matching.html">Prediction by partial matching</a>: It predicts from the longest context seen before and escapes to shorter ones. It handles large alphabets directly and has no bound of the kind above. Choose context tree weighting for binary data when a guarantee for each record matters.</li><li><a href="dictionary_compression.html">Dictionary compression</a>: Pointers to earlier text need no probabilities and decode quickly. Versions with unlimited memory are universal for all stationary ergodic sources on a finite alphabet, while a fixed \(D\) competes only with trees of depth \(D\).</li><li><a href="minimum_description_length.html">Minimum description length</a>: Replacing the average in the recursion by the larger of its two terms finds the single tree with the largest weighted product. That gives one readable rule, and its code is never shorter than the average.</li><li><a href="jeffreys_prior.html">Jeffreys prior</a>: The estimator is the posterior mean under the prior with density proportional to \(1/\sqrt{\theta(1-\theta)}\), where \(\theta\) is the chance of a 1.</li><li><a href="universal_source_code.html">Universal source code</a>: The two-part code there learns one chance and cannot use memory. This method is universal for binary sources whose memory is a context tree of depth at most \(D\).</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from math import log2, lgamma, log
+import random
+def kt(a, b):                                    # product of the estimator&#x27;s predictions
+    p = F(1)
+    for i in range(a): p *= F(2*i+1, 2*(i+1))
+    for j in range(b): p *= F(2*j+1, 2*(a+j+1))
+    return p
+class CTW:                                       # a context is stored newest bit first
+    def __init__(s, D, past): s.D, s.h, s.N, s.E, s.W = D, past, {}, {}, {}
+    def add(s, x):
+        r = s.h[::-1][:s.D]
+        for k in range(s.D, -1, -1):             # from the longest context to the empty one
+            u = r[:k]; c = s.N.setdefault(u, [0,0]); e = s.E.get(u, F(1))*F(2*c[x]+1, 2*(c[0]+c[1]+1))
+            c[x] += 1; s.E[u] = e
+            s.W[u] = e if k == s.D else (e + s.W.get(u+&quot;0&quot;, F(1))*s.W.get(u+&quot;1&quot;, F(1)))/2
+        s.h += str(x); return s.W[&quot;&quot;]
+def run(D, past, rec):
+    m, w = CTW(D, past), F(1)
+    for x in rec: w = m.add(int(x))
+    return m, w
+def trees(D, u=&quot;&quot;):                              # all trees below u, with Gamma
+    if len(u) == D: return [([u], 0)]
+    return [([u], 1)] + [(a+b, 1+c+d) for a,c in trees(D,u+&quot;0&quot;) for b,d in trees(D,u+&quot;1&quot;)]
+def direct(m):                                   # the sum over trees, and the same with the largest term
+    t = []
+    for L, c in trees(m.D):
+        q = F(1, 2**c)
+        for u in L: q *= kt(*m.N.get(u, [0,0]))
+        t.append(q)
+    return sum(t), max(t)
+m, w = run(2, &quot;01&quot;, &quot;010101&quot;); W = lambda r, D=2, p=&quot;01&quot;: run(D, p, r)[1]
+assert F(5,16) == F(1,2)*F(3,4)*F(5,6) == kt(3,0) == kt(0,3) and kt(3,3) == F(5,1024)
+assert all(m.E[u] == m.W[u] == F(5,16) for u in (&quot;10&quot;,&quot;01&quot;,&quot;1&quot;,&quot;0&quot;)) and &quot;11&quot; not in m.N and &quot;00&quot; not in m.N
+assert w == F(105,2048) == F(5,2048)+4*F(1,8)*F(25,256) and round(log2(1/w),2) == 4.29 and round(log2(1024/5),2) == 7.68
+assert sorted(F(1,2**c) for L,c in trees(2)) == [F(1,8)]*4+[F(1,2)]
+assert W(&quot;0101010&quot;) == F(90,2048) and W(&quot;0101010&quot;)/w == F(6,7) == F(1,21)/2+F(20,21)*F(7,8) and W(&quot;0101011&quot;)/w == F(1,7)
+n = [1]
+for _ in range(6): n.append(1+n[-1]**2)
+assert n[5] == 458330 and round(n[6]/1e9) == 210 and [len(trees(d)) for d in range(5)] == n[:5]
+random.seed(1); bit = lambda k: &quot;&quot;.join(random.choice(&quot;01&quot;) for _ in range(k))
+for _ in range(120):                             # recursion = sum over trees; the two probabilities add to 1
+    D = random.randint(0,3); p, r = bit(D), bit(random.randint(1,12)); m, w = run(D, p, r); s, top = direct(m)
+    assert s == w &gt;= top and W(r+&quot;0&quot;,D,p)+W(r+&quot;1&quot;,D,p) == w
+for a in range(70):                              # the quoted bound for the estimator
+    for b in range(70):
+        k = a+b
+        if k:
+            L = lgamma(a+.5)+lgamma(b+.5)-2*lgamma(.5)-lgamma(k+1); best = (a*log(a/k) if a else 0)+(b*log(b/k) if b else 0)
+            assert (best-L)/log(2) &lt;= .5*log2(k)+1+1e-9
+m, w = run(1, &quot;1&quot;, &quot;0011&quot;)
+assert m.N == {&quot;1&quot;:[1,1],&quot;0&quot;:[1,1],&quot;&quot;:[2,2]} and kt(1,1) == F(1,8) and kt(2,2) == F(3,128) == F(1,2)*F(3,4)*F(1,6)*F(3,8)
+assert w == F(5,256) and round(log2(1/w),2) == 5.68 and kt(2,2)/2/w == F(3,5)
+def bits(x, D, start):                           # the same recursion in logarithms
+    N, E, V = {}, {}, {}
+    for t in range(start, len(x)):
+        r = x[t-D:t][::-1]; b = int(x[t])
+        for k in range(D, -1, -1):
+            u = r[:k]; c = N.setdefault(u, [0,0]); E[u] = E.get(u,0)+log2((c[b]+.5)/(c[0]+c[1]+1)); c[b] += 1
+            if k == D: V[u] = E[u]
+            else: y = V.get(u+&quot;0&quot;,0)+V.get(u+&quot;1&quot;,0); M = max(E[u],y); V[u] = M+log2(1+2**(min(E[u],y)-M))-1
+    return -V[&quot;&quot;], len(N)
+assert abs(bits(&quot;01010101&quot;, 2, 2)[0]-log2(2048/105)) &lt; 1e-9
+tot = {4:0, 5:0, 7:0}
+for seed in range(10):
+    g = random.Random(seed); x = [g.randint(0,1) for _ in range(7)]
+    for _ in range(4000): x.append(x[-5]^(g.random() &lt; .1))
+    for D in tot: b, size = bits(&quot;&quot;.join(map(str,x)), D, 7); tot[D] += b/40000; assert size &lt;= 2**(D+1)-1
+assert [round(tot[D],2) for D in (4,5,7)] == [1.00,.51,.51] and round(-.1*log2(.1)-.9*log2(.9),3) == .469
+assert 2.0**-2000 == 0
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="arithmetic_coding.html">Arithmetic coding</a>, <a href="conditional_probability.html">Conditional probability</a>, <a href="universal_source_code.html">Universal source code</a></p><p><b>Inside.</b> <a href="universal_source_code.html">Universal source code</a></p><p><b>Holds.</b> <span title="After a zeros and b ones, it predicts a one with probability (b + 1/2)/(a + b + 1)">Krichevsky-Trofimov estimator</span></p><p><b>Also connected.</b> <a href="bayesian_model_averaging.html">Bayesian model averaging</a>, <a href="dictionary_compression.html">Dictionary compression</a>, <a href="jeffreys_prior.html">Jeffreys prior</a>, <a href="minimum_description_length.html">Minimum description length</a>, <a href="partial_matching.html">Prediction by partial matching</a>, <a href="prediction_is_compression.html">Prediction is compression</a>, <a href="distributive_law_saves_work.html">The distributive law saves work</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
