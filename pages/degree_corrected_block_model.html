@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Degree-corrected block model</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Degree-corrected block model</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The degree-corrected block model gives every node a rate of its own as well as a group, so that groups are found from where the links go and not from how many links each node has.</strong></p><p>Two offices each have one network switch and six computers. In each office the switch is linked to all six computers, and two pairs of computers are also linked directly. One cable joins the two switches. If we have only the list of links, can we find out which machines share an office?</p>
+<p>Fit a <a href="stochastic_block_model.html">stochastic block model</a> with two groups. Its best division puts the two switches in one group and the twelve computers in the other. That model gives all members of a group the same expected number of links, and a switch with 7 links fits badly beside computers with 1 or 2.</p>
+<p><strong>The model.</strong> Node \(i\) has a group \(g_i\) and also its own rate \(\theta_i\ge0\). The number of links between \(i\) and \(j\) is a Poisson variable with mean \(\theta_i\theta_j\,\omega_{g_ig_j}\), independently for each pair. A link from \(i\) to itself has half of that mean. The number \(\omega_{rs}\) says how strongly groups \(r\) and \(s\) are linked. The rates in each group are scaled to add up to 1. When the means are small, nearly all counts are 0 or 1.</p>
+<p><strong>The score of a division.</strong> Let \(k_i\) be the degree of \(i\) and \(\kappa_r\) the sum of the degrees in group \(r\). Let \(m_{rs}\) be the number of links between \(r\) and \(s\), and \(m_{rr}\) twice the number inside \(r\). For a fixed division the log-likelihood is, up to a constant,</p>
+<div class="math">\[\sum_ik_i\ln\theta_i+\tfrac12\sum_{r,s}\left(m_{rs}\ln\omega_{rs}-\omega_{rs}\right).\]</div>
+<p>It is largest at \(\theta_i=k_i/\kappa_{g_i}\) and \(\omega_{rs}=m_{rs}\). Inserting these leaves, up to terms that are the same for all divisions,</p>
+<div class="math">\[S=\tfrac12\sum_{r,s}m_{rs}\ln\frac{m_{rs}}{\kappa_r\kappa_s}.\]</div>
+<p>The plain model gives the same formula with the group sizes \(n_rn_s\) in place of \(\kappa_r\kappa_s\).</p>
+<p><strong>Why it works.</strong> The expected degree of \(i\) is \(\theta_i\kappa_{g_i}=k_i\) for every division. Each degree is <a href="unknowns_absorb_observations.html">absorbed by a free rate of its own</a>. Every division fits the degrees equally well, so unequal degrees no longer count against a group.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Choose the number of groups \(q\) and a starting division. Count \(m_{rs}\) and \(\kappa_r\).</li><li>Visit each node, compute \(S\) for every group it could join, and move it to the best one.</li><li>Repeat until no move raises \(S\). Try other starts and keep the highest \(S\).</li></ol>
+<p><strong>Is the correction needed?</strong> It adds \(n\) rates with one constraint per group, so \(n-q\) free parameters. For one division it raises the log-likelihood by</p>
+<div class="math">\[\Lambda=\sum_ik_i\ln\frac{k_i}{\bar k_{g_i}},\]</div>
+<p>where \(\bar k_r\) is the mean degree in group \(r\). Simulate networks from the fitted plain model, and see how often their \(\Lambda\) is as large as the observed one.</p>
+<p>Karrer and Newman presented the model in this form in 2011. Related models are older.</p></div><div class="txt"><h4>Example</h4><p>The office network has 14 nodes and 17 links.</p>
+<table><tr><th>Division</th><th>\(m_{11},m_{12},m_{22}\)</th><th>\(n_1,n_2\)</th><th>\(\kappa_1,\kappa_2\)</th><th>plain</th><th>corrected</th></tr><tr><td>by office</td><td>16, 1, 16</td><td>7, 7</td><td>17, 17</td><td>\(-21.80\)</td><td>\(-51.97\)</td></tr><tr><td>switches, computers</td><td>2, 12, 8</td><td>2, 12</td><td>14, 20</td><td>\(-20.57\)</td><td>\(-58.03\)</td></tr></table>
+<p>For the offices, the plain score is \(16\ln\frac{16}{49}+\ln\frac1{49}\) and the corrected one is \(16\ln\frac{16}{289}+\ln\frac1{289}\). Compare within a column only. Trying all 8191 divisions confirms that each model prefers the one shown.</p>
+<p><strong>Are the rates needed?</strong> With the offices as groups, \(2\Lambda=16.3\) for \(14-2=12\) added parameters. About 28% of networks simulated from the plain model with these groups reach that value, so this small network does not show a need. The reason to use the rates here is that we want offices, and the plain model finds roles.</p><h4>Where it goes wrong</h4><p><strong>Groups that differ only in activity.</strong> Four machines are all linked to each other, and six others form a ring. Each of the four also has three links to the ring, two for each ring machine. The degrees are 6 and 4, and \(m_{11}=m_{12}=m_{22}=12\) with \(\kappa_1=\kappa_2=24\). Then \(S=24\ln\frac1{48}\), exactly the value for a single group. The plain model gains \(0.98\) from the division. The correction has removed the only difference.</p>
+<p><strong>Work.</strong> One pass over the nodes takes on the order of \(m+nq^2\) steps, for \(m\) links, and the memory is of order \(n+m+q^2\). The search can stop at a division that is not the best.</p><h4>Try it</h4><p>Two switches \(A\) and \(B\) are linked, and each has three computers with no other links. Compute \(S\) for three divisions: by switch, switches against computers, and \(A\) with the computers of \(B\) against the rest.</p><details><summary>Show the solution</summary><ul><li><strong>By switch:</strong> \(m_{11}=m_{22}=6\), \(m_{12}=1\), \(\kappa=7,7\). \(S=6\ln\frac6{49}+\ln\frac1{49}\approx-16.49\).</li><li><strong>Switches against computers:</strong> \(m_{11}=2\), \(m_{12}=6\), \(m_{22}=0\), \(\kappa=8,6\). \(S=\ln\frac2{64}+6\ln\frac6{48}\approx-15.94\).</li><li><strong>Crossed:</strong> all 7 links run between the groups, and \(\kappa=7,7\). \(S=7\ln\frac7{49}\approx-13.62\).</li></ul>
+<p>The crossed division wins. The model also accepts groups whose members are never linked to each other.</p></details><h4>Check</h4><div class="q"><p>A network has 500 nodes in 4 equal groups and mean degree 2. Fitting gives \(2\Lambda=560\). Are the rates needed?</p><button type="button">Yes, because a chi-squared variable with 496 degrees of freedom exceeds 560 with probability only 0.024</button><p class="why" role="status" hidden>Not this one. That approximation needs large expected degrees.</p><button type="button" data-ok=1>There is no sign of it, because networks from the plain model give about 566 on average</button><p class="why" role="status" hidden>Right. At mean degree 2 each node adds more than 1 to the expected value of \(2\Lambda\).</p><button type="button">Yes, because the corrected model has the higher likelihood</button><p class="why" role="status" hidden>Not this one. It contains the plain model, so this is always true.</p></div><h4>How it connects</h4><ul><li><a href="unknowns_absorb_observations.html">A new free unknown can absorb a new observation</a>: Each node's rate is a private unknown that reproduces that node's degree under every division, so how well the degrees are fitted plays no part in the choice of groups.</li><li><a href="stochastic_block_model.html">Stochastic block model</a>: It is the case in which all rates within a group are equal. It is the better choice when a difference in degree is itself a sign of the group, or when the data cannot support \(n-q\) more parameters.</li><li><a href="community_detection.html">Community detection</a>: If \(\omega\) takes one value \(\omega_{\text{in}}\) inside groups and a smaller \(\omega_{\text{out}}\) between them, with mean \(\omega\frac{k_ik_j}{2m}\) for a pair, the most likely division maximizes modularity with \(\gamma=\frac{\omega_{\text{in}}-\omega_{\text{out}}}{\ln\omega_{\text{in}}-\ln\omega_{\text{out}}}\). Modularity needs no choice of \(q\). It looks only for groups with more links inside than expected, so it cannot find the crossed division above.</li><li><a href="spectral_clustering.html">Spectral clustering</a>: The matrix of means has leading eigenvectors whose row for node \(i\) is \(\theta_i\) times a row that depends only on the group, if \(\omega\) is invertible. Dividing each row by its length removes the rate. This is fast and suits dense networks.</li><li><a href="configuration_model.html">Configuration model</a>: With one group the mean for a pair is \(\frac{k_ik_j}{2m}\), the same as the expected number of links there for large \(m\).</li><li><a href="random_graph.html">Random graph</a>: With one group and equal rates, all pairs have the same mean, as in the ordinary random graph.</li><li><a href="parametric_bootstrap.html">Parametric bootstrap</a>: Simulating from the fitted plain model gives the distribution of \(\Lambda\) without assuming large degrees.</li><li><a href="wilks_theorem.html">Wilks' theorem</a>: Its chi-squared limit is for a fixed number of parameters and growing data. Here every new node brings a new parameter, and its degree stays small.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import log
+from itertools import product
+from scipy.stats import chi2, poisson
+xl=lambda x,y: x*log(x/y) if x else 0
+def count(E,g):
+    m=np.zeros((2,2)); k=np.zeros(len(g))
+    for a,b in E: m[g[a],g[b]]+=1; m[g[b],g[a]]+=1; k[a]+=1; k[b]+=1
+    return m,k
+def S(E,g,dc):
+    m,_=count(E,g); w=m.sum(1) if dc else np.bincount(g,minlength=2)
+    return sum(xl(m[r,s],w[r]*w[s]) for r in (0,1) for s in (0,1))/2
+E=[(o,o+i) for o in (0,7) for i in range(1,7)]+[(o+a,o+b) for o in (0,7) for a,b in ((1,2),(3,4))]+[(0,7)]
+off=(0,)*7+(1,)*7; role=tuple(int(v not in (0,7)) for v in range(14)); assert len(E)==17
+assert [round(S(E,g,d),2) for g in (off,role) for d in (0,1)]==[-21.80,-51.97,-20.57,-58.03]
+assert abs(16*log(16/49)-log(49)-S(E,off,0))&lt;1e-9 and abs(16*log(16/289)-log(289)-S(E,off,1))&lt;1e-9
+G=[(0,)+t for t in product((0,1),repeat=13) if any(t)]; assert len(G)==8191
+assert max(G,key=lambda g:S(E,g,0))==role and max(G,key=lambda g:S(E,g,1))==off
+# the closed form is the maximum of the log-likelihood, and expected degrees equal the observed ones
+m,k=count(E,off); g=np.array(off); K=m.sum(1)
+ll=lambda t,w: (k*np.log(t)).sum()+.5*(m*np.log(w)-w).sum()
+t0=k/K[g]; top=ll(t0,m); assert abs(top-(S(E,off,1)+sum(xl(x,1) for x in k)-17))&lt;1e-9
+assert np.allclose(t0*m[g].sum(1),k)
+r=np.random.default_rng(0)
+for _ in range(200):
+    t=t0*np.exp(r.normal(0,.2,14)); t/=np.bincount(g,t)[g]; e=r.normal(0,.2,(2,2)); assert ll(t,m*np.exp(e+e.T))&lt;top
+# is the correction needed?
+def L2(D): return 2*(D*np.log(np.maximum(D,1)/np.maximum(D.mean(-1,keepdims=True),1e-9))).sum((-1,-2))
+obs=L2(k.reshape(2,7)); assert round(float(obs),1)==16.3
+def draw():
+    D=np.zeros(14)
+    for o in (0,7): np.add.at(D,r.integers(0,7,2*r.poisson(8))+o,1)
+    c=r.poisson(1); np.add.at(D,r.integers(0,7,c),1); np.add.at(D,r.integers(7,14,c),1); return D.reshape(2,7)
+B=L2(np.array([draw() for _ in range(20000)])); assert abs((B&gt;=obs).mean()-.28)&lt;.015
+j=np.arange(1000); f=lambda mu:(poisson.pmf(j,mu)*j*np.log(np.maximum(j,1))).sum()-mu*log(mu)
+assert round(chi2.sf(560,496),3)==.024 and round(2*(500*f(2)-4*f(250)))==566 and 2*f(2)&gt;1
+assert abs(L2(r.poisson(2,(4000,4,125)).astype(float)).mean()-566)&lt;3
+# failure: groups that differ only in activity
+H=[(a,b) for a in range(4) for b in range(a)]+[(4+i,4+(i+1)%6) for i in range(6)]+[(i//3,4+i%6) for i in range(12)]
+h=(0,)*4+(1,)*6; one=(0,)*10; m,k2=count(H,h); assert (m==12).all() and list(k2)==[6]*4+[4]*6 and len({frozenset(e) for e in H})==24
+assert abs(S(H,h,1)-24*log(1/48))&lt;1e-9 and abs(S(H,h,1)-S(H,one,1))&lt;1e-9 and round(S(H,h,0)-S(H,one,0),2)==.98
+# two small stars
+D=[(0,i) for i in (1,2,3)]+[(4,i) for i in (5,6,7)]+[(0,4)]
+assert [round(S(D,g,1),2) for g in ((0,)*4+(1,)*4,(0,1,1,1)*2,(0,1,1,1,1,0,0,0))]==[-16.49,-15.94,-13.62]
+assert max(((0,)+t for t in product((0,1),repeat=7) if any(t)),key=lambda g:S(D,g,1))==(0,1,1,1,1,0,0,0)
+# modularity with gamma is the likelihood with two values of omega
+A=np.zeros((14,14))
+for a,b in E: A[a,b]=A[b,a]=1
+N=np.outer(k,k)/34; wi,wo=1.8,.3; gam=(wi-wo)/log(wi/wo); d=[]
+for c in (off,role,G[77]):
+    c=np.array(c); same=c[:,None]==c; W=np.where(same,wi,wo)
+    d.append(.5*(A*np.log(W)-N*W).sum()-.5*log(wi/wo)*((A-gam*N)*same).sum())
+assert np.ptp(d)&lt;1e-9
+# row directions of the eigenvectors depend only on the group
+th=r.random(14)+.1; w,V=np.linalg.eigh(np.outer(th,th)*np.array([[3,1],[1,2]])[g][:,g]); U=V[:,-2:]; U=U/np.linalg.norm(U,axis=1)[:,None]
+assert np.allclose(U[:7],U[0]) and np.allclose(U[7:],U[7]) and not np.allclose(U[0],U[7])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="maximum_likelihood.html">Maximum likelihood</a>, <a href="poisson_distribution.html">Poisson distribution</a>, <a href="stochastic_block_model.html">Stochastic block model</a></p><p><b>Inside.</b> <a href="random_graph.html">Random graph</a></p><p><b>Also connected.</b> <a href="unknowns_absorb_observations.html">A new free unknown can absorb a new observation</a>, <a href="community_detection.html">Community detection</a>, <a href="configuration_model.html">Configuration model</a>, <a href="parametric_bootstrap.html">Parametric bootstrap</a>, <a href="random_graph.html">Random graph</a>, <a href="spectral_clustering.html">Spectral clustering</a>, <a href="wilks_theorem.html">Wilks' theorem</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Leiden refinement</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Leiden refinement</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>The Leiden method adds a refining step to the Louvain method. Each community is rebuilt from single nodes that join only along links, so every final community is connected.</strong></p><p>Wardens of seven mountain huts counted the guided walks per week between them.</p>
+<table><tr><th>Huts</th><th>1,3</th><th>1,7</th><th>2,4</th><th>2,7</th><th>5,6</th><th>5,7</th><th>6,7</th></tr><tr><td>Walks</td><td>1</td><td>2</td><td>2</td><td>5</td><td>4</td><td>5</td><td>4</td></tr></table>
+<p>They formed areas with the <a href="louvain_method.html">Louvain method</a>. Hut 7 brought huts 1, 2, 3 and 4 together, then left for 5 and 6. That area is now two pairs with no walk between them. The method next makes it one node and can never divide it. Which extra step would?</p>
+<p><a href="community_detection.html">Community detection</a> explains the score, modularity \(Q\). This page gives a search for it that keeps groups connected. Let \(m\) be the total weight of the links, \(w(A,B)\) the weight between groups, and \(d_A\) the sum of the degrees in \(A\), all positive. Joining \(A\) and \(B\) changes \(Q\) by \(\frac{s(A,B)}{2m^2}\) with</p>
+<div class="math">\[s(A,B)=2m\,w(A,B)-d_Ad_B .\]</div>
+<p><strong>The steps</strong> (Vincent Traag, Ludo Waltman and Nees Jan van Eck, 2019).</p>
+<ol><li><em>Move</em> single nodes between groups while \(Q\) rises, as in the Louvain method. A node may also leave for a new group. Call the results <em>communities</em>.</li><li><em>Refine.</em> Inside each community \(S\) start again from single nodes, and visit each once in random order. A node \(v\) that is still alone, with \(s(v,S\setminus v)\ge0\), may join a subgroup \(C\) of \(S\) if \(s(v,C)\ge0\) and \(s(C,S\setminus C)\ge0\). The choice is random and favors large \(s(v,C)\).</li><li><em>Shrink.</em> Each subgroup becomes one node. Nodes from the same community start the next round together.</li><li>Repeat until each community is a single node of the current network.</li></ol>
+<p><strong>Why it works.</strong> "Every subgroup is connected" is a <a href="state_invariant.html">state invariant</a>. It holds for single nodes. A node \(v\) of degree \(k_v\) joins \(C\) only if \(2m\,w(v,C)\ge k_vd_C&gt;0\). So a link joins two connected pieces, and their union is connected. At the end each community is one node, which stands for one such subgroup, so it is connected.</p>
+<p><strong>Further guarantees</strong> (proved by the authors). After a run, no two communities can be joined with gain. Once a run started from the last result changes nothing, no single node can move with gain. Repeated without end, runs converge to a division in which no part of a community can leave with gain.</p></div><div class="txt"><h4>Example</h4><p>Huts 1 to 7 have degrees \(3,7,1,2,9,8,16\), so \(2m=46\). Moving gave \(S=\{1,2,3,4\}\) and \(\{5,6,7\}\), with degree sums 13 and 33. In step 2 take the largest gain each time.</p>
+<p><strong>Refine.</strong> Hut 1 scores \(46-3\cdot10=16\) with the rest of \(S\), so it may join hut 3, where it scores 43. Hut 2 scores \(92-7\cdot6=50\) and joins hut 4 with 78. Hut 5 joins 6 with 112, and hut 7 joins both with 142.</p>
+<p><strong>Shrink and move.</strong> The nodes \(X=\{1,3\}\) and \(Y=\{2,4\}\) start together, with degrees 4 and 9 and score \(0-4\cdot9=-36\). With \(\{5,6,7\}\), \(X\) scores \(92-132=-40\) and \(Y\) scores \(230-297=-67\). Alone each scores 0, so they separate.</p>
+<p>Each community is now one node. \(Q\) rose from \(\frac{214}{2116}\approx0.101\) to \(\frac{286}{2116}\approx0.135\), the best of all 877 divisions.</p><h4>Where it goes wrong</h4><p><strong>Connected and stable is not best.</strong> Six huts stand in a line, with one walk between neighbors. Dividing them as \(\{1,2\},\{3,4\},\{5,6\}\) gives \(Q=0.26\) and meets every guarantee above, but \(\{1,2,3\},\{4,5,6\}\) has \(Q=0.30\). Try several random orders and keep the best result.</p>
+<p><strong>Cost.</strong> Refining takes work proportional to the number of links. After its first pass, step 1 visits only neighbors of nodes that moved.</p><h4>Try it</h4><p>Add one weekly walk between huts 3 and 4. Moving in the order 1 to 7 still gives \(\{1,2,3,4\}\) and \(\{5,6,7\}\). Does splitting disconnected groups help? What does refining do?</p><details><summary>Show the solution</summary><p>The group is now a connected line \(1,3,4,2\), so splitting changes nothing.</p>
+<p>Here \(2m=48\), and huts 1 to 4 have degrees \(3,7,2,3\). Hut 1 joins 3 with \(48-6=42\), and hut 2 joins 4 with \(96-21=75\). The pairs have degree sums 5 and 10 and the score \(48-50=-2\). They separate, and \(Q\) rises by \(\frac{2}{2\cdot24^2}=\frac1{576}\).</p></details><h4>Check</h4><div class="q"><p>Why is a subgroup from the refining step always connected?</p><button type="button">The program searches it for missing paths</button><p class="why" role="status" hidden>Not this one. No such search is made.</p><button type="button" data-ok=1>A node joins a subgroup only if it has a link to it</button><p class="why" role="status" hidden>Right. Without a link the score is \(-k_vd_C&lt;0\), which is not allowed.</p><button type="button">The division has the largest possible \(Q\)</button><p class="why" role="status" hidden>Not this one. The line of six huts shows that this can fail.</p></div><h4>How it connects</h4><ul><li><a href="state_invariant.html">Invariants</a>: Connectedness holds for single nodes and is kept by every joining along a link, so it holds for every subgroup that refining can produce.</li><li><a href="louvain_method.html">Louvain method</a>: It has steps 1, 3 and 4 but shrinks whole communities. It is simpler, and enough when a later check of the groups is planned.</li><li><a href="connected_component.html">Connected component</a>: Splitting each Louvain group into its components costs one search of the links. It repairs groups with no link between their parts, and misses a weak link such as the one between huts 3 and 4.</li><li><a href="greedy_modularity.html">Greedy modularity merging</a>: It also keeps groups connected, by joining only linked groups. It is the choice when one fixed tree of mergers is wanted. It cannot take a node back.</li><li><a href="modularity_resolution_limit.html">Resolution limit of modularity</a>: Leiden searches for the same \(Q\), so small dense groups can still be merged in a large network.</li><li><a href="stochastic_block_model.html">Stochastic block model</a>: Fitting groups by likelihood asks which random model made the links. Choose it when the groups need a statistical test. It has no rule that a group must be connected.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import combinations
+def deg(E):
+    d={}
+    for (a,b),w in E.items(): d[a]=d.get(a,0)+w; d[b]=d.get(b,0)+w
+    return d
+def s(E,A,B):
+    d=deg(E); A,B=set(A),set(B)
+    return sum(d.values())*sum(w for (a,b),w in E.items() if (a in A and b in B) or (b in A and a in B))-sum(d[v] for v in A)*sum(d[v] for v in B)
+def val(E,P):                                  # 4 m^2 Q
+    d=deg(E); M=sum(d.values())
+    return sum(2*M*sum(w for e,w in E.items() if set(e)&lt;=set(A))-sum(d[v] for v in A)**2 for A in P)
+def connected(E,A):
+    seen={min(A)}
+    for _ in A: seen|={v for e in E if set(e)&lt;=set(A) and set(e)&amp;seen for v in e}
+    return seen==set(A)
+def move(E,N,P):                               # N: nodes (sets of huts); P: list of lists of nodes
+    flat=lambda A:[h for v in A for h in v]
+    go=True
+    while go:
+        go=False
+        for v in N:
+            i=next(i for i,A in enumerate(P) if v in A); rest=[u for u in P[i] if u!=v]
+            opt=[(s(E,v,flat(rest)),0,i)]+[(s(E,v,flat(A)),-1,j) for j,A in enumerate(P) if j!=i]+[(0,-2,None)]
+            g,_,j=max(opt,key=lambda o:(o[0],o[1]))
+            if g&gt;opt[0][0]:
+                P[i]=rest; go=True
+                if j is None: P.append([v])
+                else: P[j]=P[j]+[v]
+                P=[A for A in P if A]
+    return P
+def refine(E,S):
+    al=[h for v in S for h in v]; R=[[v] for v in S]; f=lambda C:[h for v in C for h in v]
+    for v in S:
+        if [v] not in R or s(E,v,[h for h in al if h not in v])&lt;0: continue
+        ok=[C for C in R if C!=[v] and s(E,v,f(C))&gt;=0 and s(E,f(C),[h for h in al if h not in f(C)])&gt;=0]
+        if ok: C=max(ok,key=lambda C:s(E,v,f(C))); R.remove([v]); R[R.index(C)]=C+[v]
+    for C in R: assert connected(E,f(C))
+    return [tuple(sorted(f(C))) for C in R]
+def leiden(E):
+    N=[(v,) for v in sorted(deg(E))]; P=[[v] for v in N]; hist=[]
+    while True:
+        P=move(E,N,P); hist.append(sorted(sorted(h for v in A for h in v) for A in P))
+        if len(P)==len(N): return hist
+        R=[refine(E,A) for A in P]; hist.append(sorted(c for r in R for c in r)); N=[c for r in R for c in r]; P=[list(r) for r in R]
+def parts(V):
+    if not V: yield []; return
+    for P in parts(V[1:]):
+        yield [[V[0]]]+P
+        for i in range(len(P)): yield P[:i]+[[V[0]]+P[i]]+P[i+1:]
+H={(1,3):1,(1,7):2,(2,4):2,(2,7):5,(5,6):4,(5,7):5,(6,7):4}; d=deg(H)
+assert [d[i] for i in range(1,8)]==[3,7,1,2,9,8,16] and sum(d.values())==46
+bad=[[1,2,3,4],[5,6,7]]; best=[[1,3],[2,4],[5,6,7]]
+assert leiden(H)==[bad,[(1,3),(2,4),(5,6,7)],best]
+assert not connected(H,bad[0]) and all(connected(H,A) for A in best)
+assert s(H,[1],[2,3,4])==16 and s(H,[1],[3])==43 and s(H,[2],[1,3,4])==50 and s(H,[2],[4])==78
+assert s(H,[5],[6])==112 and s(H,[7],[5,6])==142 and s(H,[1,3],[2,4])==-36 and s(H,[1,3],[5,6,7])==-40 and s(H,[2,4],[5,6,7])==-67
+assert val(H,bad)==214 and val(H,best)==286==max(val(H,p) for p in parts(list(range(1,8)))) and 46**2==2116
+G=dict(H); G[3,4]=1; d=deg(G); assert [d[i] for i in (1,2,3,4)]==[3,7,2,3] and sum(d.values())==48
+assert connected(G,bad[0]) and leiden(G)==[bad,[(1,3),(2,4),(5,6,7)],best]
+assert s(G,[1],[3])==42 and s(G,[2],[4])==75 and s(G,[1,3],[2,4])==-2 and val(G,best)-val(G,bad)==2*2
+L={(i,i+1):1 for i in range(1,6)}; P=[[1,2],[3,4],[5,6]]
+assert val(L,P)==26 and val(L,[[1,2,3],[4,5,6]])==30==max(val(L,p) for p in parts(list(range(1,7)))) and leiden(L)[-1]==P
+for A in P:                                    # no part of a group gains by leaving or by joining another group
+    for r in range(1,len(A)+1):
+        for S in combinations(A,r):
+            B=[v for v in A if v not in S]
+            for C in [C for C in P if C!=A]+[[]]:
+                assert s(L,S,C)&lt;=(s(L,S,B) if B else 0)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="connected_component.html">Connected component</a>, <a href="louvain_method.html">Louvain method</a></p><p><b>Inside.</b> <span title="">Graph algorithms</span></p><p><b>Also connected.</b> <a href="community_detection.html">Community detection</a>, <a href="greedy_modularity.html">Greedy modularity merging</a>, <a href="state_invariant.html">Invariants</a>, <a href="modularity_resolution_limit.html">Resolution limit of modularity</a>, <a href="stochastic_block_model.html">Stochastic block model</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

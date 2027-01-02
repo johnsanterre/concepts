@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hierarchical random graph</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Hierarchical random graph</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A hierarchical random graph places the nodes at the ends of a tree and links each pair with a probability stored where their branches meet. Averaging over likely trees gives a score for links that may be missing.</strong></p><p>A scan of five computers found the links 1–2, 1–3, 2–3, 2–4, 3–4 and 4–5. The scan may have missed some. Which of the four pairs without a recorded link should we test first?</p>
+<p>We can treat an unrecorded pair like other pairs that play the same role in the network. A tree is one way to say which pairs play the same role.</p>
+<p><strong>The model.</strong> Take a rooted tree in which every internal point has two branches and the \(n\) nodes of the network are the leaves. It has \(n-1\) internal points. Store a probability \(p_r\) at each internal point \(r\). Two nodes are linked with the probability stored at their <a href="lowest_common_ancestor.html">lowest common ancestor</a>, independently of all other pairs.</p>
+<p><strong>The likelihood of a tree.</strong> Suppose \(r\) has \(L_r\) leaves on one side and \(R_r\) on the other. It is then responsible for \(N_r=L_rR_r\) pairs. Let \(E_r\) be the number of links among them. Given the tree and its probabilities, the pairs are <a href="conditional_independence.html">independent</a>, so the likelihood is a product with one factor for each internal point:</p>
+<div class="math">\[\prod_rp_r^{E_r}(1-p_r)^{N_r-E_r}.\]</div>
+<p>For a fixed tree \(T\) it is largest at \(p_r=E_r/N_r\). Call this largest value \(L(T)\), with \(0^0=1\).</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Start with any tree.</li><li>Pick an internal point other than the root, each with equal chance. Below it hang two parts \(a\) and \(b\), and beside it hangs a part \(c\). Three parts can be joined in three ways: \((ab)c\), \((ac)b\) and \((bc)a\). Propose one of the two that are not in use, with equal chance.</li><li>Move to the proposed tree \(T'\) with probability \(\min\{1,L(T')/L(T)\}\). Otherwise stay. This is a <a href="metropolis_hastings.html">Metropolis step</a>.</li><li>Repeat. After a warm-up, note for each pair the value \(E_r/N_r\) at its lowest common ancestor, and average over the steps.</li><li>Rank the unlinked pairs by their averages.</li></ol>
+<p><strong>Why it works.</strong> Each proposal is as likely as its reverse, and the moves can reach every tree. So in the long run the chain spends a share \(L(T)/\sum_{T'}L(T')\) of its steps at \(T\). A move is cheap because of the product: pairs with a node outside \(a\), \(b\) and \(c\), and pairs inside one of these parts, keep their common ancestor. Only two factors change.</p>
+<p>Clauset, Moore and Newman introduced this method for missing links in 2008.</p></div><div class="txt"><h4>Example</h4><p>There are 105 possible trees. Here are two.</p>
+<table><tr><th>Tree</th><th>links among pairs at each internal point</th><th>\(L(T)\)</th></tr><tr><td>\(T_1=((1\,4)(2\,3))\,5\)</td><td>\(0/1,\ 1/1,\ 4/4,\ 1/4\)</td><td>\(\frac14\left(\frac34\right)^3=\frac{27}{256}\)</td></tr><tr><td>\(T_2=((1\,(2\,3))\,5)\,4\)</td><td>\(1/1,\ 2/2,\ 0/3,\ 3/4\)</td><td>\(\left(\frac34\right)^3\frac14=\frac{27}{256}\)</td></tr></table>
+<p>In \(T_1\), nodes 1 and 4 meet at a point with one pair and no link, so \(T_1\) gives the pair 1–4 probability 0. In \(T_2\) they meet at the top, where 3 of 4 pairs are linked, so \(T_2\) gives it \(\frac34\). No tree has a larger likelihood than these two, and they disagree about this pair.</p>
+<p><strong>One step.</strong> From \(T_1\), pick the point that joins 1 and 4. The part beside it is \((2\,3)\). Propose \(((1\,(2\,3))\,4)\,5\). The two factors at stake were both 1. The new ones are 1, from \(2/2\), and \(\left(\frac23\right)^2\frac13=\frac4{27}\), from \(2/3\). So the move is accepted with probability \(\frac4{27}\approx0.148\).</p>
+<p><strong>The average over all trees</strong>, weighted by \(L(T)\):</p>
+<table><tr><th>Pair</th><th>1–4</th><th>1–5</th><th>2–5</th><th>3–5</th></tr><tr><td>Score</td><td>0.403</td><td>0.273</td><td>0.259</td><td>0.259</td></tr></table>
+<p>Test the pair 1–4.</p><h4>Where it goes wrong</h4><p><strong>Taking a tree as proof of a hierarchy.</strong> If all five computers are linked to each other, every one of the 105 trees has likelihood 1, and a drawn tree is arbitrary. A tree also fits noise. For networks on six nodes made by tossing a fair coin for each pair, the best tree is typically more than a thousand times as likely as one common probability for all pairs.</p>
+<p><strong>Certainty from a single pair.</strong> A point with \(N_r=1\) always says 0 or 1. One remedy is to average each factor over all \(p_r\) between 0 and 1, which gives \(\frac1{(N_r+1)\binom{N_r}{E_r}}\) and the prediction \(\frac{E_r+1}{N_r+2}\).</p>
+<p><strong>Work.</strong> There are \(1\cdot3\cdot5\cdots(2n-3)\) trees, already 34,459,425 for \(n=10\), so they must be sampled. One step recounts links among three parts, at most on the order of the number of links. The number of steps needed is not known beforehand. Compare runs from different starts.</p><h4>Try it</h4><p>A hub 0 is linked to computers 1, 2, 3 and 4, and there are no other links. Find a tree with likelihood 1. How many are there? What do they say about the pair 1–2?</p><details><summary>Show the solution</summary><p>Join the four computers first, in any way, and the hub last. The top point has 4 links among 4 pairs, and every other point has none. All factors are 1. There are \(1\cdot3\cdot5=15\) trees on four leaves, so 15 such trees. Each gives the pair 1–2 probability 0. The computers belong together because they play the same role, although no two are linked.</p></details><h4>Check</h4><div class="q"><p>In a sampled tree, two nodes without a recorded link meet at a point with 3 leaves on one side and 4 on the other. There are 2 links between the sides. What does this tree give for the pair?</p><button type="button">0, because no link was recorded</button><p class="why" role="status" hidden>Not this one. The pair shares its probability with the 11 other pairs at that point.</p><button type="button" data-ok=1>\(\frac16\)</button><p class="why" role="status" hidden>Right. There are \(3\cdot4=12\) pairs at the point, and 2 of them are linked.</p><button type="button">\(\frac27\)</button><p class="why" role="status" hidden>Not this one. This divides by the number of leaves, and links are counted among pairs.</p></div><h4>How it connects</h4><ul><li><a href="conditional_independence.html">Conditional independence</a>: Given the tree and its probabilities, the links are independent, so the likelihood has one factor for each internal point and a local move changes only two of them.</li><li><a href="stochastic_block_model.html">Stochastic block model</a>: With \(q\) groups it allows \(\frac{q(q+1)}2\) unrelated probabilities. In a tree where three groups are separate branches, at least two of the three probabilities between groups must be equal. Choose the block model when the groups are not nested.</li><li><a href="link_prediction.html">Link prediction</a>: Counting common neighbors is much faster and is a good choice where links close triangles. In the hub network above it gives all pairs of computers the highest score, while the trees with likelihood 1 give them 0.</li><li><a href="hierarchical_clustering.html">Hierarchical clustering</a>: It merges the closest groups step by step and returns one tree from distances. It needs no sampling, but the tree carries no link probabilities and no measure of how many other trees fit equally well.</li><li><a href="dendrogram.html">Dendrogram</a>: Two items there have the height of their lowest join as a distance. Here the same point stores a probability, which may rise or fall on the way up.</li><li><a href="bayesian_model_averaging.html">Bayesian model averaging</a>: The score is an average over trees with weights \(L(T)\). Each tree starts with equal weight, and its probabilities are set to their best values and not averaged.</li><li><a href="hierarchical_modularity.html">Modules inside modules</a>: That page describes networks built from groups inside groups. This method estimates such a nesting from the links.</li><li><a href="random_graph.html">Random graph</a>: If all \(p_r\) are equal, every pair has the same probability and the tree has no effect.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from fractions import Fraction as F
+from itertools import combinations
+from math import comb, prod
+def trees(S):                          # every rooted binary tree with leaf set S, as nested frozensets
+    S=tuple(S)
+    if len(S)==1: yield S[0]; return
+    for k in range(len(S)-1):
+        for c in combinations(S[1:],k):
+            for a in trees((S[0],)+c):
+                for b in trees([x for x in S[1:] if x not in c]): yield frozenset((a,b))
+inner=lambda t: isinstance(t,frozenset)
+lv=lambda t: lv_(t) if inner(t) else [t]
+def lv_(t): a,b=t; return lv(a)+lv(b)
+def pts(t):                            # the pairs for which each internal point is responsible
+    if not inner(t): return []
+    a,b=t; return [[frozenset((x,y)) for x in lv(a) for y in lv(b)]]+pts(a)+pts(b)
+def fit(t,E):
+    v=F(1); q={}
+    for P in pts(t):
+        e=sum(x in E for x in P); N=len(P); p=F(e,N); v*=p**e*(1-p)**(N-e); q.update({x:p for x in P})
+    return v,q
+net=lambda s: {frozenset(map(int,w)) for w in s.split()}
+def average(V,E):
+    R=[(t,)+fit(t,E) for t in trees(V)]; Z=sum(r[1] for r in R)
+    return R,{x:sum(r[1]*r[2][x] for r in R)/Z for x in map(frozenset,combinations(V,2))}
+T=lambda a,b: frozenset((a,b)); p=lambda a,b: frozenset((a,b))
+V=[1,2,3,4,5]; E=net(&#x27;12 13 23 24 34 45&#x27;); R,A=average(V,E); assert len(R)==105==3*5*7 and len({r[0] for r in R})==105
+T1=T(T(T(1,4),T(2,3)),5); T2=T(T(T(1,T(2,3)),5),4); T3=T(T(T(1,T(2,3)),4),5)
+assert fit(T1,E)[0]==fit(T2,E)[0]==F(27,256)==max(r[1] for r in R) and fit(T1,E)[1][p(1,4)]==0 and fit(T2,E)[1][p(1,4)]==F(3,4)
+assert sorted((sum(x in E for x in P),len(P)) for P in pts(T1))==[(0,1),(1,1),(1,4),(4,4)]
+assert sorted((sum(x in E for x in P),len(P)) for P in pts(T2))==[(0,3),(1,1),(2,2),(3,4)]
+assert fit(T3,E)[0]/fit(T1,E)[0]==F(4,27) and round(4/27,3)==.148
+assert [round(float(A[p(*x)]),3) for x in ((1,4),(1,5),(2,5),(3,5))]==[.403,.273,.259,.259]
+def moves(t):                          # the two other arrangements at every internal point below the root
+    if not inner(t): return []
+    out=[]
+    for x in t:
+        y,=t-{x}
+        if inner(x): a,b=x; out+=[T(T(a,y),b),T(T(b,y),a)]
+        out+=[T(z,y) for z in moves(x)]
+    return out
+ix={r[0]:i for i,r in enumerate(R)}; nb=[[ix[s] for s in moves(r[0])] for r in R]
+assert all(len(x)==6 for x in nb) and all(nb[j].count(i)==nb[i].count(j) for i in range(105) for j in nb[i])
+seen={0}; todo=[0]
+while todo:
+    for j in nb[todo.pop()]:
+        if j not in seen: seen.add(j); todo.append(j)
+assert len(seen)==105                  # every tree can be reached
+L=[float(r[1]) for r in R]; v=[float(r[2][p(1,4)]) for r in R]; g=np.random.default_rng(1); i=0; s=0; n=100000
+for k,u in zip(g.integers(0,6,n),g.random(n)):
+    j=nb[i][k]; i=j if u*L[i]&lt;L[j] else i; s+=v[i]
+assert abs(s/n-.403)&lt;.02
+# failures
+assert all(fit(t,{frozenset(x) for x in combinations(V,2)})[0]==1 for t in trees(V))
+pr=list(map(frozenset,combinations(range(6),2))); TT=list(trees(range(6))); assert len(TT)==945
+M=np.array([[[x in P for x in pr] for P in map(set,pts(t))] for t in TT])*1.; N=M.sum(2); d=[]
+h=lambda q: np.where(q&gt;0,q*np.log(np.where(q&gt;0,q,1)),0); H=lambda q: h(q)+h(1-q)
+for _ in range(200):
+    x=(g.random(15)&lt;.5)*1.; d.append((N*H(M@x/N)).sum(1).max()-15*H(x.mean()))
+assert np.exp(np.median(d))&gt;1000 and np.exp(np.mean(d))&gt;1000
+assert prod(range(1,18,2))==34459425
+z=(np.arange(200000)+.5)/200000
+for a,b in ((12,2),(1,0),(4,3)):
+    w=z**b*(1-z)**(a-b); assert abs(w.mean()*(a+1)*comb(a,b)-1)&lt;1e-6 and abs((w*z).mean()/w.mean()-(b+1)/(a+2))&lt;1e-6
+R,A=average(range(5),net(&#x27;01 02 03 04&#x27;)); one=[r for r in R if r[1]==1]; assert len(one)==15 and all(r[2][p(1,2)]==0 for r in one)
+assert F(2,12)==F(1,6)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="maximum_likelihood.html">Maximum likelihood</a>, <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a>, <a href="stochastic_block_model.html">Stochastic block model</a></p><p><b>Inside.</b> <a href="random_graph.html">Random graph</a></p><p><b>Also connected.</b> <a href="bayesian_model_averaging.html">Bayesian model averaging</a>, <a href="network_change_point.html">Change points in evolving networks</a>, <a href="conditional_independence.html">Conditional independence</a>, <a href="dendrogram.html">Dendrogram</a>, <a href="hierarchical_clustering.html">Hierarchical clustering</a>, <a href="link_prediction.html">Link prediction</a>, <a href="lowest_common_ancestor.html">Lowest common ancestor</a>, <a href="hierarchical_modularity.html">Modules inside modules</a>, <a href="random_graph.html">Random graph</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
