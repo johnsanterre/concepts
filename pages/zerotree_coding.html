@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zerotree coding</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Zerotree coding</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Zerotree coding sends wavelet coefficients one binary digit at a time and uses a single symbol to say that a coefficient and all its descendants are still below the current threshold.</strong></p><p>A weather station sends a row of eight readings over a slow link that may stop at any moment. An orthonormal <a href="wavelet.html">wavelet</a> transform, with rounding, gives an average, sent separately, and seven whole-number details. Most are small, and the receiver should get the largest first. How can the station say cheaply <em>where</em> they are?</p>
+<p><strong>The tree.</strong> Each detail has two children, the details for the halves of its interval at the next finer scale. In an image it has four, for the same place and orientation. Children, their children and so on are the <em>descendants</em>.</p>
+<p><strong>The steps.</strong> Let \(T\) be the largest power of 2 not above the largest size \(|x|\) of any detail. Send \(T\), then repeat:</p>
+<ol><li><em>Locate.</em> Go through the details not yet found, from coarse to fine. Write one symbol from the list below for each.</li><li><em>Refine.</em> The size of a newly found detail lies in \([T,2T)\). For each found detail, in the order found, send one bit: 0 if its size is in the lower half of its current interval, 1 if in the upper half.</li><li>Halve \(T\). The last pass is step 1 with \(T=1\).</li></ol>
+<p>The symbols for a detail \(x\):</p>
+<ul><li><strong>P</strong> or <strong>N</strong> if \(|x|\ge T\), by sign. The detail is now found.</li><li><strong>R</strong> (zerotree root) if \(|x|&lt;T\) and every descendant not yet found is also below \(T\). Skip its descendants in this pass.</li><li><strong>I</strong> (isolated zero) if \(|x|&lt;T\) and some descendant not yet found is at least \(T\).</li><li><strong>Z</strong> in place of R and I at the finest scale, where there are no descendants.</li></ul>
+<p><strong>Why it is exact.</strong> The decoder knows \(T\), the details found and those to skip, so it knows which detail each symbol describes. After a pass every found size is known to width \(T/2\), and every other size is below \(T\). At the end whole numbers are exact. An R hides nothing, because <a href="necessary_check_rules_out_group.html">a cheap necessary check can rule out a whole group</a>: an unfound descendant of size \(T\) or more would force the largest unfound size in the tree up to \(T\).</p>
+<p><strong>Why it is short.</strong> A small parent usually has small descendants, because coefficients shrink quickly toward finer scales on smooth stretches and still shrink at a jump. This is a tendency and has exceptions.</p>
+<p>Jerome Shapiro published this <em>embedded zerotree wavelet</em> code in 1993. Lewis and Knowles had used such trees before.</p></div><div class="txt"><h4>Example</h4><p>The root \(a=21\) has children \(b=2\) and \(c=-6\). The children of \(b\) are \(d=1\), \(e=0\), and those of \(c\) are \(f=0\), \(g=9\).</p>
+<table><tr><th>\(T\)</th><th>symbols</th><th>refinement bits</th><th>symbols without trees</th></tr><tr><td>16</td><td>aP bR cR</td><td>a0</td><td>7</td></tr><tr><td>8</td><td>bR cI fZ gP</td><td>a1 g0</td><td>6</td></tr><tr><td>4</td><td>bR cN fZ</td><td>a0 g0 c1</td><td>5</td></tr><tr><td>2</td><td>bP dZ eZ fZ</td><td>a1 g1 c0 b0</td><td>4</td></tr><tr><td>1</td><td>dP eZ fZ</td><td>none</td><td>3</td></tr></table>
+<p>Only the capitals and the bits are sent. Trees need 17 symbols, and a plain scan needs 25. The 10 refinement bits are the same.</p>
+<p><strong>A fair count.</strong> Trees choose among four symbols (2 bits) above the finest scale and three (\(\log_23\approx1.585\) bits) at the finest. That is \(8\cdot2+9\cdot1.585\approx30.3\) bits, against \(25\cdot1.585\approx39.6\).</p>
+<p><strong>Stopping early.</strong> After \(T=4\) the decoder knows \(a\in[20,22)\), \(g\in[8,10)\) and \(-c\in[6,8)\). It uses \(21\), \(9\), \(-7\), and 0 for the rest. The squared error is \(1^2+2^2+1^2=6\), from \(c\), \(b\) and \(d\).</p><h4>Where it goes wrong</h4><p><strong>Small parents with large children.</strong> Let \(a=b=c=0\) and \(d=e=f=g=20\). The first pass writes I I I P P P P. No symbol is saved, and the pass costs \(3\cdot2+4\cdot1.585\approx12.3\) bits against \(11.1\). In the code below, 1024 samples of a smooth curve with a jump need 1,187 symbols against 10,742. Pure noise needs 2,362 against 3,123.</p>
+<p><strong>Losing one bit.</strong> The meaning of a symbol depends on all earlier ones, so one error spoils the rest.</p>
+<p><strong>The cost.</strong> With \(n\) details, each of the \(\lfloor\log_2\max|x|\rfloor+1\) passes takes time and memory of order \(n\), if the largest size in each tree is found from the bottom up.</p><h4>Try it</h4><p>Take \(a=-5\), \(b=0\), \(c=3\), \(d=e=f=0\), \(g=12\). Write the passes for \(T=8\) and \(T=4\). What does the decoder have then?</p><details><summary>Show the solution</summary><p>For \(T=8\): aI bR cI fZ gP, then g1, since 12 is in \([12,16)\). For \(T=4\): aN bR cR, then g0 a0. Here \(c\) gets R, because \(g\) is already found.</p>
+<p>The decoder has \(g\in[12,14)\) and \(-a\in[4,6)\). It uses \(g=13\), \(a=-5\) and \(c=0\), with squared error \(1+9=10\).</p></details><h4>Check</h4><div class="q"><p>Many small details of a signal have large descendants. What happens if all passes are sent?</p><button type="button">The large descendants are lost</button><p class="why" role="status" hidden>Not this one. A parent gets R only if all its unfound descendants are below \(T\).</p><button type="button" data-ok=1>The result is still exact, and trees save less</button><p class="why" role="status" hidden>Right. Fewer branches are skipped.</p><button type="button">The station must also send positions</button><p class="why" role="status" hidden>Not this one. The order of the scan still fixes them.</p></div><h4>How it connects</h4><ul><li><a href="necessary_check_rules_out_group.html">A cheap necessary check can rule out a whole group</a>: Every unfound descendant of size at least \(T\) forces the largest unfound size in its tree to reach \(T\), so one comparison safely dismisses the whole tree.</li><li><a href="wavelet.html">Wavelet</a>: With \(p\) vanishing moments, coefficients shrink at least as fast as \(s^{p+1/2}\) with the scale \(s\) where the signal has \(p\) continuous derivatives, and like \(s^{1/2}\) at a jump.</li><li><a href="arithmetic_coding.html">Arithmetic coding</a>: The symbols are usually passed to an arithmetic coder, which spends less than 2 bits on the frequent ones.</li><li><a href="transform_coding.html">Transform coding</a>: The usual alternative rounds each coefficient once. It fixes the accuracy in advance, and a zerotree stream can be cut anywhere.</li><li><a href="run_length_encoding.html">Run-length encoding</a>: It joins zeros that are neighbors in the scan. A tree joins zeros at one place across scales. Runs are simpler and need no parent-child pattern.</li><li><a href="bit_rate.html">Bit rate</a>: Cutting the stream sets the bit rate exactly. Said and Pearlman's SPIHT (1996) and Taubman's EBCOT (2000) allow this too. SPIHT asks yes-or-no questions about sets of descendants. EBCOT codes small blocks of one scale separately, which suits access to part of an image.</li><li><a href="wavelet_thresholding.html">Wavelet thresholding</a>: The details found by the end of a pass are those that hard thresholding keeps, up to the case \(|x|=T\).</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import log2,floor
+kids=lambda i,n:[k for k in(2*i+1,2*i+2) if k&lt;n]      # a,b,c,d,... are nodes 0,1,2,3,...
+def encode(c,last=1):
+    n=len(c); h=H=2**floor(log2(max(map(abs,c)))); lo={}; out=[]
+    while h&gt;=last:
+        quiet=[True]*n
+        for i in reversed(range(n)): quiet[i]=(i in lo or abs(c[i])&lt;h) and all(quiet[k] for k in kids(i,n))
+        skip=set(); s=[]; plain=0
+        for i in range(n):
+            plain+=i not in lo
+            if i and (i-1)//2 in skip: skip.add(i); continue
+            if i in lo: continue
+            if abs(c[i])&gt;=h: s.append(&#x27;P&#x27; if c[i]&gt;0 else &#x27;N&#x27;); lo[i]=h
+            elif not kids(i,n): s.append(&#x27;Z&#x27;)
+            elif quiet[i]: s.append(&#x27;R&#x27;); skip.add(i)
+            else: s.append(&#x27;I&#x27;)
+        b=[]
+        if h&gt;1:
+            for i in lo: u=int(abs(c[i])&gt;=lo[i]+h//2); b.append(u); lo[i]+=u*(h//2)
+        out.append((&#x27;&#x27;.join(s),b,plain)); h//=2
+    return H,out
+def decode(n,h,stream):      # sees only symbols and bits, never positions
+    lo={}; sg={}
+    for s,b in stream:
+        s=iter(s); skip=set()
+        for i in range(n):
+            if i and (i-1)//2 in skip: skip.add(i); continue
+            if i in lo: continue
+            x=next(s)
+            if x in &#x27;PN&#x27;: lo[i]=h; sg[i]=1 if x==&#x27;P&#x27; else -1
+            if x==&#x27;R&#x27;: skip.add(i)
+        assert next(s,None) is None
+        if h&gt;1:
+            for i,u in zip(lo,b): lo[i]+=u*(h//2)
+        width=max(h//2,1); h//=2
+    return [sg[i]*(lo[i]+(width/2 if width&gt;1 else 0)) if i in lo else 0 for i in range(n)]
+strip=lambda o:[(s,b) for s,b,_ in o]
+c=[21,2,-6,1,0,0,9]; H,o=encode(c)
+assert H==16 and [s for s,_,_ in o]==[&#x27;PRR&#x27;,&#x27;RIZP&#x27;,&#x27;RNZ&#x27;,&#x27;PZZZ&#x27;,&#x27;PZZ&#x27;] and [b for _,b,_ in o]==[[0],[1,0],[0,0,1],[1,1,0,0],[]]
+assert [p for *_,p in o]==[7,6,5,4,3] and sum(len(s) for s,*_ in o)==17 and sum(p for *_,p in o)==25 and sum(len(b) for _,b,_ in o)==10
+assert decode(7,16,strip(o))==c
+d=decode(7,16,strip(o)[:3]); assert d==[21,0,-7,0,0,0,9] and sum((x-y)**2 for x,y in zip(c,d))==6
+q=log2(3); assert round(q,3)==1.585 and round(8*2+9*q,1)==30.3 and round(25*q,1)==39.6
+H,o=encode([0,0,0,20,20,20,20]); assert o[0][0]==&#x27;IIIPPPP&#x27; and o[0][2]==7 and round(6+4*q,1)==12.3 and round(7*q,1)==11.1
+c=[-5,0,3,0,0,0,12]; H,o=encode(c); assert H==8 and [s for s,*_ in o[:2]]==[&#x27;IRIZP&#x27;,&#x27;NRR&#x27;] and [b for _,b,_ in o[:2]]==[[1],[0,0]]
+d=decode(7,8,strip(o)[:2]); assert d==[-5,0,0,0,0,0,13] and sum((x-y)**2 for x,y in zip(c,d))==10
+# every signal comes back exactly, and after each pass the errors obey the stated bounds
+rng=np.random.default_rng(0)
+for _ in range(300):
+    n=2**rng.integers(2,6)-1; c=[int(v) for v in rng.integers(-60,61,n)*(rng.random(n)&lt;.5)]
+    if not any(c): continue
+    H,o=encode(c); assert decode(n,H,strip(o))==c and all(len(s)&lt;=p for s,_,p in o)
+    for k in range(1,len(o)):
+        h=H&gt;&gt;(k-1); d=decode(n,H,strip(o)[:k]); assert all((abs(x-y)&lt;=h/4) if abs(x)&gt;=h else y==0 for x,y in zip(c,d))
+# a smooth curve with one jump, and noise
+def haar(x):
+    D=[]
+    while len(x)&gt;1: D.append((x[::2]-x[1::2])/2**.5); x=(x[::2]+x[1::2])/2**.5
+    return [int(v) for v in np.concatenate(D[::-1])]
+t=np.arange(1024)/1024; count=lambda c:(lambda o:(sum(len(s) for s,*_ in o),sum(p for *_,p in o)))(encode(c)[1])
+assert count(haar(100*np.sin(2*np.pi*t)+80*(t&gt;.37)))==(1187,10742)
+assert count(haar(np.random.default_rng(0).normal(size=1024)*20))==(2362,3123)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="haar_wavelet.html">Haar wavelet</a>, <a href="transform_coding.html">Transform coding</a>, <a href="wavelet.html">Wavelet</a></p><p><b>Inside.</b> <span title="">Information and coding theory</span></p><p><b>Holds.</b> <span title="A code in which every beginning of the bit stream already gives a coarser version of the data">Embedded code</span></p><p><b>Also connected.</b> <a href="necessary_check_rules_out_group.html">A cheap necessary check can rule out a whole group</a>, <a href="arithmetic_coding.html">Arithmetic coding</a>, <a href="bit_rate.html">Bit rate</a>, <a href="run_length_encoding.html">Run-length encoding</a>, <a href="wavelet_thresholding.html">Wavelet thresholding</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

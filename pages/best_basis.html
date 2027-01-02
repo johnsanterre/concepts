@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Best basis search</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Best basis search</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>When the cost of a basis is a sum over its parts, comparing each block with its two halves, from the smallest blocks upward, finds the cheapest basis in a whole tree of bases.</strong></p><p>A sensor on a door gives eight readings: \(2,2,2,2,0,6,0,0\). Someone leans on the door for four readings, and later there is one knock. Treated as one block, the steady stretch needs a single number. The knock needs a block of length 1. Another recording will need other blocks. How can a program choose them, when 1024 readings already allow more than \(2^{512}\) choices?</p>
+<p><strong>The tree.</strong> Split a space into two perpendicular subspaces, split each again, and continue for \(J\) levels. Give every node its own <a href="orthonormal_basis.html">orthonormal basis</a>. Nodes that fill the space without overlap together give an orthonormal basis of it. The splits can be blocks of time, as here, or bands of frequency, as in a <a href="wavelet_packet.html">wavelet packet</a> tree.</p>
+<p><strong>The cost.</strong> Choose a function \(\varphi\) with real values. For a signal \(x\) and a node \(v\) with basis \(B_v\), let</p>
+<div class="math">\[C(v)=\sum_{b\in B_v}\varphi(|\langle x,b\rangle|).\]</div>
+<p>The choice \(\varphi(t)=t\) favors bases with few large coefficients. Ronald Coifman and Victor Wickerhauser published the search in 1992 with an entropy, \(\varphi(t)=-t^2\ln t^2\) for \(\|x\|=1\).</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Compute the coefficients of \(x\) in every node.</li><li>At each bottom node set \(V(v)=C(v)\).</li><li>Move up. At a node \(v\) with halves \(l\) and \(r\), set \(V(v)=\min\{C(v),\,V(l)+V(r)\}\). Mark \(v\) if \(C(v)\) is no larger than the sum. Bottom nodes are always marked.</li><li>Go down from the root and stop at the first marked node on each path. These nodes form the chosen basis.</li></ol>
+<p><strong>Why it works.</strong> A basis taken from \(v\) and the nodes below it is either \(B_v\) or one basis from the \(l\) side joined to one from the \(r\) side. The sides are chosen independently and their costs add. So the cheapest basis of the second kind costs \(V(l)+V(r)\), if \(V\) is right for both halves. By induction from the bottom, \(V(v)\) is the least cost at every node. This is <a href="optimal_substructure.html">optimal substructure</a>.</p>
+<p><strong>The count.</strong> Let \(N_J\) be the number of bases in a tree with \(J\) levels of splits. Then \(N_0=1\) and \(N_J=1+N_{J-1}^2\), which gives \(1,2,5,26,677,\dots\) Squaring from \(N_1=2\) onward gives \(N_J\ge2^{2^{J-1}}\) for \(J\ge1\). The search makes one comparison at each node that has halves. With \(n=2^J\) readings that is \(n-1\) comparisons for at least \(2^{n/2}\) bases.</p></div><div class="txt"><h4>Example</h4><p>Blocks have length 8, 4, 2 or 1. A block of length \(\ell\) uses the patterns of \(\pm1/\sqrt\ell\) from a <a href="hadamard_matrix.html">Hadamard matrix</a>. For length 2 these are \((1,1)/\sqrt2\) and \((1,-1)/\sqrt2\). For length 4 they are half of \((1,1,1,1)\), \((1,-1,1,-1)\), \((1,1,-1,-1)\) and \((1,-1,-1,1)\). Use \(\varphi(t)=t\).</p>
+<table><tr><th>block</th><th>own cost \(C\)</th><th>two halves</th><th>\(V\)</th></tr><tr><td>\((2,2)\), twice</td><td>2.83</td><td>4</td><td>2.83, keep</td></tr><tr><td>\((0,6)\)</td><td>8.49</td><td>6</td><td>6, split</td></tr><tr><td>\((0,0)\)</td><td>0</td><td>0</td><td>0, keep</td></tr><tr><td>\((2,2,2,2)\)</td><td>4</td><td>5.66</td><td>4, keep</td></tr><tr><td>\((0,6,0,0)\)</td><td>12</td><td>6</td><td>6, split</td></tr><tr><td>all eight</td><td>18.38</td><td>10</td><td>10, split</td></tr></table>
+<p>The best basis has one block of four, two single readings and one pair. Its only nonzero coefficients are 4 and 6. Seven comparisons settled the choice among 26 bases.</p><h4>Where it goes wrong</h4><p><strong>A cost that does not add.</strong> Suppose the goal is the smallest squared error after keeping one coefficient in total. For \((2,2,2,1)\) the whole block has coefficients \(3.5,0.5,0.5,-0.5\), so its error is \(0.75\). Let \(C(v)\) be the error after keeping one coefficient in block \(v\). The steps then choose \((2,2),(2),(1)\), each with error 0. But keeping one coefficient in total leaves \(13-8=5\). The cost \(\varphi(t)=\min(t^2,T^2)\) repairs this. It charges \(T^2\) for a coefficient kept and \(t^2\) for one dropped, and it adds.</p>
+<p><strong>Stopping from the top.</strong> For \((5,0,4,0)\) the whole block costs 10, two pairs cost 12.73 and four single readings cost 9. A search from the top that stops when a split does not help misses the 9.</p>
+<p><strong>Noise.</strong> Among so many bases, some fit the noise by chance, so the lowest cost is optimistic.</p>
+<p><strong>Work.</strong> There are \(n(J+1)\) coefficients to store, and a fast transform finds them in about \(nJ\) additions.</p><h4>Try it</h4><p>Find the best basis for \((0,2,2,2,2,0,0,0)\) with the same blocks and cost. Would a block of length 4 on readings 2 to 5 be better?</p><details><summary>Show the solution</summary><p>Pairs: \((0,2)\) and \((2,0)\) cost 2.83 whole and 2 split, so both split. The pair \((2,2)\) stays at 2.83, and \((0,0)\) costs 0.</p>
+<p>Fours: \((0,2,2,2)\) has coefficients \(3,-1,-1,-1\) and costs 6, against \(2+2.83=4.83\), so it splits. \((2,0,0,0)\) costs 4, against 2, so it splits. The whole costs 8.49, against \(6.83\).</p>
+<p>The best cost is 6.83. A block on readings 2 to 5 would cost 4, but blocks of four in the tree start only at readings 1 and 5. The search is optimal only within its tree.</p></details><h4>Check</h4><div class="q"><p>A recording grows from 8 to 16 readings, and the tree gets one more level. What happens?</p><button type="button" data-ok=1>Comparisons grow from 7 to 15, and bases from 26 to 677</button><p class="why" role="status" hidden>Right. There is one comparison for each node with halves, and \(26^2+1=677\).</p><button type="button">Both numbers about double</button><p class="why" role="status" hidden>Not this one. The two halves are chosen independently, so the count of bases is squared.</p><button type="button">Comparisons grow to 677</button><p class="why" role="status" hidden>Not this one. The search never lists the bases. It compares two numbers at each node.</p></div><h4>How it connects</h4><ul><li><a href="optimal_substructure.html">Optimal substructure</a>: A best basis below a node is built from best bases below its halves, because the halves are chosen independently and the costs add.</li><li><a href="nonlinear_approximation.html">Keep the largest terms</a>: With \(\varphi(t)=\min(t^2,T^2)\) the cost is the least value of squared error plus \(T^2\) per term kept, so the search finds the basis of the tree with the best trade between error and number of terms.</li><li><a href="wavelet_packet.html">Wavelet packets</a>: It supplies a tree that splits by frequency. Choose it for steady tones, and blocks of time for sounds that start and stop.</li><li><a href="dynamic_programming.html">Dynamic programming</a>: Given a basis for every block length, blocks may have any ends. Let \(V(e)\) be the least cost of the first \(e\) readings and minimize \(V(s)+C(s,e)\) over \(s&lt;e\). This needs \(n(n+1)/2\) blocks in place of \(2n-1\), and it would find the block on readings 2 to 5.</li><li><a href="matching_pursuit.html">Matching pursuit</a>: It can mix vectors from all nodes, even overlapping ones, which suits a knock on top of a hum. It picks greedily and has no general guarantee of the best choice.</li><li><a href="wavelet_thresholding.html">Wavelet thresholding</a>: It keeps one fixed wavelet basis and needs no search. That is the better start for smooth signals with isolated jumps, and its noise is easier to analyze.</li><li><a href="tree_pruning.html">Pruning</a>: Training error plus a charge per leaf also adds over branches, so the same comparison from the bottom finds the best pruned tree for a fixed charge.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import sqrt, log
+def wal(x):
+    x = np.array(x, float)
+    if len(x) == 1: return x
+    h = len(x)//2; a, b = wal(x[:h]), wal(x[h:]); return np.r_[a+b, a-b]/sqrt(2)
+C = lambda x, phi: sum(phi(abs(t)) for t in wal(x))
+def search(x, cost, log_=None, s=0):       # least cost and the chosen blocks (start, length)
+    c = cost(x); n = len(x)
+    if n == 1: return c, [(s, 1)]
+    l, r = search(x[:n//2], cost, log_, s), search(x[n//2:], cost, log_, s+n//2)
+    if log_ is not None: log_.append((s, n, round(c, 2), round(l[0]+r[0], 2)))
+    return (c, [(s, n)]) if c &lt;= l[0]+r[0]+1e-12 else (l[0]+r[0], l[1]+r[1])
+def bases(n, s=0):
+    yield [(s, n)]
+    if n &gt; 1:
+        for a in bases(n//2, s):
+            for b in bases(n//2, s+n//2): yield a+b
+one = lambda t: t; cost = lambda x: C(x, one)
+assert np.allclose(np.array([wal(e) for e in np.eye(4)]).T*2, [[1,1,1,1],[1,-1,1,-1],[1,1,-1,-1],[1,-1,-1,1]])
+W = np.array([wal(e) for e in np.eye(8)]); assert np.allclose(W@W.T, np.eye(8))
+x = [2,2,2,2,0,6,0,0]; L = []; v, B = search(x, cost, L)
+assert sorted(L) == sorted([(0,2,2.83,4),(2,2,2.83,4),(4,2,8.49,6),(6,2,0,0),(0,4,4,5.66),(4,4,12,6),(0,8,18.38,10)])
+assert np.isclose(v, 10) and B == [(0,4),(4,1),(5,1),(6,2)]
+c = np.concatenate([wal(x[s:s+n]) for s, n in B]); assert np.allclose(sorted(c[abs(c) &gt; 1e-9]), [4, 6])
+# counts
+N = [1]
+for _ in range(10): N.append(N[-1]**2+1)
+assert N[:5] == [1,2,5,26,677] and all(N[J] &gt;= 2**2**(J-1) for J in range(1, 11)) and N[10] &gt; 2**512
+assert [sum(1 for _ in bases(2**J)) for J in range(5)] == N[:5] and len(L) == 7
+L16 = []; search([1.]*16, cost, L16); assert len(L16) == 15
+# optimal against every basis, for several additive costs
+rng = np.random.default_rng(0)
+for phi in (one, lambda t: min(t*t, .5), lambda t: -t*t*log(t*t) if t &gt; 0 else 0, lambda t: float(t &gt; .3)):
+    for _ in range(25):
+        y = rng.normal(size=8)*rng.integers(0, 2, 8)+rng.integers(0, 2); y = y/max(np.linalg.norm(y), 1e-9)
+        assert np.isclose(search(y, lambda z: C(z, phi))[0], min(sum(C(y[s:s+n], phi) for s, n in b) for b in bases(8)))
+# a cost that does not add
+left = lambda z: sum(wal(z)**2)-max(wal(z)**2); z = [2,2,2,1]
+assert np.allclose(wal(z), [3.5,.5,.5,-.5]) and np.isclose(left(z), .75)
+v, B = search(z, left); c = np.concatenate([wal(z[s:s+n]) for s, n in B])
+assert B == [(0,2),(2,1),(3,1)] and np.isclose(v, 0) and np.isclose(c@c-max(c**2), 5) and np.isclose(c@c, 13)
+assert search(z, lambda q: C(q, lambda t: min(t*t, 1)))[1] == [(0,4)]
+# stopping from the top
+z = [5,0,4,0]; assert np.isclose(cost(z), 10) and round(cost(z[:2])+cost(z[2:]), 2) == 12.73 and np.isclose(search(z, cost)[0], 9)
+# Try it
+z = [0,2,2,2,2,0,0,0]; L = []; v, B = search(z, cost, L)
+assert sorted(L) == sorted([(0,2,2.83,2),(2,2,2.83,4),(4,2,2.83,2),(6,2,0,0),(0,4,6,4.83),(4,4,4,2),(0,8,8.49,6.83)])
+assert np.allclose(wal(z[:4]), [3,-1,-1,-1]) and round(v, 2) == 6.83 and np.isclose(cost(z[1:5]), 4)
+# any block ends whose lengths are powers of two: the better block is found
+V = [0]
+for e in range(1, 9): V.append(min(V[s]+cost(z[s:e]) for s in range(e) if e-s in (1,2,4,8)))
+assert np.isclose(V[8], 4)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="nonlinear_approximation.html">Keep the largest terms</a>, <a href="optimal_substructure.html">Optimal substructure</a>, <a href="orthonormal_basis.html">Orthonormal basis</a></p><p><b>Inside.</b> <a href="wavelet.html">Wavelet</a></p><p><b>Holds.</b> <span title="A cost that is a sum of one number per coefficient">Additive cost of a basis</span>, <span title="A space split again and again into perpendicular halves">Tree of orthonormal bases</span></p><p><b>Also connected.</b> <a href="dynamic_programming.html">Dynamic programming</a>, <a href="hadamard_matrix.html">Hadamard matrix</a>, <a href="matching_pursuit.html">Matching pursuit</a>, <a href="tree_pruning.html">Pruning</a>, <a href="wavelet_packet.html">Wavelet packets</a>, <a href="wavelet_thresholding.html">Wavelet thresholding</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
