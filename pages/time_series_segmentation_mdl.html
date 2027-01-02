@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cutting a series into regimes by code length</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Cutting a series into regimes by code length</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Segmentation by code length cuts a series into stretches and groups them into regimes that may return, choosing the description that gives the shortest complete message for model and data together.</strong></p><p>A noise meter in a reading room writes one mark per minute, 1 for loud and 0 for quiet. In one hour the room is mostly quiet, then loud, then quiet again. How many changes should a report show, and is the second quiet stretch the same kind of period as the first?</p>
+<p>Fit alone cannot decide, because sixty stretches of one minute fit perfectly. So count the bits of a complete message from which a receiver can rebuild the marks. A new cut must save more bits than it takes to state.</p>
+<p>A <em>segment</em> is a stretch between two cuts. A <em>regime</em> is one model that several segments may share. By <a href="prediction_is_compression.html">prediction is compression</a>, a regime that predicts its marks well needs few bits for them, so fit and complexity have the same unit. <a href="minimum_description_length.html">Minimum description length</a> is the general rule, and its page tests one possible change. Here the number of changes is unknown, and a regime may return.</p>
+<p><strong>The message.</strong> Take \(n\) marks, \(m\) segments and \(r\) regimes, and keep fractions of bits.</p>
+<ol><li>State \(m\) and the cuts: \(\log_2n+\log_2\binom{n-1}{m-1}\) bits.</li><li>State \(r\), at most \(m\), and the regime of each segment: \(\log_2m+m\log_2r\) bits.</li><li>For each regime with \(N\) marks, \(H\) of them loud, state \(H\) and then the arrangement: \(\log_2(N+1)+\log_2\binom NH\) bits.</li></ol>
+<p><strong>The search.</strong></p>
+<ol><li>Start with one segment and one regime.</li><li>Split a regime into two with different trial rates of loud marks.</li><li>Hold the rates fixed. At rate \(p\) a loud mark costs \(-\log_2p\) bits and a quiet one \(-\log_2(1-p)\). Find the cheapest cuts and labels by <a href="dynamic_programming.html">dynamic programming</a> over the minute, the number of segments so far and the current regime.</li><li>Set each rate to the fraction of loud marks in its regime. Repeat steps 3 and 4 until nothing changes.</li><li>Keep the split if the complete message is shorter. Stop when no split helps.</li></ol>
+<p><strong>When do two segments share a regime?</strong> Let them have \(n_1\) and \(n_2\) marks with \(h_1\) and \(h_2\) loud, and let \(N=n_1+n_2\) and \(H=h_1+h_2\). Comparing the bits in item 3, sharing is shorter exactly when</p>
+<div class="math">\[\frac{\binom{n_1}{h_1}\binom{n_2}{h_2}}{\binom NH}&gt;\frac{N+1}{(n_1+1)(n_2+1)} .\]</div>
+<p>The left side is the <a href="hypergeometric_distribution.html">chance</a> that \(H\) loud marks, placed at random among \(N\) places, put \(h_1\) in the first segment. So segments share unless their difference would be surprising under one rate. The labels shift this by a few bits.</p>
+<p>Davis, Lee and Rodriguez-Yam (2006) used description length to choose breaks between autoregressive segments. AutoPlait, by Matsubara, Sakurai and Faloutsos (2014), added regimes that return, each with its own hidden Markov model.</p></div><div class="txt"><h4>Example</h4><p>The hour has three stretches of 20 minutes with 2, 18 and 2 loud marks.</p>
+<table><tr><th>Description</th><th>Items 1 and 2</th><th>Item 3</th><th>Total</th></tr><tr><td>One segment</td><td>5.9</td><td>59.6</td><td>65.5</td></tr><tr><td>Three segments, three regimes</td><td>23.0</td><td>35.9</td><td>58.9</td></tr><tr><td>Three segments, two regimes</td><td>21.2</td><td>33.8</td><td>55.0</td></tr></table>
+<p>In the last row, the quiet regime costs \(\log_241+\log_2\binom{40}4\approx21.8\) bits and the loud one \(\log_221+\log_2\binom{20}{18}\approx12.0\).</p>
+<p>The sharing rule agrees: \(\binom{20}2^2/\binom{40}4\approx0.395\) is above \(41/441\approx0.093\).</p><h4>Where it goes wrong</h4><p><strong>A short regime is missed.</strong> An hour has only three loud marks, in a row. One segment costs 26.9 bits and cutting them out costs 29.1, so they go unreported. With four in a row the costs are 30.7 and 29.4.</p>
+<p><strong>A slow drift becomes a staircase.</strong> A gradual rise can be returned as several constant regimes, whose cuts are not events.</p>
+<p><strong>The search stops early.</strong> Steps 3 and 4 can end in a local minimum, so try several starting rates.</p>
+<p><strong>Cost.</strong> With at most \(M\) segments and \(r\) regimes, step 3 takes \(O(nMr^2)\) work and \(O(nMr)\) memory. A fixed charge per switch removes \(M\).</p><h4>Try it</h4><p>Three stretches of 40 minutes have 4, 36 and 20 loud marks. Should the third share the regime of the first?</p><details><summary>Show the solution</summary><p>No. Three regimes need 112.1 bits. If the third stretch joins the first, the message has 119.6. The chance is \(\binom{40}4\binom{40}{20}/\binom{80}{24}\approx0.000078\), far below \(81/1681\approx0.048\). Sharing saves only \(3\log_23-3\approx1.8\) bits of labels.</p></details><h4>Check</h4><div class="q"><p>Two segments of 100 marks have 20 loud marks each. Which description is shorter in item 3?</p><button type="button" data-ok=1>One shared regime</button><p class="why" role="status" hidden>Right. A second count costs about 5.7 more bits and saves only about 2.8 on the arrangement.</p><button type="button">Two regimes, because separate counts never need more bits for the arrangement</button><p class="why" role="status" hidden>Not this one. That is true, but the second count must also be paid for.</p><button type="button">They are equal, because the rates are equal</button><p class="why" role="status" hidden>Not this one. Two counts also say how the 40 loud marks divide, and that costs bits.</p></div><h4>How it connects</h4><ul><li><a href="prediction_is_compression.html">Prediction is compression</a>: A probability \(q\) for a mark costs \(-\log_2q\) bits, so a better regime, a cut and a label can all be compared in bits.</li><li><a href="optimal_substructure.html">Optimal substructure</a>: With fixed rates, the cheapest way to reach a given minute, segment count and regime does not depend on later marks, which makes step 3 exact.</li><li><a href="changepoint.html">Changepoint</a>: A penalty \(\beta\) for each change also limits the cuts, and suffices when only the dates matter. It does not recognize a level that returns, and \(\beta\) must be chosen.</li><li><a href="hidden_markov_model.html">Hidden Markov model</a>: With a known number \(r\) of states, a switch from \(i\) to \(j\) costs \(-\log_2a_{ij}\) bits, where \(a_{ij}\) is its probability. This is the better choice when \(r\) is known or when probabilities of the labels are needed.</li><li><a href="infinite_hidden_markov.html">Infinite hidden Markov model</a>: A prior over the number of regimes gives a distribution over segmentations instead of one answer, at the cost of repeated sampling.</li><li><a href="information_criterion.html">Information criteria</a>: The Bayesian criterion charges \(\frac12\log_2n\) bits for a regular parameter. One cut among \(n-1\) places costs \(\log_2(n-1)\), about twice as much.</li><li><a href="group_fused_lasso.html">Group and fused penalties</a>: Penalizing the size of the jumps gives a convex problem, where every local minimum is global, but it shrinks the jumps and does not group distant segments.</li><li><a href="cross_association.html">Cross-association</a>: The same principle groups the rows and columns of a table of zeros and ones and chooses the number of groups.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import comb, log2
+from itertools import combinations, product
+C=lambda N,H: log2(N+1)+log2(comb(N,H))
+head=lambda n,m,r: log2(n)+log2(comb(n-1,m-1))+log2(m)+m*log2(r)
+near=lambda a,b,d=2: round(a,d)==b
+one=head(60,1,1)+C(60,22); three=head(60,3,3)+2*C(20,2)+C(20,18); two=head(60,3,2)+C(40,4)+C(20,18)
+assert near(head(60,1,1),5.9,1) and near(C(60,22),59.6,1) and near(one,65.5,1)
+assert near(head(60,3,3),23.0,1) and near(3*C(20,2),35.9,1) and near(three,58.9,1)
+assert near(head(60,3,2),21.2,1) and near(C(40,4)+C(20,18),33.8,1) and near(two,55.0,1) and near(C(40,4),21.8,1) and near(C(20,18),12.0,1)
+p=comb(20,2)**2/comb(40,4); assert near(p,.395,3) and near(41/441,.093,3) and near(3*log2(3)-3,1.8,1)
+assert abs(log2(p/(41/441))+3*log2(3)-3-(three-two))&lt;1e-9
+# the sharing rule is exact
+for a,b in [(7,9),(20,20),(5,30)]:
+    for h in range(a+1):
+        for k in range(b+1):
+            d=C(a+b,h+k)-C(a,h)-C(b,k); q=comb(a,h)*comb(b,k)/comb(a+b,h+k); t=(a+b+1)/((a+1)*(b+1))
+            assert abs(d-log2(t/q))&lt;1e-9 and comb(a,h)*comb(b,k)&lt;=comb(a+b,h+k)
+# the message is a real code: 2^-length sums to 1 over all descriptions and all records of length 5
+n=5; S=0
+for x in product((0,1),repeat=n):
+    for m in range(1,n+1):
+        for cuts in combinations(range(1,n),m-1):
+            e=(0,)+cuts+(n,)
+            for r in range(1,m+1):
+                for lab in product(range(r),repeat=m):
+                    L=head(n,m,r)
+                    for g in range(r):
+                        v=[x[t] for s in range(m) if lab[s]==g for t in range(e[s],e[s+1])]; L+=C(len(v),sum(v))
+                    S+=2**-L
+assert abs(S-1)&lt;1e-9
+# a record with these counts: no description with at most four segments is shorter
+x=np.zeros(60,int); x[[6,13]]=1; x[20:40]=1; x[[25,33]]=0; x[[47,54]]=1; P=np.r_[0,np.cumsum(x)]
+lg=np.array([log2(k) if k else 0 for k in range(62)]); cb=np.array([[log2(comb(N,H)) if H&lt;=N else 0 for H in range(61)] for N in range(61)])
+best=(one,1,1,())
+for m in (2,3,4):
+    K=np.array(list(combinations(range(1,60),m-1))); E=np.c_[np.zeros(len(K),int),K,np.full(len(K),60)]
+    N=np.diff(E,axis=1); H=np.diff(P[E],axis=1)
+    for lab in product(range(m),repeat=m):
+        r=max(lab)+1
+        if [lab.index(g) if g in lab else -1 for g in range(r)]!=sorted(set(lab.index(g) for g in lab)) : continue
+        L=np.full(len(K),head(60,m,r))
+        for g in range(r):
+            w=[s for s in range(m) if lab[s]==g]; A,B=N[:,w].sum(1),H[:,w].sum(1); L+=lg[A+1]+cb[A,B]
+        i=L.argmin()
+        if L[i]&lt;best[0]-1e-9: best=(L[i],m,r,tuple(int(c) for c in K[i]),lab)
+assert near(best[0],55.0,1) and best[1:]==(3,2,(20,40),(0,1,0))
+# steps 2 to 4: exact cuts for fixed rates, then new rates
+def cut(x,p,M=6):
+    n=len(x); c=np.array([[-log2(1-q),-log2(q)] for q in p])[:,x]; V=np.full((M+1,2),np.inf); V[1]=c[:,0]; B=[]
+    for t in range(1,n):
+        W=V.copy(); b=np.zeros((M+1,2),int)
+        for m in range(2,M+1):
+            for j in (0,1):
+                if V[m-1,1-j]&lt;W[m,j]: W[m,j]=V[m-1,1-j]; b[m,j]=1
+        V=W+c[:,t]; B.append(b)
+    T=V+np.array([[np.inf if m==0 else head(n,m,2)] for m in range(M+1)]); m,j=np.unravel_index(T.argmin(),T.shape); z=[j]
+    for b in B[::-1]:
+        if b[m,j]: m,j=m-1,1-j
+        z.append(j)
+    return np.array(z[::-1]),T.min()
+p=[.3,.6]; old=np.inf
+for _ in range(20):
+    z,T=cut(x,p); assert T&lt;=old+1e-9; old=T; p=[min(max(x[z==j].mean(),1e-9),1-1e-9) for j in (0,1)]
+assert list(z)==[0]*20+[1]*20+[0]*20 and np.allclose(p,[.1,.9])
+# failure: a run of three is not worth cutting out, a run of four is
+f=lambda k:(head(60,1,1)+C(60,k),head(60,3,2)+C(60-k,0)+C(k,k))
+assert [round(v,1) for v in f(3)]==[26.9,29.1] and [round(v,1) for v in f(4)]==[30.7,29.4]
+own=head(120,3,3)+C(40,4)+C(40,36)+C(40,20); sh=head(120,3,2)+C(80,24)+C(40,36); q=comb(40,4)*comb(40,20)/comb(80,24)
+assert near(own,112.1,1) and near(sh,119.6,1) and near(q,.000078,6) and near(81/1681,.048,3) and near(log2(81/1681/q),9.3,1)
+assert near(2*log2(101)-log2(201),5.7,1) and near(log2(comb(200,40))-2*log2(comb(100,20)),2.8,1)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="binomial_coefficient.html">Binomial coefficients</a>, <a href="changepoint.html">Changepoint</a>, <a href="dynamic_programming.html">Dynamic programming</a>, <a href="minimum_description_length.html">Minimum description length</a></p><p><b>Inside.</b> <span title="">Time series</span></p><p><b>Also connected.</b> <a href="cross_association.html">Cross-association</a>, <a href="group_fused_lasso.html">Group and fused penalties</a>, <a href="hidden_markov_model.html">Hidden Markov model</a>, <a href="hypergeometric_distribution.html">Hypergeometric distribution</a>, <a href="infinite_hidden_markov.html">Infinite hidden Markov model</a>, <a href="information_criterion.html">Information criteria</a>, <a href="optimal_substructure.html">Optimal substructure</a>, <a href="prediction_is_compression.html">Prediction is compression</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

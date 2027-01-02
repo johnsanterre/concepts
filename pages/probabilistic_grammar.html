@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Probabilistic context-free grammar</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Probabilistic context-free grammar</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A probabilistic context-free grammar gives each rule a probability. The product over a parse tree is the tree's probability, and the inside-outside algorithm adjusts the rule probabilities to sentences without parse trees.</strong></p><p><em>She saw birds with binoculars.</em> Either she used the binoculars, or the birds had them. A grammar allows a tree for each reading and has no preference. How can a program rank the trees, and learn the ranking from plain sentences?</p>
+<p>Keep the list of grammar rules fixed and attach a number to each rule.</p>
+<p><strong>The model.</strong> In a <a href="context_free_grammar.html">context-free grammar</a>, give every rule \(A\to\alpha\) a probability \(\theta(A\to\alpha)\ge0\). For each variable \(A\), the probabilities of its rules add to 1. Begin with the start variable \(S\) and replace each variable by a rule drawn with these probabilities, independently of all other draws. If tree \(T\) uses rule \(r\) exactly \(c_r(T)\) times,</p>
+<div class="math">\[P(T)=\prod_r\theta_r^{\,c_r(T)},\qquad P(w)=\sum_{T\text{ with words }w}P(T).\]</div>
+<p>The share of a reading is \(P(T)/P(w)\).</p>
+<p><strong>The steps.</strong> Let the words be \(w_1,\dots,w_n\) and let the grammar be in <a href="chomsky_normal_form.html">Chomsky normal form</a>, with rules \(A\to BC\) and \(A\to a\).</p>
+<ol><li><em>Inside pass.</em> Let \(\beta_A(i,j)\) be the probability that \(A\) generates \(w_i\cdots w_j\). Set \(\beta_A(i,i)=\theta(A\to w_i)\). For longer stretches, short ones first,</li></ol>
+<div class="math">\[\beta_A(i,j)=\sum_{A\to BC}\ \sum_{k=i}^{j-1}\theta(A\to BC)\,\beta_B(i,k)\,\beta_C(k+1,j).\]</div>
+<p>Then \(P(w)=\beta_S(1,n)\).</p>
+<ol start="2"><li><em>Outside pass.</em> Let \(\alpha_A(i,j)\) be the probability of generating everything around positions \(i\) to \(j\), with an \(A\) left in the gap. Start with \(\alpha_S(1,n)=1\) and all others 0. Go from long stretches to short ones. Each term above adds \(\alpha_A(i,j)\,\theta\,\beta_C(k+1,j)\) to \(\alpha_B(i,k)\) and \(\alpha_A(i,j)\,\theta\,\beta_B(i,k)\) to \(\alpha_C(k+1,j)\).</li><li><em>Expected counts.</em> Rule \(A\to BC\) is used on average</li></ol>
+<div class="math">\[\frac1{P(w)}\sum_{i\le k&lt;j}\alpha_A(i,j)\,\theta(A\to BC)\,\beta_B(i,k)\,\beta_C(k+1,j)\]</div>
+<p>times. For \(A\to a\), add \(\alpha_A(i,i)\,\theta(A\to a)/P(w)\) over the positions with \(w_i=a\).</p>
+<ol start="4"><li><em>Update.</em> Add the counts over all sentences. Divide each rule's count by the total for its left side. If a variable was never used, keep its old probabilities. Repeat until the likelihood settles.</li></ol>
+<p>For the most probable tree, run step 1 with maxima in place of sums and record each winning rule and split.</p>
+<p><strong>Why it works.</strong> Every tree for the left part can be joined with every tree for the right part, and their probabilities multiply. <a href="distributive_law_saves_work.html">The distributive law</a> therefore replaces a sum over pairs of trees by a product of two sums. Steps 3 and 4 are <a href="expectation_maximization.html">expectation maximization</a> with hidden trees, so the likelihood of the sentences never falls.</p>
+<p>Booth and Thompson studied such grammars in 1973. Baker described the inside-outside algorithm in 1979.</p></div><div class="txt"><h4>Example</h4><table><tr><th>Rule</th><th>Probability</th></tr><tr><td>\(S\to NP\;VP\)</td><td>1</td></tr><tr><td>\(VP\to V\;NP\), \(VP\to VP\;PP\)</td><td>0.7, 0.3</td></tr><tr><td>\(NP\to NP\;PP\)</td><td>0.2</td></tr><tr><td>\(NP\to\) she, birds, binoculars</td><td>0.4, 0.2, 0.2</td></tr><tr><td>\(PP\to P\;NP\), \(V\to\) saw, \(P\to\) with</td><td>1, 1, 1</td></tr></table>
+<p>Both trees use the three nouns, with product \(0.4\cdot0.2\cdot0.2=0.016\), and \(VP\to V\;NP\) once.</p>
+<ul><li>She used the binoculars: \(0.016\cdot0.7\cdot0.3=0.00336\).</li><li>The birds had them: \(0.016\cdot0.7\cdot0.2=0.00224\).</li></ul>
+<p>So \(P(w)=0.0056\), and the shares are \(0.6\) and \(0.4\).</p>
+<p><strong>One update from this sentence.</strong> The expected counts are 1 for \(VP\to V\;NP\), \(0.6\) for \(VP\to VP\;PP\), \(0.4\) for \(NP\to NP\;PP\) and 1 for each noun. The new probabilities are \(\frac{0.6}{1.6}=0.375\) for \(VP\to VP\;PP\) and \(\frac{0.4}{3.4}\approx0.118\) for \(NP\to NP\;PP\). \(P(w)\) rises to about \(0.00783\).</p><h4>Where it goes wrong</h4><p><strong>Likelihood is not meaning.</strong> After that update the first reading has share \(0.761\). With more updates on the same sentence it approaches 1 and \(P(w)\) approaches \(\frac1{108}\). Nothing in the data said which reading was right.</p>
+<p><strong>Words are ignored.</strong> Replace <em>binoculars</em> by <em>feathers</em>, with any positive probability. The shares stay \(0.6\) and \(0.4\), since they depend only on \(0.3\) against \(0.2\).</p>
+<p><strong>Probability can leak away.</strong> Take \(S\to SS\) with probability \(\frac23\) and \(S\to a\) with \(\frac13\). The chance \(q\) that the process stops is the smallest solution of \(q=\frac13+\frac23q^2\), which is \(\frac12\). All finite trees together have probability only \(\frac12\).</p>
+<p><strong>Cost.</strong> Each pass takes \(O(n^3)\) steps for each two-variable rule, and the tables need \(O(n^2)\) numbers for each variable.</p><h4>Try it</h4><p>Take \(S\to SS\) with probability \(0.4\) and \(S\to a\) with \(0.6\). Find the probability of \(aaa\) and the average length of a generated string.</p><details><summary>Show the solution</summary><p>There are two trees. Each uses \(S\to SS\) twice and \(S\to a\) three times, so \(P(aaa)=2\cdot0.4^2\cdot0.6^3=0.06912\).</p>
+<p>An \(S\) has \(0.8\) children of type \(S\) on average, which is below 1, so the average length \(m\) is finite. It satisfies \(m=0.6\cdot1+0.4\cdot2m\), which gives \(m=3\).</p></details><h4>Check</h4><div class="q"><p>The inside-outside algorithm runs on sentences without trees. What is guaranteed?</p><button type="button">It adds rules that the list lacks</button><p class="why" role="status" hidden>Not this one. A rule with probability 0 has expected count 0 and stays at 0.</p><button type="button" data-ok=1>The likelihood of the sentences never falls</button><p class="why" role="status" hidden>Right. This is the property of expectation maximization, and it says nothing about the meaning of the trees.</p><button type="button">It reaches the best probabilities from any start</button><p class="why" role="status" hidden>Not this one. It can stop at a local maximum.</p></div><h4>How it connects</h4><ul><li><a href="distributive_law_saves_work.html">The distributive law saves work</a>: It lets all trees for a left part and all trees for a right part be summed separately and multiplied once, so exponentially many trees cost cubic time.</li><li><a href="cyk_parsing.html">Table parsing of grammars</a>: That table records whether a variable can generate a stretch. Here the same table holds a probability, with sums in place of "or".</li><li><a href="expectation_maximization.html">Expectation maximization</a>: The hidden data are the trees. If annotated trees are available, no iteration is needed, because <a href="maximum_likelihood.html">maximum likelihood</a> gives the count of a rule divided by the count of its left side. That is the better choice whenever such trees exist.</li><li><a href="hidden_markov_model.html">Hidden Markov model</a>: With a stopping chance added, it corresponds to rules of the form \(A\to aB\) and \(A\to a\). Its passes take time linear in \(n\), so it is better for labels along a sequence, but it cannot represent nesting to unlimited depth.</li><li><a href="conditional_random_field.html">Conditional random field</a>: It scores structures with weights that may look at the whole sentence, and normalizes over the structures of that sentence. The tree version can use the words that this grammar ignores, and it needs annotated examples.</li><li><a href="branching_process.html">Branching process</a>: The variables in a growing tree are its members. If each variable leaves more than one variable on average, as with \(\frac43\) in the leaking example, the process can grow forever.</li><li><a href="backprop.html">Backpropagation</a>: Differentiating \(P(w)=\sum_T\prod_r\theta_r^{c_r(T)}\) shows that the expected count of rule \(r\) is \(\theta_r\,\partial\ln P(w)/\partial\theta_r\). The outside pass is the backward sweep through the inside table.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from collections import defaultdict
+from math import isclose
+import random
+def tables(w, G):                                  # G[A, (B, C)] or G[A, (word,)] = probability
+    n = len(w); I = defaultdict(float); O = defaultdict(float); c = defaultdict(float)
+    two = [(A, r, p) for (A, r), p in G.items() if len(r) == 2]
+    for i in range(n):
+        for (A, r), p in G.items():
+            if r == (w[i],): I[A, i, i] += p
+    for l in range(2, n+1):
+        for i in range(n-l+1):
+            j = i+l-1
+            for A, (B, C), p in two:
+                for k in range(i, j): I[A, i, j] += p*I[B, i, k]*I[C, k+1, j]
+    O[&quot;S&quot;, 0, n-1] = 1.; Z = I[&quot;S&quot;, 0, n-1]
+    for l in range(n, 1, -1):
+        for i in range(n-l+1):
+            j = i+l-1
+            for A, (B, C), p in two:
+                for k in range(i, j):
+                    o = O[A, i, j]*p; b, d = I[B, i, k], I[C, k+1, j]
+                    O[B, i, k] += o*d; O[C, k+1, j] += o*b; c[A, (B, C)] += o*b*d/Z
+    for i in range(n):
+        for (A, r), p in G.items():
+            if r == (w[i],): c[A, r] += O[A, i, i]*p/Z
+    return Z, c
+def update(G, c):
+    tot = defaultdict(float)
+    for (A, r), v in c.items(): tot[A] += v
+    return {(A, r): c[A, r]/tot[A] for A, r in G}
+def trees(w, G, A=&quot;S&quot;):                            # every tree by brute force: probability and rules used
+    if len(w) == 1 and (A, (w[0],)) in G: yield G[A, (w[0],)], [(A, (w[0],))]
+    for (X, r), p in G.items():
+        if X == A and len(r) == 2:
+            for k in range(1, len(w)):
+                for a, u in trees(w[:k], G, r[0]):
+                    for b, v in trees(w[k:], G, r[1]): yield p*a*b, [(A, r)]+u+v
+V, N = (&quot;VP&quot;, (&quot;VP&quot;, &quot;PP&quot;)), (&quot;NP&quot;, (&quot;NP&quot;, &quot;PP&quot;))
+G = {(&quot;S&quot;, (&quot;NP&quot;, &quot;VP&quot;)): 1., (&quot;VP&quot;, (&quot;V&quot;, &quot;NP&quot;)): .7, V: .3, N: .2, (&quot;NP&quot;, (&quot;she&quot;,)): .4, (&quot;NP&quot;, (&quot;birds&quot;,)): .2,
+     (&quot;NP&quot;, (&quot;binoculars&quot;,)): .2, (&quot;PP&quot;, (&quot;P&quot;, &quot;NP&quot;)): 1., (&quot;V&quot;, (&quot;saw&quot;,)): 1., (&quot;P&quot;, (&quot;with&quot;,)): 1.}
+w = &quot;she saw birds with binoculars&quot;.split(); T = list(trees(w, G)); Z, c = tables(w, G)
+assert sorted(round(p, 9) for p, _ in T) == [.00224, .00336] and isclose(Z, .0056)
+assert isclose(c[V], .6) and isclose(c[N], .4) and isclose(c[&quot;VP&quot;, (&quot;V&quot;, &quot;NP&quot;)], 1) and all(isclose(c[&quot;NP&quot;, (x,)], 1) for x in (&quot;she&quot;, &quot;birds&quot;, &quot;binoculars&quot;))
+H = update(G, c); Z1, c1 = tables(w, H)
+assert isclose(H[V], .375) and round(H[N], 3) == .118 and round(Z1, 5) == .00783 and round(c1[V], 3) == .761
+old = 0
+for _ in range(200):
+    Zn, c = tables(w, G); assert Zn &gt;= old-1e-15; old = Zn; G2 = G; G = update(G, c)
+assert c[V] &gt; .999999 and isclose(Zn, 1/108, rel_tol=1e-6)
+# another noun leaves the shares alone
+F = {(&quot;NP&quot;, (&quot;feathers&quot;,)) if k == (&quot;NP&quot;, (&quot;binoculars&quot;,)) else k: v for k, v in zip(G2, [1, .7, .3, .2, .55, .2, .05, 1, 1, 1])}
+Zf, cf = tables(&quot;she saw birds with feathers&quot;.split(), F); assert isclose(cf[V], .6) and isclose(cf[N], .4)
+# leaking probability, and the exercise
+q = 0
+for _ in range(200): q = 1/3+2/3*q*q
+assert isclose(q, .5) and isclose(2*2/3, 4/3)
+q = 0
+for _ in range(400): q = .6+.4*q*q
+assert isclose(q, 1)
+B = {(&quot;S&quot;, (&quot;S&quot;, &quot;S&quot;)): .4, (&quot;S&quot;, (&quot;a&quot;,)): .6}; Z3, _ = tables(&quot;aaa&quot;, B)
+assert isclose(Z3, .06912) and len(list(trees(&quot;aaa&quot;, B))) == 2 and isclose(.6+.4*2*3, 3)
+P = [0, .6]                                        # P[n+1]/P[n] from the count of binary trees
+for n in range(1, 1500): P.append(P[n]*.4*.6*2*(2*n-1)/(n+1))
+assert all(isclose(P[n], tables(&quot;a&quot;*n, B)[0]) for n in range(1, 12)) and isclose(sum(P), 1) and isclose(sum(n*p for n, p in enumerate(P)), 3)
+# random grammars: tables against all trees, and the derivative formula
+rng = random.Random(3)
+for _ in range(25):
+    R = {(A, r): rng.random() for A in &quot;SX&quot; for r in [(a, b) for a in &quot;SX&quot; for b in &quot;SX&quot;]+[(&quot;a&quot;,), (&quot;b&quot;,)]}
+    s = {A: sum(v for (X, _), v in R.items() if X == A) for A in &quot;SX&quot;}; R = {k: v/s[k[0]] for k, v in R.items()}
+    w = [rng.choice(&quot;ab&quot;) for _ in range(4)]; T = list(trees(w, R)); Z, c = tables(w, R)
+    assert isclose(Z, sum(p for p, _ in T))
+    for k in R:
+        assert isclose(c[k], sum(p*u.count(k) for p, u in T)/Z, abs_tol=1e-12)
+        e = 1e-6; up, dn = dict(R), dict(R); up[k] += e; dn[k] -= e
+        assert isclose(c[k], R[k]*(tables(w, up)[0]-tables(w, dn)[0])/(2*e)/Z, rel_tol=1e-5, abs_tol=1e-9)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="context_free_grammar.html">Context-free grammar</a>, <a href="expectation_maximization.html">Expectation maximization</a>, <a href="cyk_parsing.html">Table parsing of grammars</a></p><p><b>Inside.</b> <span title="">Languages and their meaning</span></p><p><b>Holds.</b> <span title="The probabilities of all finite trees add to 1">Consistent grammar</span>, <span title="The chance that one variable generates exactly a given stretch of words">Inside probability</span>, <span title="Expected rule counts from two table passes replace the counts that annotated trees would give">Inside-outside algorithm</span>, <span title="The chance of generating everything around a stretch of words that one variable still has to fill">Outside probability</span></p><p><b>Also connected.</b> <a href="backprop.html">Backpropagation</a>, <a href="branching_process.html">Branching process</a>, <a href="chomsky_normal_form.html">Chomsky normal form</a>, <a href="conditional_random_field.html">Conditional random field</a>, <a href="hidden_markov_model.html">Hidden Markov model</a>, <a href="maximum_likelihood.html">Maximum likelihood</a>, <a href="distributive_law_saves_work.html">The distributive law saves work</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

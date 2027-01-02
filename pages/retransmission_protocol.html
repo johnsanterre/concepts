@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Retransmission protocols</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Retransmission protocols</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A retransmission protocol sends numbered packets again until they are acknowledged, so data arrive complete and in order over a link that loses packets. The repeat rule decides how much capacity is wasted.</strong></p><p>A mountain weather station sends its records to the valley by radio. A packet takes 1 ms to send, its acknowledgment is back 10 ms after the sending began, and one packet in ten is lost. What should the station send while it waits, and what should it repeat after a loss?</p>
+<p>The page on <a href="sliding_window.html">sliding windows</a> finds how many labels keep packets apart. This page compares three rules for repeating them and the capacity that each uses.</p>
+<p><strong>The rules.</strong> Packets are numbered \(1,2,3,\dots\). The receiver hands packets on only in order, and \(r\) is the next one it needs. It answers every arrival, repeats included. The sender acts when an answer does not come in time.</p>
+<ol><li><strong>Stop-and-wait.</strong> Send one packet and repeat it until its acknowledgment comes.</li><li><strong>Go-back-n.</strong> Keep up to \(W\) packets unacknowledged. The receiver discards everything except packet \(r\). When an answer is missing, send that packet and all later ones again.</li><li><strong>Selective repeat.</strong> The window is the same. The receiver stores early packets and acknowledges each one. Repeat only those whose answers are missing.</li></ol>
+<p><strong>Why the data arrive in order.</strong> Let \(b\) be the lowest packet not yet confirmed to the sender. This is a <a href="state_invariant.html">invariants</a>: the receiver has handed on exactly the packets below \(r\), once each and in order, and \(b\le r\). It holds at the start with \(b=r=1\). A loss or a repeat changes neither number. An arrival raises \(r\) only when packet \(r\) itself is there. An acknowledgment moves \(b\) only past packets that the receiver has kept, and a receiver that has kept everything below \(b\) has handed it on.</p>
+<p>The invariant does not promise progress. If each sending and each answer gets through with probability at least \(q&gt;0\), whatever happened before, every packet is confirmed <a href="steady_chance_becomes_certain.html">with probability 1</a>.</p>
+<p><strong>The capacity used.</strong> Let \(n\) be the time from the start of a sending to its answer, in packet lengths. Suppose each sending is lost independently with probability \(p&lt;1\), answers are never lost, the timer fires exactly when the answer is due, and there is always more to send. On average a packet has \(p/(1-p)\) failed sendings before it arrives.</p>
+<ul><li><em>Stop-and-wait:</em> each sending occupies \(n\) packet times, so the share is \(\dfrac{1-p}{n}\).</li><li><em>Go-back-n with \(W=n\):</em> a success uses one packet time. A failure uses \(n\), because the \(n-1\) packets sent after it are discarded. The share is</li></ul>
+<div class="math">\[\frac1{1+np/(1-p)}=\frac{1-p}{1-p+np}.\]</div>
+<ul><li><em>Selective repeat:</em> the share approaches \(1-p\) as \(W\) grows. No rule can exceed \(1-p\), since only that fraction of sendings arrives.</li></ul></div><div class="txt"><h4>Example</h4><p>Here \(n=10\).</p>
+<table><tr><th>Loss \(p\)</th><th>Stop-and-wait</th><th>Go-back-n</th><th>Limit \(1-p\)</th></tr><tr><td>0.01</td><td>0.099</td><td>0.908</td><td>0.99</td></tr><tr><td>0.1</td><td>0.090</td><td>0.474</td><td>0.90</td></tr></table>
+<p><strong>One loss by hand.</strong> Let \(n=4\), and let packet 2 be lost once.</p>
+<table><tr><th>Rule</th><th>Packets sent in packet times 1 to 10</th></tr><tr><td>Go-back-n, \(W=4\)</td><td>1, 2, 3, 4, 5, 2, 3, 4, 5, 6</td></tr><tr><td>Selective, \(W=4\)</td><td>1, 2, 3, 4, 5, 2, idle, idle, idle, 6</td></tr><tr><td>Selective, \(W=8\)</td><td>1, 2, 3, 4, 5, 2, 6, 7, 8, 9</td></tr></table><h4>Where it goes wrong</h4><p><strong>A window of only \(n\).</strong> In the second row, packet 2 holds the window at 2 to 5, so the sender falls silent. After this loss, selective repeat is no faster than go-back-n. In a simulation with \(n=10\) and \(p=0.1\), it used about 0.62 of the capacity with \(W=10\), 0.86 with \(W=20\) and 0.90 with \(W=30\).</p>
+<p><strong>Acknowledgments without numbers.</strong> In stop-and-wait, packet 1 is answered late and is sent twice. After the first answer, packet 2 is sent and lost. The second answer to packet 1 is then taken for packet 2, which is never sent again.</p>
+<p><strong>Memory.</strong> With a window, the sender stores up to \(W\) packets. The receiver needs room for one in go-back-n and for \(W\) in selective repeat.</p><h4>Try it</h4><p>For \(n=10\), at which loss rate does go-back-n with \(W=10\) use half of the capacity? What can the other rules reach there?</p><details><summary>Show the solution</summary><p>Set \((1-p)/(1-p+10p)=\frac12\). Then \(1-p=10p\), so \(p=\frac1{11}\). Stop-and-wait uses \(\frac{10/11}{10}=\frac1{11}\). Selective repeat with a large window approaches \(\frac{10}{11}\).</p></details><h4>Check</h4><div class="q"><p>A link never loses a packet, and \(n=20\). A designer replaces go-back-n by selective repeat, both with \(W=20\). What changes?</p><button type="button">The link carries more data</button><p class="why" role="status" hidden>Not this one. Go-back-n already sends without a pause and repeats nothing.</p><button type="button">The receiver needs less memory</button><p class="why" role="status" hidden>Not this one. Selective repeat needs room for early packets.</p><button type="button" data-ok=1>Nothing about the throughput</button><p class="why" role="status" hidden>Right. With \(p=0\) both rules use the full capacity.</p></div><h4>How it connects</h4><ul><li><a href="state_invariant.html">Invariants</a>: The property "exactly the packets below \(r\) were handed on in order, and \(b\le r\)" survives every sending, loss, arrival and answer, and this is why all three rules deliver correct data.</li><li><a href="sliding_window.html">Sliding window</a>: It supplies the number of labels. If packets cannot overtake one another, go-back-n needs \(W+1\) labels and selective repeat with equal windows needs \(2W\). Stop-and-wait needs two, as in the one-bit scheme that Bartlett, Scantlebury and Wilkinson published in 1969.</li><li><a href="reliable_transport.html">Reliable transport</a>: It gives the share \(\min(1,W/n)\) for a link without losses. The formulas here add the loss rate \(p\).</li><li><a href="littles_law.html">Little's law</a>: Packets sent at rate 1 and answered after \(n\) packet times leave \(n\) unacknowledged on average, so a smaller window must leave the link idle.</li><li><a href="retransmission_timer.html">Retransmission timer</a>: The formulas assume a perfect timer. A late timer adds its extra wait to every loss in stop-and-wait.</li><li><a href="hamming_distance.html">Hamming distance</a>: An alternative is a code that repairs errors at the receiver. It uses extra bits in every packet and saves the round trip, so it suits long delays and frequent small errors.</li><li><a href="fountain_code.html">Fountain code</a>: Another alternative sends mixtures of packets until the receiver has enough. It needs no answer for each packet, which helps when many receivers lose different packets.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+near=lambda x,y,t:abs(x-y)&lt;=t
+sw=lambda p,n:(1-p)/n
+gb=lambda p,n:(1-p)/(1-p+n*p)
+for p,a,b,c in ((.01,.099,.908,.99),(.1,.09,.474,.9)):
+    assert near(sw(p,10),a,5e-4) and near(gb(p,10),b,5e-4) and near(1-p,c,1e-12)
+def run(rule,n,W,T,lost):
+    &quot;&quot;&quot;One sending per packet time. The answer to a sending at time t is known at time t+n.&quot;&quot;&quot;
+    b=nxt=r=0; due={}; held=set(); got=[]; log=[]; status={}
+    for t in range(T):
+        for k,ok in due.pop(t,[]): status[k]=&#x27;ok&#x27; if ok else &#x27;missing&#x27;
+        while status.get(b)==&#x27;ok&#x27;: del status[b]; b+=1
+        assert b&lt;=r and got==list(range(r)) if T&lt;200 else b&lt;=r      # the invariant
+        late=[k for k in status if status[k]==&#x27;missing&#x27;]
+        if late and rule==&#x27;back&#x27;: nxt=b; status={}; due={}; late=[]
+        if late: k=min(late)
+        elif nxt&lt;b+W: k=nxt; nxt+=1
+        else: log.append(None); continue
+        log.append(k); status[k]=&#x27;out&#x27;; ok=not lost(k)
+        if ok and k&gt;=r and (k==r or rule==&#x27;select&#x27;): held.add(k)
+        while r in held:
+            held.remove(r)
+            if T&lt;200: got.append(r)
+            r+=1
+        due.setdefault(t+n,[]).append((k,ok if rule==&#x27;select&#x27; else k&lt;r))
+    return b/T,log
+def once(x):
+    left=[x]
+    def f(k):
+        if k in left: left.remove(k); return True
+        return False
+    return f
+show=lambda *a:[None if k is None else k+1 for k in run(*a,10,once(1))[1]]
+assert show(&#x27;back&#x27;,4,4)==[1,2,3,4,5,2,3,4,5,6]
+assert show(&#x27;select&#x27;,4,4)==[1,2,3,4,5,2,None,None,None,6]
+assert show(&#x27;select&#x27;,4,8)==[1,2,3,4,5,2,6,7,8,9]
+def rate(rule,n,W,p,T=150000,seed=2):
+    g=random.Random(seed); return run(rule,n,W,T,lambda k:g.random()&lt;p)[0]
+for p in (.01,.1):
+    assert near(rate(&#x27;back&#x27;,10,1,p),sw(p,10),.003) and near(rate(&#x27;back&#x27;,10,10,p),gb(p,10),.006)
+for W,s in ((10,.62),(20,.86),(30,.90)): assert near(rate(&#x27;select&#x27;,10,W,.1),s,.009)
+assert near(rate(&#x27;select&#x27;,10,60,.1),.9,.004)
+assert near(gb(1/11,10),.5,1e-12) and near(sw(1/11,10),1/11,1e-12)
+assert rate(&#x27;back&#x27;,20,20,0,T=5000)==rate(&#x27;select&#x27;,20,20,0,T=5000)&gt;.99
+for s in range(200):                       # the invariant on short random runs
+    for rule,W in ((&#x27;back&#x27;,1),(&#x27;back&#x27;,5),(&#x27;select&#x27;,5),(&#x27;select&#x27;,9)): 
+        g=random.Random(s); run(rule,5,W,150,lambda k:g.random()&lt;.4)
+# stop-and-wait: packet 1 answered late and sent twice, packet 2 lost, then the second answer comes
+def replay(numbered):
+    want=1; got=set(); answers=[]
+    def send(k,lost=False):
+        if not lost: got.add(k); answers.append(k)
+    def answer():
+        nonlocal want
+        a=answers.pop(0)
+        if not numbered or a==want: want+=1
+    send(want); send(want); answer(); send(want,lost=True); answer()
+    return want,got
+assert replay(False)==(3,{1}) and replay(True)==(2,{1})
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="geometric_distribution.html">Geometric distribution</a>, <a href="reliable_transport.html">Reliable transport</a>, <a href="sliding_window.html">Sliding window</a></p><p><b>Inside.</b> <span title="">Computer networks</span></p><p><b>Holds.</b> <span title="After a loss the sender repeats the missing packet and everything it sent after it">Go-back-n</span>, <span title="The receiver stores later packets, and the sender repeats only the missing ones">Selective repeat</span>, <span title="The sender waits for the acknowledgment of each packet before it sends the next">Stop-and-wait</span></p><p><b>Also connected.</b> <a href="steady_chance_becomes_certain.html">A chance that never fades becomes a certainty</a>, <a href="fountain_code.html">Fountain code</a>, <a href="hamming_distance.html">Hamming distance</a>, <a href="state_invariant.html">Invariants</a>, <a href="littles_law.html">Little's law</a>, <a href="retransmission_timer.html">Retransmission timer</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

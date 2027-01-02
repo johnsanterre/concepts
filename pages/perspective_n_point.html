@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Camera position from known points</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Camera position from known points</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Three known points in an image leave at most four positions for a calibrated camera, unless the points are collinear or the camera is on the danger cylinder. A fourth point usually selects the right one.</strong></p><p>A drone photographs a landing pad with three painted marks \(A\), \(B\), \(C\). We know their places, and the lens is calibrated. The picture gives six numbers, and a camera pose has six unknowns. Does that settle the drone's place?</p>
+<p>The <a href="camera_intrinsics.html">camera intrinsics</a> turn each pixel into a direction. So we know the cosine \(c_{AB}\) of the angle between the rays to \(A\) and \(B\), and likewise for other pairs. Let \(d_A,d_B,d_C&gt;0\) be the unknown distances to the marks.</p>
+<p><strong>Why it works.</strong> Moving the camera changes the coordinates of the marks but not the distances between them. This <a href="invariance.html">invariance</a> removes the pose. By the law of cosines,</p>
+<div class="math">\[d_A^2+d_B^2-2d_Ad_B\,c_{AB}=|AB|^2,\]</div>
+<p>and the same for \(AC\) and \(BC\). Three unknowns remain.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>Turn the pixels into unit directions \(f_A,f_B,f_C\) and compute the cosines.</li><li>Solve the equations. Setting \(d_B=x\,d_A\), \(d_C=y\,d_A\) and eliminating \(x\) leaves a quartic equation in \(y\).</li><li>For each positive solution, find the rotation \(R\) and shift \(t\) that carry the marks to \(d_Af_A\), \(d_Bf_B\), \(d_Cf_C\). The camera is at \(-R^{\mathsf T}t\).</li><li>Predict the pixel of a fourth known mark from each candidate. Keep the one that fits.</li></ol>
+<p><strong>At most four.</strong> Draw the circle through the marks, with radius \(\rho\). Let \(r\) be the camera's distance from the circle's axis, and \(S\) the area of the triangle. The <a href="jacobian_matrix.html">Jacobian</a> of the left sides has determinant</p>
+<div class="math">\[\pm\frac{32\,S^2(\rho^2-r^2)}{d_Ad_Bd_C}.\]</div>
+<p>Since \(d_A-d_Bc_{AB}=(A-P)\cdot(A-B)/d_A\) for the camera center \(P\), the numerator depends only on the point below the camera. It is quadratic, and zero at the marks and at the points opposite them on the circle. Two configurations are excluded:</p>
+<ul><li><strong>Collinear marks.</strong> Revolving the camera about their line changes no angle, so infinitely many positions fit.</li><li><strong>The danger cylinder</strong>, \(r=\rho\). The true position is a repeated solution.</li></ul>
+<p>Any other solution is isolated. Three quadratic equations have at most \(2\cdot2\cdot2=8\) isolated solutions (Bézout, quoted). They come in pairs \(\pm(d_A,d_B,d_C)\), so at most four are positive.</p>
+<p>Johann August Grunert solved the problem in 1841. Martin Fischler and Robert Bolles named it <em>perspective-n-point</em> in 1981.</p></div><div class="txt"><h4>Example</h4><p>The marks form an equilateral triangle with side \(\sqrt{10}\) meters, and all cosines are \(\frac45\).</p>
+<p><strong>Solve.</strong> Subtracting the first two equations gives \((x-y)(x+y-\frac85)=0\).</p>
+<ul><li>If \(x=y\), then \(3x^2-8x+5=0\), so \(x=1\) or \(x=\frac53\).</li><li>If \(x+y=\frac85\), then \(xy=\frac35\), so \(\{x,y\}=\{1,\frac35\}\).</li></ul>
+<p>The distances \((d_A,d_B,d_C)\) are \((5,5,5)\), \((3,5,5)\), \((5,3,5)\) or \((5,5,3)\). A numerical scan over \(d_A\) finds exactly these four.</p>
+<p><strong>Places.</strong> The first camera is \(4.65\) meters above the center of the triangle. The others are \(2.79\) meters high, with \(r=2.92\) against \(\rho=1.83\).</p>
+<p><strong>A fourth mark</strong> is at the center of the triangle. With a focal length of 1000 pixels and a camera looking straight down, the first candidate predicts the image center. The others miss it by 60 pixels.</p><h4>Where it goes wrong</h4><p><strong>On the cylinder.</strong> At \(1.5\) meters above the same \(A\) the distances are \((1.5,3.5,3.5)\), and \(c_{AB}=c_{AC}=\frac37\). Raising these cosines by \(0.0001\) makes \(d_A\) either \(1.533\) or \(1.468\), over 3 centimeters off. Lowering them leaves no solution. In the Example, the same change of all cosines moves the distances \((5,5,5)\) by \(1.25\) millimeters.</p>
+<p><strong>A useless fourth mark.</strong> The candidates \((5,5,5)\) and \((3,5,5)\) agree on \(B\) and \(C\), hence on the whole line \(BC\).</p>
+<p><strong>False matches.</strong> One ruins the answer. <a href="ransac.html">Random sample consensus</a> draws many triples, each at a fixed cost plus \(O(n)\) to test it on \(n\) marks.</p><h4>Try it</h4><p>An equilateral triangle has side \(\sqrt{20}\), and all cosines are \(\frac35\). Take \(d_B=d_C=5\) and find \(d_A\). If \((5,5,5)\) is true, which candidates does a mark midway between \(B\) and \(C\) rule out?</p><details><summary>Show the solution</summary><p>\(d_A^2-6d_A+5=0\) gives \(1\) or \(5\). By symmetry the solutions are \((5,5,5)\), \((1,5,5)\), \((5,1,5)\) and \((5,5,1)\). The mark lies on \(BC\), so it rules out only the last two.</p></details><h4>Check</h4><div class="q"><p>A camera hangs straight above one of three marks, which are not in line. What goes wrong?</p><button type="button">Infinitely many positions fit</button><p class="why" role="status" hidden>Not this one. That happens for marks in line, or for a camera on the circle itself.</p><button type="button" data-ok=1>A tiny error in the angles can move the answer a lot</button><p class="why" role="status" hidden>Right. The Jacobian is singular on the danger cylinder.</p><button type="button">Two marks hide each other</button><p class="why" role="status" hidden>Not this one. They have different directions.</p></div><h4>How it connects</h4><ul><li><a href="invariance.html">Invariance</a>: Distances between marks are the same in pad and camera coordinates, so the pose drops out and only three distances remain to be found.</li><li><a href="planar_homography.html">Homography</a>: Four marks in one plane, no three in line, fix the homography from linear equations. With known intrinsics and a camera outside the plane, that gives one pose.</li><li><a href="camera_calibration.html">Camera calibration</a>: With six or more marks in general position, all eleven numbers of the camera matrix follow from linear equations. Use this when the lens is unknown. It needs more marks and not all in one plane.</li><li><a href="bundle_adjustment.html">Bundle adjustment</a>: With many marks, start from one triple and minimize the squared <a href="reprojection_error.html">reprojection error</a> over the six pose numbers. This uses all measurements but needs the start.</li><li><a href="polynomial_resultant.html">Resultant</a>: Step 2 eliminates \(x\) from two quadratic equations, and the resultant is the polynomial of degree four in \(y\).</li><li><a href="orthogonal_procrustes.html">Orthogonal Procrustes problem</a>: Step 3 is the alignment of two matched sets of points by a rotation and a shift.</li><li><a href="satellite_positioning.html">Positioning by satellite</a>: There the distances to known points are measured, up to one clock error, and the position follows from them. A camera measures only angles, so the distances must be found first.</li><li><a href="weak_perspective_camera.html">Weak perspective and its relatives</a>: One common depth makes the equations linear, which suits a shallow, distant set of marks that is not flat.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import sqrt
+from itertools import product
+from scipy.optimize import brentq
+def solve(cab,cac,cbc,ab,ac,bc,n=4001):          # scan every possible d_A on all four branches
+    top=min(ab/sqrt(1-cab**2),ac/sqrt(1-cac**2)); x=np.linspace(0,top,n); out=[]
+    for s,t in product((1,-1),repeat=2):
+        B=lambda a:cab*a+s*np.sqrt(np.maximum(ab**2-a*a*(1-cab**2),0))
+        C=lambda a:cac*a+t*np.sqrt(np.maximum(ac**2-a*a*(1-cac**2),0))
+        g=lambda a:B(a)**2+C(a)**2-2*B(a)*C(a)*cbc-bc**2
+        v=g(x)
+        for i in np.flatnonzero(v[:-1]*v[1:]&lt;0):
+            a=brentq(g,x[i],x[i+1],xtol=1e-13)
+            if min(a,B(a),C(a))&gt;0: out.append((a,B(a),C(a)))
+    return sorted(out,key=lambda s:np.round(s,6).tolist())
+q=sqrt(10); four=solve(.8,.8,.8,q,q,q)
+assert np.allclose(four,[(3,5,5),(5,3,5),(5,5,3),(5,5,5)])
+# the pose of each candidate
+rho=q/sqrt(3); Q=rho*np.array([(1,0,0),(-.5,sqrt(3)/2,0),(-.5,-sqrt(3)/2,0)]); O=np.zeros(3)
+h=sqrt(25-rho**2); F=(Q-[0,0,h])/5@np.diag([1,-1,-1]); assert np.allclose(F@F.T,.8+.2*np.eye(3))
+def pose(d):
+    Y=np.array(d)[:,None]*F; a,b=Q-Q.mean(0),Y-Y.mean(0); U,_,V=np.linalg.svd(b.T@a)
+    R=U@np.diag([1,1,np.linalg.det(U@V)])@V; t=Y.mean(0)-R@Q.mean(0); assert np.allclose(Q@R.T+t,Y); return R,t
+def pix(d,X): R,t=pose(d); y=R@X+t; return 1000*y[:2]/y[2]
+for d in four:
+    R,t=pose(d); P=-R.T@t; r=np.hypot(*P[:2]); off=np.linalg.norm(pix(d,O))
+    if np.allclose(d,5): assert r&lt;1e-6 and round(P[2],2)==4.65 and off&lt;1e-6
+    else: assert (round(r,2),round(P[2],2))==(2.92,2.79) and round(off)==60
+assert round(rho,2)==1.83
+for w in (.5,.2,-1): X=w*Q[1]+(1-w)*Q[2]; assert np.allclose(pix((5,5,5),X),pix((3,5,5),X))   # line BC
+assert np.linalg.norm(pix((5,5,5),(Q[1]+Q[2])/2)-pix((5,3,5),(Q[1]+Q[2])/2))&gt;50
+# determinant formula, and never more than four
+g=np.random.default_rng(3); seen=set()
+for k in range(300):
+    A,B,C=np.c_[g.normal(size=(3,2)),np.zeros(3)]; P=np.r_[g.normal(size=2)*1.5,g.uniform(.3,3)]
+    N=np.array([A,B,C])-P; a,b,c=np.linalg.norm(N,axis=1); G=(N@N.T)/np.outer((a,b,c),(a,b,c)); u,v,w=G[0,1],G[0,2],G[1,2]
+    J=2*np.array([[a-b*u,b-a*u,0],[a-c*v,0,c-a*v],[0,b-c*w,c-b*w]])
+    Z=np.linalg.solve(2*np.array([(B-A)[:2],(C-A)[:2]]),[B@B-A@A,C@C-A@A]); S=abs(np.cross(B-A,C-A)[2])/2
+    D=32*S*S*(sum((Z-A[:2])**2)-sum((Z-P[:2])**2))/(a*b*c); assert np.isclose(abs(np.linalg.det(J)),abs(D),atol=1e-8)
+    n=len(solve(u,v,w,*map(np.linalg.norm,(A-B,A-C,B-C)),n=1501)); assert n&lt;=4; seen.add(n)
+assert {2,4}&lt;=seen
+# collinear marks: turning about their line keeps all distances
+L=np.array([(0,0,0),(1,0,0),(3,0,0)],float); di=[np.linalg.norm(L-np.array([.7,2*np.cos(s),2*np.sin(s)]),axis=1) for s in (0,1,2)]; assert np.allclose(di,di[0])
+# a camera on the circle itself: every point of one arc sees the same angles
+def cosines(P): m=(Q-P)/np.linalg.norm(Q-P,axis=1)[:,None]; return m@m.T
+ring=[cosines(rho*np.array([np.cos(s),np.sin(s),0])) for s in (.3,.9,1.7)]; assert np.allclose(ring[0],ring[1]) and np.allclose(ring[0],ring[2])
+# on the cylinder
+e=3.5; c0=3/7; cb=29/49; assert np.isclose(e*e*2*(1-cb),10) and np.isclose(1.5**2+10,e*e)
+new=solve(c0+1e-4,c0+1e-4,cb,q,q,q,40001); assert np.allclose(sorted(s[0] for s in new),[1.468,1.533],atol=5e-4)
+assert solve(c0-1e-4,c0-1e-4,cb,q,q,q,40001)==[]
+z=sqrt(10/(2*(.2-1e-4))); assert round(1000*(z-5),2)==1.25 and np.isclose(.8+1e-4,1-10/(2*z*z))
+# try it
+k=sqrt(20); assert np.allclose(solve(.6,.6,.6,k,k,k),[(1,5,5),(5,1,5),(5,5,1),(5,5,5)])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="camera_extrinsics.html">Camera extrinsics</a>, <a href="camera_intrinsics.html">Camera intrinsics</a>, <a href="dot_product.html">Dot product</a>, <a href="jacobian_matrix.html">Jacobian matrix</a></p><p><b>Inside.</b> <span title="">Seeing</span></p><p><b>Holds.</b> <span title="The cylinder through three points, perpendicular to their plane, on which a camera position found from them is a repeated solution">Danger cylinder</span></p><p><b>Also connected.</b> <a href="bundle_adjustment.html">Bundle adjustment</a>, <a href="camera_calibration.html">Camera calibration</a>, <a href="planar_homography.html">Homography</a>, <a href="invariance.html">Invariance</a>, <a href="orthogonal_procrustes.html">Orthogonal Procrustes problem</a>, <a href="satellite_positioning.html">Positioning by satellite</a>, <a href="ransac.html">Random sample consensus</a>, <a href="reprojection_error.html">Reprojection error</a>, <a href="polynomial_resultant.html">Resultant</a>, <a href="weak_perspective_camera.html">Weak perspective and its relatives</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
