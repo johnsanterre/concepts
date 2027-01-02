@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Why adversarial training circles</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Why adversarial training circles</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Near an equilibrium of a generator and a critic, the update can have purely imaginary eigenvalues, so simultaneous steps circle and drift outward. A gradient penalty of the right strength turns the motion into an inward spiral.</strong></p><p>A program learns to place a dot on a line. In every real picture the dot is at 0. The program, called the generator, now puts its dot at \(\theta\). A second program, the critic, reports the chance \(\sigma(\psi x)\) that a dot at \(x\) is real, where \(\sigma(t)=\frac1{1+e^{-t}}\). The critic adjusts \(\psi\) to tell the dots apart, and the generator adjusts \(\theta\) to pass as real. Both move at the same moment, in small steps. Will the dot settle at 0?</p>
+<p>Suppose that the dot is on the right. The critic learns to favor the left, so the dot moves left. When it reaches 0, the critic still favors the left, and the dot goes past. By the time the critic has reversed its slope, the dot is far to the left.</p>
+<p><strong>The update.</strong> This is the <a href="adversarial_generator.html">adversarial generator</a> game for one dot, studied by Mescheder, Geiger and Nowozin in 2018. The generator lowers and the critic raises</p>
+<div class="math">\[V=\ln\sigma(0)+\ln\big(1-\sigma(\psi\theta)\big)-\tfrac\gamma2\psi^2 .\]</div>
+<p>The last term is a <strong>gradient penalty</strong>. It charges the critic \(\frac\gamma2\) times the squared slope of its score \(\psi x\) at the real dot, with strength \(\gamma\ge0\). With step size \(\eta&gt;0\) and \(a=\sigma(\psi\theta)\), one simultaneous step is</p>
+<div class="math">\[\theta'=\theta+\eta a\psi,\qquad \psi'=\psi-\eta a\theta-\eta\gamma\psi .\]</div>
+<p><strong>Why it circles.</strong> Without the penalty the cross terms cancel, and</p>
+<div class="math">\[\theta'^2+\psi'^2=(1+\eta^2a^2)(\theta^2+\psi^2).\]</div>
+<p>Every step moves away from the equilibrium \((0,0)\), from every other start. Near it \(a\approx\frac12\), and the step multiplies \((\theta,\psi)\) by \(I+\eta J\) with</p>
+<div class="math">\[J=\begin{pmatrix}0&amp;\frac12\\-\frac12&amp;-\gamma\end{pmatrix}.\]</div>
+<p>For \(\gamma=0\) the eigenvalues of \(J\) are \(\pm\frac i2\). The diagonal is zero because neither player's payoff curves in its own variable there.</p>
+<p><strong>Why the penalty helps.</strong> In the limit of small steps, \(\theta^2+\psi^2\) changes at the rate \(-2\gamma\psi^2\). With \(\gamma=0\) it is constant, and the paths are circles. With \(\gamma&gt;0\) it is a <a href="lyapunov_function.html">Lyapunov function</a>. It stops falling only when \(\psi=0\), and there \(\psi\) changes at once unless \(\theta=0\). By the <a href="lasalle_principle.html">LaSalle invariance principle</a>, every path ends at the equilibrium.</p>
+<p><strong>Exact condition for real steps.</strong> The eigenvalues of \(I+\eta J\) are \(1-\frac{\eta\gamma}2\pm\frac\eta2\sqrt{\gamma^2-1}\). For \(\gamma&lt;1\) they are complex, with squared size \(1-\eta\gamma+\frac{\eta^2}4\). So the linear step spirals inward exactly when</p>
+<div class="math">\[\frac\eta4&lt;\gamma&lt;1 .\]</div>
+<p>For \(1\le\gamma&lt;\frac2\eta+\frac\eta8\) with \(\eta&lt;4\) it converges without circling. The full game does the same from every start close enough to \((0,0)\). If \(\gamma\) is below both \(\frac\eta4\) and 1, the equilibrium repels.</p></div><div class="txt"><h4>Example</h4><p>Take \(\eta=1\) and start at \((\theta,\psi)=(1,0)\). In the first step \(a=\frac12\). In the second \(a=\sigma(-0.5)=0.3775\).</p>
+<table><tr><th></th><th>\(\gamma=0\)</th><th>\(\gamma=0.6\)</th></tr><tr><td>After step 1</td><td>\((1,\,-0.5)\)</td><td>\((1,\,-0.5)\)</td></tr><tr><td>After step 2</td><td>\((0.811,\,-0.878)\)</td><td>\((0.811,\,-0.578)\)</td></tr><tr><td>Squared distance</td><td>\(1,\ 1.25,\ 1.428\)</td><td>\(1,\ 1.25,\ 0.992\)</td></tr></table>
+<p>With the penalty, the second \(\psi\) is \(-0.5-0.3775+0.3\). Here \(\frac14&lt;0.6&lt;1\), and near the equilibrium the squared distance shrinks in the long run by the factor \(1-0.6+0.25=0.65\) per step.</p><h4>Where it goes wrong</h4><p><strong>A penalty too weak for the step.</strong> Take \(\gamma=0.1\) and \(\eta=0.5\). Now \(\frac\eta4=0.125&gt;\gamma\), and the squared size is \(1-0.05+0.0625=1.0125\). A start at distance \(0.01\) moves outward and ends in a loop at distances between \(1.16\) and \(1.37\). With \(\gamma=0.2\) the same step spirals inward.</p>
+<p><strong>Pulling the slope toward 1 instead of 0.</strong> With the penalty \(\frac\gamma2(|\psi|-1)^2\), the dot can rest only if \(\psi=0\), and the penalty pushes \(\psi\) away from 0. The game cannot settle. With \(\gamma=0.6\) and \(\eta=0.1\), the dot still swings between \(-1.39\) and \(1.39\) after 5,000 steps.</p>
+<p><strong>Cost.</strong> The penalty differentiates the critic's input slope with respect to its weights. That adds a further backward pass, so the work and memory of a critic step grow by a constant factor.</p><h4>Try it</h4><p>Not every equilibrium circles. Let the real dots have mean 0 and variance \(s^2\), and let the generator shift a copy of that cloud by \(\theta\). There is no penalty. Find \(J\), and the step sizes that spiral inward for \(s^2=0.5\).</p><details><summary>Show the solution</summary><p>At \(\psi=0\) both \(\ln\sigma(\psi x)\) and \(\ln(1-\sigma(\psi x))\) have second derivative \(-\frac{x^2}4\) in \(\psi\). Averaging over each cloud and adding the two gives \(-\frac{s^2}2\). The other entries are as before, so the spread acts like a penalty with \(\gamma=\frac{s^2}2\). For \(s^2=0.5\) this is \(0.25\), and the condition is \(\eta&lt;1\).</p></details><h4>Check</h4><div class="q"><p>Training without a penalty circles outward at \(\eta=0.5\). Which change makes it spiral inward near the equilibrium?</p><button type="button">Halving the step</button><p class="why" role="status" hidden>Not this one. The squared size \(1+\frac{\eta^2}4\) exceeds 1 for every \(\eta&gt;0\).</p><button type="button">A penalty with \(\gamma=0.1\)</button><p class="why" role="status" hidden>Not this one. It is below \(\frac\eta4=0.125\).</p><button type="button" data-ok=1>A penalty with \(\gamma=0.2\)</button><p class="why" role="status" hidden>Right. It lies between \(0.125\) and 1.</p><button type="button">A penalty with \(\gamma=2\)</button><p class="why" role="status" hidden>Not this one. It converges, but the eigenvalues are real, so there is no spiral.</p></div><h4>How it connects</h4><ul><li><a href="lyapunov_function.html">Lyapunov function</a>: The squared distance to the equilibrium is constant along the small-step paths without a penalty, and the penalty makes it fall at the rate \(2\gamma\psi^2\).</li><li><a href="gradient_descent_ascent.html">Gradient descent ascent</a>: That page gives the eigenvalue test for any game. This page finds why the curvature vanishes when the real data sit at one point, and how a penalty supplies it.</li><li><a href="adversarial_generator.html">Adversarial generator</a>: It defines the game and its ideal solution. Here the question is whether the steps reach that solution.</li><li><a href="extragradient_method.html">Extragradient method</a>: Use it to keep the payoff unchanged. Near this equilibrium it multiplies the squared distance by \(1-\frac{\eta^2}4+\frac{\eta^4}{16}\), which is below 1 for \(0&lt;\eta&lt;2\), at two gradient evaluations per step.</li><li><a href="wasserstein_gan.html">Wasserstein generator</a>: Its penalty keeps the critic's slope near 1, which suits an estimate of distance. In this one-dot game it keeps training from settling.</li><li><a href="polyak_ruppert_averaging.html">Averaging the iterates</a>: If the players move in turn with small steps, the linear motion stays on a closed curve, and the average of the iterates tends to the equilibrium. The last iterate still circles.</li><li><a href="linearization_at_rest.html">Linearization at an equilibrium</a>: In the small-step limit, the eigenvalues \(\pm\frac i2\) leave the full motion undecided. The constancy of \(\theta^2+\psi^2\) settles that its paths are circles.</li><li><a href="damped_oscillation.html">Damped oscillation</a>: The small-step motion near the equilibrium is \(\theta''+\gamma\theta'+\frac14\theta=0\), a spring with friction \(\gamma\) that stops oscillating at \(\gamma=1\).</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+s=lambda t:1/(1+np.exp(-t))
+def step(z,g,e,target=0):
+    t,p=z; a=s(p*t); pen=g*p if target==0 else g*(abs(p)-1)*np.sign(p)
+    return np.array([t+e*a*p,p-e*a*t-e*pen])
+def path(z,g,e,n,target=0):
+    P=[np.array(z,float)]
+    for _ in range(n): P.append(step(P[-1],g,e,target))
+    return np.array(P)
+# the step is the gradient of V
+V=lambda t,p,g:np.log(.5)+np.log(1-s(p*t))-g/2*p*p
+rng=np.random.default_rng(0); h=1e-6
+for t,p in rng.normal(size=(50,2)):
+    g,e=.7,.3; q=step((t,p),g,e)
+    assert np.allclose(q,[t-e*(V(t+h,p,g)-V(t-h,p,g))/(2*h),p+e*(V(t,p+h,g)-V(t,p-h,g))/(2*h)],atol=1e-7)
+    q=step((t,p),0,e); assert np.isclose(q@q,(1+e*e*s(p*t)**2)*(t*t+p*p))
+# exact condition, on a grid
+J=lambda g:np.array([[0,.5],[-.5,-g]])
+assert np.allclose(np.linalg.eigvals(J(0)).real,0) and np.allclose(abs(np.linalg.eigvals(J(0)).imag),.5)
+for g in np.linspace(0,5,101):
+    for e in np.linspace(.03,6,80):
+        m=np.linalg.eigvals(np.eye(2)+e*J(g)); r=abs(m).max()
+        assert np.allclose(sorted(m,key=lambda v:(v.real,v.imag)),sorted([1-e*g/2+k*e/2*np.sqrt(g*g-1+0j) for k in (-1,1)],key=lambda v:(v.real,v.imag)),atol=1e-6)
+        if g&lt;1: assert np.isclose(r*r,1-e*g+e*e/4)
+        if abs(r-1)&lt;1e-9: continue
+        assert (r&lt;1)==(e/4&lt;g&lt;2/e+e/8)
+        if abs(g-1)&gt;1e-6: assert (r&lt;1 and abs(m.imag).max()&gt;1e-9)==(e/4&lt;g&lt;1)
+# example
+assert round(s(-.5),4)==.3775
+A,B=path((1,0),0,1,2),path((1,0),.6,1,2)
+assert np.allclose(A[1],[1,-.5]) and np.allclose(B[1],[1,-.5]) and np.allclose(A[2],[.811,-.878],atol=6e-4) and np.allclose(B[2],[.811,-.578],atol=6e-4)
+assert np.allclose((A**2).sum(1),[1,1.25,1.428],atol=5e-4) and np.allclose((B**2).sum(1),[1,1.25,.992],atol=5e-4)
+far=lambda P:np.hypot(*P.T)
+assert far(path((1,0),.6,1,60))[-1]&lt;1e-5 and np.isclose(1-.6+.25,.65)
+# too weak a penalty moves outward; a stronger one moves inward
+assert np.isclose(1-.05+.0625,1.0125)
+d=far(path((.01,0),.1,.5,4000)); assert d[100]&gt;.018 and round(d[-500:].min(),2)==1.16 and round(d[-500:].max(),2)==1.37
+assert far(path((.01,0),.2,.5,400))[-1]&lt;1e-5 and far(path((1,0),.2,.5,400))[-1]&lt;1e-3
+P=path((1,0),.6,.1,5400,target=1)[-400:,0]; assert round(P.min(),2)==-1.39 and round(P.max(),2)==1.39
+# exercise: a cloud of variance s2, generator shifts a copy
+x=np.array([-1,1])*.5**.5; W=lambda t,p:np.mean(np.log(s(p*x)))+np.mean(np.log(1-s(p*(x+t))))
+h=1e-3; tt=(W(h,0)-2*W(0,0)+W(-h,0))/h**2; pp=(W(0,h)-2*W(0,0)+W(0,-h))/h**2
+tp=(W(h,h)-W(h,-h)-W(-h,h)+W(-h,-h))/(4*h*h)
+assert abs(tt)&lt;1e-6 and np.isclose(pp,-.25,atol=1e-5) and np.isclose(tp,-.5,atol=1e-5)
+for e in (.5,.9,1.1): assert (abs(np.linalg.eigvals(np.eye(2)+e*J(.25))).max()&lt;1)==(e&lt;1)
+# players in turn: the linear motion is bounded and its average tends to 0
+z=np.array([1.,0]); S=0*z; top=0
+for k in range(20000):
+    z[0]+=.25*z[1]; z[1]-=.25*z[0]; S+=z; top=max(top,np.hypot(*z))
+assert top&lt;1.3 and np.hypot(*z)&gt;.7 and np.hypot(*S)/20000&lt;1e-3
+# extragradient on the linear part
+for e in np.linspace(.1,3,30):
+    K=J(0); M=np.eye(2)+e*K@(np.eye(2)+e*K); f=1-e*e/4+e**4/16
+    assert np.allclose(M.T@M,f*np.eye(2)) and (abs(f-1)&lt;1e-9 or (f&lt;1)==(e&lt;2))
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="adversarial_generator.html">Adversarial generator</a>, <a href="complex_eigenvalue.html">Complex eigenvalues</a>, <a href="gradient_descent_ascent.html">Gradient descent ascent</a></p><p><b>Inside.</b> <span title="">Generative models</span></p><p><b>Also connected.</b> <a href="polyak_ruppert_averaging.html">Averaging the iterates</a>, <a href="damped_oscillation.html">Damped oscillation</a>, <a href="extragradient_method.html">Extragradient method</a>, <a href="lasalle_principle.html">LaSalle invariance principle</a>, <a href="linearization_at_rest.html">Linearization at an equilibrium</a>, <a href="lyapunov_function.html">Lyapunov function</a>, <a href="wasserstein_gan.html">Wasserstein generator</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

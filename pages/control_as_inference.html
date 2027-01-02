@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Optimal control as inference</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Optimal control as inference</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>When a controller pays for the relative entropy between its motion and the uncontrolled motion, the best motion is the uncontrolled one conditioned on success. When transitions stay random and only actions can be chosen, conditioning gives a different answer.</strong></p><p>A rover can take a road, which always delays it 2 hours, or a mountain pass. The pass causes no delay if it is clear and 8 hours if it is blocked, each with chance \(\frac12\). Left alone, the rover picks a route by a fair coin. Imagine many such trips, and keep each one with a chance that halves for every hour of delay. Which route do most kept trips use, and is it the route the rover should choose?</p>
+<p><strong>A problem that has an exact answer.</strong> Take finitely many states and \(T\) steps. Left alone, the system moves from \(s\) to \(s'\) with chance \(p(s'\mid s)\). Here the controller may replace each row \(p(\cdot\mid s)\) by any distribution \(u(\cdot\mid s)\). It pays a state cost \(q(s)\) at every state visited, the last one included. At each step it also pays the <a href="relative_entropy.html">relative entropy</a> \(D(u\,\|\,p)\) in nats. The costs \(q\) and the uncontrolled chances \(p\) stay fixed.</p>
+<p>Let \(v_t(s)\) be the least expected cost from \(s\) at time \(t\). Then \(v_T=q\) and</p>
+<div class="math">\[v_t(s)=q(s)+\min_u\Big[D\big(u\,\|\,p(\cdot\mid s)\big)+\sum_{s'}u(s')\,v_{t+1}(s')\Big].\]</div>
+<p>The <a href="gibbs_variational_principle.html">Gibbs variational principle</a> solves this minimum. With \(z_t=e^{-v_t}\),</p>
+<div class="math">\[z_t(s)=e^{-q(s)}\sum_{s'}p(s'\mid s)\,z_{t+1}(s'),\qquad u_t^*(s'\mid s)=\frac{p(s'\mid s)\,z_{t+1}(s')}{\sum_yp(y\mid s)\,z_{t+1}(y)}.\]</div>
+<p>The first equation is linear in \(z\). No minimum is left.</p>
+<p><strong>Steps.</strong> Set \(z_T=e^{-q}\). Compute \(z_t\) backward. Reweight each row of \(p\) by \(z_{t+1}\). The least cost is \(-\ln z_0\).</p>
+<p><strong>Why this is inference.</strong> Multiply \(u^*\) along a path. The values \(z\) cancel in between, and the path has chance</p>
+<div class="math">\[\frac{p(\text{path})\,e^{-\text{total state cost}}}{z_0(s_0)}.\]</div>
+<p>If \(q\ge0\), let each visited state succeed with chance \(e^{-q(s)}\). By <a href="bayes.html">Bayes' rule</a>, this is the chance of the path given success everywhere.</p>
+<p>Kappen (2005) found such a class for continuous motion, and Todorov (2006) for finite chains.</p>
+<p><strong>When only actions can be chosen.</strong> In a <a href="markov_decision_process.html">Markov decision process</a> the chances \(P(s'\mid s,a)\) are fixed. Conditioning on success changes them too, as if luck could be steered. If \(C\) is the cost after action \(a\), conditioning weights \(a\) by \(E[e^{-C}\mid a]\). By <a href="jensen_inequality.html">Jensen's inequality</a> this is at least \(e^{-E[C\mid a]}\), so gambles are overrated.</p></div><div class="txt"><h4>Example</h4><p>Charge \(\ln2\) per hour, so \(h\) hours have weight \(2^{-h}\).</p>
+<ul><li>Ends: road \(\frac14\), clear pass \(1\), blocked pass \(\frac1{256}\).</li><li>Pass: \(\frac12\big(1+\frac1{256}\big)\approx0.502\).</li><li>Start: \(\frac12\cdot\frac14+\frac12\cdot0.502\approx0.376\).</li></ul>
+<p>Among the kept trips, the pass has chance \(0.251/0.376\approx0.668\), and it was clear in \(99.6\) percent of them. If the controller can really steer the weather at this charge, that plan is best.</p>
+<p>The rover cannot. Its pass is blocked half the time, for a mean of 4 hours.</p>
+<table><tr><th>Rule</th><th>weights road, pass</th><th>chance of pass</th><th>mean delay</th></tr><tr><td>Least mean delay</td><td></td><td>\(0\)</td><td>\(2\)</td></tr><tr><td>Charge for the choice only</td><td>\(2^{-2},\ 2^{-4}\)</td><td>\(0.2\)</td><td>\(2.4\)</td></tr><tr><td>Conditioned on success</td><td>\(2^{-2},\ 0.502\)</td><td>\(0.668\)</td><td>\(3.34\)</td></tr></table>
+<p>The middle rule minimizes expected cost plus \(D\) between the action chances and the coin, with the weather left alone.</p><h4>Where it goes wrong</h4><p><strong>Expecting higher stakes to cure it.</strong> Multiply all costs by \(m\). The middle rule moves to the road. Conditioning gives the pass the odds \(\frac12(1+2^{-8m})\,4^m\), and at \(m=5\) its chance is \(0.998\). As \(m\to\infty\), conditioning settles on actions whose <em>luckiest</em> outcome is cheapest.</p>
+<p><strong>Reaching the unreachable.</strong> A move with \(p(s'\mid s)=0\) stays impossible.</p>
+<p><strong>Long horizons.</strong> One backward step takes one multiplication per possible transition. The numbers \(z\) shrink exponentially, so store logarithms.</p><h4>Try it</h4><p>A raft starts at place 0 and drifts one place left or right with chance \(\frac12\), twice. Ending at \(x\) costs \(\frac{2-x}2\ln2\). The controller may change both chances at each step and pays the relative entropy. Find the best first step and the least cost.</p><details><summary>Show the solution</summary><p>At the end \(z(2)=1\), \(z(0)=\frac12\), \(z(-2)=\frac14\). Then \(z(1)=\frac34\) and \(z(-1)=\frac38\), and \(z(0)=\frac9{16}\) at the start.</p>
+<p>Go right with chance \(\frac12\cdot\frac34\div\frac9{16}=\frac23\). The cost is \(\ln\frac{16}9\approx0.575\). Doing nothing costs \(\ln2\approx0.693\). All the chance here can be steered, so the conditioned motion is optimal.</p></details><h4>Check</h4><div class="q"><p>All costs are multiplied by a growing number. Uncontrolled, every action has a positive chance, and one action is best on average. In which finite decision processes must the conditioned policy approach that action?</p><button type="button" data-ok=1>Those with deterministic transitions</button><p class="why" role="status" hidden>Right. Each plan has one outcome, so the luckiest outcome and the average agree.</p><button type="button">All of them</button><p class="why" role="status" hidden>Not this one. The rover is a counterexample.</p><button type="button">Those where the uncontrolled choice is uniform</button><p class="why" role="status" hidden>Not this one. The rover's coin was fair.</p></div><h4>How it connects</h4><ul><li><a href="gibbs_variational_principle.html">Gibbs variational principle</a>: The least value of relative entropy plus expected later cost is \(-\ln\sum p\,e^{-v}\), which removes the minimum and makes the equation linear in \(e^{-v}\).</li><li><a href="entropy_regularization_rl.html">Entropy bonus</a>: That page charges for the choice of action only, which is the middle rule. It averages \(v\) over the transitions before taking an exponential, so it is the one to use when chance cannot be steered. With deterministic transitions and a uniform reference it agrees with conditioning.</li><li><a href="bellman_optimality.html">Optimality equation</a>: It keeps a minimum over actions at every state and gives the least mean cost. Use it when randomness in the policy has no value of its own.</li><li><a href="linear_quadratic_control.html">Linear quadratic control</a>: With linear motion and quadratic costs it also avoids a search at each state. It charges for the input itself, so it does not need transitions that can be replaced freely.</li><li><a href="risk_sensitive_objective.html">Risk-sensitive objective</a>: Conditioning scores an action by \(-\ln E[e^{-C}]\), the score on that page with sensitivity \(-1\). A negative sensitivity seeks risk.</li><li><a href="doob_h_transform.html">Conditioning as reweighting</a>: With \(z\) as the chance of success from a state on, \(u^*\) is the chain conditioned on success.</li><li><a href="forward_backward.html">Forward-backward algorithm</a>: The recursion for \(z\) is its backward pass, with \(e^{-q(s)}\) as the chance of the observation in state \(s\).</li><li><a href="stochastic_optimal_control.html">Stochastic control equation</a>: For \(dX=b\,dt+\sigma(u\,dt+dW)\) with running cost \(q+\frac12u^2\), setting \(V=-\ln z\) turns its equation into the linear one \(-z_t=b\,z_x+\frac12\sigma^2z_{xx}-q\,z\).</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np, itertools
+from scipy.optimize import minimize
+L=np.log(2)
+road,clear,blocked=2.**-2,1.,2.**-8
+pas=(clear+blocked)/2; z0=(road+pas)/2
+assert blocked==1/256 and abs(pas-.502)&lt;5e-4 and abs(z0-.376)&lt;5e-4 and abs(pas/2-.251)&lt;5e-4
+post=pas/2/z0; assert abs(post-.668)&lt;5e-4 and abs(clear/2/pas-.996)&lt;5e-4
+m=lambda c:c*4+(1-c)*2
+assert m(0)==2 and abs(post*4+(1-post)*2-3.34)&lt;5e-3
+soft=2.**-4/(2.**-4+2.**-2); assert np.isclose(soft,.2) and np.isclose(m(soft),2.4)
+# the middle rule minimizes mean cost plus divergence from the coin
+c=np.linspace(1e-6,1-1e-6,200001); J=L*m(c)+c*np.log(2*c)+(1-c)*np.log(2*(1-c)); assert abs(c[J.argmin()]-.2)&lt;1e-4
+for k in (1,5,20):
+    o=.5*(1+2.**(-8*k))/2.**(-2*k); assert np.isclose(o,.5*(1+2.**(-8*k))*4**k)
+    if k==5: assert abs(o/(1+o)-.998)&lt;5e-4
+    assert np.isclose(2.**(-4*k)/2.**(-2*k),4.**-k)
+# raft
+z1,zm=(1+.5)/2,(.5+.25)/2; z=(z1+zm)/2
+assert (z1,zm,z)==(.75,.375,9/16) and np.isclose(.5*z1/z,2/3) and abs(-np.log(z)-.575)&lt;5e-4
+assert np.isclose((0+2*1+2)/4*L,L)
+# random chain: u* attains -ln z0, no other controller does better, and its path law is the conditioned one
+rng=np.random.default_rng(1); S,T=3,3; p=rng.dirichlet(np.ones(S),S); q=rng.uniform(0,2,S)
+Z=[None]*(T+1); Z[T]=np.exp(-q)
+for t in reversed(range(T)): Z[t]=np.exp(-q)*(p@Z[t+1])
+U=[p*Z[t+1]/(p@Z[t+1])[:,None] for t in range(T)]
+def cost(U):
+    v=q.copy()
+    for t in reversed(range(T)): v=q+(U[t]*np.log(U[t]/p)).sum(1)+U[t]@v
+    return v
+assert np.allclose(cost(U),-np.log(Z[0]))
+for _ in range(300): assert (cost([rng.dirichlet(np.ones(S),S) for _ in range(T)])&gt;=-np.log(Z[0])-1e-12).all()
+w={}
+for h in itertools.product(range(S),repeat=T):
+    path=(0,)+h; a=np.prod([p[path[i],path[i+1]] for i in range(T)])*np.exp(-q[list(path)].sum())
+    b=np.prod([U[i][path[i],path[i+1]] for i in range(T)]); w[h]=a; assert np.isclose(a/Z[0][0],b)
+assert np.isclose(sum(w.values()),Z[0][0])
+# deterministic two-step process: the conditioned first action tends to the best plan
+R=rng.uniform(0,3,(2,2)); best=np.unravel_index(R.argmin(),R.shape)[0]
+W=np.exp(-400*(R-R.min())).sum(1); assert W[best]/W.sum()&gt;.999
+# linear equation for the diffusion, checked with sympy-free finite differences on V=-ln z
+b,sg,qq=.3,.7,.4; f=lambda t,x:np.exp(.2*t)*(2+np.sin(x)); t,x,h=.1,.5,1e-3
+V=lambda t,x:-np.log(f(t,x))
+def D(g): return ((g(t+h,x)-g(t-h,x))/(2*h),(g(t,x+h)-g(t,x-h))/(2*h),(g(t,x+h)-2*g(t,x)+g(t,x-h))/h**2)
+Vt,Vx,Vxx=D(V); ft,fx,fxx=D(f)
+assert abs((Vt+qq-.5*sg**2*Vx**2+b*Vx+.5*sg**2*Vxx)*(-f(t,x))-(ft+b*fx+.5*sg**2*fxx-qq*f(t,x)))&lt;1e-5
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="bayes.html">Bayes' rule</a>, <a href="markov_decision_process.html">Markov decision process</a>, <a href="bellman_optimality.html">Optimality equation</a>, <a href="relative_entropy.html">Relative entropy</a></p><p><b>Inside.</b> <span title="">Decisions over time</span></p><p><b>Also connected.</b> <a href="doob_h_transform.html">Conditioning as reweighting</a>, <a href="entropy_regularization_rl.html">Entropy bonus</a>, <a href="forward_backward.html">Forward-backward algorithm</a>, <a href="gibbs_variational_principle.html">Gibbs variational principle</a>, <a href="jensen_inequality.html">Jensen's inequality</a>, <a href="linear_quadratic_control.html">Linear quadratic control</a>, <a href="risk_sensitive_objective.html">Risk-sensitive objective</a>, <a href="stochastic_optimal_control.html">Stochastic control equation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

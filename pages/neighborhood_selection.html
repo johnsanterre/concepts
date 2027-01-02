@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Neighborhood selection for graphs</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Neighborhood selection for graphs</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Neighborhood selection finds which variables are directly linked by predicting each one from all the others with a lasso. The inputs that keep nonzero coefficients are its estimated neighbors.</strong></p><p>Forty vibration sensors sit on the machines of a workshop. Shaking passes from machine to machine, so almost every pair of readings is correlated. Which two sensors still tell something about each other once all other readings are known? The inverse covariance matrix would answer this, but 30 recordings of 40 sensors give a sample covariance without an inverse.</p>
+<p><strong>One sensor at a time.</strong> Let the readings \(X_1,\dots,X_p\) be jointly normal with an invertible covariance matrix. The <a href="gaussian_graphical_model.html">Gaussian graphical model</a> joins two nodes unless they satisfy <a href="conditional_independence.html">conditional independence</a> given all the others. For \(a\) and \(j\) this holds exactly when \(X_j\) has coefficient zero in the best linear prediction of \(X_a\) from all other readings. So its neighbors are the inputs with nonzero coefficients. The <a href="lasso.html">lasso</a> selects inputs for one outcome, even from few recordings. Here every variable takes its turn as the outcome.</p>
+<p><strong>The steps</strong>, due to Meinshausen and Bühlmann (2006):</p>
+<ol><li>Scale each variable to mean 0 and variance 1, and compute the sample correlations \(r_{jk}\).</li><li>For each node \(a\), run the lasso of \(X_a\) on the others with penalty \(\lambda&gt;0\). Let \(b_j\) be its coefficients and \(c_j=r_{ja}-\sum_{k\ne a}r_{jk}b_k\) the leftovers. Then \(c_j=\lambda\operatorname{sign}(b_j)\) if \(b_j\ne0\), and \(|c_j|\le\lambda\) if \(b_j=0\).</li><li>Node \(a\) selects the \(j\) with \(b_j\ne0\). Join a pair if both select each other (the AND rule), or if at least one does (the OR rule).</li></ol>
+<p><strong>When it works.</strong> Let \(N\) be the true neighbors of \(a\), with coefficients \(\beta_N\) and signs \(s\). Let \(R\) be the true correlation matrix, with block \(R_{NN}\) for \(N\) and row \(R_{bN}\) for \(b\) and \(N\). The <em>neighborhood stability</em> or <em>irrepresentable</em> condition is</p>
+<div class="math">\[\left|R_{bN}R_{NN}^{-1}s\right|&lt;1\quad\text{for every }b\ne a\text{ outside }N.\]</div>
+<p>Suppose that, with unlimited data, node \(a\) selects exactly \(N\) with the right signs. Its coefficients are \(\beta_N-\lambda R_{NN}^{-1}s\), and the leftover for \(b\) is \(\lambda R_{bN}R_{NN}^{-1}s\). This must be at most \(\lambda\) in size, and \(\lambda\) cancels. So a value above 1 rules out the right answer at every penalty. If all are below 1, every small enough \(\lambda\) gives exactly \(N\).</p>
+<p>Meinshausen and Bühlmann proved (quoted here) that with growing samples the whole graph is found with probability tending to 1. This needs values bounded below 1, small neighborhoods, links not too weak, a suitable \(\lambda\) and some regularity.</p></div><div class="txt"><h4>Example</h4><p>Three sensors have true links 1-2 and 2-3. The sample gives \(r_{12}=0.5\), \(r_{23}=0.45\) and \(r_{13}=0.3\). Take \(\lambda=0.2\).</p>
+<ul><li><strong>Node 1.</strong> Try sensor 2 alone: \(b_2=0.5-0.2=0.3\). Sensor 3 has leftover \(0.3-0.45(0.3)=0.165\le0.2\) and stays out.</li><li><strong>Node 3.</strong> Here \(b_2=0.25\). Sensor 1 has leftover \(0.3-0.5(0.25)=0.175\) and stays out.</li><li><strong>Node 2.</strong> Solving \(b_1+0.3b_3=0.3\) and \(0.3b_1+b_3=0.25\) gives \((0.247,0.176)\), so both are selected.</li></ul>
+<p>The graph is right. At \(\lambda=0.14\) the leftovers are \(0.138\) and \(0.145\), so node 3 selects sensor 1 but not the reverse. Only the OR rule draws the false link.</p><h4>Where it goes wrong</h4><p><strong>A graph that defeats it.</strong> Let \(X_1,X_2,Z_A,Z_B\) be independent standard normal. Two motors have readings \(X_1,X_2\). Sensors A and B record \(X_A=\frac{2X_1+2X_2+Z_A}3\) and \(X_B=\frac{2X_1+2X_2+Z_B}3\). Every pair is linked except A and B.</p>
+<p>For A, \(N=\{1,2\}\), \(R_{NN}=I\), \(R_{BN}=(\frac23,\frac23)\) and \(s=(1,1)\). The value is \(\frac43&gt;1\). With unlimited data and \(\lambda=0.1\) the coefficients of 1, 2 and B are \((0.367,0.367,0.3)\). A selects B for every \(\lambda&lt;\frac89\), and from \(\frac29\) on only B. B selects A too, so the AND rule does not help.</p>
+<p><strong>The cost.</strong> For \(n\) recordings, one sweep of <a href="coordinate_descent.html">coordinate descent</a> over all regressions takes \(O(np^2)\) steps and \(O(np)\) memory.</p><h4>Try it</h4><p>Let \(X_A\) and \(X_B\) each be \(0.4(X_1+X_2)\) plus independent noise, with variance 1 in total. With unlimited data and \(\lambda=0.1\), which neighbors does A select?</p><details><summary>Show the solution</summary><p>The value is \(0.4+0.4=0.8&lt;1\). Motors 1 and 2 each get \(0.4-0.1=0.3\). A and B have correlation \(2(0.4)^2=0.32\), so the leftover for B is \(0.32-0.4(0.6)=0.08\le0.1\). A selects exactly 1 and 2.</p></details><h4>Check</h4><div class="q"><p>The condition has value \(1.3\) for one sensor outside the neighbors of A. What can find them correctly?</p><button type="button">A smaller penalty</button><p class="why" role="status" hidden>Not this one. The penalty cancels from the condition.</p><button type="button">More recordings</button><p class="why" role="status" hidden>Not this one. They estimate the same correlations more precisely.</p><button type="button" data-ok=1>Testing partial correlations, once recordings far outnumber sensors</button><p class="why" role="status" hidden>Right. The inverse sample correlation matrix approaches the true one, and no penalty distorts it.</p></div><h4>How it connects</h4><ul><li><a href="conditional_independence.html">Conditional independence</a>: For normal variables, independence of two nodes given the rest is the same as a zero regression coefficient, which turns finding a graph into choosing inputs. Without normality, a zero means only that no linear relation is left.</li><li><a href="lasso_support_recovery.html">Lasso support recovery</a>: That page studies the condition for one regression. Here it must hold at every node, and the graph itself supplies the correlations.</li><li><a href="graphical_lasso.html">Graphical lasso</a>: It fits one positive definite matrix to all nodes together, so use it when the covariance is needed too. Its condition differs. For three sensors in a row with true correlations \(0.8\), \(0.8\) and \(0.64\), neighborhood selection is right for every \(\lambda&lt;0.8\), while the graphical lasso at \(\lambda=0.1\) also links the two ends.</li><li><a href="partial_correlation.html">Partial correlation</a>: Testing each one against zero needs no irrepresentable condition. It needs \(n&gt;p\) and a correction for \(p(p-1)/2\) tests, so it suits few sensors and many recordings.</li><li><a href="pseudolikelihood.html">Pseudolikelihood</a>: It multiplies the conditional densities of all nodes and fits them with shared parameters, so the two answers about a pair cannot disagree. Neighborhood selection maximizes each factor separately, with a penalty.</li><li><a href="tree_graph.html">Trees as graphs</a>: A graph without cycles always meets the condition. One neighbor \(k\) of \(a\) separates \(b\) from the rest of \(N\), so \(R_{bN}R_{NN}^{-1}\) has at most one nonzero entry, the correlation of \(X_b\) and \(X_k\), which is below 1 in size.</li><li><a href="collider_effect.html">Explaining away</a>: The two motors are independent, yet they are linked in the graph because it conditions on the sensors that record both.</li><li><a href="stability_graph_choice.html">Choosing a graph by its stability</a>: It chooses \(\lambda\) by checking how much the graph changes between random parts of the data.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+def lasso(G, g, l, it=3000):
+    b = np.zeros(len(g))
+    for _ in range(it):
+        for j in range(len(g)):
+            z = g[j]-G[j]@b+b[j]; b[j] = np.sign(z)*max(abs(z)-l, 0)
+    return b
+def nodes(R, l, which=None):
+    p = len(R); B = np.zeros((p, p))
+    for a in which or range(p):
+        I = [i for i in range(p) if i != a]; B[a, I] = lasso(R[np.ix_(I, I)], R[I, a], l, 400)
+    return B
+def value(R, O, a):                      # largest |R_bN R_NN^-1 s| over nonneighbors b
+    N = [j for j in range(len(R)) if j != a and abs(O[a, j]) &gt; 1e-9]
+    M = [j for j in range(len(R)) if j != a and j not in N]
+    if not N or not M: return 0
+    return abs(R[np.ix_(M, N)]@np.linalg.solve(R[np.ix_(N, N)], np.sign(-O[a, N]))).max()
+S = np.array([[1, .5, .3], [.5, 1, .45], [.3, .45, 1]])
+B = nodes(S, .2); assert np.allclose(B, [[0, .3, 0], [.247, 0, .176], [0, .25, 0]], atol=5e-4)
+assert np.isclose(.3-.45*.3, .165) and np.isclose(.3-.5*.25, .175)
+B = nodes(S, .14); assert B[0, 2] == 0 and B[2, 0] &gt; 0 and np.isclose(.3-.45*.36, .138) and np.isclose(.3-.5*.31, .145)
+# two motors, two sensors: r = 2/3 fails, r = 0.4 works
+def motors(r):
+    L = np.eye(4); L[2:, :2] = r; L[2, 2] = L[3, 3] = (1-2*r*r)**.5; return L@L.T
+R = motors(2/3); O = np.linalg.inv(R)
+assert np.allclose(O, [[9, 8, -6, -6], [8, 9, -6, -6], [-6, -6, 9, 0], [-6, -6, 0, 9]]) and np.isclose(value(R, O, 2), 4/3)
+b = nodes(R, .1); assert np.allclose(b[2], [.367, .367, 0, .3], atol=5e-4) and b[3, 2] &gt; 0
+for l in (.001, .05, .2, .23, .5, .88): c = nodes(R, l, [2])[2]; assert c[3] &gt; 0 and (l &lt; 2/9) == (c[0] &gt; 0)
+assert not nodes(R, .89, [2])[2].any()
+g = np.random.default_rng(0); Z = g.normal(size=(100000, 4))   # many recordings, same mistake
+X = Z.copy(); X[:, 2:] = (2*Z[:, :1]+2*Z[:, 1:2]+Z[:, 2:])/3
+assert nodes(np.corrcoef(X.T), .1)[2, 3] &gt; .25
+R = motors(.4); O = np.linalg.inv(R); b = nodes(R, .1)
+assert np.isclose(value(R, O, 2), .8) and np.allclose(b[2], [.3, .3, 0, 0]) and np.isclose(R[2, 3], .32) and np.isclose(.32-.4*.6, .08)
+assert ((b != 0) == (abs(O) &gt; 1e-9)*(1-np.eye(4))).all()
+# random normal models: below 1 a small penalty is exact; above 1 no penalty gives the right signs
+lo = hi = 0
+for q in range(160):
+    p = 5
+    if q % 2:                            # random links
+        A = np.triu(g.uniform(-1, 1, (p, p))*(g.random((p, p)) &lt; .55), 1); A = A+A.T
+        C = np.linalg.inv(A+np.eye(p)*(.3-min(0, np.linalg.eigvalsh(A)[0])))
+    else:                                # two sensors (nodes 0 and 1) that record three motors
+        L = np.eye(p); L[:2, 2:] = g.uniform(.3, 1, (2, 3)); C = L@np.diag([.5, .5, 1, 1, 1])@L.T
+    d = np.diag(C)**.5; R = C/np.outer(d, d); O = np.linalg.inv(R); O[abs(O) &lt; 1e-9] = 0
+    v = value(R, O, 0); N = np.nonzero(O[0])[0][1:]
+    if len(N) == 0: continue
+    beta = -O[0]/O[0, 0]; beta[0] = 0; t = np.sign(beta); k = abs(np.linalg.solve(R[np.ix_(N, N)], t[N]))
+    if v &lt; .97: lo += 1; assert (np.sign(nodes(R, (abs(beta[N])/(k+1e-9)).min()/2, [0])[0]) == t).all()
+    if v &gt; 1.03: hi += 1; assert all((np.sign(nodes(R, l, [0])[0]) != t).any() for l in (.003, .03, .1, .3, .6))
+assert lo &gt; 50 and hi &gt; 20
+# trees always pass
+for _ in range(100):
+    p = 8; R = np.eye(p)
+    for j in range(1, p):
+        k = g.integers(j); r = g.uniform(-.95, .95); R[j, :j] = r*R[k, :j]; R[:j, j] = R[j, :j]
+    O = np.linalg.inv(R); assert max(value(R, O, a) for a in range(p)) &lt; 1
+# three in a row, correlations .8: neighborhoods right; graphical lasso at .1 links the ends
+T = np.array([[1, .8, .64], [.8, 1, .8], [.64, .8, 1]])
+for l in (.01, .1, .4, .79): assert ((nodes(T, l) != 0) == np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]])).all()
+W = np.array([[1, .7, .54], [.7, 1, .7], [.54, .7, 1]]); P = np.linalg.inv(W)     # its unique solution: W = T + .1 sign(P)
+o = ~np.eye(3, dtype=bool); assert np.allclose((W-T)[o], .1*np.sign(P[o])) and P[0, 2] &lt; -.01 and np.linalg.eigvalsh(W)[0] &gt; 0
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="conditional_independence.html">Conditional independence</a>, <a href="gaussian_graphical_model.html">Gaussian graphical model</a>, <a href="lasso.html">Lasso</a></p><p><b>Leads to.</b> <a href="stability_graph_choice.html">Choosing a graph by its stability</a></p><p><b>Inside.</b> <span title="">Probabilistic graphical models</span></p><p><b>Also connected.</b> <a href="coordinate_descent.html">Coordinate descent</a>, <a href="collider_effect.html">Explaining away</a>, <a href="graphical_lasso.html">Graphical lasso</a>, <a href="lasso_support_recovery.html">Lasso support recovery</a>, <a href="partial_correlation.html">Partial correlation</a>, <a href="pseudolikelihood.html">Pseudolikelihood</a>, <a href="tree_graph.html">Trees as graphs</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
