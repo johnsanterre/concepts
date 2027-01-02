@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Termination by an acknowledgement tree</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Termination by an acknowledgement tree</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Every message is acknowledged, and a process holds back the acknowledgement of the message that woke it until its own work and all its requests are finished. The starter then learns exactly when everything has stopped.</strong></p><p>Station R asks two other radio stations to search parts of a coast. Any searching station may ask another for help, and a station that has finished may be asked again. R wants to know when nobody is searching and no request is on its way. A report "I have finished" does not settle this, because a traveling request may wake that station later. How can R find out?</p>
+<p><a href="termination_detection.html">Detecting that a distributed computation has finished</a> treats tasks that form a tree, each with one parent and one reply. Here requests may run in circles, and a station may work many times. Dijkstra and Scholten (1980) let a tree grow and shrink with the work.</p>
+<p><strong>Setting.</strong> There are finitely many processes. At first only R is active and no message is traveling. Only an active process sends messages. It may become passive at any time, and only a message makes it active again. Messages and acknowledgements arrive exactly once, in any order, and no process fails.</p>
+<p><strong>Rules.</strong> Let \(D(p)\) count the messages that process \(p\) has sent and that are not yet acknowledged. Each \(p\) other than R has at most one <em>parent</em>. Call \(p\) <strong>engaged</strong> if it is R or has a parent.</p>
+<ol><li>On sending a message, \(p\) raises \(D(p)\) by 1. On receiving an acknowledgement, it lowers \(D(p)\) by 1.</li><li>A message from \(q\) arrives at \(p\). If \(p\) is engaged, it acknowledges at once. If not, \(q\) becomes its parent and \(p\) holds the acknowledgement back.</li><li>When \(p\) is passive and \(D(p)=0\), it acknowledges to its parent and then has no parent.</li><li>When R is passive and \(D(R)=0\), R announces the end.</li></ol>
+<p><strong>Why it works.</strong> The method has an <a href="strengthening_invariant.html">inductive invariant</a> with three parts, which every step keeps together.</p>
+<ul><li>(a) \(D(p)\) is the number of messages from \(p\) on their way, plus acknowledgements on their way to \(p\), plus children of \(p\).</li><li>(b) A process that is not engaged is passive and has \(D=0\).</li><li>(c) From every engaged process, the chain of parents leads to R.</li></ul>
+<p>An arriving message turns into an acknowledgement or a child, so (a) stays true. If \(q\) becomes the parent of \(p\), then \(D(q)\ge1\) by (a), so \(q\) is engaged by (b). Before that \(p\) had \(D(p)=0\) and no children, so it joins the tree as a leaf. By (a), rule 3 also removes only leaves.</p>
+<p><em>Never too early.</em> Let R be passive with \(D(R)=0\). By (a) R has no children, so by (c) no other process is engaged. By (b) all are passive with \(D=0\), and by (a) no message is on its way.</p>
+<p><em>Always in the end.</em> Suppose all processes are passive and no message is on its way. Let \(E\) be the number of engaged processes other than R, and \(K\) the number of acknowledgements on their way. An arrival lowers \(K\) by 1. Rule 3 lowers \(E\) by 1 and raises \(K\) by 1. So each step lowers \(2E+K\) by 1. While it is positive a step is possible: an acknowledgement can arrive, or \(K=0\) and some leaf has \(D=0\). If possible steps are eventually taken, R announces after exactly \(2E+K\) of them.</p></div><div class="txt"><h4>Example</h4><ol><li>R sends to A and to B and becomes passive. Both take R as parent, and \(D(R)=2\).</li><li>A sends to B. B is engaged and acknowledges at once, so \(D(A)\) returns to 0.</li><li>B sends to C, which takes B as parent. C sends to A. Now \(D(B)=D(C)=1\).</li><li>Before that message arrives, A finishes. It acknowledges to R and leaves the tree, so \(D(R)=1\).</li><li>The message wakes A, with C as its new parent. The tree is now the chain R, B, C, A.</li><li>All become passive. A acknowledges to C, C to B, and B to R. Then \(D(R)=0\).</li></ol>
+<p>There were 5 messages and 5 acknowledgements.</p><h4>Where it goes wrong</h4><p><strong>Acknowledging every message at once.</strong> R would reach \(D(R)=0\) after step 1, while A and B work.</p>
+<p><strong>Leaving while \(D&gt;0\).</strong> If B left in step 4 as well, R would announce while C works.</p>
+<p><strong>A failure.</strong> One lost acknowledgement, or one crash of an engaged process, and R waits forever.</p>
+<p><strong>Cost.</strong> Every message has exactly one acknowledgement, so \(M\) messages need \(M\) more. In the worst case every method needs at least \(M\) control messages, a result of Chandy and Misra (1986) quoted here without proof. Each process stores a count and a name.</p><h4>Try it</h4><p>The work has just ended after 12 messages. Two acknowledgements are on their way, and three processes besides R are engaged. How many steps remain? How many acknowledgements have already arrived?</p><details><summary>Show the solution</summary><p>Here \(2E+K=2\cdot3+2=8\) steps: three departures and five arrivals. Of 12 acknowledgements, \(12-5=7\) have arrived.</p></details><h4>Check</h4><div class="q"><p>R is passive, Q has parent R, and S has parent Q. Now S sends a message to Q. What should Q do?</p><button type="button" data-ok=1>Acknowledge to S at once and keep R as parent</button><p class="why" role="status" hidden>Right. Q is engaged, and its place in the tree stays valid.</p><button type="button">Take S as parent and acknowledge to R</button><p class="why" role="status" hidden>Not this one. Q and S would form a ring, and R would announce while they work.</p><button type="button">Hold this acknowledgement back too, until \(D(Q)=0\)</button><p class="why" role="status" hidden>Not this one. S would wait for Q and Q for S, so R would never announce.</p></div><h4>How it connects</h4><ul><li><a href="strengthening_invariant.html">Inductive invariant</a>: "If \(D(R)=0\), all is over" says nothing about the other processes, so it cannot be proved step by step. The three parts add what the steps need.</li><li><a href="termination_detection.html">Detecting that a distributed computation has finished</a>: With one parent per task, a single reply per task is enough. This method adds the immediate acknowledgement for a process that is already in the tree, and allows a process to return under a new parent.</li><li><a href="distributed_snapshot.html">Distributed snapshot</a>: A snapshot also finds the end when many processes start the work. Each try sends a marker on every channel, so it is the better choice when messages far outnumber channels and few tries are needed.</li><li><a href="invariant_monovariant.html">Monovariants</a>: The invariant shows that an announcement is true, and the falling number \(2E+K\) shows that it comes.</li><li><a href="garbage_collection.html">Garbage collection</a>: Reference counting also lets an object go when its count is 0, and it fails on rings. Here no ring can form, since a process takes a parent only when it has no children.</li><li><a href="spanning_tree.html">Spanning tree</a>: If every process is engaged at some moment, the parent links are a spanning tree of the network, and it may be a different one later.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+class Net:
+    def __init__(s,names,root=&#x27;R&#x27;,mode=&#x27;ok&#x27;):
+        s.root,s.mode=root,mode; s.D={p:0 for p in names}; s.par={p:None for p in names}
+        s.act={p:p==root for p in names}; s.msg=[]; s.ack=[]; s.M=s.A=0
+    def eng(s,p): return p==s.root or s.par[p] is not None
+    def send(s,p,q): assert s.act[p]; s.D[p]+=1; s.msg.append((p,q)); s.M+=1
+    def recv(s,p,q):
+        s.msg.remove((p,q)); s.act[q]=True
+        if s.eng(q) or s.mode==&#x27;atonce&#x27;: s.ack.append((q,p))
+        else: s.par[q]=p
+    def gotack(s,q,p): s.ack.remove((q,p)); s.D[p]-=1; s.A+=1
+    def canleave(s,p): return p!=s.root and s.par[p] is not None and not s.act[p] and (s.D[p]==0 or s.mode==&#x27;early&#x27;)
+    def leave(s,p): assert s.canleave(p); s.ack.append((p,s.par[p])); s.par[p]=None
+    def done(s): return not s.act[s.root] and s.D[s.root]==0
+    def over(s): return not s.msg and not any(s.act.values())
+    def pot(s): return 2*sum(v is not None for v in s.par.values())+len(s.ack)
+    def inv(s):
+        for p in s.D:
+            assert s.D[p]==sum(a==p for a,b in s.msg)+sum(b==p for a,b in s.ack)+sum(v==p for v in s.par.values())
+            if not s.eng(p): assert not s.act[p] and s.D[p]==0
+            else:
+                q,k=p,0
+                while q!=s.root: q=s.par[q]; k+=1; assert q is not None and k&lt;=len(s.D)
+def opening(mode=&#x27;ok&#x27;):
+    n=Net(&#x27;RABC&#x27;,mode=mode); n.send(&#x27;R&#x27;,&#x27;A&#x27;); n.send(&#x27;R&#x27;,&#x27;B&#x27;); n.act[&#x27;R&#x27;]=False
+    n.recv(&#x27;R&#x27;,&#x27;A&#x27;); n.recv(&#x27;R&#x27;,&#x27;B&#x27;); return n
+n=opening(); assert n.D[&#x27;R&#x27;]==2 and n.par[&#x27;A&#x27;]==n.par[&#x27;B&#x27;]==&#x27;R&#x27;
+n.send(&#x27;A&#x27;,&#x27;B&#x27;); n.recv(&#x27;A&#x27;,&#x27;B&#x27;); assert n.ack==[(&#x27;B&#x27;,&#x27;A&#x27;)]; n.gotack(&#x27;B&#x27;,&#x27;A&#x27;); n.inv()
+n.send(&#x27;B&#x27;,&#x27;C&#x27;); n.recv(&#x27;B&#x27;,&#x27;C&#x27;); n.send(&#x27;C&#x27;,&#x27;A&#x27;); assert n.par[&#x27;C&#x27;]==&#x27;B&#x27; and n.D[&#x27;B&#x27;]==n.D[&#x27;C&#x27;]==1
+n.act[&#x27;A&#x27;]=False; n.leave(&#x27;A&#x27;); n.gotack(&#x27;A&#x27;,&#x27;R&#x27;); assert n.D[&#x27;R&#x27;]==1; n.inv()
+n.recv(&#x27;C&#x27;,&#x27;A&#x27;); assert n.par==dict(R=None,A=&#x27;C&#x27;,B=&#x27;R&#x27;,C=&#x27;B&#x27;); n.inv()
+for p in &#x27;ABC&#x27;: n.act[p]=False
+assert n.pot()==6
+for p,q in (&#x27;AC&#x27;,&#x27;CB&#x27;,&#x27;BR&#x27;): assert not n.done(); n.leave(p); n.gotack(p,q); n.inv()
+assert n.done() and n.over() and n.M==n.A==5
+# acknowledging at once
+n=opening(&#x27;atonce&#x27;); n.gotack(&#x27;A&#x27;,&#x27;R&#x27;); n.gotack(&#x27;B&#x27;,&#x27;R&#x27;); assert n.done() and n.act[&#x27;A&#x27;] and n.act[&#x27;B&#x27;]
+# leaving while D&gt;0
+n=opening(&#x27;early&#x27;); n.send(&#x27;A&#x27;,&#x27;B&#x27;); n.recv(&#x27;A&#x27;,&#x27;B&#x27;); n.gotack(&#x27;B&#x27;,&#x27;A&#x27;); n.send(&#x27;B&#x27;,&#x27;C&#x27;); n.recv(&#x27;B&#x27;,&#x27;C&#x27;)
+for p in &#x27;AB&#x27;: n.act[p]=False; n.leave(p); n.gotack(p,&#x27;R&#x27;)
+assert n.done() and n.act[&#x27;C&#x27;]
+# check question: S as parent of Q makes a ring outside the tree
+par={&#x27;Q&#x27;:&#x27;S&#x27;,&#x27;S&#x27;:&#x27;Q&#x27;}; assert par[par[&#x27;Q&#x27;]]==&#x27;Q&#x27; and &#x27;R&#x27; not in par.values()
+# random runs, messages and acknowledgements in any order
+random.seed(2); again=0; seen=set()
+for run in range(600):
+    n=Net(range(5),root=0); budget=random.randint(1,25); woke=[0]*5; left=None
+    while not n.done():
+        n.inv(); ev=[]
+        for p in n.D:
+            if n.act[p]:
+                ev.append((&#x27;stop&#x27;,p))
+                if budget: ev+=[(&#x27;send&#x27;,p,random.choice([q for q in n.D if q!=p]))]*2
+            if n.canleave(p): ev.append((&#x27;leave&#x27;,p))
+        ev+=[(&#x27;recv&#x27;,*m) for m in n.msg]+[(&#x27;gotack&#x27;,*m) for m in n.ack]
+        if n.over():
+            if left is None: left=n.pot(); steps=0; waiting=n.M-n.A; E=(left-len(n.ack))//2; assert waiting==E+len(n.ack); seen.add((E,len(n.ack)))
+            assert n.pot()==left-steps and ev; steps+=1
+        e=random.choice(ev)
+        if e[0]==&#x27;stop&#x27;: n.act[e[1]]=False
+        else:
+            if e[0]==&#x27;send&#x27;: budget-=1
+            if e[0]==&#x27;recv&#x27; and not n.eng(e[2]): woke[e[2]]+=1
+            getattr(n,e[0])(*e[1:])
+    assert n.over() and n.M==n.A and not n.ack and n.pot()==0
+    if left is not None: assert steps==left
+    again+=max(woke)&gt;1
+assert again&gt;50 and 2*3+2==8 and 12-(3+2)==7
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="termination_detection.html">Detecting that a distributed computation has finished</a>, <a href="state_invariant.html">Invariants</a>, <a href="message_passing.html">Message passing</a></p><p><b>Inside.</b> <span title="">Distributed systems</span></p><p><b>Also connected.</b> <a href="distributed_snapshot.html">Distributed snapshot</a>, <a href="garbage_collection.html">Garbage collection</a>, <a href="strengthening_invariant.html">Inductive invariant</a>, <a href="invariant_monovariant.html">Monovariants</a>, <a href="spanning_tree.html">Spanning tree</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

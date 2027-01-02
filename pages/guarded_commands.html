@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guarded commands</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Guarded commands</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A guarded command is a statement with a condition that permits it. Any permitted statement may run, so a program built from guarded commands is correct only if every choice leads to the goal.</strong></p><p>Three people in a line want to be ordered by height. Two neighbors may trade places when the taller one is on the left. If two pairs qualify, nobody has said which pair goes first. Will the line end up in order whatever they choose?</p>
+<p>Edsger Dijkstra introduced a notation for such programs in 1975. A <strong>guarded command</strong> \(B\to S\) is a statement \(S\) with a condition \(B\), its <em>guard</em>, that permits it. Guarded commands are collected in two ways, with the sign <code>[]</code> between them.</p>
+<ul><li><strong><code>if ... fi</code> acts once.</strong> Choose any command whose guard is true and run it. If no guard is true, the program aborts, which is a failure.</li><li><strong><code>do ... od</code> repeats.</strong> Do the same again and again. When no guard is true, stop normally.</li></ul>
+<p>Nothing is promised about the choice, so the program is correct only if every possible choice leads to the goal.</p>
+<p><strong>What must hold before.</strong> Let the commands be \(B_i\to S_i\) for \(i=1,\dots,n\), let \(G=B_1\lor\dots\lor B_n\), and suppose every guard always has a value. The <a href="weakest_precondition.html">weakest precondition</a> \(wp(S,Q)\) describes the starts from which every run of \(S\) finishes with \(Q\) true. For <code>if</code>,</p>
+<div class="math">\[wp(\text{IF},Q)=G\ \land\ \bigwedge_{i=1}^n\big(B_i\Rightarrow wp(S_i,Q)\big).\]</div>
+<p>Some command is permitted, and every permitted command works. For <code>do</code>, either no guard is true and \(Q\) holds, or every permitted pass leads to a state from which the loop succeeds. So \(wp(\text{DO},Q)\) is the smallest solution \(X\), as a set of states, of</p>
+<div class="math">\[X=(\lnot G\land Q)\ \lor\ wp(\text{IF},X).\]</div>
+<p><strong>One proof for each command, not for each order.</strong> Choose a condition \(I\) and a quantity \(t\) that is a whole number \(\ge0\) whenever \(I\) holds. Show for each \(i\) separately that from \(I\land B_i\) the statement \(S_i\) finishes, keeps \(I\) and lowers \(t\).</p>
+<p>Then the loop, started with \(I\) true, ends with \(I\land\lnot G\). <em>Proof.</em> Whichever command was chosen, \(I\) is true at the next test. Each pass lowers \(t\), so there are at most as many passes as its starting value. The loop ends only when \(G\) is false. The core idea is the <a href="state_invariant.html">invariant</a>: no order of steps can break a property that every permitted step keeps.</p></div><div class="txt"><h4>Example</h4><p>Let \(a,b,c\) be the heights from left to right.</p>
+<pre>do a &gt; b -&gt; a, b := b, a
+[] b &gt; c -&gt; b, c := c, b
+od
+</pre>
+<ul><li>\(I\): the values \(a,b,c\) are the starting heights in some order.</li><li>\(t\): the number of pairs, neighbors or not, with the taller person on the left. A trade corrects one pair and changes no other.</li><li><em>Exit.</em> Both guards are false, so \(a\le b\le c\).</li></ul>
+<p>From \((3,2,1)\) we have \(t=3\), and two runs are possible:</p>
+<div class="math">\[(3,2,1),(2,3,1),(2,1,3),(1,2,3)\qquad(3,2,1),(3,1,2),(1,3,2),(1,2,3).\]</div>
+<p><strong>The larger of two numbers.</strong></p>
+<pre>if x &gt;= y -&gt; m := x
+[] y &gt;= x -&gt; m := y
+fi
+</pre>
+<p>The goal \(Q\): \(m\) is one of \(x,y\) and at least as large as both. Substitution gives \(wp(m:=x,\,Q)=(x\ge y)\) and \(wp(m:=y,\,Q)=(y\ge x)\), so</p>
+<div class="math">\[wp(\text{IF},Q)=(x\ge y\lor y\ge x)\land(x\ge y\Rightarrow x\ge y)\land(y\ge x\Rightarrow y\ge x)=\text{true}.\]</div>
+<p>At \(x=y\) both commands are permitted and right.</p><h4>Where it goes wrong</h4><p><strong>A missing case in <code>if</code>.</strong> Write \(&gt;\) in both guards. Now \(G\) is \(x\ne y\), and so is \(wp(\text{IF},Q)\). From \(x=y=4\) the program aborts.</p>
+<p><strong>A missing case in <code>do</code>.</strong> Without the second command, the line \((3,1,2)\) becomes \((1,3,2)\) and the loop stops normally. At exit we know only \(a\le b\).</p>
+<p><strong>Assuming a fair choice.</strong> The loop <code>do b -&gt; skip [] b -&gt; b := false od</code> may choose <code>skip</code> forever. Tests can hide this, because a machine may always choose the second command.</p>
+<p><strong>Cost.</strong> For \(n\) people there are \(n-1\) guards to test on each pass and up to \(\frac{n(n-1)}2\) trades.</p><h4>Try it</h4><p>Let \(x\) and \(y\) be positive whole numbers.</p>
+<pre>do x &gt; y -&gt; x := x - y
+[] y &gt; x -&gt; y := y - x
+od
+</pre>
+<p>What is true at exit? What happens if both guards use \(\ge\)?</p><details><summary>Show the solution</summary><p>Each step keeps both numbers positive, keeps their greatest common divisor and lowers \(x+y\). At exit \(x=y\), so both equal that divisor. From \((12,18)\) the states are \((12,6)\) and \((6,6)\).</p>
+<p>With \(\ge\), some guard is always true, so the loop never ends. From \((6,6)\) it can reach \((0,6)\) and then subtract 0 forever.</p></details><h4>Check</h4><div class="q"><p>For an integer \(x\), which starts guarantee \(y\ge1\) after <code>if x &gt;= 0 -&gt; y := x [] x &lt;= 2 -&gt; y := 1 fi</code>?</p><button type="button">Every \(x\)</button><p class="why" role="status" hidden>Not this one. At \(x=0\) the second command would work, but the first is also permitted and gives \(y=0\).</p><button type="button" data-ok=1>Every \(x\ne0\)</button><p class="why" role="status" hidden>Right. Some guard is always true, the second command always works, and the first fails only at \(x=0\).</p><button type="button">Only \(x\ge1\)</button><p class="why" role="status" hidden>Not this one. A negative \(x\) permits only the second command, which gives \(y=1\).</p></div><h4>How it connects</h4><ul><li><a href="state_invariant.html">Invariants</a>: A property kept by each permitted command separately holds after any sequence of choices, so one argument for each command covers every order.</li><li><a href="weakest_precondition.html">Weakest precondition</a>: The usual "if \(c\) then \(S_1\) else \(S_2\)" is the special case with guards \(c\) and \(\lnot c\), which never overlap and never leave a case out.</li><li><a href="nondeterminism.html">Nondeterminism</a>: A nondeterministic automaton accepts when at least one sequence of choices succeeds. A guarded program is correct when all of them do.</li><li><a href="model_checking.html">Model checking</a>: For a system with finitely many states, a program can try every permitted choice and return a run that fails. Use it when no invariant is known. The proof with \(I\) and \(t\) also covers unlimited ranges.</li><li><a href="hoare_logic.html">Hoare logic</a>: Its rules for "if" and "while" suit a fixed order of tests, which is the better choice when a later test has a value only after an earlier one has failed.</li><li><a href="proof_by_cases.html">Proof by cases</a>: The formula for <code>if</code> has the same shape: the cases may overlap, they must cover everything, and each must reach the goal.</li><li><a href="scheduler_fairness.html">Weak and strong fairness</a>: If the choice is assumed to be fair, some loops end that are not sure to end here, such as the one with <code>skip</code>.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from itertools import product
+from math import gcd
+ABORT = &#x27;abort&#x27;
+def IF(cmds, s):                       # set of all possible outcomes
+    out = {f(s) for g, f in cmds if g(s)}
+    return out or {ABORT}
+def runs(cmds, s):                     # every complete run of a do loop that always ends
+    nxt = [f(s) for g, f in cmds if g(s)]
+    return [[s]] if not nxt else [[s] + r for n in nxt for r in runs(cmds, n)]
+line = [(lambda s: s[0] &gt; s[1], lambda s: (s[1], s[0], s[2])),
+        (lambda s: s[1] &gt; s[2], lambda s: (s[0], s[2], s[1]))]
+t = lambda s: sum(s[i] &gt; s[j] for i in range(len(s)) for j in range(i+1, len(s)))
+assert sorted(runs(line, (3,2,1))) == [[(3,2,1),(2,3,1),(2,1,3),(1,2,3)], [(3,2,1),(3,1,2),(1,3,2),(1,2,3)]]
+for s in product(range(4), repeat=3):
+    for r in runs(line, s):
+        assert r[-1] == tuple(sorted(s)) and len(r) - 1 == t(s)
+        assert all(t(v) == t(u) - 1 for u, v in zip(r, r[1:]))
+assert t((3,2,1)) == 3 and runs(line[:1], (3,1,2)) == [[(3,1,2),(1,3,2)]]
+# n people: the most trades is n(n-1)/2, reached from the reversed line
+def trades(s):
+    s = list(s); k = 0
+    while True:
+        i = next((i for i in range(len(s)-1) if s[i] &gt; s[i+1]), None)
+        if i is None: return k
+        s[i], s[i+1] = s[i+1], s[i]; k += 1
+for n in range(2, 9): assert trades(range(n, 0, -1)) == n*(n-1)//2
+# larger of two; the state is (x, y, m)
+Q = lambda s: s != ABORT and s[2] in s[:2] and s[2] &gt;= max(s[:2])
+good = [(lambda s: s[0] &gt;= s[1], lambda s: (s[0], s[1], s[0])), (lambda s: s[1] &gt;= s[0], lambda s: (s[0], s[1], s[1]))]
+bad = [(lambda s: s[0] &gt; s[1], good[0][1]), (lambda s: s[1] &gt; s[0], good[1][1])]
+for x, y, m in product(range(-3, 6), repeat=3):
+    assert all(map(Q, IF(good, (x, y, m)))) and all(map(Q, IF(bad, (x, y, m)))) == (x != y)
+    assert Q((x, y, x)) == (x &gt;= y) and Q((x, y, y)) == (y &gt;= x)
+assert IF(bad, (4, 4, 0)) == {ABORT}
+# the formula for wp(DO, Q): smallest solution, found from the empty set upward
+def wpdo(cmds, S, Q):
+    X = set()
+    while True:
+        Y = {s for s in S if (not any(g(s) for g, f in cmds) and Q(s)) or
+             (any(g(s) for g, f in cmds) and all(f(s) in X for g, f in cmds if g(s)))}
+        if Y == X: return X
+        X = Y
+S = set(product(range(4), repeat=3)); assert wpdo(line, S, lambda s: s[0] &lt;= s[1] &lt;= s[2]) == S
+assert wpdo([(lambda b: b, lambda b: b), (lambda b: b, lambda b: False)], {True, False}, lambda b: True) == {False}
+# greatest common divisor
+sub = [(lambda s: s[0] &gt; s[1], lambda s: (s[0]-s[1], s[1])), (lambda s: s[1] &gt; s[0], lambda s: (s[0], s[1]-s[0]))]
+assert runs(sub, (12, 18)) == [[(12,18),(12,6),(6,6)]]
+for x, y in product(range(1, 25), repeat=2):
+    for r in runs(sub, (x, y)): assert r[-1] == (gcd(x, y),)*2 and all(sum(v) &lt; sum(u) for u, v in zip(r, r[1:]))
+ge = [(lambda s: s[0] &gt;= s[1], sub[0][1]), (lambda s: s[1] &gt;= s[0], sub[1][1])]
+S = set(product(range(0, 15), repeat=2)); assert wpdo(ge, S, lambda s: True) == set()
+assert (0, 6) in IF(ge, (6, 6)) and IF(ge, (0, 6)) == {(0, 6)}
+# check question
+c = [(lambda x: x &gt;= 0, lambda x: x), (lambda x: x &lt;= 2, lambda x: 1)]
+for x in range(-9, 10): assert all(y &gt;= 1 for y in IF(c, x)) == (x != 0)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="loop_invariant.html">Loop invariant</a>, <a href="termination_measure.html">Termination measure</a>, <a href="weakest_precondition.html">Weakest precondition</a></p><p><b>Inside.</b> <span title="">Showing that programs are right</span></p><p><b>Also connected.</b> <a href="hoare_logic.html">Hoare logic</a>, <a href="state_invariant.html">Invariants</a>, <a href="model_checking.html">Model checking</a>, <a href="nondeterminism.html">Nondeterminism</a>, <a href="proof_by_cases.html">Proof by cases</a>, <a href="scheduler_fairness.html">Weak and strong fairness</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

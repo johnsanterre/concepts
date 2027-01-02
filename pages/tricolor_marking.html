@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tri-color marking</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Tri-color marking</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Tri-color marking lets a garbage collector follow arrows while the program changes them. It sorts objects into unseen, seen and finished, and a small report at each change keeps every reachable object safe.</strong></p><p>A writer keeps pages in folders. A cleaner throws away every page that is in no folder. The cleaner has finished folder A but not opened folder B when the writer moves a page from B to A. The cleaner does not find the page in B, never returns to A, and throws it away. What must the writer report, while working on, so that no page in use is lost?</p>
+<p>In <a href="garbage_collection.html">garbage collection</a> the collector follows arrows between objects while the program changes them. Treat the program's variables as one object \(R\), and give each object a color.</p>
+<ul><li><strong>White:</strong> not seen yet.</li><li><strong>Gray:</strong> seen, with arrows still to follow.</li><li><strong>Black:</strong> seen, with all its arrows followed.</li></ul>
+<p><strong>Steps.</strong></p>
+<ol><li>Color \(R\) gray and all other objects white. Objects created later are black.</li><li>Take a gray object. <em>Shade</em> each white object it points to, which means make it gray. Then make the object itself black. Repeat until nothing is gray.</li><li>Reclaim the white objects.</li></ol>
+<p><strong>What must stay true.</strong> The <em>strong invariant</em> says that no black object points to a white one. The <em>weak invariant</em> says that every white object with an arrow from a black one is <strong>protected</strong>: a path leads to it from a gray object, and all later objects on the path are white. Strong implies weak. When nothing is gray, nothing is protected, so either one forbids arrows from black to white. \(R\) is black, so everything reachable is black.</p>
+<p>"No reachable object is white" is false during the work. The color rule is an <a href="strengthening_invariant.html">inductive invariant</a> that every step of both parties keeps, and it gives this fact at the end.</p>
+<p><strong>Two barriers.</strong> Treat each store and its report as one indivisible step.</p>
+<ul><li><strong>Insertion barrier.</strong> On storing an arrow to \(W\), shade \(W\) if it is white. Neither a store nor a scan then leaves an arrow from black to white, so the strong invariant holds.</li><li><strong>Deletion barrier.</strong> On overwriting an arrow to \(W\), shade \(W\) if it is white. The weak invariant holds. First, protection lasts: if an arrow on a protecting path is overwritten, its old target turns gray and protects the rest, and if the path's first object is scanned, the second turns gray. Second, a new arrow can only go to an object \(W\) that the program could reach from \(R\). If \(W\) is white, take the last object on that route that is not white. If it is gray, it protects \(W\). If it is black, the next object was already protected, and so is \(W\) behind it.</li></ul>
+<p>Dijkstra, Lamport, Martin, Scholten and Steffens published an insertion barrier in 1978. The deletion barrier is usually credited to Yuasa.</p></div><div class="txt"><h4>Example</h4><p>The arrows are \(R\to A\), \(R\to B\) and \(B\to C\). No barrier is used.</p>
+<table><tr><th>step</th><th>gray</th><th>black</th><th>white</th></tr><tr><td>scan \(R\)</td><td>A, B</td><td>R</td><td>C</td></tr><tr><td>scan \(A\), which has no arrows</td><td>B</td><td>R, A</td><td>C</td></tr><tr><td>program stores \(A\to C\)</td><td>B</td><td>R, A</td><td>C</td></tr><tr><td>program clears \(B\to C\)</td><td>B</td><td>R, A</td><td>C</td></tr><tr><td>scan \(B\), now empty</td><td>none</td><td>R, A, B</td><td>C</td></tr></table>
+<p>C is reclaimed although \(R\to A\to C\). The third row breaks the strong invariant, the fourth also the weak one. Insertion would shade C in the third row, and deletion in the fourth. Either way all four objects survive.</p><h4>Where it goes wrong</h4><p><strong>Garbage that stays.</strong> After the scan of \(R\), let the program only clear \(B\to C\). With insertion, C is reclaimed. With deletion, it stays until the next collection. The deletion barrier keeps exactly what was reachable at the start or created since, and insertion never keeps more.</p>
+<p><strong>No barrier on variables.</strong> It is tempting to leave it out there, because they change so often. With insertion, a black \(R\) can then load C from B, and clearing \(B\to C\) loses it. The usual repair stops the program and scans \(R\) again. Deletion needs no second scan once \(R\) is black, since no protecting path uses an arrow of \(R\).</p>
+<p><strong>Cost.</strong> Each survivor is scanned at most once. Every object needs a color, and every store during marking does extra work.</p><h4>Try it</h4><p>The arrows are \(R\to P\to Q\to S\), and only \(R\) has been scanned. (1) The program clears \(P\to Q\). What survives under each barrier? (2) Instead, P is scanned, and then the program stores \(P\to S\) without a barrier. Which invariant holds?</p><details><summary>Show the solution</summary><p>(1) With insertion, \(R\) and P survive. Deletion shades Q, whose scan shades S, so all four survive.</p>
+<p>(2) P is black, Q gray and S white. Only the weak invariant holds, because \(Q\to S\) protects S.</p></details><h4>Check</h4><div class="q"><p>Marking with a deletion barrier has just ended. What is certain?</p><button type="button">Every black object is reachable</button><p class="why" role="status" hidden>Not this one. An object cut off during marking can be black.</p><button type="button" data-ok=1>Every white object is unreachable</button><p class="why" role="status" hidden>Right. Nothing is gray, so no arrow goes from black to white, and \(R\) is black.</p><button type="button">No black object ever pointed to a white one</button><p class="why" role="status" hidden>Not this one. That is the strong invariant, which this barrier does not keep.</p></div><h4>How it connects</h4><ul><li><a href="strengthening_invariant.html">Inductive invariant</a>: The wanted fact about the last moment follows from a property of the colors that each scan and each store preserves.</li><li><a href="garbage_collection.html">Garbage collection</a>: That page walks the graph with the program paused, which needs no barrier and keeps no extra garbage. It is the better choice when a pause proportional to the reachable memory does no harm. Reference counting needs no walk at all, but it changes counts at every store and misses cycles.</li><li><a href="copy_on_write.html">Copy on write</a>: The collector could walk a frozen copy of memory while the program changes its own. What was reachable at the start survives, as with the deletion barrier, but whole pages are copied where the barrier records one old arrow.</li><li><a href="breadth_first_search.html">Breadth-first search</a>: With the gray objects in a queue, the steps are this search, and its finished vertices are the black ones.</li><li><a href="invariant_monovariant.html">Monovariants</a>: Colors change only from white to gray to black, so with \(n\) objects there are at most \(n\) scans and the marking ends.</li><li><a href="data_race.html">Data race</a>: The scan reads the same fields that the program writes, so on several processors the indivisible step assumed here must be built from atomic operations.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+W,G,B=0,1,2
+def start(H): return {v:(G if v==&#x27;R&#x27; else W) for v in H}
+def shade(c,v):
+    if v is not None and c[v]==W: c[v]=G
+def scan(H,c,v):
+    assert c[v]==G
+    for w in H[v]: shade(c,w)
+    c[v]=B
+def store(H,c,x,i,y,bar,skipR=False):
+    if not(skipR and x==&#x27;R&#x27;):
+        if bar==&#x27;ins&#x27;: shade(c,y)
+        if bar==&#x27;del&#x27;: shade(c,H[x][i])
+    H[x][i]=y
+def reach(H,roots=(&#x27;R&#x27;,),ok=lambda v:True):
+    seen=set(); todo=list(roots)
+    while todo:
+        v=todo.pop()
+        if v in seen: continue
+        seen.add(v); todo+=[w for w in H[v] if w is not None and ok(w)]
+    return seen
+def bad(H,c): return {w for v in H if c[v]==B for w in H[v] if w is not None and c[w]==W}
+def strong(H,c): return not bad(H,c)
+def weak(H,c): return bad(H,c)&lt;=reach(H,[v for v in H if c[v]==G],lambda w:c[w]==W)
+def finish(H,c):
+    while G in c.values(): scan(H,c,next(v for v in H if c[v]==G))
+    return {v for v in H if c[v]==B}
+# the example
+for bar in (None,&#x27;ins&#x27;,&#x27;del&#x27;):
+    H=dict(R=[&#x27;A&#x27;,&#x27;B&#x27;],A=[None],B=[&#x27;C&#x27;],C=[None]); c=start(H)
+    scan(H,c,&#x27;R&#x27;); assert c==dict(R=B,A=G,B=G,C=W)
+    scan(H,c,&#x27;A&#x27;); store(H,c,&#x27;A&#x27;,0,&#x27;C&#x27;,bar)
+    assert c[&#x27;C&#x27;]==(G if bar==&#x27;ins&#x27; else W) and weak(H,c) and strong(H,c)==(bar==&#x27;ins&#x27;)
+    store(H,c,&#x27;B&#x27;,0,None,bar); assert weak(H,c)==(bar is not None)
+    left=finish(H,c); assert &#x27;C&#x27; in reach(H) and left==(set(&#x27;RABC&#x27;) if bar else set(&#x27;RAB&#x27;))
+# garbage that stays
+for bar,n in ((&#x27;ins&#x27;,3),(&#x27;del&#x27;,4)):
+    H=dict(R=[&#x27;A&#x27;,&#x27;B&#x27;],A=[None],B=[&#x27;C&#x27;],C=[None]); c=start(H); scan(H,c,&#x27;R&#x27;)
+    store(H,c,&#x27;B&#x27;,0,None,bar); assert len(finish(H,c))==n
+# no barrier on variables
+for bar in (&#x27;ins&#x27;,&#x27;del&#x27;):
+    H=dict(R=[&#x27;A&#x27;,&#x27;B&#x27;,None],A=[None],B=[&#x27;C&#x27;],C=[None]); c=start(H); scan(H,c,&#x27;R&#x27;)
+    store(H,c,&#x27;R&#x27;,2,&#x27;C&#x27;,bar,True); store(H,c,&#x27;B&#x27;,0,None,bar)
+    assert (&#x27;C&#x27; in finish(H,c))==(bar==&#x27;del&#x27;) and &#x27;C&#x27; in reach(H)
+# try it
+for bar,s in ((&#x27;ins&#x27;,&#x27;RP&#x27;),(&#x27;del&#x27;,&#x27;RPQS&#x27;)):
+    H=dict(R=[&#x27;P&#x27;],P=[&#x27;Q&#x27;,None],Q=[&#x27;S&#x27;],S=[None]); c=start(H); scan(H,c,&#x27;R&#x27;)
+    store(H,c,&#x27;P&#x27;,0,None,bar); assert finish(H,c)==set(s)
+H=dict(R=[&#x27;P&#x27;],P=[&#x27;Q&#x27;,None],Q=[&#x27;S&#x27;],S=[None]); c=start(H); scan(H,c,&#x27;R&#x27;); scan(H,c,&#x27;P&#x27;)
+store(H,c,&#x27;P&#x27;,1,&#x27;S&#x27;,None); assert not strong(H,c) and weak(H,c)
+# random runs: the same program against both barriers and none
+random.seed(1); lost=0
+for run in range(1500):
+    names=[&#x27;R&#x27;]+list(range(6))
+    H0={v:[random.choice([None]+names[1:]) for _ in range(2)] for v in names}
+    runs=[(b,s,{v:list(a) for v,a in H0.items()},start(H0)) for b,s in ((None,0),(&#x27;ins&#x27;,0),(&#x27;del&#x27;,0),(&#x27;del&#x27;,1))]
+    begin=reach(H0); new=set()
+    for b,s,H,c in runs: scan(H,c,&#x27;R&#x27;)
+    for t in range(12):
+        H=runs[0][2]; live=sorted(reach(H),key=str)
+        if random.random()&lt;.15:
+            v=f&#x27;n{t}&#x27;; new.add(v)
+            for b,s,h,c in runs: h[v]=[None,None]; c[v]=B
+            y=v
+        else: y=random.choice([None]+[v for v in live if v!=&#x27;R&#x27;])
+        x,i=random.choice(live),random.randrange(2); work=random.random()&lt;.4
+        for b,s,h,c in runs:
+            store(h,c,x,i,y,b,s)
+            if b: assert weak(h,c) and (b!=&#x27;ins&#x27; or strong(h,c))
+            g=[v for v in h if c[v]==G]
+            if work and g: scan(h,c,g[0]); assert b is None or weak(h,c)
+    ends=[finish(h,c) for b,s,h,c in runs]; live=reach(runs[0][2])
+    lost+=not live&lt;=ends[0]
+    assert all(live&lt;=e for e in ends[1:]) and ends[2]==begin|new and ends[1]&lt;=ends[2]
+assert lost&gt;0
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="garbage_collection.html">Garbage collection</a>, <a href="state_invariant.html">Invariants</a></p><p><b>Inside.</b> <a href="garbage_collection.html">Garbage collection</a></p><p><b>Holds.</b> <span title="When the program overwrites an arrow, its old target is marked as seen">Deletion barrier</span>, <span title="When the program stores an arrow, its target is marked as seen">Insertion barrier</span></p><p><b>Also connected.</b> <a href="breadth_first_search.html">Breadth-first search</a>, <a href="copy_on_write.html">Copy on write</a>, <a href="data_race.html">Data race</a>, <a href="strengthening_invariant.html">Inductive invariant</a>, <a href="invariant_monovariant.html">Monovariants</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

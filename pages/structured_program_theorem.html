@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Structured program theorem</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Structured program theorem</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Every flowchart can be rewritten with sequence, choice and repetition alone if one extra variable may hold the number of the next box. Without an extra variable some flowcharts cannot be rewritten.</strong></p><p>An instruction sheet for a water tank has six boxes.</p>
+<ol><li>Is the level at least 20 liters? If yes, go to 5. If no, go to 2.</li><li>Add 7 liters. Go to 3.</li><li>Is the level a multiple of 5? If yes, go to 6. If no, go to 4.</li><li>Remove 2 liters. Go to 1.</li><li>Ring the bell. Stop.</li><li>Take a photo. Stop.</li></ol>
+<p>The loop can be left at two places, with different endings. Can the sheet be written with sequence, choice and repetition alone, the three shapes of <a href="control_flow.html">control flow</a>?</p>
+<p><strong>With one extra variable, always.</strong> Take any flowchart with boxes \(1,\dots,n\). Each box is an action with one next box, or a test with two. Let 0 mean "stop". Add a whole-number variable <code>pc</code> that no box uses.</p>
+<pre>pc = number of the first box
+while pc != 0:
+    if pc == 1:   carry out box 1; pc = number of the box after it
+    elif pc == 2: carry out box 2; pc = number of the box after it
+    ...           (one case for each box; a test box chooses between two numbers)
+</pre>
+<p><em>Proof.</em> After \(k\) rounds, the original variables have the values they have after \(k\) boxes of the flowchart, and <code>pc</code> is the number of the box due next. This holds for \(k=0\), and one round carries out exactly that box and stores its successor. So it is an <a href="state_invariant.html">invariant</a>. Both versions perform the same boxes in the same order, and the loop ends exactly when the flowchart stops.</p>
+<p>The idea that makes this work is <a href="state_augmentation.html">enlarging the state</a>. The level alone does not decide what comes next. The level and <code>pc</code> together do, so one fixed body can be repeated.</p>
+<p>Böhm and Jacopini proved the general statement in 1966 by rewriting the diagram piece by piece. Harel (1980) traced the version with a single loop back to Kleene's work of 1936.</p>
+<p><strong>Without an extra variable, not always.</strong> Let the sheet's actions \(a,b,c,d\) (boxes 2, 4, 5, 6) and tests \(p,q\) (boxes 1, 3) be unknown. A new program must give the sheet's result whatever they mean. It may copy them and join tests with "and", "or" and "not". It has only sequence, choice and <code>while</code>, with no new variable and no exit from inside a loop. No such program exists.</p>
+<p><em>Proof.</em> Choose this meaning: the state is the list of actions done so far, and each action adds its own letter. The new program must then do the same actions in the same order. Suppose it exists, and let every test answer "no". The actions \(a,b,a,b,\dots\) go on forever, so some loop \(L\) repeats forever, and its condition is true when \(p\) and \(q\) are both "no". Choose a state \(h\) that occurs inside \(L\), and change only the answers at \(h\), to "yes" for both. The sheet now does one last action, \(c\) or \(d\). If that happened inside \(L\), all answers after it would be "no", and \(L\) would never end. So \(L\) ends at \(h\), before the last action. This is true for an \(h\) after \(b\), where \(c\) must follow, and for an \(h\) after \(a\), where \(d\) must follow. In both cases the program has just left \(L\) and sees the same answers, so it does the same action next, a contradiction.</p></div><div class="txt"><h4>Example</h4><p>Start the sheet at 16 liters.</p>
+<table><tr><th>round</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr><tr><td><code>pc</code> before</td><td>1</td><td>2</td><td>3</td><td>4</td><td>1</td><td>5</td></tr><tr><td>level after</td><td>16</td><td>23</td><td>23</td><td>21</td><td>21</td><td>21</td></tr></table>
+<p>Then <code>pc</code> is 0, and the bell has rung.</p>
+<p><strong>Why the level is not enough.</strong> From 25 liters, box 1 says yes and the bell rings. From 18 liters, box 2 gives 25 and box 3 leads to the photo. The level is 25 both times, and only the place in the sheet differs.</p>
+<p>For this sheet one yes-or-no variable is enough.</p>
+<pre>done = no
+while not done:
+    if p:
+        c; done = yes
+    else:
+        a
+        if q:
+            d; done = yes
+        else:
+            b
+</pre><h4>Where it goes wrong</h4><p><strong>Reading it as a promise of clarity.</strong> In the single loop every jump is still there, as an assignment to <code>pc</code>, and no part can be understood alone. Nested shapes help a reader because each has one entry and one exit, and can carry its own <a href="loop_invariant.html">loop invariant</a>. The theorem does not supply such shapes.</p>
+<p><strong>Forgetting the conditions.</strong> With known numbers, a program can hide <code>pc</code> inside the level, for example as \(\text{level}+100\,\text{pc}\). The impossibility is about boxes with unknown content.</p>
+<p><strong>Cost.</strong> The chain of cases makes up to \(n\) comparisons per round. The run above makes \(1+2+3+4+1+5=16\).</p><h4>Try it</h4><p>Box 1 tests \(p\): yes leads to 2, no to 3. Box 2 does \(a\) and leads to 3. Box 3 tests \(q\): yes leads to 2, no stops. Write this without an extra variable. How many rounds does the <code>pc</code> version take if \(p\) is yes and \(q\) is yes, yes, no?</p><details><summary>Show the solution</summary><p><code>if p: a</code>, followed by <code>while q: a</code>. Box 2 is copied, which removes the jump into the middle of the loop. The <code>pc</code> version visits boxes 1, 2, 3, 2, 3, 2, 3, which is 7 rounds.</p></details><h4>Check</h4><div class="q"><p>A flowchart is turned into the single loop with <code>pc</code>. What is certain?</p><button type="button" data-ok=1>It stops on exactly the same inputs as before</button><p class="why" role="status" hidden>Right. Each round performs one box of the flowchart.</p><button type="button">It always stops, because it is structured</button><p class="why" role="status" hidden>Not this one. If the flowchart runs forever, so does the loop.</p><button type="button">Its parts are easier to understand</button><p class="why" role="status" hidden>Not this one. The jumps remain as values of <code>pc</code>.</p></div><h4>How it connects</h4><ul><li><a href="state_augmentation.html">Enlarging the state</a>: The place in the flowchart is the missing part of the state, and <code>pc</code> or <code>done</code> stores as much of it as the next step needs.</li><li><a href="control_flow.html">Control flow</a>: That page says that the three shapes are enough, given storage for intermediate values. This page proves it for flowcharts and shows that the extra storage cannot always be avoided.</li><li><a href="flow_graph_of_program.html">Control flow graph</a>: A different repair allows an exit from several nested loops at once. Kosaraju (1974) proved that no extra variable is then needed, although boxes may have to be copied. It is usually the better choice for a loop with two endings.</li><li><a href="tail_call.html">Tail call</a>: Each box can become a function that ends by calling the next one. The running function then plays the part of <code>pc</code>. This suits many boxes with many jumps, if tail calls reuse their stack space.</li><li><a href="universal_machine.html">Universal machine</a>: It also keeps the number of the current state as data and repeats one fixed cycle, for any machine.</li><li><a href="program_counter.html">Program counter</a>: A processor runs every program, jumps included, by this same loop of reading the counter, acting and storing the next address.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import itertools, random
+# a box: (&#x27;act&#x27;,f,next) or (&#x27;test&#x27;,f,yes,no)
+def flow(boxes,x,limit=10**4):
+    at,path=1,[]
+    while at and len(path)&lt;limit:
+        b=boxes[at]; path.append(at)
+        if b[0]==&#x27;act&#x27;: x=b[1](x); at=b[2]
+        else: at=b[2] if b[1](x) else b[3]
+    return x,path
+def single(boxes,x,limit=10**4):
+    pc,path,cmp,rows=1,[],0,[]
+    while pc!=0 and len(path)&lt;limit:
+        for k in sorted(boxes):
+            cmp+=1
+            if pc==k:
+                b=boxes[k]; path.append(k); old=pc
+                if b[0]==&#x27;act&#x27;: x=b[1](x); pc=b[2]
+                elif b[1](x): pc=b[2]
+                else: pc=b[3]
+                rows.append((old,x)); break
+    return x,path,cmp,rows
+def sheet(p,a,q,b,c,d):
+    return {1:(&#x27;test&#x27;,p,5,2),2:(&#x27;act&#x27;,a,3),3:(&#x27;test&#x27;,q,6,4),4:(&#x27;act&#x27;,b,1),5:(&#x27;act&#x27;,c,0),6:(&#x27;act&#x27;,d,0)}
+log=[]
+def say(w): return lambda x:(log.append(w),x)[1]
+tank=sheet(lambda x:x&gt;=20,lambda x:x+7,lambda x:x%5==0,lambda x:x-2,say(&#x27;bell&#x27;),say(&#x27;photo&#x27;))
+x,path,cmp,rows=single(tank,16)
+assert rows==[(1,16),(2,23),(3,23),(4,21),(1,21),(5,21)] and log==[&#x27;bell&#x27;] and cmp==16==1+2+3+4+1+5
+for s,word,last in ((25,&#x27;bell&#x27;,[1,5]),(18,&#x27;photo&#x27;,[1,2,3,6])):
+    log.clear(); x,path,_,_=single(tank,s); assert x==25 and path==last and log==[word]
+for s in range(1,60): assert single(tank,s)[:2]==flow(tank,s)
+# unknown actions: a state is the word of actions done, and tests are arbitrary functions of it
+def unknown(P,Q):
+    add=lambda w:lambda h:h+w
+    return sheet(lambda h:h in P,add(&#x27;a&#x27;),lambda h:h in Q,add(&#x27;b&#x27;),add(&#x27;c&#x27;),add(&#x27;d&#x27;))
+def flag(P,Q,limit=60):
+    h,done=&#x27;&#x27;,False
+    while not done and len(h)&lt;limit:
+        if h in P: h+=&#x27;c&#x27;; done=True
+        else:
+            h+=&#x27;a&#x27;
+            if h in Q: h+=&#x27;d&#x27;; done=True
+            else: h+=&#x27;b&#x27;
+    return h
+random.seed(3); words=[(&#x27;ab&#x27;*9)[:k] for k in range(17)]
+for _ in range(500):
+    P={w for w in words if random.random()&lt;.15}|{&#x27;ab&#x27;*8}; Q={w for w in words if random.random()&lt;.15}
+    f=flow(unknown(P,Q),&#x27;&#x27;); assert f==single(unknown(P,Q),&#x27;&#x27;)[:2] and f[0]==flag(P,Q)
+# every program &quot;while t: short body&quot; followed by a short ending fails on some meaning of the boxes
+T=[tuple(int(c) for c in f&#x27;{m:04b}&#x27;) for m in range(1,15)]      # conditions on the answers (p,q)
+MEAN=[(frozenset(),frozenset())]                                 # all &quot;no&quot;
+for k in range(5):
+    w=(&#x27;ab&#x27;*3)[:k]
+    MEAN+=[({w},set()),(set(),{w}),({w},{w})]
+CAP=8
+def run(t,h,P,Q):                                                # None: does not end, or too long
+    if h is None or len(h)&gt;CAP: return None
+    k=t[0]
+    if k==&#x27;skip&#x27;: return h
+    if k==&#x27;act&#x27;: return h+t[1]
+    if k==&#x27;seq&#x27;: return run(t[2],run(t[1],h,P,Q),P,Q)
+    val=lambda h:t[1][2*(h in P)+(h in Q)]
+    if k==&#x27;if&#x27;: return run(t[2] if val(h) else t[3],h,P,Q)
+    while val(h):
+        g=run(t[2],h,P,Q)
+        if g is None or g==h: return None
+        h=g
+    return h
+def want(P,Q):
+    h,path=flow(unknown(P,Q),&#x27;&#x27;,50); return h if h[-1:] in &#x27;cd&#x27; and h else None
+goal=[want(P,Q) for P,Q in MEAN]; assert goal[0] is None and goal[3]==&#x27;c&#x27; and goal[6]==&#x27;ad&#x27;
+small=[(&#x27;act&#x27;,w) for w in &#x27;abcd&#x27;]
+body=small+[(&#x27;seq&#x27;,u,v) for u in small for v in small]+[(&#x27;if&#x27;,t,u,v) for t in T for u in small for v in small+[(&#x27;skip&#x27;,)]]
+progs=0
+for t in T:
+    for u in body:
+        loop=(&#x27;while&#x27;,t,u)
+        for tail in small+[(&#x27;if&#x27;,s,y,z) for s in (T[2],T[4],T[7]) for y in small for z in small]:
+            progs+=1; r=(&#x27;seq&#x27;,loop,tail)
+            assert any(run(r,&#x27;&#x27;,P,Q)!=g for (P,Q),g in zip(MEAN,goal))
+assert progs&gt;10000
+# try it
+for p in (0,1):
+    for qs in itertools.product((0,1),repeat=3):
+        def boxes():
+            it=iter(qs+(0,)); return {1:(&#x27;test&#x27;,lambda h:p,2,3),2:(&#x27;act&#x27;,lambda h:h+1,3),3:(&#x27;test&#x27;,lambda h:next(it),2,0)}
+        it=iter(qs+(0,)); h=0
+        if p: h+=1
+        while next(it): h+=1
+        x,path,_,_=single(boxes(),0); assert x==h
+        if p and qs==(1,1,0): assert path==[1,2,3,2,3,2,3] and len(path)==7 and x==3
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="control_flow.html">Control flow</a>, <a href="state_invariant.html">Invariants</a></p><p><b>Inside.</b> <span title="">Ways of writing programs</span></p><p><b>Also connected.</b> <a href="flow_graph_of_program.html">Control flow graph</a>, <a href="state_augmentation.html">Enlarging the state</a>, <a href="loop_invariant.html">Loop invariant</a>, <a href="program_counter.html">Program counter</a>, <a href="tail_call.html">Tail call</a>, <a href="universal_machine.html">Universal machine</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

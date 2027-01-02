@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Umbrella sampling</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Umbrella sampling</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Umbrella sampling runs a chain in several overlapping windows, each with a bias toward places that are rarely visited. It then removes the bias and joins the windows where they overlap.</strong></p><p>A token moves one place at a time along a row of five places. It is hardly ever in the middle, so a simulation that starts at the left end stays there for a long time. How can short runs, which never make the whole trip, tell us how much more likely the left end is than the right?</p>
+<p><strong>Umbrella sampling</strong> (Torrie and Valleau, 1977) confines each run to a part of the row and favors the rare places there. Once the favoring is removed, places shared by neighboring parts show how the parts fit together.</p>
+<p>In practice \(x\) is a summary of a state with many parts, and its weight \(f(x)&gt;0\) is the total weight of all states with that summary. The target is \(p(x)=f(x)/\sum_yf(y)\).</p>
+<ol><li>Choose windows \(k=1,\dots,K\). Window \(k\) has a known bias \(b_k(x)\ge0\), positive on one stretch of places. Neighboring stretches must overlap, and together they must cover the row.</li><li>In window \(k\), multiply the weight of every state by \(b_k(x)\) and run a <a href="markov_chain_monte_carlo.html">chain</a> for these new weights. Its long-run visit probabilities are</li></ol>
+<div class="math">\[p_k(x)=\frac{b_k(x)f(x)}{Z_k},\qquad Z_k=\sum_yb_k(y)f(y).\]</div>
+<ol start="3"><li>Where \(b_k(x)&gt;0\), divide by the bias: \(p_k(x)/b_k(x)=f(x)/Z_k\). This <a href="change_of_measure.html">change of measure</a> back to the target gives \(f\) up to the unknown factor \(Z_k\).</li><li>At a place shared by windows \(j\) and \(k\), the two results differ by the factor \(Z_k/Z_j\). Rescale one window so that they agree, and continue from window to window. One common factor is left, and \(\sum_xp(x)=1\) fixes it.</li></ol>
+<p><strong>All overlaps at once.</strong> Real visit counts \(n_k(x)\) are noisy, and windows may share many places. Let \(N_k=\sum_xn_k(x)\). For independent draws the log likelihood is \(\sum_k\sum_xn_k(x)\ln\big(b_k(x)f(x)/Z_k\big)\). Set its derivative in \(f(x)\) to zero:</p>
+<div class="math">\[f(x)=\frac{\sum_kn_k(x)}{\sum_kN_kb_k(x)/Z_k},\qquad Z_k=\sum_yb_k(y)f(y).\]</div>
+<p>Apply the two formulas in turn until the values settle. This is the <strong>weighted histogram method</strong>. Its form without a table is the multistate Bennett acceptance ratio (Shirts and Chodera, 2008).</p></div><div class="txt"><h4>Example</h4><p>The weights are \(f=(600,6,1,4,200)\), with total 811. A walk proposes left or right with chance \(\frac12\) each and uses the <a href="metropolis_hastings.html">Metropolis</a> rule. From place 1 it needs 2931.5 moves on average to reach place 5.</p>
+<p><strong>Window A</strong> covers places 1 to 3 with bias \((1,50,200)\). The products are \(600,300,200\), and the visit probabilities are \(\frac6{11},\frac3{11},\frac2{11}\). Crossing takes 13 moves on average.</p>
+<p><strong>Window B</strong> covers places 3 to 5 with bias \((100,50,1)\). The products are \(100,200,200\), and the visit probabilities are \(0.2,0.4,0.4\). Crossing takes 5 moves on average.</p>
+<p><strong>Join them</strong>, using only the visit probabilities and the biases.</p>
+<ul><li>A gives \(\frac6{11},\frac3{550},\frac1{1100}\), which is \(600:6:1\).</li><li>B gives \(0.002,0.008,0.4\), which is \(1:4:200\).</li></ul>
+<p>Both lists have the value 1 at place 3, so the joined list is \(600,6,1,4,200\). The left end is 3 times as likely as the right, and the middle has probability \(\frac1{811}\).</p>
+<p>With 1000 independent draws in each window, the standard error of the estimated \(\ln\big(f(1)/f(5)\big)\) is about \(0.12\).</p><h4>Where it goes wrong</h4><p><strong>Windows that do not overlap.</strong> Let A cover only places 1 and 2, with bias \((1,100)\). Its visit probabilities are \(\frac12,\frac12\). Keep B. Now replace \(f\) by \(f'=(600,6,10,40,2000)\). Every visit probability stays the same, because multiplying \(f\) by 10 on B's places also multiplies \(Z_B\) by 10. Yet the left end is 3 times as likely as the right under \(f\) and \(0.3\) times as likely under \(f'\). More draws cannot decide. A third window on places 2 and 3 can.</p>
+<p><strong>Slow motion inside a window.</strong> Another part of the state may be stuck while \(x\) moves freely. The counts then look good and are wrong.</p>
+<p><strong>Cost.</strong> With \(N\) moves per window the runs take \(KN\) moves and can go in parallel. For \(M\) places, one round of the two formulas takes of order \(KM\) work and memory.</p><h4>Try it</h4><p>Window A covers places 1 to 3 with bias \((1,5,25)\) and made \(50,25,25\) visits. Window B covers places 3 and 4 with bias \((20,1)\) and made \(40,60\) visits. Estimate the four probabilities. What would be lost if B had covered place 4 only?</p><details><summary>Show the solution</summary><p>A gives \(50,5,1\). B gives \(2,60\), which is \(1:30\). Joined at place 3, the list is \(50,5,1,30\) with total 86. The probabilities are about \(0.581,0.058,0.012,0.349\).</p>
+<p>If B covered only place 4, all its visits would be there whatever \(f(4)\) is. Only the ratios \(50:5:1\) would be known.</p></details><h4>Check</h4><div class="q"><p>Windows A and B share several places. Window C shares no place with A or B. All runs are very long. What is determined?</p><button type="button">All of \(f\), up to one common factor</button><p class="why" role="status" hidden>Not this one. The counts do not link the scale of C to the others.</p><button type="button" data-ok=1>\(f\) on A and B together up to one factor, and \(f\) on C up to another</button><p class="why" role="status" hidden>Right. Only the overlap of A and B fixes a relative scale.</p><button type="button">Nothing, because every \(Z_k\) is unknown</button><p class="why" role="status" hidden>Not this one. The ratio of two \(Z_k\) follows from any shared place.</p></div><h4>How it connects</h4><ul><li><a href="change_of_measure.html">Change of measure</a>: Each window samples the target multiplied by a known weight, so dividing by that weight returns the target wherever the weight is positive.</li><li><a href="importance_sampling.html">Importance sampling</a>: One bias that covers all places gives the self-normalized estimate. It is the better choice when a single known law covers the whole range without a few weights dominating.</li><li><a href="bridge_sampling.html">Bridge sampling</a>: It estimates the ratio of two constants from draws of both laws. With two windows, the joint formula gives the same ratio \(Z_1/Z_2\) as the best bridge.</li><li><a href="parallel_tempering.html">Parallel tempering</a>: It flattens all ridges with a temperature and needs no summary \(x\). Prefer it when nobody knows which quantity separates the regions.</li><li><a href="flat_histogram_sampling.html">Flat-histogram sampling</a>: One run learns a single bias for the whole range. Windows need biases chosen in advance, but they are short and run side by side.</li><li><a href="cycle_sums_decide_consistency.html">Can local comparisons all be true at once?</a>: Exact overlaps give differences \(\ln Z_k-\ln Z_j\) that sum to zero around every cycle of windows. Noisy ones do not, and the joint formula finds a compromise.</li><li><a href="torpid_mixing.html">Slow mixing at low temperature</a>: A barrier of tiny probability makes the plain walk slow. The bias raises the probability of the barrier.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+f=np.array([600,6,1,4,200.]); assert f.sum()==811
+def trip(w,a,b):   # mean Metropolis moves from a to b on a line with weights w
+    n=len(w); P=np.zeros((n,n))
+    for i in range(n):
+        for j in (i-1,i+1):
+            if 0&lt;=j&lt;n: P[i,j]=.5*min(1,w[j]/w[i])
+        P[i,i]=1-P[i].sum()
+    k=[i for i in range(n) if i!=b]
+    return np.linalg.solve(np.eye(n-1)-P[np.ix_(k,k)],np.ones(n-1))[k.index(a)]
+assert np.isclose(trip(f,0,4),2931.5)
+b=np.array([[1,50,200,0,0],[0,0,100,50,1.]])
+visits=lambda b,f:(b*f)/(b*f).sum(1,keepdims=True)
+p=visits(b,f)
+assert np.allclose(p,[[6/11,3/11,2/11,0,0],[0,0,.2,.4,.4]])
+assert np.isclose(trip((b*f)[0,:3],0,2),13) and np.isclose(trip((b*f)[1,2:],0,2),5)
+A=p[0,:3]/b[0,:3]; B=p[1,2:]/b[1,2:]
+assert np.allclose(A,[6/11,3/550,1/1100]) and np.allclose(B,[.002,.008,.4])
+assert np.allclose(A/A[2],[600,6,1]) and np.allclose(B/B[0],[1,4,200])
+def joint(n,b,rounds=4000):   # weighted histogram method
+    N=n.sum(1); Z=np.ones(len(N))
+    for _ in range(rounds):
+        g=n.sum(0)/((N/Z)@b); g/=g.sum(); Z=b@g
+    return g
+assert np.allclose(joint(1000*p,b),f/811)
+# precision of the log ratio of the two ends
+rng=np.random.default_rng(0); n=1000
+a=rng.multinomial(n,p[0,:3],20000); c=rng.multinomial(n,p[1,2:],20000)
+lr=np.log(a[:,0]*200/a[:,2])+np.log(c[:,0]/100/c[:,2])
+v=11/6+11/2+5+5/2; assert round(v,1)==14.8 and round((v/n)**.5,2)==.12
+assert abs(lr.std()/(v/n)**.5-1)&lt;.03 and abs(lr.mean()-np.log(3))&lt;.01
+# failure: windows without overlap cannot tell f from f2
+b0=np.array([[1,100,0,0,0],[0,0,100,50,1.]]); f2=np.array([600,6,10,40,2000.])
+assert np.allclose(visits(b0,f),visits(b0,f2)) and np.allclose(visits(b0,f)[0,:2],.5)
+assert f[0]/f[4]==3 and np.isclose(f2[0]/f2[4],.3)
+b1=np.vstack([b0,[0,1,1,0,0]]); assert not np.allclose(visits(b1,f),visits(b1,f2))
+assert np.allclose(joint(1000*visits(b1,f),b1),f/811)
+# exercise
+n=np.array([[50,25,25,0],[0,0,40,60.]]); bb=np.array([[1,5,25,0],[0,0,20,1.]])
+q=np.array([50,5,1,30])/86
+assert np.allclose(joint(n,bb),q) and list(q.round(3))==[.581,.058,.012,.349]
+# two windows with several shared places: joint formula = best bridge
+w=np.array([5,3,1,2,6.]); b=np.array([[1,2,5,2,0],[0,1,4,3,1.]]); n=np.array([rng.multinomial(400,x) for x in visits(b,w)])
+g=joint(n,b); r=(b@g)[0]/(b@g)[1]; s=r
+for _ in range(500):
+    al=1/(b[0]+s*b[1]+1e-300)          # equal sample sizes, common factor f cancels
+    s=(n[1]*b[0]*al).sum()/(n[0]*b[1]*al).sum()
+assert np.isclose(r,s)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="importance_sampling.html">Importance sampling</a>, <a href="maximum_likelihood.html">Maximum likelihood</a>, <a href="metropolis_hastings.html">Metropolis-Hastings algorithm</a></p><p><b>Inside.</b> <a href="importance_sampling.html">Importance sampling</a></p><p><b>Also connected.</b> <a href="bridge_sampling.html">Bridge sampling</a>, <a href="cycle_sums_decide_consistency.html">Can local comparisons all be true at once?</a>, <a href="change_of_measure.html">Change of measure</a>, <a href="flat_histogram_sampling.html">Flat-histogram sampling</a>, <a href="markov_chain_monte_carlo.html">Markov chain Monte Carlo</a>, <a href="parallel_tempering.html">Parallel tempering</a>, <a href="torpid_mixing.html">Slow mixing at low temperature</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
