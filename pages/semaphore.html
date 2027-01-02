@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Semaphore</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Semaphore</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A semaphore is a shared counter that is never negative. One indivisible operation raises it, and another waits until it is positive and then lowers it.</strong></p><p>A laboratory has three identical microscopes and seven students. A board at the door shows how many microscopes are free. A student reads the number, lowers it by one and goes in. If two students both read 1 before either changes it, both go in for the last microscope. How can this be prevented?</p>
+<p>Reading the number and lowering it have to be one <a href="atomic_operation.html">indivisible step</a>. A <strong>semaphore</strong> is a whole number \(s\ge0\), shared by all <a href="thread.html">threads</a>, that starts at some \(k\ge0\) and has two operations.</p>
+<ul><li><strong>down</strong>: wait until \(s&gt;0\), then lower \(s\) by 1. The last test and the lowering are one step.</li><li><strong>up</strong>: raise \(s\) by 1 in one step. This never waits. If threads are asleep in a down, one of them can now complete it.</li></ul>
+<p>Edsger Dijkstra introduced the semaphore in the early 1960s and wrote P for down and V for up. Many systems call them <em>wait</em> and <em>signal</em>.</p>
+<p><strong>Why it works.</strong> Let \(d\) and \(u\) count the completed downs and ups. Then always</p>
+<div class="math">\[s=k+u-d\ge0,\qquad\text{so}\qquad d\le k+u.\]</div>
+<p>This is a <a href="state_invariant.html">state invariant</a>. It holds at the start, when \(s=k\). Each operation changes both sides equally, and a down completes only when \(s\ge1\).</p>
+<p><strong>Mutual exclusion.</strong> Start at \(k=1\). Every thread does a down before the protected section and an up after it, and nowhere else. The threads inside have completed a down and not yet the up, so at most \(d-u\le k=1\) are inside. The same proof with \(k=3\) covers the microscopes.</p>
+<p><strong>A bounded buffer.</strong> Producers put boxes on a shelf with \(N\) places and consumers take them. Use three semaphores: <code>free</code> starts at \(N\), <code>items</code> at 0 and <code>guard</code> at 1.</p>
+<table><tr><th>Producer</th><th>Consumer</th></tr><tr><td>down(free)</td><td>down(items)</td></tr><tr><td>down(guard)</td><td>down(guard)</td></tr><tr><td>put a box</td><td>take a box</td></tr><tr><td>up(guard)</td><td>up(guard)</td></tr><tr><td>up(items)</td><td>up(free)</td></tr></table>
+<p>Let \(p\) boxes have been put and \(c\) taken. Each put follows its own down on <code>free</code>, and each up on <code>free</code> follows a take. So \(p\le d_{\text{free}}\le N+u_{\text{free}}\le N+c\). In the same way \(c\le d_{\text{items}}\le u_{\text{items}}\le p\). Hence \(0\le p-c\le N\): the shelf never overflows, and nobody takes from an empty one.</p></div><div class="txt"><h4>Example</h4><p>Let \(N=2\). The producer wants to store A, B and C before the consumer begins.</p>
+<table><tr><th>Event</th><th><code>free</code></th><th><code>items</code></th><th>On the shelf</th></tr><tr><td>start</td><td>2</td><td>0</td><td>none</td></tr><tr><td>A stored</td><td>1</td><td>1</td><td>A</td></tr><tr><td>B stored</td><td>0</td><td>2</td><td>A, B</td></tr><tr><td>producer waits at down(free)</td><td>0</td><td>2</td><td>A, B</td></tr><tr><td>consumer takes A, then up(free)</td><td>1</td><td>1</td><td>B</td></tr><tr><td>producer wakes, C stored</td><td>0</td><td>2</td><td>B, C</td></tr></table>
+<p>At the end <code>free</code> has had 3 downs and 1 up, and \(2+1-3=0\). For <code>items</code>, \(0+3-1=2\).</p><h4>Where it goes wrong</h4><p><strong>The two downs in the wrong order.</strong> Let the producer do down(guard) first and then down(free). With a full shelf it takes <code>guard</code> and sleeps on <code>free</code>. The consumer completes down(items) and sleeps on <code>guard</code>. Each waits for an up that only the other can give, which is a <a href="deadlock.html">deadlock</a>. The order of the two ups cannot cause this, because an up never waits.</p>
+<p><strong>An extra up.</strong> A semaphore does not know who called down. One extra up on <code>guard</code> raises it to 2, and two threads can be inside together.</p>
+<p><strong>Being passed over.</strong> The definition does not say which sleeper goes next. Serving them in order of arrival prevents <a href="starvation.html">starvation</a>, as long as ups keep coming.</p>
+<p><strong>Cost.</strong> Without waiting, each operation takes a constant number of memory steps. A sleep and a wakeup add two thread switches. The memory is one number and a queue entry per sleeper.</p><h4>Try it</h4><p>Threads A and B each have a first half and a second half. Neither may begin its second half until the other has finished its first. Use two semaphores that start at 0, and prove that your solution works. What happens if both threads do the down before the up?</p><details><summary>Show the solution</summary><p>Call the semaphores <code>a</code> and <code>b</code>. After its first half, A does up(a) and then down(b). B does up(b) and then down(a).</p>
+<p>If A has passed down(b), then \(1\le d_b\le0+u_b\), so B has done its up and has finished its first half. The same holds with the names exchanged. Both ups always happen, so both downs complete.</p>
+<p>If both downs come first, then \(u_a=u_b=0\), so \(d_a\le0\) and \(d_b\le0\). Neither down ever completes.</p></details><h4>Check</h4><div class="q"><p>A thread does an up on a semaphore with value 0 while nobody is waiting. What happens?</p><button type="button">The up is lost, because there is nobody to wake</button><p class="why" role="status" hidden>Not this one. That is how a signal on a condition variable behaves, which keeps no count.</p><button type="button" data-ok=1>The value becomes 1, and the next down completes at once</button><p class="why" role="status" hidden>Right. The count stores the up until somebody uses it.</p><button type="button">It is an error unless this thread did a down earlier</button><p class="why" role="status" hidden>Not this one. That rule belongs to a lock with an owner, and the solution above relies on ups by another thread.</p></div><h4>How it connects</h4><ul><li><a href="state_invariant.html">Invariants</a>: The equation \(s=k+u-d\) with \(s\ge0\) holds after every step, and both proofs above only count operations and use it.</li><li><a href="lock.html">Lock</a>: A semaphore that starts at 1 can serve as a lock. A lock that records its owner also detects a release by the wrong thread, so it is the better choice for protecting data.</li><li><a href="condition_variable.html">Condition variable</a>: A semaphore can only wait for a positive count, and it remembers every up. A condition variable, as used inside a monitor, can wait for any condition on the data, but its signals are not stored, so the condition must be tested again.</li><li><a href="fetch_and_add.html">Fetch and add</a>: It also changes a shared counter in one step, but it never waits. A semaphore refuses to go below 0 and makes the caller wait instead.</li><li><a href="circular_buffer.html">Circular buffer</a>: It stores the boxes, and <code>free</code> and <code>items</code> count its empty and filled cells whenever no operation is in progress.</li><li><a href="lock_ordering.html">Lock ordering</a>: Numbering locks prevents deadlock because the holder of a lock is the one who releases it. A semaphore has no holder, and the up on <code>free</code> comes from a consumer. So the rule here is different: no thread may sleep on <code>free</code> or <code>items</code> while it keeps <code>guard</code>.</li><li><a href="queue_model.html">Queueing model</a>: With \(k\) servers, the customers in service number at most \(k\), by the same count of entries minus exits. The model then asks how long the others wait.</li></ul><details><summary>Show the code that checks the numbers</summary><pre># Explore every reachable state of small programs. A program is a list of (operation, name).
+def explore(progs, start):
+    names = sorted(start)
+    first = (tuple(0 for _ in progs), tuple(start[n] for n in names), 0, 0)
+    seen, todo, stuck = {first}, [first], []
+    while todo:
+        pc, val, put, took = todo.pop(); moved = False
+        for t, prog in enumerate(progs):
+            if pc[t] == len(prog): continue
+            op, n = prog[pc[t]]; v = dict(zip(names, val)); p, c = put, took
+            if op == &#x27;down&#x27;:
+                if v[n] == 0: continue
+                v[n] -= 1
+            elif op == &#x27;up&#x27;: v[n] += 1
+            elif op == &#x27;put&#x27;: p += 1
+            elif op == &#x27;take&#x27;: c += 1
+            new = (pc[:t]+(pc[t]+1,)+pc[t+1:], tuple(v[x] for x in names), p, c)
+            moved = True
+            if new not in seen: seen.add(new); todo.append(new)
+        if not moved and any(pc[t] &lt; len(q) for t, q in enumerate(progs)): stuck.append((pc, dict(zip(names, val))))
+    return seen, stuck
+
+def done(progs, pc, op, n): return sum(progs[t][:pc[t]].count((op, n)) for t in range(len(progs)))
+def invariant(progs, start, seen):
+    names = sorted(start)
+    return all(v == start[n]+done(progs, pc, &#x27;up&#x27;, n)-done(progs, pc, &#x27;down&#x27;, n) and v &gt;= 0
+               for pc, val, _, _ in seen for n, v in zip(names, val))
+D, U = (lambda n: (&#x27;down&#x27;, n)), (lambda n: (&#x27;up&#x27;, n))
+
+# mutual exclusion: at most k threads inside, and an extra up breaks it
+def most_inside(progs, start):
+    seen, stuck = explore(progs, start); assert not stuck
+    return max(sum(progs[t][:pc[t]].count((&#x27;in&#x27;, &#x27;&#x27;))-progs[t][:pc[t]].count((&#x27;out&#x27;, &#x27;&#x27;)) for t in range(len(progs))) for pc, *_ in seen)
+section = [D(&#x27;s&#x27;), (&#x27;in&#x27;, &#x27;&#x27;), (&#x27;out&#x27;, &#x27;&#x27;), U(&#x27;s&#x27;)]
+assert most_inside([section]*3, {&#x27;s&#x27;: 1}) == 1
+assert most_inside([section]*5, {&#x27;s&#x27;: 3}) == 3
+assert most_inside([section]*3+[[U(&#x27;s&#x27;)]], {&#x27;s&#x27;: 1}) == 2
+
+# bounded buffer with N = 2, two producers and two consumers as well as one of each
+P = [D(&#x27;free&#x27;), D(&#x27;guard&#x27;), (&#x27;put&#x27;, &#x27;&#x27;), U(&#x27;guard&#x27;), U(&#x27;items&#x27;)]
+C = [D(&#x27;items&#x27;), D(&#x27;guard&#x27;), (&#x27;take&#x27;, &#x27;&#x27;), U(&#x27;guard&#x27;), U(&#x27;free&#x27;)]
+start = {&#x27;free&#x27;: 2, &#x27;items&#x27;: 0, &#x27;guard&#x27;: 1}
+for progs in ([P*3, C*3], [P*2, P*2, C*2, C*2]):
+    seen, stuck = explore(progs, start)
+    assert not stuck and invariant(progs, start, seen)
+    assert {p-c for _, _, p, c in seen} == {0, 1, 2}
+swapU = [D(&#x27;free&#x27;), D(&#x27;guard&#x27;), (&#x27;put&#x27;, &#x27;&#x27;), U(&#x27;items&#x27;), U(&#x27;guard&#x27;)]
+assert not explore([swapU*3, C*3], start)[1]
+bad = [D(&#x27;guard&#x27;), D(&#x27;free&#x27;), (&#x27;put&#x27;, &#x27;&#x27;), U(&#x27;guard&#x27;), U(&#x27;items&#x27;)]
+stuck = explore([bad*3, C*3], start)[1]
+assert ((11, 1), {&#x27;free&#x27;: 0, &#x27;guard&#x27;: 0, &#x27;items&#x27;: 1}) in stuck   # two boxes stored, third put waits
+
+# the trace in the example
+s = dict(start); shelf = []; rows = []
+def step(prog, box=None):
+    for op, n in prog:
+        if op == &#x27;down&#x27;: assert s[n] &gt; 0; s[n] -= 1
+        elif op == &#x27;up&#x27;: s[n] += 1
+        elif op == &#x27;put&#x27;: shelf.append(box)
+        else: shelf.pop(0)
+    rows.append((s[&#x27;free&#x27;], s[&#x27;items&#x27;], &#x27;&#x27;.join(shelf)))
+step(P, &#x27;A&#x27;); step(P, &#x27;B&#x27;); assert s[&#x27;free&#x27;] == 0
+step(C); step(P, &#x27;C&#x27;)
+assert rows == [(1, 1, &#x27;A&#x27;), (0, 2, &#x27;AB&#x27;), (1, 1, &#x27;B&#x27;), (0, 2, &#x27;BC&#x27;)] and 2+1-3 == 0 and 0+3-1 == 2
+
+# meeting point
+good = [[(&#x27;1&#x27;, &#x27;&#x27;), U(&#x27;a&#x27;), D(&#x27;b&#x27;), (&#x27;2&#x27;, &#x27;&#x27;)], [(&#x27;1&#x27;, &#x27;&#x27;), U(&#x27;b&#x27;), D(&#x27;a&#x27;), (&#x27;2&#x27;, &#x27;&#x27;)]]
+seen, stuck = explore(good, {&#x27;a&#x27;: 0, &#x27;b&#x27;: 0})
+assert not stuck and all(not (pc[i] &gt;= 3 and pc[1-i] &lt; 1) for pc, *_ in seen for i in (0, 1))
+late = [[(&#x27;1&#x27;, &#x27;&#x27;), D(&#x27;b&#x27;), U(&#x27;a&#x27;)], [(&#x27;1&#x27;, &#x27;&#x27;), D(&#x27;a&#x27;), U(&#x27;b&#x27;)]]
+seen, stuck = explore(late, {&#x27;a&#x27;: 0, &#x27;b&#x27;: 0})
+assert [pc for pc, _ in stuck] == [(1, 1)] and max(max(pc) for pc, *_ in seen) == 1
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="state_invariant.html">Invariants</a>, <a href="mutual_exclusion.html">Mutual exclusion</a>, <a href="thread.html">Thread</a></p><p><b>Inside.</b> <span title="">Concurrency and parallel programs</span></p><p><b>Holds.</b> <span title="A semaphore used only with the values 0 and 1">Binary semaphore</span>, <span title="The value equals the start plus the completed raises minus the completed waits, and it is never negative">Semaphore invariant</span></p><p><b>Also connected.</b> <a href="atomic_operation.html">Atomic operation</a>, <a href="circular_buffer.html">Circular buffer</a>, <a href="condition_variable.html">Condition variable</a>, <a href="deadlock.html">Deadlock</a>, <a href="dining_philosophers.html">Dining philosophers</a>, <a href="fetch_and_add.html">Fetch and add</a>, <a href="lock.html">Lock</a>, <a href="lock_ordering.html">Lock ordering</a>, <a href="queue_model.html">Queueing model</a>, <a href="starvation.html">Starvation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

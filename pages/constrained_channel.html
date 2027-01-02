@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Capacity of a constrained channel</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Capacity of a constrained channel</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>If some patterns are forbidden, the number of allowed strings grows at a rate set by the largest eigenvalue of the transition table. The logarithm of that eigenvalue is the number of bits that each symbol can carry.</strong></p><p>Each cell of a recording track holds a mark (1) or stays blank (0). Two marks side by side would run together, so 11 is forbidden. How many bits can \(n\) cells store?</p>
+<p>Of the 32 strings of five cells, 13 are allowed, so five cells store \(\log_213\approx3.70\) bits.</p>
+<p><strong>The steps.</strong></p>
+<ol><li>List the <em>states</em>: what must be remembered to know which symbols may follow. Here it is the last symbol. This <a href="state_augmentation.html">enlarged state</a> turns a rule about whole strings into a fixed table.</li><li>Let \(A_{ij}\) be the number of symbols that may be written in state \(i\) and lead to state \(j\).</li><li>Find the largest eigenvalue \(\lambda\) of \(A\) and a positive vector \(v\) with \(Av=\lambda v\).</li><li>The <strong>capacity</strong> is \(C=\log_2\lambda\) bits per symbol.</li></ol>
+<p><strong>Two conditions.</strong> Every state can be reached from every other, so \(A\) is <em>irreducible</em>. In each state a symbol leads to only one next state. Then, from a fixed start, strings and paths match one to one.</p>
+<p><strong>Why it works.</strong> The number \(N_n(i)\) of allowed strings of \(n\) symbols from state \(i\) is the sum of row \(i\) of \(A^n\), by <a href="walk_counting.html">counting walks</a>. For an irreducible table, the <a href="nonnegative_matrix.html">Perron-Frobenius theorem</a> gives \(\lambda&gt;0\) and a positive \(v\), with smallest entry \(v_{\min}\) and largest \(v_{\max}\). Since \(A^nv=\lambda^nv\) and \(A^n\ge0\),</p>
+<div class="math">\[\frac{v_i}{v_{\max}}\lambda^n\le N_n(i)\le\frac{v_i}{v_{\min}}\lambda^n .\]</div>
+<p>So \(\frac1n\log_2N_n(i)\to\log_2\lambda\) from every start.</p>
+<p><strong>The best source.</strong> In state \(i\), write each symbol that leads to \(j\) with probability \(v_j/(\lambda v_i)\). These add to 1 because \(Av=\lambda v\). Along \(n\) symbols from \(i\) to \(j\) the factors cancel and leave \(v_j/(\lambda^nv_i)\). So strings with the same ends are equally likely, and the <a href="entropy.html">entropy</a> per symbol tends to \(\log_2\lambda\). No source does better, since \(n\) symbols have entropy at most \(\log_2N_n(i)\). Claude Shannon published the capacity and these probabilities in 1948.</p></div><div class="txt"><h4>Example</h4><p><strong>Capacity.</strong> In state 0 both symbols are allowed, in state 1 only 0, so \(A=\begin{pmatrix}1&amp;1\\1&amp;0\end{pmatrix}\). The counts from state 0 are the Fibonacci numbers \(2,3,5,8,13\). From \(\lambda^2=\lambda+1\) we get \(\lambda=\frac{1+\sqrt5}2\approx1.618\) and \(C\approx0.694\). Here \(v=(\lambda,1)\).</p>
+<p><strong>Best source.</strong> After a 0, write 1 with probability \(1/\lambda^2\approx0.382\). A fair coin after each 0 gives only \(\frac23\) bit per cell.</p>
+<p><strong>A practical code.</strong> Turn 2 data bits into 3 cells, starting in mode S.</p>
+<table><tr><th>Data</th><th>In S: write, next</th><th>In T: write, next</th></tr><tr><td>00</td><td>000, S</td><td>100, S</td></tr><tr><td>01</td><td>000, T</td><td>100, T</td></tr><tr><td>10</td><td>010, S</td><td>001, S</td></tr><tr><td>11</td><td>010, T</td><td>101, S</td></tr></table>
+<p>No word contains 11. Words of S start with 0, and T follows only words that end in 0, so 11 never appears. The data 01 11 10 become 000 101 010. The modes share no word, so the next word tells the decoder which mode followed. One extra word ends the message. The rate \(\frac23\) is 96% of capacity.</p><h4>Where it goes wrong</h4><p><strong>An ambiguous table.</strong> Two states both write only 0, and either may follow. Then \(\lambda=2\) promises 1 bit, but there is one string of each length, so the capacity is 0.</p>
+<p><strong>A reducible table.</strong> State b writes 0 or 1 and stays, or writes 2 and moves to a. State a writes only 0, forever. Here \(\lambda=2\), but from a the capacity is 0.</p>
+<p><strong>What it costs.</strong> A rule about the last \(k\) binary symbols can need \(2^k\) states.</p><h4>Try it</h4><p>A receiver keeps time from the changes in a signal, so three equal symbols in a row are forbidden. Find the capacity and the number of strings of length 5.</p><details><summary>Show the solution</summary><p>Let the state be the length of the current run, 1 or 2. From 1, repeat (to 2) or change (to 1). From 2, only change. This is the same table, so \(C\approx0.694\). After a free first symbol, four more follow from state 1, which gives \(2\cdot8=16\) strings.</p></details><h4>Check</h4><div class="q"><p>Why does a fair coin after each 0 stay below capacity?</p><button type="button" data-ok=1>A 1 forces the next cell to be 0, so the best source writes 1 less often</button><p class="why" role="status" hidden>Right. The fair coin is best for one cell, not for the string.</p><button type="button">A fair coin gives less than 1 bit</button><p class="why" role="status" hidden>Not this one. It gives exactly 1 bit.</p><button type="button">The strings are too short</button><p class="why" role="status" hidden>Not this one. The rate is \(\frac23\) in the limit too.</p></div><h4>How it connects</h4><ul><li><a href="state_augmentation.html">Enlarging the state</a>: Once the last symbol is part of the state, the allowed moves no longer depend on older symbols. So one matrix, raised to a power, counts all strings.</li><li><a href="transfer_matrix_method.html">Transfer matrix method</a>: It counts configurations with the same kind of table. Here the logarithm of the growth factor becomes a limit on storage, and a source and a code come with it.</li><li><a href="channel_capacity.html">Channel capacity</a>: That page has random errors and no forbidden patterns. Here every cell is read without error, and only the rule reduces the rate. This code does not correct a wrongly read cell.</li><li><a href="topological_entropy.html">Topological entropy</a>: For the shift on the allowed endless strings, this is the growth rate of the number of words, so it equals \(C\) when measured in bits.</li><li><a href="subadditive_limit.html">Fekete's lemma</a>: Cutting an allowed string gives two allowed strings. So the limit exists even without a finite table, and each \(\frac1n\log_2\) of the number of allowed strings of length \(n\) is an upper bound.</li><li><a href="even_outcome_question.html">The best question splits the cases evenly</a>: There, too, the most even step need not belong to the best plan. Here the even choice after a 0 uses up the next cell too often.</li><li><a href="prefix_code.html">Prefix code</a>: A simpler code writes 0 for data bit 0 and 10 for data bit 1. It averages \(\frac23\) on fair bits, but the length depends on the data. Use the two-mode table when every block must have a fixed length.</li><li><a href="arithmetic_coding.html">Arithmetic coding</a>: Run its decoder on the data with the best source's probabilities, and it writes allowed strings at a rate near \(C\). It needs careful arithmetic, and one error can spoil the rest. The table needs eight entries.</li><li><a href="completion_count_marginal.html">A fair draw of the whole is not a fair draw of each part</a>: For a uniform draw among the strings of length \(n\), choose each symbol in proportion to the number of completions. If a power of \(A\) is positive, these chances tend to \(v_j/(\lambda v_i)\) far from the end.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np, random
+from itertools import product
+from math import log2, sqrt, isclose
+A=np.array([[1,1],[1,0]]); lam=(1+sqrt(5))/2; v=np.array([lam,1]); C=log2(lam)
+assert np.allclose(A@v,lam*v) and isclose(max(np.linalg.eigvalsh(A)),lam) and round(lam,3)==1.618 and round(C,3)==.694
+ok=lambda s:&#x27;11&#x27; not in s
+cnt=lambda n,f:sum(f(&#x27;&#x27;.join(s)) for s in product(&#x27;01&#x27;,repeat=n))
+assert [cnt(n,ok) for n in range(1,6)]==[2,3,5,8,13]==[int(np.linalg.matrix_power(A,n)[0].sum()) for n in range(1,6)]
+assert round(log2(13),2)==3.70
+def bounds(A,n):                        # the two-sided bound for an irreducible table
+    w,V=np.linalg.eig(A.astype(float)); k=w.real.argmax(); l=w[k].real; x=abs(V[:,k].real)
+    N=np.linalg.matrix_power(A.astype(object),n).sum(1).astype(float)
+    assert (x&gt;1e-9).all() and (x/x.max()*l**n&lt;=N*(1+1e-9)).all() and (N&lt;=x/x.min()*l**n*(1+1e-9)).all()
+rng=np.random.default_rng(0)
+for _ in range(200):
+    s=int(rng.integers(2,6)); B=rng.integers(0,2,(s,s)); p=rng.permutation(s)
+    B[p,np.roll(p,1)]=1                 # a cycle through all states makes it irreducible
+    for n in (1,7,30): bounds(B,n)
+bounds(np.array([[0,2],[1,0]]),9)       # period 2 is allowed
+# best source
+P=A*v[None,:]/(lam*v[:,None]); assert np.allclose(P.sum(1),1) and round(P[0,1],3)==.382 and isclose(P[0,1],lam**-2)
+def rate(P):
+    w,V=np.linalg.eig(P.T); pi=V[:,w.real.argmax()].real; pi/=pi.sum()
+    return -sum(pi[i]*P[i,j]*log2(P[i,j]) for i in range(len(P)) for j in range(len(P)) if P[i,j]&gt;0)
+assert isclose(rate(P),C) and isclose(rate(np.array([[.5,.5],[1,0]])),2/3)
+assert max(rate(np.array([[1-a,a],[1,0]])) for a in np.linspace(.01,.99,99))&lt;=C+1e-12
+for s in product((0,1),repeat=7):       # equal ends, equal chance
+    if ok(&#x27;&#x27;.join(map(str,s))):
+        q=1; i=0
+        for j in s: q*=P[i,j]; i=j
+        assert isclose(q,v[i]/(lam**7*v[0]))
+# the two-mode code
+E={&#x27;S&#x27;:{&#x27;00&#x27;:(&#x27;000&#x27;,&#x27;S&#x27;),&#x27;01&#x27;:(&#x27;000&#x27;,&#x27;T&#x27;),&#x27;10&#x27;:(&#x27;010&#x27;,&#x27;S&#x27;),&#x27;11&#x27;:(&#x27;010&#x27;,&#x27;T&#x27;)},
+   &#x27;T&#x27;:{&#x27;00&#x27;:(&#x27;100&#x27;,&#x27;S&#x27;),&#x27;01&#x27;:(&#x27;100&#x27;,&#x27;T&#x27;),&#x27;10&#x27;:(&#x27;001&#x27;,&#x27;S&#x27;),&#x27;11&#x27;:(&#x27;101&#x27;,&#x27;S&#x27;)}}
+def enc(d):
+    m=&#x27;S&#x27;; out=[]
+    for b in d: w,m=E[m][b]; out.append(w)
+    return out+[E[m][&#x27;00&#x27;][0]]
+mode=lambda w:&#x27;S&#x27; if w in(&#x27;000&#x27;,&#x27;010&#x27;) else &#x27;T&#x27;
+def dec(W): return [next(b for b,x in E[mode(w)].items() if x==(w,mode(z))) for w,z in zip(W,W[1:])]
+assert enc([&#x27;01&#x27;,&#x27;11&#x27;,&#x27;10&#x27;])[:3]==[&#x27;000&#x27;,&#x27;101&#x27;,&#x27;010&#x27;]
+for n in range(1,6):
+    for d in product((&#x27;00&#x27;,&#x27;01&#x27;,&#x27;10&#x27;,&#x27;11&#x27;),repeat=n): W=enc(d); assert ok(&#x27;&#x27;.join(W)) and dec(W)==list(d)
+assert round(2/3/C,2)==.96
+# failures
+J=np.ones((2,2)); assert isclose(max(np.linalg.eigvals(J).real),2)
+B=np.array([[1,0],[1,2]]); assert max(np.linalg.eigvals(B).real)==2 and np.linalg.matrix_power(B,20)[0].sum()==1
+assert isclose(log2(np.linalg.matrix_power(B,40)[1].sum())/40,1,abs_tol=.03)
+# three equal in a row
+run=lambda s:&#x27;000&#x27; not in s and &#x27;111&#x27; not in s
+assert [cnt(n,run) for n in range(1,6)]==[2,4,6,10,16] and 2*8==16
+# stuffing: 0-&gt;0, 1-&gt;10
+assert isclose(1/(.5*1+.5*2),2/3)
+# uniform draw of long strings: first-step chance tends to the best source
+M=np.linalg.matrix_power(A.astype(object),40).sum(1); N=np.linalg.matrix_power(A.astype(object),41).sum(1)
+assert isclose(M[1]/N[0],P[0,1],rel_tol=1e-9)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="walk_counting.html">Counting walks</a>, <a href="entropy.html">Entropy</a>, <a href="nonnegative_matrix.html">Nonnegative matrices and the Perron-Frobenius theorem</a></p><p><b>Inside.</b> <span title="">Information and coding theory</span></p><p><b>Also connected.</b> <a href="completion_count_marginal.html">A fair draw of the whole is not a fair draw of each part</a>, <a href="arithmetic_coding.html">Arithmetic coding</a>, <a href="channel_capacity.html">Channel capacity</a>, <a href="state_augmentation.html">Enlarging the state</a>, <a href="subadditive_limit.html">Fekete's lemma</a>, <a href="prefix_code.html">Prefix code</a>, <a href="even_outcome_question.html">The best question splits the cases evenly</a>, <a href="topological_entropy.html">Topological entropy</a>, <a href="transfer_matrix_method.html">Transfer matrix method</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
