@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Extremum seeking</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Extremum seeking</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Extremum seeking adds a small oscillation to an input, reads the slope of an unknown response from the way the output follows it, and moves the input uphill while the system runs.</strong></p><p>A motor tilts a solar panel, and a meter shows the power it delivers. Some angle gives the most power, but dust, clouds and the position of the sun keep changing it. At the present angle the meter shows 75 watts. That number alone does not say which way to turn. How can the motor find the best angle and stay near it?</p>
+<p>Rock the panel gently. If the power rises whenever the angle is a little larger, the best angle lies that way. If the power falls, it lies the other way. At the top of the curve, neither side wins.</p>
+<p><strong>The steps.</strong> Let \(y=f(u)\) be the power at angle \(u\), with \(f\) smooth and unknown. Choose a small amplitude \(a\), a frequency \(\omega\) and a gain \(k\). Keep a center \(c\), the present best guess, and a running average \(m\) of the readings. The gain must be so small that \(c\) moves little during one cycle.</p>
+<ol><li>Apply \(u=c+a\sin\omega t\).</li><li>Read \(y\) and subtract \(m\). This is the <strong>washout filter</strong>, with \(m'=h\,(y-m)\) and a rate \(h&gt;0\) well below \(\omega\).</li><li>Multiply by the same sine, and move the center by</li></ol>
+<div class="math">\[c'=k\,\frac2a\,(y-m)\sin\omega t .\]</div>
+<p>To find a minimum, change the sign of \(k\).</p>
+<p><strong>Why it climbs.</strong> Hold \(c\) and \(m\) still for one cycle and expand:</p>
+<div class="math">\[f(c+a\sin\omega t)=f(c)+a f'(c)\sin\omega t+\tfrac{a^2}2f''(c)\sin^2\omega t+\cdots\]</div>
+<p>Multiply by \(\sin\omega t\) and average. The constant and the squared term give 0, and \(\sin^2\omega t\) averages to \(\frac12\). So</p>
+<div class="math">\[\text{average of }c'=k\Big(f'(c)+\frac{a^2}8f'''(c)+\cdots\Big).\]</div>
+<p>The <a href="averaging_principle.html">averaging principle</a> says that with such a small gain the true center stays close to the solution of this averaged equation. That equation is <a href="gradient_descent.html">gradient ascent</a> in continuous time, although no slope was ever measured.</p>
+<p><strong>When the system needs time to respond.</strong> The sine must be slow enough for the output to settle at each angle, and \(c\) must be slower still. Under such conditions Krstić and Wang proved in 2000 that the loop stays near a local optimum if it starts close enough to it. We quote that result.</p></div><div class="txt"><h4>Example</h4><p>Suppose that \(f(u)=100-\frac14(u-30)^2\) watts, with \(u\) in degrees. The controller does not know this. Take \(c=20\) and \(a=2\).</p>
+<p><strong>One cycle by hand.</strong> Hold \(c\) and read at four equally spaced moments, where the sine is \(0,1,0,-1\).</p>
+<table><tr><th>angle</th><th>20</th><th>22</th><th>20</th><th>18</th></tr><tr><td>power</td><td>75</td><td>84</td><td>75</td><td>64</td></tr></table>
+<p>The average of power times sine is \((84-64)/4=5\). Multiplying by \(2/a=1\) gives slope \(5\), and indeed \(f'(20)=5\). Move the center by \(1\) times the slope, to 25. The next cycle gives slope \(2.5\) and center \(27.5\). Each cycle halves the distance to 30.</p>
+<p><strong>The continuous loop.</strong> Take \(\omega=10\) and \(h=1\) per second, and \(k=0.2\). The averaged equation is \(c'=-0.1(c-30)\), so \(c=30-10e^{-0.1t}\). At \(t=20\) seconds it predicts \(28.65\). A simulation of the full loop gives \(28.63\).</p>
+<p><strong>What the rocking loses.</strong> Even with \(c=30\), the panel keeps moving. The average power is \(100-\frac{a^2}4\cdot\frac12=99.5\) watts.</p><h4>Where it goes wrong</h4><p><strong>A late reading.</strong> If the meter reports \(d\) seconds late, the slope is multiplied by \(\cos\omega d\). With \(d=0.3\) and \(\omega=10\) the factor is \(\cos3=-0.99\), and the loop runs downhill. In the simulation the center goes from 20 to \(6.0\) in ten seconds. Use a slower sine, or delay the multiplying sine by the same \(d\).</p>
+<p><strong>No washout.</strong> Without step 2, the constant part of the power is multiplied by the sine as well. In the simulation the center then swings about \(2\) degrees to each side of 30.</p>
+<p><strong>An uneven peak.</strong> The loop settles where \(f'+\frac{a^2}8f'''=0\), slightly off the top. It also finds only a local top.</p>
+<p><strong>Cost.</strong> Each sample takes a few operations, and two numbers are stored. The expense is time, since many cycles are needed. To tune several inputs, give each its own frequency and average long enough to tell them apart.</p><h4>Try it</h4><p>A tuning knob is rocked with \(a=0.5\) about a center \(c\). At sine values \(0,1,0,-1\) the signal strength is \(50,47,50,49\). The response is quadratic. Find the slope, the curvature and the position of the peak. If each cycle moves the center by \(g\) times the slope, which \(g\) reach the peak in the long run?</p><details><summary>Show the solution</summary><p>The slope is \(\frac{47-49}{2(0.5)}=-2\). The curvature is \(\frac{47+49-2(50)}{0.5^2}=-16\). The slope of a quadratic is zero at \(c-\frac{f'(c)}{f''(c)}=c-\frac{-2}{-16}=c-0.125\).</p>
+<p>After one cycle the distance to the peak is multiplied by \(1-16g\). It shrinks exactly when \(0&lt;g&lt;\frac18\), and \(g=\frac1{16}\) lands on the peak at once.</p></details><h4>Check</h4><div class="q"><p>The panel loop has settled at 30 degrees, and the average power is \(0.5\) watt below the peak. Which change reduces this loss?</p><button type="button">A larger gain \(k\)</button><p class="why" role="status" hidden>Not this one. The center is already at the peak. The loss comes from the rocking.</p><button type="button" data-ok=1>A smaller amplitude \(a\)</button><p class="why" role="status" hidden>Right. The loss is \(a^2|f''|/4\), so half the amplitude leaves a quarter of it. Noise in the readings then disturbs the slope twice as much.</p><button type="button">A faster sine</button><p class="why" role="status" hidden>Not this one. The average of \(\sin^2\omega t\) is \(\frac12\) at every frequency.</p></div><h4>How it connects</h4><ul><li><a href="averaging_principle.html">Averaging principle</a>: The center moves slowly and the sine quickly, so the center follows the average of its rate of change over a cycle, and that average is \(k\) times the slope, up to a small error of order \(a^2\).</li><li><a href="comparison_removes_shared_error.html">Choose a comparison that removes a shared error</a>: The values of the sine add to zero over a cycle, so a constant level of power cancels and only the response to the rocking remains.</li><li><a href="lock_in_detection.html">Lock-in detection</a>: The multiplication and the averaging are the same. There the result is a number to report, and here it steers the input.</li><li><a href="finite_difference.html">Finite difference method</a>: With four readings per cycle the slope is the central difference \(\frac{f(c+a)-f(c-a)}{2a}\). Taking one such difference is enough when the system holds still between two readings.</li><li><a href="stochastic_approximation.html">Stochastic approximation</a>: With random trial steps that shrink over time, it can converge to the exact optimum of a fixed response despite noise. Extremum seeking keeps its amplitude and gain, so it can follow an optimum that moves, and it never stops rocking.</li><li><a href="derivative_free_search.html">Derivative-free optimization</a>: It compares values at separate trial points and suits repeatable tests of a fixed function. A drift between two trials can mislead it.</li><li><a href="adaptive_control.html">Adaptive control</a>: Most adaptive laws reduce an error from a known target. Here the target itself is unknown, and the loop drives an estimated slope to zero.</li><li><a href="quasi_steady_state.html">Quasi-steady state</a>: For a system with its own dynamics, \(f(u)\) is the resting output at input \(u\), which is a good description only while \(u\) changes slowly.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+f = lambda u: 100-(u-30)**2/4
+s = np.array([0, 1, 0, -1.])
+def cycle(c, a=2):
+    y = f(c+a*s); return y, 2/a*np.mean(y*s)
+y, g = cycle(20); assert list(y) == [75, 84, 75, 64] and np.isclose(g, 5)
+assert np.isclose(cycle(25)[1], 2.5) and np.isclose(25+2.5, 27.5)
+def loop(f, c, k=.2, w=10, a=2, h=1., delay=0., T=60, N=400):
+    dt = 2*np.pi/w/N; n = int(round(T/dt)); late = int(round(delay/dt))
+    m = f(c); Y = []; C = []
+    for i in range(n):
+        q = np.sin(w*i*dt); Y.append(f(c+a*q)); y = Y[max(0, i-late)]
+        c += dt*k*2/a*(y-m)*q
+        if h: m += dt*h*(y-m)
+        C.append(c)
+    return np.arange(1, n+1)*dt, np.array(C)
+t, C = loop(f, 20); i = np.searchsorted(t, 20)
+assert round(C[i], 2) == 28.63 and round(30-10*np.exp(-2), 2) == 28.65
+assert abs(C-(30-10*np.exp(-.1*t))).max() &lt; .13 and abs(C[t &gt; 50]-30).max() &lt; .2
+x = np.linspace(0, 2*np.pi, 1000, endpoint=False)
+assert np.isclose(f(30+2*np.sin(x)).mean(), 99.5)
+# a late reading reverses the climb
+assert round(np.cos(3), 2) == -.99
+t, C = loop(f, 20, delay=.3, T=12); assert round(C[np.searchsorted(t, 10)], 1) == 6.0
+# no washout: m stays 0
+def raw(c=20., k=.2, w=10, a=2, T=100, N=400):
+    dt = 2*np.pi/w/N; out = []
+    for i in range(int(T/dt)):
+        q = np.sin(w*i*dt); c += dt*k*2/a*f(c+a*q)*q; out.append(c)
+    return np.array(out[-4*N:])
+r = raw(); assert abs(r.max()-32) &lt; .1 and abs(r.min()-28) &lt; .1
+# uneven peak: f&#x27; + a^2 f&#x27;&#x27;&#x27;/8 = 0
+for a in (.5, 1.):
+    p = lambda u: -u**2/2+u**3/10
+    avg = lambda c: 2/a*np.mean(p(c+a*np.sin(x))*np.sin(x))
+    for c in (-.2, .1, .4): assert np.isclose(avg(c), (-c+.3*c*c)+a*a/8*.6)
+t, C = loop(p, .3, a=1., T=150); assert .07 &lt; C[t &gt; 140].mean() &lt; .085
+# exercise
+a = .5; sl = (47-49)/(2*a); cu = (47+49-100)/a**2
+assert sl == -2 and cu == -16 and -sl/cu == -.125 and 1+cu/16 == 0 and 1+cu/8 == -1
+# check: half the amplitude leaves a quarter of the loss
+assert np.isclose(100-f(30+np.sin(x)).mean(), .125)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="averaging_principle.html">Averaging principle</a>, <a href="feedback_control.html">Feedback control</a>, <a href="gradient_descent.html">Gradient descent</a></p><p><b>Inside.</b> <a href="adaptive_control.html">Adaptive control</a></p><p><b>Holds.</b> <span title="A filter that subtracts the running average of a measurement so that only its changes remain">Washout filter</span></p><p><b>Also connected.</b> <a href="adaptive_control.html">Adaptive control</a>, <a href="comparison_removes_shared_error.html">Choose a comparison that removes a shared error</a>, <a href="derivative_free_search.html">Derivative-free optimization</a>, <a href="finite_difference.html">Finite difference method</a>, <a href="lock_in_detection.html">Lock-in detection</a>, <a href="quasi_steady_state.html">Quasi-steady state</a>, <a href="stochastic_approximation.html">Stochastic approximation</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

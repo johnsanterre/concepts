@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Essentially non-oscillatory schemes</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Essentially non-oscillatory schemes</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An essentially non-oscillatory scheme estimates the value at a cell wall from several groups of neighboring cells and gives almost no weight to a group that contains a jump.</strong></p><p>A block of dyed water drifts to the right along a channel, and we store the average concentration in each cell. Near the front of the block, five neighboring averages are \(1,1,1,1,0\). To move the dye, we need the concentration at the right wall of the third cell. An accurate formula that always uses all five cells gives \(1.05\), more than any cell holds. Which cells should the estimate use?</p>
+<p>An <strong>essentially non-oscillatory</strong> (ENO) scheme looks at the data first and avoids cells across a jump. Call the averages \(v_{-2},v_{-1},v_0,v_1,v_2\). We want the value at the right wall of cell 0. Three groups of three neighboring cells contain cell 0. Each group fixes one parabola with the right averages, and its value at the wall is</p>
+<div class="math">\[q_0=\tfrac{2v_{-2}-7v_{-1}+11v_0}6,\quad q_1=\tfrac{-v_{-1}+5v_0+2v_1}6,\quad q_2=\tfrac{2v_0+5v_1-v_2}6 .\]</div>
+<p>ENO keeps one of the three. It starts from cell 0 and twice adds the neighbor on the side where the next divided difference is smaller in size. The result is third order.</p>
+<p><strong>Weighted ENO (WENO)</strong> uses all three.</p>
+<ol><li>Compute \(q_0,q_1,q_2\).</li><li>Measure how much each parabola \(p_k\) varies. Here \(h\) is the cell width and the integrals run over cell 0:</li></ol>
+<div class="math">\[\beta_k=h\int(p_k')^2\,dx+h^3\int(p_k'')^2\,dx .\]</div>
+<p>In terms of the averages,</p>
+<div class="math">\[\begin{aligned}\beta_0&amp;=\tfrac{13}{12}(v_{-2}-2v_{-1}+v_0)^2+\tfrac14(v_{-2}-4v_{-1}+3v_0)^2,\\ \beta_1&amp;=\tfrac{13}{12}(v_{-1}-2v_0+v_1)^2+\tfrac14(v_{-1}-v_1)^2,\\ \beta_2&amp;=\tfrac{13}{12}(v_0-2v_1+v_2)^2+\tfrac14(3v_0-4v_1+v_2)^2.\end{aligned}\]</div>
+<ol start="3"><li>Take \(d=(\frac1{10},\frac6{10},\frac3{10})\) and a small \(\varepsilon\), often \(10^{-6}\). Set \(\alpha_k=d_k/(\varepsilon+\beta_k)^2\) and \(w_k=\alpha_k/(\alpha_0+\alpha_1+\alpha_2)\).</li><li>The wall value is \(w_0q_0+w_1q_1+w_2q_2\). For flow to the right, use it in the flux of the <a href="finite_volume.html">finite volume</a> update, inside each stage of a <a href="runge_kutta.html">Runge-Kutta</a> step.</li></ol>
+<p><strong>Why it works.</strong> The sum \(d_0q_0+d_1q_1+d_2q_2\) is the wall value of the quartic with all five averages, so its error is \(O(h^5)\). Where the profile \(u\) is smooth and \(u'\ne0\), Taylor expansion gives \(\beta_k=(hu')^2(1+O(h^2))\), so \(w_k-d_k=O(h^2)\). Both sets of weights sum to 1, and therefore</p>
+<div class="math">\[\sum_kw_kq_k-\sum_kd_kq_k=\sum_k(w_k-d_k)(q_k-u_{\text{wall}})=O(h^2)\,O(h^3).\]</div>
+<p>The result is still fifth order. A group that crosses a jump has \(\beta_k\) of the size of the jump squared, while a smooth group has \(\beta_k=O(h^2)\). So the crossing group gets almost no weight.</p>
+<p>For fixed weights, <a href="godunov_barrier.html">Godunov's barrier</a> rules out this accuracy without false peaks. Here the weights are chosen after seeing the data, as in <a href="nonlinear_approximation.html">nonlinear approximation</a>.</p>
+<p>Harten, Engquist, Osher and Chakravarthy published ENO in 1987, and Liu, Osher and Chan the weighted form in 1994. The \(\beta_k\) and \(w_k\) above are from Jiang and Shu (1996).</p></div><div class="txt"><h4>Example</h4><p>For \(1,1,1,1,0\) the candidates are \(q=(1,\,1,\,\frac76)\).</p>
+<p><strong>Fixed weights:</strong> \(0.1+0.6+0.3\cdot\frac76=1.05\).</p>
+<p><strong>WENO:</strong> \(\beta_0=\beta_1=0\) and \(\beta_2=\frac{13}{12}+\frac14=\frac43\). With \(\varepsilon=10^{-6}\), \(\alpha_0=10^{11}\), \(\alpha_1=6\cdot10^{11}\) and \(\alpha_2\approx0.17\). The weights are \(\frac17\), \(\frac67\) and about \(2.4\cdot10^{-13}\). The wall value is 1 up to \(10^{-13}\).</p>
+<p><strong>A whole trip.</strong> A block of height 1 and length 30 cells goes once around a ring of 100 cells, in 200 steps of half a cell, with a three-stage Runge-Kutta method.</p>
+<table><tr><th>weights</th><th>highest average</th><th>lowest average</th></tr><tr><td>fixed</td><td>\(1.072\)</td><td>\(-0.072\)</td></tr><tr><td>WENO</td><td>\(1.0003\)</td><td>\(-0.0003\)</td></tr></table>
+<p>A small overshoot remains, hence the word "essentially".</p><h4>Where it goes wrong</h4><p><strong>No clean group.</strong> For a pulse two cells wide, \(0,0,1,1,0\), every group crosses a jump. The candidates are \(\frac{11}6,\frac76,\frac76\). Any average of them is at least \(\frac76\), so no choice of weights brings the wall value down to the highest average, 1.</p>
+<p><strong>Flat points.</strong> Where \(u'=0\), the leading part of \(\beta_k\) vanishes and \(w_k\) can be far from \(d_k\). The problem below loses two orders. Henrick, Aslam and Powers (2005) changed the weights to repair this. The units of \(\beta_k\) are those of \(u^2\), so the effect of \(\varepsilon\) depends on the scale of the data.</p>
+<p><strong>Euler steps.</strong> With the fixed weights, one Euler step that moves the profile by \(\nu\) cells multiplies the squared size of a long wave of angle \(\theta\) per cell by about \(1+\nu^2\theta^2\). The wave grows.</p>
+<p><strong>Cost.</strong> A stage takes \(O(N)\) work for \(N\) cells, with more arithmetic per wall than a limiter. It reaches three cells to the left and two to the right, so the ends of the channel need extra cells.</p><h4>Try it</h4><p>For \(u=x^3\) and cells of width 1 centered at \(-2,\dots,2\), the averages are \(-8.5,-1.25,0,1.25,8.5\). Find the value at the wall \(x=\frac12\) with the fixed weights and with WENO, using \(\varepsilon=0\). What is the WENO error for cells of width \(h\)?</p><details><summary>Show the solution</summary><p>The candidates are \(-1.375,\ 0.625,\ -0.375\). The fixed weights give \(-0.1375+0.375-0.1125=0.125\), which is exact.</p>
+<p>The indicators are \(42.0625,\ 1.5625,\ 42.0625\). Then \(w_1\approx0.999\), and the WENO value is about \(0.624\). The error is about \(0.499\).</p>
+<p>With width \(h\), all averages are multiplied by \(h^3\) and the weights stay the same. The error is \(0.499\,h^3\), so halving \(h\) divides it by 8 and not by 32.</p></details><h4>Check</h4><div class="q"><p>The group \(v_0,v_1,v_2\) crosses a jump. On the other two groups \(u\) is smooth with \(u'\ne0\), and \(\varepsilon\) is negligible. What is the order of the WENO wall value as \(h\to0\)?</p><button type="button">Fifth, as in smooth regions</button><p class="why" role="status" hidden>Not this one. The fifth order needs all three candidates with weights close to \(d\).</p><button type="button" data-ok=1>Third</button><p class="why" role="status" hidden>Right. The weights tend to \(\frac17\) and \(\frac67\). Each remaining candidate has error \(O(h^3)\), and these weights do not cancel the leading errors.</p><button type="button">First, because of the jump</button><p class="why" role="status" hidden>Not this one. The crossing group has a weight of order \(h^4\), so it adds only a very small error.</p></div><h4>How it connects</h4><ul><li><a href="nonlinear_approximation.html">Keep the largest terms</a>: There, choosing \(M\) terms after seeing the signal is at least as accurate as any \(M\) terms fixed in advance. Here, choosing the weights after seeing the averages gives high order without large false peaks.</li><li><a href="averaging_keeps_linear_inequalities.html">Averages keep linear inequalities</a>: The weights are not negative and sum to 1, so the wall value lies between the smallest and the largest candidate. This helps if one candidate is good and cannot help if all are too high.</li><li><a href="godunov_barrier.html">Godunov's order barrier</a>: A linear scheme keeps rising data rising only if none of its coefficients is negative. With the fixed weights \(d\), an Euler step of \(\nu\) cells multiplies \(v_{-2}\) by \(-\frac\nu4\) and \(v_1\) by \(-\frac\nu2\).</li><li><a href="slope_limiter.html">Slope limiter</a>: For one unknown in one dimension, a limited line in each cell keeps the total variation from growing, at second order at best. Choose it if values must stay in range. Choose WENO if fine smooth detail must survive beside jumps.</li><li><a href="lax_wendroff.html">Lax-Wendroff scheme</a>: One fixed formula is cheaper and has no indicators to compute. It is the better choice if the profile has no jumps.</li><li><a href="discontinuous_galerkin.html">Discontinuous Galerkin method</a>: It stores several numbers per cell and reaches only the next cells, which suits irregular meshes. It needs a limiter near jumps. WENO stores one number per cell and reaches further.</li><li><a href="riemann_solver.html">Riemann solver</a>: For nonlinear laws the same formulas, mirrored, give a second value from the right of each wall, and a Riemann solver turns the two values into one flux.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+D = np.array([.1, .6, .3])
+def cand(a, b, c, e, f): return np.array([(2*a-7*b+11*c)/6, (-b+5*c+2*e)/6, (2*c+5*e-f)/6])
+def beta(a, b, c, e, f):
+    return np.array([13/12*(a-2*b+c)**2+(a-4*b+3*c)**2/4, 13/12*(b-2*c+e)**2+(b-e)**2/4,
+                     13/12*(c-2*e+f)**2+(3*c-4*e+f)**2/4])
+def weights(v, eps=1e-6):
+    al = (D/((eps+beta(*v))**2).T).T; return al/al.sum(0)
+def weno(v, eps=1e-6): return (weights(v, eps)*cand(*v)).sum(0)
+def fixed(v, eps=0): return (cand(*v).T@D).T
+# candidates and indicators from the parabolas themselves
+rng = np.random.default_rng(0)
+def parabola(m, v):   # coefficients c0,c1,c2 with the given averages on cells of width 1 centered at m
+    return np.linalg.solve([[1, j, j*j+1/12] for j in m], v)
+for _ in range(20):
+    v = rng.normal(size=5)
+    for k in range(3):
+        c = parabola([k-2, k-1, k], v[k:k+3])
+        assert np.isclose(c@[1, .5, .25], cand(*v)[k])
+        assert np.isclose(c[1]**2+4*c[2]**2/12+4*c[2]**2, beta(*v)[k])   # h=1
+    A = [[((j+.5)**(n+1)-(j-.5)**(n+1))/(n+1) for n in range(5)] for j in range(-2, 3)]
+    assert np.isclose(np.linalg.solve(A, v)@[.5**n for n in range(5)], fixed(v))
+I = np.eye(5); assert np.allclose([fixed(r) for r in I], [1/30, -13/60, 47/60, 9/20, -1/20])
+# example
+v = np.array([1, 1, 1, 1, 0.])
+assert np.allclose(cand(*v), [1, 1, 7/6]) and np.isclose(fixed(v), 1.05) and np.allclose(beta(*v), [0, 0, 4/3])
+al = D/(1e-6+beta(*v))**2; assert np.allclose(al[:2], [1e11, 6e11]) and round(al[2], 2) == .17
+w = weights(v); assert np.allclose(w[:2], [1/7, 6/7]) and abs(w[2]-2.4e-13) &lt; 5e-15 and abs(weno(v)-1) &lt; 1e-13
+def trip(u, nu, steps, rec):
+    def L(u):
+        F = rec([np.roll(u, 2), np.roll(u, 1), u, np.roll(u, -1), np.roll(u, -2)]); return nu*(np.roll(F, 1)-F)
+    for _ in range(steps):
+        a = u+L(u); b = .75*u+.25*(a+L(a)); u = u/3+2/3*(b+L(b))
+    return u
+u0 = np.zeros(100); u0[20:50] = 1
+a, b = trip(u0, .5, 200, fixed), trip(u0, .5, 200, weno)
+assert (round(a.max(), 3), round(a.min(), 3), round(b.max(), 4), round(b.min(), 4)) == (1.072, -.072, 1.0003, -.0003)
+assert np.isclose(b.sum(), 30)
+# fifth order at a point with u&#x27; != 0, and beta ratios 1 + O(h^2)
+E, R = [], []
+for h in (.1, .05, .025):
+    v = np.array([(np.exp(m*h)-np.exp((m-1)*h))/h for m in range(-2, 3)])
+    E.append(abs(weno(v)-1)); R.append(np.ptp(beta(*v))/beta(*v)[1]/h**2)
+assert 30 &lt; E[0]/E[1] &lt; 33 and 30 &lt; E[1]/E[2] &lt; 33 and max(R)/min(R) &lt; 1.2
+# no clean group
+q = cand(0, 0, 1, 1, 0); assert np.allclose(q, [11/6, 7/6, 7/6]) and weno(np.array([0, 0, 1, 1, 0.])) &gt; 7/6
+# flat point
+v = np.array([-8.5, -1.25, 0, 1.25, 8.5]); assert np.allclose(v, [j**3+j/4 for j in range(-2, 3)])
+assert np.allclose(cand(*v), [-1.375, .625, -.375]) and np.isclose(fixed(v), .125) and np.allclose(beta(*v), [42.0625, 1.5625, 42.0625])
+assert round(weights(v, 0)[1], 3) == .999 and round(weno(v, 0), 3) == .624 and round(weno(v, 0)-.125, 3) == .499
+assert np.isclose(weno(v/8, 0)-1/64, (weno(v, 0)-.125)/8)
+# check: weights 1/7, 6/7 leave a third-order error, and the crossing weight falls like h^4
+assert not np.isclose((cand(*v)[0]+6*cand(*v)[1])/7, .125)
+E, W = [], []
+for h in (.02, .01, .005):
+    v = np.array([(np.exp(m*h)-np.exp((m-1)*h))/h-5*(m == 2) for m in range(-2, 3)])
+    E.append(abs(weno(v, 0)-1)); W.append(weights(v, 0)[2])
+assert 7.5 &lt; E[1]/E[2] &lt; 8.5 and 15 &lt; W[1]/W[2] &lt; 17
+# coefficients of u[-3..2] in the change of cell 0, and an Euler step that amplifies a long wave
+I6 = np.eye(6); ch = np.array([fixed(r[:5])-fixed(r[1:]) for r in I6])
+assert np.isclose(ch[1], -1/4) and np.isclose(ch[4], -1/2) and ch[[0, 2, 5]].min() &gt; 0
+for nu in (.1, .5):
+    t = .05; z = np.exp(1j*t*np.arange(-3, 3)); g = 1-nu*(fixed(z[1:6])-fixed(z[0:5]))/z[3]
+    assert np.isclose(abs(g)**2, 1+nu**2*t**2, atol=1e-7)
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="finite_volume.html">Finite volume method</a>, <a href="godunov_barrier.html">Godunov's order barrier</a>, <a href="slope_limiter.html">Slope limiter</a>, <a href="taylor_series.html">Taylor series</a></p><p><b>Inside.</b> <a href="finite_volume.html">Finite volume method</a></p><p><b>Holds.</b> <span title="A wall value computed from one group of cells, which is grown step by step toward the side where the data vary less">ENO reconstruction</span>, <span title="A number that measures how strongly the parabola through one group of cell averages varies inside the cell">Smoothness indicator</span></p><p><b>Also connected.</b> <a href="averaging_keeps_linear_inequalities.html">Averages keep linear inequalities</a>, <a href="discontinuous_galerkin.html">Discontinuous Galerkin method</a>, <a href="nonlinear_approximation.html">Keep the largest terms</a>, <a href="lax_wendroff.html">Lax-Wendroff scheme</a>, <a href="riemann_solver.html">Riemann solver</a>, <a href="runge_kutta.html">Runge-Kutta methods</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

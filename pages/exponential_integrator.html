@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Exponential integrators</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Exponential integrators</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>An exponential integrator solves the fast linear part of a differential equation exactly in every step and approximates only the remainder, so the linear part no longer limits the step size.</strong></p><p>A thin heating wire loses heat so fast that a temperature difference shrinks like \(e^{-100t}\), with \(t\) in seconds. The heating current changes slowly, and a small extra loss depends on the temperature in a nonlinear way. We want to follow the wire for minutes. Euler's method must take steps below \(0.02\) seconds because of the fast loss. But the fast loss is the one part that a formula solves. Can we use that formula and let only the slow rest decide the step?</p>
+<p>Write the equation as</p>
+<div class="math">\[y'=Ly+N(t,y),\]</div>
+<p>where \(L\) is a fixed number or matrix that holds the fast linear part, and \(N\) is the remainder.</p>
+<p><strong>An exact formula.</strong> Along the true solution, treat \(N(s,y(s))\) as a given input. The equation is then linear, so by the <a href="superposition_principle.html">superposition principle</a> the inputs at different times add, and each is carried forward by \(e^{(\text{time left})L}\). This is <a href="duhamel_principle.html">Duhamel's principle</a>. Over one step of length \(h\) from \(t_n\),</p>
+<div class="math">\[y(t_n+h)=e^{hL}y(t_n)+\int_0^he^{(h-\tau)L}\,N\big(t_n+\tau,y(t_n+\tau)\big)\,d\tau .\]</div>
+<p>An <strong>exponential integrator</strong> keeps the exponentials exact and approximates only \(N\) under the integral.</p>
+<p><strong>One stage.</strong> Hold \(N\) at its value at the start of the step. This gives the <strong>exponential Euler method</strong>,</p>
+<div class="math">\[y_{n+1}=e^{hL}y_n+h\,\varphi_1(hL)\,N(t_n,y_n),\qquad\varphi_1(z)=\int_0^1e^{(1-s)z}ds=\frac{e^z-1}z,\quad\varphi_1(0)=1 .\]</div>
+<p><strong>Two stages.</strong> Call that result \(a\). Now let \(N\) change along a straight line from \(N(t_n,y_n)\) to \(N(t_n+h,a)\):</p>
+<div class="math">\[y_{n+1}=a+h\,\varphi_2(hL)\big(N(t_n+h,a)-N(t_n,y_n)\big),\qquad\varphi_2(z)=\int_0^1e^{(1-s)z}s\,ds=\frac{e^z-1-z}{z^2}.\]</div>
+<p>Papers call these ETD1 and ETD2RK, for <em>exponential time differencing</em>. Methods of this kind appeared around 1960, in work by Certaine and by Pope among others.</p>
+<p><strong>Why \(L\) drops out of the error.</strong> Assume that</p>
+<ol><li>\(\|e^{sL}\|\le1\) for \(s\ge0\), as for a symmetric matrix without positive eigenvalues in the Euclidean norm;</li><li>\(\|N(t,u)-N(t,v)\|\le K\|u-v\|\) with \(K&gt;0\), in a region that contains the true and the computed values;</li><li>\(N(t,y(t))\) changes at a rate of at most \(M\) along the true solution.</li></ol>
+<p>In one exponential Euler step from the true value, \(N\) is wrong by at most \(M\tau\) at time \(\tau\), so the error is at most \(\int_0^hM\tau\,d\tau=Mh^2/2\). An error already present grows at most by the factor \(1+hK\), because \(\|\varphi_1(hL)\|\le1\) as an average of the \(e^{sL}\). Adding up the steps to time \(T\) gives</p>
+<div class="math">\[\|y_n-y(t_n)\|\le\frac{hM}2\cdot\frac{e^{KT}-1}K .\]</div>
+<p>The size of \(L\) does not appear. It can still enter through \(M\), since \(N(t,y(t))\) changes fast while \(y\) does.</p></div><div class="txt"><h4>Example</h4><p>Let \(y\) be the wire's temperature above the room, in hundreds of degrees, with \(y'=-100y+200-y^2\) and \(y(0)=0\). Take \(L=-100\), \(N=200-y^2\) and \(h=0.1\). Then \(hL=-10\), \(e^{-10}\approx0.0000454\) and \(h\varphi_1(-10)=(1-e^{-10})/100\approx0.00999955\).</p>
+<ul><li>Step 1: \(N=200\), so \(y_1=0.00999955\cdot200=1.99991\).</li><li>Step 2: \(N=200-3.99964=196.00036\), so \(y_2=0.00009+1.95991=1.96001\).</li><li>Step 3: \(y_3=1.96158\).</li></ul>
+<p>The true solution has settled at \(-50+\sqrt{2700}=1.96152\). Explicit Euler with the same \(h\) gives \(20\), then \(-200\), then \(-2180\).</p>
+<p>Now vary the heating: \(N=200+100\sin t-y^2\). The errors at \(t=1\) are as follows.</p>
+<table><tr><th>\(h\)</th><th>exponential Euler</th><th>two stages</th><th>explicit Euler</th></tr><tr><td>0.1</td><td>\(-0.0470\)</td><td>\(0.0021\)</td><td>useless</td></tr><tr><td>0.05</td><td>\(-0.0204\)</td><td>\(0.0008\)</td><td>useless</td></tr></table>
+<p>Halving \(h\) roughly halves the first error. The second falls by a factor of 2.6 here, and the factor 4 of a second-order method appears only when \(100h\) is small.</p><h4>Where it goes wrong</h4><p><strong>Fast parts left in \(N\).</strong> Split \(y'=-101y+100\) as \(L=-1\) and \(N=100-100y\). With \(h=0.1\), exponential Euler multiplies an error by \(e^{-0.1}-10\,\varphi_1(-0.1)\approx-8.6\) per step. Nothing is gained. The method needs a remainder with moderate \(hK\).</p>
+<p><strong>Cancellation.</strong> In double precision \((e^z-1-z)/z^2\) at \(z=10^{-8}\) gives about \(-0.61\) instead of \(0.5\). For small \(|z|\) use the Taylor series.</p>
+<p><strong>The cost for systems.</strong> For \(m\) unknowns and a full matrix \(L\), computing \(e^{hL}\) and \(\varphi_1(hL)\) takes on the order of \(m^3\) operations, and each step then takes about \(m^2\). A new step size needs new matrices. The method pays when \(L\) is diagonal in a convenient basis, or when \(\varphi_1(hL)v\) can be approximated from products with \(L\).</p><h4>Try it</h4><p>A small sensor follows a bath that warms steadily: \(y'=-50y+50t\) with \(y(0)=0\). Take one step \(h=0.2\) with \(L=-50\). What do the two methods give? The exact solution is \(y=t-\frac{1-e^{-50t}}{50}\).</p><details><summary>Show the solution</summary><p>Here \(hL=-10\). At the start \(N=0\) and \(y=0\), so exponential Euler gives \(a=0\). The bound \(Mh^2/2\) with \(M=50\) allows an error up to 1.</p>
+<p>At the end of the step \(N=10\). With \(\varphi_2(-10)=(e^{-10}-1+10)/100\approx0.0900005\), the second stage gives \(0.2\cdot0.0900005\cdot10=0.180001\).</p>
+<p>The exact value is \(0.2-0.02(1-e^{-10})=0.180001\). The two agree completely, because \(N=50t\) really is a straight line in time.</p></details><h4>Check</h4><div class="q"><p>For \(y'=-1000y+3\) you take exponential Euler steps of length \(0.5\). The starting value is exact. How large is the error, apart from rounding?</p><button type="button" data-ok=1>Zero</button><p class="why" role="status" hidden>Right. \(N=3\) never changes, so holding it fixed in the step is no approximation.</p><button type="button">It grows without bound, since \(1000h\) is far above 2</button><p class="why" role="status" hidden>Not this one. That limit belongs to explicit Euler, whose factor is \(1-1000h\). Here the factor is \(e^{-500}\).</p><button type="button">About \(0.5\), since the method has first order</button><p class="why" role="status" hidden>Not this one. First order describes the error caused by a changing \(N\), and here \(M=0\).</p></div><h4>How it connects</h4><ul><li><a href="superposition_principle.html">Superposition principle</a>: The inputs at different times contribute separately and add, which turns the equation into an exact integral where only the remainder \(N\) has to be approximated.</li><li><a href="duhamel_principle.html">Duhamel's principle</a>: It is the exact formula for a known input. The integrator applies it over one step to an input that depends on the unknown solution.</li><li><a href="implicit_method.html">Implicit method</a>: Implicit Euler also allows long steps, at the price of solving equations. For a fast oscillation, \(L=100i\) and \(h=0.1\), its factor has size \(1/\sqrt{101}\approx0.0995\), so one step removes nine tenths of the wave, while \(|e^{hL}|=1\) keeps it. With a strongly decaying \(L\) and a cheap linear solver, the semi-implicit Euler step \(y_{n+1}=(1-hL)^{-1}(y_n+hN)\) is often enough. Its error in the table's first row would be \(-0.0530\).</li><li><a href="strang_splitting.html">Strang splitting</a>: It also solves \(L\) exactly, but runs \(N\) alone before and after. For \(y'=-100y+200\) with \(h=0.1\) it settles at \(10.0009\) instead of \(2\). Exponential Euler settles at exactly \(2\). Splitting is the better choice when both parts have known exact motions and \(h\) resolves them.</li><li><a href="integrating_factor.html">Integrating factor</a>: Applying Euler to \(e^{-tL}y\) gives \(y_{n+1}=e^{hL}(y_n+hN)\), the integrating factor method. In the same test it settles at \(0.0009\) instead of \(2\).</li><li><a href="matrix_exponential.html">Matrix exponential</a>: One exponential gives \(\varphi_1\) without a division: \(\exp\begin{pmatrix}A&amp;b\\0&amp;0\end{pmatrix}=\begin{pmatrix}e^A&amp;\varphi_1(A)b\\0&amp;1\end{pmatrix}\), even for a singular \(A\).</li><li><a href="spectral_method.html">Spectral method</a>: In a basis of waves a constant-coefficient \(L\) is diagonal, so every \(\varphi\) is a list of numbers and a step costs little more than an explicit one.</li><li><a href="krylov_subspace.html">Krylov subspaces</a>: For a large sparse \(L\), \(\varphi_1(hL)v\) is approximated inside a small space built from \(v,Lv,L^2v,\dots\), without forming a full matrix.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import exp, expm1, sin, sqrt
+from scipy.linalg import expm
+from scipy.integrate import solve_ivp, quad
+p1 = lambda z: expm1(z)/z
+p2 = lambda z: (expm1(z)-z)/z**2
+for z in (-10.,-.5,2.):
+    assert abs(quad(lambda s: exp((1-s)*z),0,1)[0]-p1(z)) &lt; 1e-10 and abs(quad(lambda s: exp((1-s)*z)*s,0,1)[0]-p2(z)) &lt; 1e-10
+def run(kind,L,N,h,steps,y=0.):
+    z,out = h*L,[y]
+    for k in range(steps):
+        t,f = k*h,N(k*h,y)
+        if kind == &#x27;explicit&#x27;: y = y+h*(L*y+f)
+        elif kind == &#x27;half&#x27;: y = (y+h*f)/(1-z)
+        elif kind == &#x27;factor&#x27;: y = exp(z)*(y+h*f)
+        elif kind == &#x27;strang&#x27;: y = exp(z)*(y+h/2*f); y += h/2*N(t+h,y)
+        else:
+            y = exp(z)*y+h*p1(z)*f
+            if kind == &#x27;two&#x27;: y += h*p2(z)*(N(t+h,y)-f)
+        out.append(y)
+    return out
+N = lambda t,y: 200-y*y
+y = run(&#x27;one&#x27;,-100,N,.1,8)
+assert [round(v,5) for v in y[1:4]] == [1.99991,1.96001,1.96158] and round(-50+sqrt(2700),5) == 1.96152 and abs(y[-1]+50-sqrt(2700)) &lt; 1e-6
+assert round(exp(-10),7) == .0000454 and round(.1*p1(-10),8) == .00999955 and round(y[1]**2,5) == 3.99964
+assert round(exp(-10)*y[1],5) == .00009 and round(.1*p1(-10)*(200-y[1]**2),5) == 1.95991
+assert np.allclose(run(&#x27;explicit&#x27;,-100,N,.1,3), [0,20,-200,-2180]) and .019 &lt; 2/(100+2*1.96152) &lt; .02
+G = lambda t,y: 200+100*sin(t)-y*y
+ref = solve_ivp(lambda t,y: -100*y+G(t,y[0]),(0,1),[0.],method=&#x27;Radau&#x27;,rtol=1e-12,atol=1e-13).y[0,-1]
+err = lambda kind,h: run(kind,-100,G,h,round(1/h))[-1]-ref
+assert [round(err(&#x27;one&#x27;,h),4) for h in (.1,.05)] == [-.0470,-.0204] and [round(err(&#x27;two&#x27;,h),4) for h in (.1,.05)] == [.0021,.0008]
+assert round(err(&#x27;half&#x27;,.1),4) == -.0530 and round(err(&#x27;two&#x27;,.1)/err(&#x27;two&#x27;,.05),1) == 2.6
+assert 3.8 &lt; err(&#x27;two&#x27;,.0016)/err(&#x27;two&#x27;,.0008) &lt; 4.1 and 1.9 &lt; err(&#x27;one&#x27;,.0016)/err(&#x27;one&#x27;,.0008) &lt; 2.1
+with np.errstate(all=&#x27;ignore&#x27;): e = [run(&#x27;explicit&#x27;,-100,lambda t,y: 200+100*np.sin(t)-np.float64(y)**2,h,round(1/h))[-1] for h in (.1,.05)]
+assert not any(abs(v) &lt; 1e6 for v in e)
+# the bound, for a symmetric matrix with large negative eigenvalues and N = sin(y)+t
+R = np.random.default_rng(1); Q = np.linalg.qr(R.normal(size=(4,4)))[0]; A = Q@np.diag([-1,-30,-400,-5000.])@Q.T; y0 = Q[:,0].copy()
+g = lambda t,y: np.sin(y)+t
+S = solve_ivp(lambda t,y: A@y+g(t,y),(0,1),y0,method=&#x27;Radau&#x27;,rtol=1e-10,atol=1e-12,dense_output=True).sol
+ts = np.linspace(0,1,20001); V = np.array([g(t,S(t)) for t in ts]); M = max(np.linalg.norm(np.diff(V,axis=0),axis=1))/(ts[1]-ts[0])
+for h in (.1,.05):
+    F = Q@np.diag([p1(h*l) for l in (-1,-30,-400,-5000.)])@Q.T; X = expm(h*A); u = y0
+    for k in range(round(1/h)):
+        u = X@u+h*F@g(k*h,u); assert np.linalg.norm(u-S((k+1)*h)) &lt;= h*M/2*(exp((k+1)*h)-1)+1e-9
+# failures
+assert round(exp(-.1)-10*p1(-.1),1) == -8.6 and round((np.exp(1e-8)-1-1e-8)/1e-16,2) == -.61
+# solution and check
+f = lambda t,y: 50*t
+assert run(&#x27;one&#x27;,-50,f,.2,1)[1] == 0 and abs(run(&#x27;two&#x27;,-50,f,.2,1)[1]-(.2-.02*(1-exp(-10)))) &lt; 1e-15
+assert round(p2(-10),7) == .0900005 and round(.2-.02*(1-exp(-10)),6) == .180001 and 50*.2**2/2 &lt;= 1+1e-12
+w = run(&#x27;one&#x27;,-1000,lambda t,y: 3.,.5,4,1.)
+assert all(abs(w[k]-(.003+exp(-500*k)*.997)) &lt; 1e-15 for k in range(5))
+# comparisons
+c = lambda t,y: 200.
+assert round(run(&#x27;strang&#x27;,-100,c,.1,50)[-1],4) == 10.0009 and round(run(&#x27;factor&#x27;,-100,c,.1,50)[-1],4) == .0009 and abs(run(&#x27;one&#x27;,-100,c,.1,50)[-1]-2) &lt; 1e-12
+assert round(1/abs(1-10j),4) == .0995 and abs(abs(np.exp(10j))-1) &lt; 1e-15
+B = np.array([[0,1.],[0,0]]); b = np.array([2.,3.]); W = np.zeros((3,3)); W[:2,:2] = B; W[:2,2] = b
+assert np.allclose(expm(W)[:2,2], b+B@b/2) and np.allclose(expm(W)[:2,:2],expm(B)) and np.allclose(expm(W)[2],[0,0,1])
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="duhamel_principle.html">Duhamel's principle</a>, <a href="matrix_exponential.html">Matrix exponential</a>, <a href="stiffness.html">Stiffness</a></p><p><b>Inside.</b> <a href="stiffness.html">Stiffness</a></p><p><b>Holds.</b> <span title="The one-stage method that holds the remainder at its value from the start of the step">Exponential Euler method</span>, <span title="Weighted averages of the exponential that give the effect of a constant, linear or higher input over one step">Phi functions</span></p><p><b>Also connected.</b> <a href="implicit_method.html">Implicit method</a>, <a href="implicit_explicit_scheme.html">Implicit-explicit time stepping</a>, <a href="integrating_factor.html">Integrating factor</a>, <a href="krylov_subspace.html">Krylov subspaces</a>, <a href="spectral_method.html">Spectral method</a>, <a href="strang_splitting.html">Strang splitting</a>, <a href="superposition_principle.html">Superposition principle</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

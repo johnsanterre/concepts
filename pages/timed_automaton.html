@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Timed automata</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Timed automata</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>A timed automaton is a finite automaton with clocks that run in real time. Its infinitely many clock values fall into finitely many regions, so an algorithm can decide which locations can be reached.</strong></p><p>A train passes a sensor on its way to a road crossing. It needs more than 2 minutes to get there. A controller starts to lower the gate within 1 minute of the sensor signal. Lowering takes at most 1 minute. Can the train ever arrive while the gate is still moving?</p>
+<p>Here \(1+1=2\) settles it, but a design with many delays and loops has no such sum. Delays are real numbers, so there are infinitely many runs. How can a finite search cover them all?</p>
+<p><strong>The model.</strong> A <strong>timed automaton</strong> is a <a href="finite_automaton.html">finite automaton</a> with a finite set of clocks. Its states are called <em>locations</em>.</p>
+<ul><li>All clocks start at 0 and run at the same rate.</li><li>A location may have an <em>invariant</em>, such as \(x\le1\), which must hold while the system stays there.</li><li>An edge has a <em>guard</em>, such as \(x&gt;2\), and a set of clocks that it resets to 0. It takes no time.</li><li>Every condition compares one clock with a whole number. Rational numbers can be scaled.</li></ul>
+<p><strong>Regions.</strong> Let \(c_x\) be the largest number compared with clock \(x\). Call two settings of the clocks equivalent when</p>
+<ol><li>the same clocks are above their \(c_x\), and every other clock has the same whole part in both;</li><li>among those other clocks, the same ones have fractional part 0;</li><li>their fractional parts are in the same order, with the same ties.</li></ol>
+<p>The classes are the <strong>regions</strong>, and there are finitely many.</p>
+<p><strong>Why regions are enough.</strong> Equivalent settings satisfy the same guards and invariants. After the same reset they are still equivalent. Now let time pass, and look at the clocks not above their \(c_x\). One that shows a whole number leaves it at once. If there is none, the clock with the largest fractional part reaches one first. The three conditions therefore fix which region comes next. So the region alone determines which sequences of regions and edges can follow. It is a <a href="closed_coarse_description.html">closed coarse description</a> of the clocks.</p>
+<p><strong>The method</strong> (Alur and Dill, 1994).</p>
+<ol><li>Start with the first location and the region where all clocks are 0.</li><li>From a pair (location, region), add the pair with the next region in time. Also add the pair that each edge with a true guard leads to, after its resets. Skip pairs that violate an invariant.</li><li>Repeat, as in <a href="breadth_first_search.html">breadth-first search</a>, until nothing new appears.</li></ol>
+<p>A location can be reached exactly when it is in the list.</p></div><div class="txt"><h4>Example</h4><p>Clock \(x\) measures time since the sensor, and \(y\) time since lowering began. Here \(c_x=2\) and \(c_y=1\).</p>
+<ul><li><strong>Waiting</strong>, with invariant \(x\le1\). An edge that resets \(y\) leads to <em>lowering</em>.</li><li><strong>Lowering</strong>, with invariant \(y\le1\). An edge without a guard leads to <em>down</em>.</li><li><strong>Collision</strong> is reached from waiting or lowering by an edge with guard \(x&gt;2\).</li></ul>
+<p>In waiting, \(x=y\) and there are three regions: \(x=0\), \(0&lt;x&lt;1\) and \(x=1\). Each gives one way to start lowering with \(y=0\). Let time pass until \(y=1\):</p>
+<table><tr><th>Start</th><th>Regions in lowering</th></tr><tr><td>\(x=0\)</td><td>\(x=y=0\); \(0&lt;x=y&lt;1\); \(x=y=1\)</td></tr><tr><td>\(0&lt;x&lt;1\)</td><td>\(y=0\); \(0&lt;y&lt;x&lt;1\); \(x=1\) with \(0&lt;y&lt;1\); \(1&lt;x&lt;2\) with \(x-1&lt;y&lt;1\); \(1&lt;x&lt;2\) with \(y=1\)</td></tr><tr><td>\(x=1\)</td><td>\(y=0\); \(1&lt;x&lt;2\) with \(y=x-1\); \(x=2\) with \(y=1\)</td></tr></table>
+<p>These 11 regions all have \(x\le2\), so no run ends in a collision.</p>
+<p>Now suppose the train needs <em>at least</em> 2 minutes, so the guard is \(x\ge2\). The last region satisfies it. A collision is possible when both delays last exactly 1 minute. Test runs with random, continuously distributed delays would miss it with probability 1.</p><h4>Where it goes wrong</h4><p><strong>Checking only whole minutes.</strong> Such a search never sees that an edge with guard \(0&lt;x&lt;1\) can be taken.</p>
+<p><strong>Pausing a clock.</strong> Let \(x\) be stopped at \(0.5\) while \(y\) and \(z\) run. From \((y,z)=(0.4,0.6)\), \(y\) passes \(x\) first. From \((0.1,0.9)\), \(z\) reaches 1 first. Both settings lie in one region, so the argument fails. With even one such stopwatch, no algorithm decides reachability in all cases (Henzinger, Kopke, Puri and Varaiya, quoted).</p>
+<p><strong>Cost.</strong> One clock has \(2c_x+2\) regions. The number of regions can grow exponentially with the number of clocks and the number of digits in the constants. Reachability is PSPACE-complete (Alur and Dill, quoted).</p><h4>Try it</h4><p>Keep the guard \(x\ge2\), but let the controller start strictly before 1 minute, so that waiting has invariant \(x&lt;1\). Can a collision happen? How many regions does lowering have now?</p><details><summary>Show the solution</summary><p>The third row of the table is gone. Lowering has \(3+5=8\) regions, all with \(x&lt;2\). No collision can happen, because \(x-y&lt;1\) and \(y\le1\) give \(x&lt;2\).</p></details><h4>Check</h4><div class="q"><p>Both clocks are compared with no number larger than 1. Which setting is in the same region as \((x,y)=(0.3,0.8)\)?</p><button type="button">\((0.8,0.3)\)</button><p class="why" role="status" hidden>Not this one. The fractional parts are in the opposite order. Only from \((0.3,0.8)\) can a guard \(y=1\) come true while \(x&lt;1\).</p><button type="button" data-ok=1>\((0.6,0.7)\)</button><p class="why" role="status" hidden>Right. Both clocks lie strictly between 0 and 1, and \(x\) is the smaller.</p><button type="button">\((0.5,0.5)\)</button><p class="why" role="status" hidden>Not this one. A tie is a region of its own.</p><button type="button">\((0.3,1.2)\)</button><p class="why" role="status" hidden>Not this one. Here \(y\) is above 1, so a guard \(y\le1\) separates the two.</p></div><h4>How it connects</h4><ul><li><a href="closed_coarse_description.html">Closed coarse description</a>: Settings with the same region have the same next region, so the finite list of regions can replace the real-valued clocks.</li><li><a href="bisimulation.html">Bisimulation</a>: Equivalent settings can match each other's moves once a delay of any length counts as the same move. The required delays usually differ.</li><li><a href="finite_automaton.html">Finite automaton</a>: If every event happens on the tick of one clock, counting ticks in an ordinary automaton is easier. For events at arbitrary times it can miss reachable locations.</li><li><a href="hybrid_automaton.html">Hybrid automaton</a>: It allows variables with any differential equation, such as a water level. Use it when rates differ between modes, at the price of losing a decision method for all cases.</li><li><a href="model_checking.html">Model checking</a>: The finite graph of pairs is what such a check explores, and the path to a bad location gives an example run.</li><li><a href="shortest_path.html">Shortest path</a>: Practical tools often merge many regions into a <em>zone</em>, given by bounds such as \(x-y\le3\). The tightest bounds that follow are shortest path lengths in a graph with one vertex per clock and one for 0.</li><li><a href="undecidability_reduction.html">Undecidability by reduction</a>: Whether a timed automaton accepts every timed sequence of events is undecidable, by Alur and Dill. So an algorithm for reaching a location does not give one for comparing two automata.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>from fractions import Fraction as F
+from math import floor
+from itertools import product
+import random
+def region(v,c):
+    fr=sorted({x-floor(x) for x,k in zip(v,c) if x&lt;=k}|{F(0)})
+    return tuple((floor(x),fr.index(x-floor(x))) if x&lt;=k else &#x27;above&#x27; for x,k in zip(v,c))
+def later(v,c):
+    &quot;&quot;&quot;a setting in the next region in time&quot;&quot;&quot;
+    r0=region(v,c)
+    live=[x-floor(x) for x,k in zip(v,c) if x&lt;=k]
+    if not live: return None
+    ev=sorted({F(1)-f for f in live}|{abs(a-b) for a in live for b in live}-{0}); d=ev[0]
+    for t in [d/2]+ev:           # either a clock leaves a whole number, or the next event is due
+        w=[x+t for x in v]
+        if region(w,c)!=r0: return w
+def reach(inv,edges,c,start):
+    todo=[(start,[F(0)]*len(c))]; seen={(start,region(todo[0][1],c))}; out=[todo[0]]
+    while todo:
+        l,v=todo.pop(0); nxt=[]
+        w=later(v,c)
+        if w and inv[l](*w): nxt.append((l,w))
+        for a,g,res,b in edges:
+            if a==l and g(*v):
+                u=[F(0) if i in res else x for i,x in enumerate(v)]
+                if inv[b](*u): nxt.append((b,u))
+        for l2,w in nxt:
+            key=(l2,region(w,c))
+            if key not in seen: seen.add(key); todo.append((l2,w)); out.append((l2,w))
+    return out
+def train(hit,wait):
+    yes=lambda x,y:True
+    inv={&#x27;wait&#x27;:wait,&#x27;low&#x27;:lambda x,y:y&lt;=1,&#x27;down&#x27;:yes,&#x27;bad&#x27;:yes}
+    E=[(&#x27;wait&#x27;,yes,[1],&#x27;low&#x27;),(&#x27;low&#x27;,yes,[],&#x27;down&#x27;),(&#x27;wait&#x27;,hit,[],&#x27;bad&#x27;),(&#x27;low&#x27;,hit,[],&#x27;bad&#x27;)]
+    return reach(inv,E,(2,1),&#x27;wait&#x27;)
+num=lambda R,l:sum(a==l for a,_ in R)
+R=train(lambda x,y:x&gt;2,lambda x,y:x&lt;=1); low=[v for l,v in R if l==&#x27;low&#x27;]
+assert num(R,&#x27;wait&#x27;)==3 and len(low)==11 and num(R,&#x27;bad&#x27;)==0 and max(v[0] for v in low)==2
+R=train(lambda x,y:x&gt;=2,lambda x,y:x&lt;=1); hit=[v for l,v in R if l==&#x27;low&#x27; and v[0]&gt;=2]
+assert num(R,&#x27;bad&#x27;)&gt;0 and hit==[[2,1]]
+R=train(lambda x,y:x&gt;=2,lambda x,y:x&lt;1)
+assert num(R,&#x27;bad&#x27;)==0 and num(R,&#x27;low&#x27;)==8 and all(v[0]&lt;2 for l,v in R if l==&#x27;low&#x27;)
+# number of regions, from a fine grid of settings
+Gd=[F(i,6) for i in range(0,25)]
+cnt=lambda c:len({region(v,c) for v in product(*[[g for g in Gd if g&lt;=k+1] for k in c])})
+assert all(cnt((k,))==2*k+2 for k in (1,2,3))
+# equivalent settings pass through the same regions
+def path(v,c,n=40):
+    p=[region(v,c)]
+    while len(p)&lt;n:
+        v=later(v,c)
+        if v is None: break
+        p.append(region(v,c))
+    return p
+random.seed(0); groups={}
+for _ in range(3000):
+    v=tuple(F(random.randrange(0,40),10) for _ in range(3)); c=(2,1,3)
+    groups.setdefault(region(v,c),set()).add(tuple(path(list(v),c)))
+assert all(len(s)==1 for s in groups.values()) and len(groups)&gt;60
+# the failures and the check
+q=lambda *a:[F(str(x)) for x in a]
+A,B=q(.3,.8),q(.8,.3); assert region(A,(1,1))!=region(B,(1,1))
+assert 1-A[1]+A[0]&lt;1 and not 1-B[1]+B[0]&lt;1
+v,w=q(.5,.4,.6),q(.5,.1,.9); c=(1,1,1)
+assert region(v,c)==region(w,c) and v[0]-v[1]&lt;1-v[2] and w[0]-w[1]&gt;1-w[2]
+same=[region(q(*a),(1,1))==region(A,(1,1)) for a in ((.8,.3),(.6,.7),(.5,.5),(.3,1.2))]
+assert same==[False,True,False,False]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="breadth_first_search.html">Breadth-first search</a>, <a href="equivalence_relation.html">Equivalence relations</a>, <a href="finite_automaton.html">Finite automaton</a></p><p><b>Inside.</b> <a href="finite_automaton.html">Finite automaton</a></p><p><b>Holds.</b> <span title="A set of clock values that satisfy the same conditions now and pass through the same later regions as time goes on">Clock region</span></p><p><b>Also connected.</b> <a href="bisimulation.html">Bisimulation</a>, <a href="closed_coarse_description.html">Closed coarse description</a>, <a href="hybrid_automaton.html">Hybrid automaton</a>, <a href="model_checking.html">Model checking</a>, <a href="shortest_path.html">Shortest path</a>, <a href="undecidability_reduction.html">Undecidability by reduction</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>

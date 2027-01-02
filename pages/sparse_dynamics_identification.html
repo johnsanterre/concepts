@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sparse identification of dynamics</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Sparse identification of dynamics</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Sparse identification of dynamics fits measured rates of change with a list of candidate terms, removes the terms with small coefficients, and refits until a short equation of motion remains.</strong></p><p>A wheel spins down after its motor is switched off. A sensor records its turning rate \(x\), signed by direction, and the rate of change \(x'\). Oil in the bearing would slow the wheel in proportion to \(x\). Air resistance would slow it in proportion to \(x|x|\). An electrical fault might add a constant push. Which of these belong in the equation for \(x'\)?</p>
+<p>Readings have small errors, so a fit of all three usually gives each a nonzero coefficient. Which should we drop?</p>
+<p><strong>The setup.</strong> List candidate functions \(\varphi_1,\dots,\varphi_n\) of the state, called the <em>library</em>. Suppose the law is</p>
+<div class="math">\[x'=c_1\varphi_1(x)+\dots+c_n\varphi_n(x).\]</div>
+<p>The candidates may be curved functions of \(x\), but the unknown \(c_j\) enter linearly, so each measured time \(t_i\) gives one linear equation. Put \(\varphi_j(x(t_i))\) in row \(i\), column \(j\) of a matrix \(A\), and the measured \(x'(t_i)\) in entry \(i\) of \(b\). Then \(Ac\approx b\). A state with several components has one \(b\) and one \(c\) for each, and the same \(A\).</p>
+<p>The method assumes <a href="sparsity.html">sparsity</a>: only a few \(c_j\) differ from zero.</p>
+<p><strong>The steps.</strong> Brunton, Proctor and Kutz published this version, known as SINDy, in 2016.</p>
+<ol><li>Record the states. Measure the rates or compute them by <a href="numerical_differentiation.html">numerical differentiation</a>.</li><li>Build \(A\), and choose a cut \(h&gt;0\).</li><li>Fit all columns by <a href="least_squares.html">least squares</a>.</li><li>Set every coefficient with \(|c_j|&lt;h\) to zero.</li><li>Fit the remaining columns again. Repeat steps 4 and 5 until no coefficient is removed.</li><li>Solve the resulting equation forward in time, compare it with an unused record, and choose \(h\) by this comparison.</li></ol>
+<p><strong>Why it works.</strong> The kept set can only shrink, so at most \(n\) cuts remove anything.</p>
+<p>With exact data and independent columns, the first fit already returns the true coefficients, because <a href="known_mixtures_reveal_parts.html">different known mixtures reveal the parts</a>. With errors, let \(r\) be the largest error of any coefficient in the first fit. If</p>
+<div class="math">\[r&lt;h&lt;|c_j|-r\quad\text{for every true }c_j\ne0,\]</div>
+<p>then the first cut keeps exactly the true terms. A term outside the law has a fitted coefficient of size at most \(r\), and a true term has one of size at least \(|c_j|-r\). If the errors in \(b\) are independent with mean zero and equal variance, dropping the false columns never raises the variance of the other coefficients.</p></div><div class="txt"><h4>Example</h4><p>In this invented record the law is \(x'=-0.5\,x|x|\), with \(x\) in radians per second, and every measured \(x'\) is wrong by \(0.1\).</p>
+<table><tr><th>\(x\)</th><th>\(-2\)</th><th>\(-1\)</th><th>\(0\)</th><th>\(1\)</th><th>\(2\)</th></tr><tr><td>measured \(x'\)</td><td>\(2.1\)</td><td>\(0.6\)</td><td>\(0.1\)</td><td>\(-0.6\)</td><td>\(-1.9\)</td></tr></table>
+<p><strong>First fit.</strong> The columns are \(1\), \(x\) and \(x|x|\). The equations \(A^{\mathsf T}Ac=A^{\mathsf T}b\) are</p>
+<div class="math">\[5c_1=0.3,\qquad10c_2+18c_3=-9.2,\qquad18c_2+34c_3=-17.2,\]</div>
+<p>so \(c=(0.06,\,-0.2,\,-0.4)\).</p>
+<p><strong>Cut</strong> at \(h=0.25\). The constant and the bearing term are removed.</p>
+<p><strong>Refit.</strong> \(c_3=-17.2/34\approx-0.506\). Nothing more is removed. The law is \(x'=-0.506\,x|x|\).</p>
+<p>The first fit gave part of the air resistance to the bearing, and the refit returns it. The first errors were \(0.06\), \(0.2\) and \(0.1\), so \(r=0.2\), and the guarantee covers any cut between \(0.2\) and \(0.3\).</p><h4>Where it goes wrong</h4><p><strong>A cut that looks safe.</strong> With \(h=0.45\), below the true \(0.5\), all three terms are removed.</p>
+<p><strong>Units.</strong> Record the same rates in tenths of a radian per second, \(y=10x\). The first fit becomes</p>
+<div class="math">\[y'=0.6-0.2\,y-0.04\,y|y| .\]</div>
+<p>A cut at \(0.25\) now keeps only the constant, which is not in the law at all. To avoid this, divide each column by its length before the fit. The coefficients are then \(0.134\), \(-0.632\) and \(-2.332\), and the second units multiply all three by ten.</p>
+<p><strong>A missing candidate.</strong> With the library \(1,x,x^2\) and \(h=0.25\), the result is \(x'=-0.92\,x\). At \(x=5\) it gives \(-4.6\), and the true rate is \(-12.5\).</p>
+<p><strong>Noisy rates.</strong> If readings \(0.01\) seconds apart have independent errors with standard deviation \(0.001\), their central difference has error \(0.001/(0.01\sqrt2)\approx0.071\). Halving the time step doubles it.</p>
+<p><strong>Cost.</strong> For \(N\) times and \(n\) candidates, forming \(A^{\mathsf T}A\) takes about \(Nn^2\) operations, and each refit about \(n^3\). There are \(\binom{d+q}{q}\) monomials of degree at most \(q\) in \(d\) state variables. For \(q=3\) that is \(286\) when \(d=10\) and \(176{,}851\) when \(d=100\).</p><h4>Try it</h4><p>A marker on a turntable moves along the circle \(x=\cos t\), \(y=\sin t\). The library for \(x'\) holds all monomials of degree 1 and 3 in \(x\) and \(y\). Find two different laws that fit the record exactly. In a second film the marker circles at radius 2 and 4 radians per second. Which law survives?</p><details><summary>Show the solution</summary><p>Here \(x'=-\sin t=-y\). On this circle \(x^2+y^2=1\), so \(x'=-y(x^2+y^2)=-x^2y-y^3\) fits just as well. The columns \(y\), \(x^2y\) and \(y^3\) are dependent, so this record cannot decide.</p>
+<p>In the second film \(x=2\cos4t\), \(y=2\sin4t\), and \(x'=-8\sin4t=-4y\). The law \(-y\) fails, and \(-y(x^2+y^2)=-4y\) survives. With both films the six columns are independent, and the method returns \(-x^2y-y^3\).</p></details><h4>Check</h4><div class="q"><p>Two candidates are nearly proportional on the recorded states. Only one is in the law, with coefficient \(0.5\). The cut is \(0.3\). What can happen?</p><button type="button">The true term is safe, because \(0.5&gt;0.3\)</button><p class="why" role="status" hidden>Not this one. The cut is applied to the fitted coefficient, which may be much smaller than the true one.</p><button type="button" data-ok=1>The fit can share the effect between the two, and the true term can be removed</button><p class="why" role="status" hidden>Right. With nearly proportional columns, small errors in the data can make \(r\) large, and then the guarantee does not apply.</p><button type="button">A true term that is removed comes back in the refit</button><p class="why" role="status" hidden>Not this one. The refit uses only the columns that were kept.</p></div><h4>How it connects</h4><ul><li><a href="sparsity.html">Sparsity</a>: Because most coefficients of the law are assumed to be zero, a small fitted value is read as error and its column is dropped, which leaves fewer unknowns for the same data.</li><li><a href="known_mixtures_reveal_parts.html">Different known mixtures reveal the parts</a>: The recorded states supply known weights, and independent columns of \(A\) are exactly what makes the coefficients recoverable from exact rates. One circle fails this test and two circles pass it.</li><li><a href="system_identification.html">System identification</a>: An ARX fit estimates the coefficients of a form chosen beforehand. Here the data also choose which terms the form contains.</li><li><a href="lasso.html">Lasso</a>: It minimizes squared error plus a multiple of \(\sum_j|c_j|\), a convex problem that can be used with more candidates than readings. It also shrinks the kept coefficients, so they are often refitted. Correlated candidates can mislead it too.</li><li><a href="matching_pursuit.html">Matching pursuit</a>: The version that refits adds one term at a time instead of removing terms. Prefer it when the library is too large for a full first fit.</li><li><a href="rate_estimation.html">Rate estimation</a>: It compares whole solution curves with the data and needs no measured rates. Prefer it when the form of the law is known and the readings are noisy or far apart in time.</li><li><a href="dynamic_mode_decomposition.html">Dynamic mode decomposition</a>: It fits one matrix from each snapshot to the next and assumes no sparsity. Prefer it for thousands of sensors when a linear forecast is enough.</li><li><a href="weak_form.html">Weak form</a>: Multiplying the law by a smooth function that vanishes at both ends of a time window, and integrating by parts, moves the derivative off the noisy data. The \(c_j\) still enter linearly.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from math import comb, sqrt
+def fit(A,b,S):
+    c=np.zeros(A.shape[1]); c[S]=np.linalg.lstsq(A[:,S],b,rcond=None)[0]; return c
+def sindy(A,b,h):
+    S=list(range(A.shape[1])); cuts=0
+    while S:
+        c=fit(A,b,S); T=[j for j in S if abs(c[j])&gt;=h]
+        if T==S: return c,cuts
+        S=T; cuts+=1
+    return np.zeros(A.shape[1]),cuts
+x=np.array([-2,-1,0,1,2.]); b=np.array([2.1,.6,.1,-.6,-1.9]); true=np.array([0,0,-.5])
+assert np.allclose(abs(b+.5*x*abs(x)),.1)
+lib=lambda x: np.c_[np.ones(len(x)),x,x*abs(x)]
+A=lib(x); assert np.allclose(A.T@A,[[5,0,0],[0,10,18],[0,18,34]]) and np.allclose(A.T@b,[.3,-9.2,-17.2])
+c=fit(A,b,[0,1,2]); assert np.allclose(c,[.06,-.2,-.4]) and np.allclose(abs(c-true),[.06,.2,.1])
+for h in (.201,.25,.299):
+    z,_=sindy(A,b,h); assert np.allclose(z,[0,0,-17.2/34]) and round(z[2],3)==-.506
+assert not sindy(A,b,.45)[0].any()
+# units and column lengths
+B=lib(10*x); k=fit(B,10*b,[0,1,2]); assert np.allclose(k,[.6,-.2,-.04])
+z,_=sindy(B,10*b,.25); assert z[0]!=0 and not z[1:].any()
+s=c*np.linalg.norm(A,axis=0); assert list(np.round(s,3))==[.134,-.632,-2.332]
+assert np.allclose(k*np.linalg.norm(B,axis=0),10*s)
+# missing candidate
+z,_=sindy(np.c_[np.ones(5),x,x*x],b,.25); assert np.allclose(z,[0,-.92,0]) and np.isclose(z[1]*5,-4.6) and -.5*25==-12.5
+# noisy rates
+rng=np.random.default_rng(0); e=rng.normal(0,.001,400000); d=(e[2:]-e[:-2])/.02
+assert round(.001/(.01*sqrt(2)),3)==.071 and abs(d.std()-.0707)&lt;.0005
+assert comb(13,3)==286 and comb(103,3)==176851
+# turntable
+t=np.linspace(0,1.5,40)
+mono=lambda x,y: np.c_[x,y,x**3,x*x*y,x*y*y,y**3]
+A1=mono(np.cos(t),np.sin(t)); b1=-np.sin(t)
+p,q=np.array([0,-1,0,0,0,0.]),np.array([0,0,0,-1,0,-1.])
+assert np.allclose(A1@p,b1) and np.allclose(A1@q,b1) and np.linalg.matrix_rank(A1,1e-9)&lt;6
+A2=mono(2*np.cos(4*t),2*np.sin(4*t)); b2=-8*np.sin(4*t)
+assert np.allclose(A2@q,b2) and not np.allclose(A2@p,b2)
+A3,b3=np.r_[A1,A2],np.r_[b1,b2]; assert np.linalg.matrix_rank(A3,1e-9)==6 and np.allclose(sindy(A3,b3,.25)[0],q)
+# the guarantee, the number of cuts, and the variance claim on random cases
+hit=0
+for _ in range(2000):
+    n=5; M=rng.normal(size=(30,n)); c0=np.where(rng.random(n)&lt;.4,rng.choice([-1,1],n)*rng.uniform(.5,2,n),0)
+    y=M@c0+rng.normal(0,.5,30); f=fit(M,y,list(range(n))); r=max(abs(f-c0)); h=rng.uniform(.05,1)
+    assert sindy(M,y,h)[1]&lt;=n
+    if c0.any() and r&lt;h&lt;min(abs(c0[c0!=0]))-r:
+        hit+=1; assert set(np.flatnonzero(abs(f)&gt;=h))==set(np.flatnonzero(c0))
+    V=np.diag(np.linalg.inv(M.T@M)); W=np.diag(np.linalg.inv(M[:,:3].T@M[:,:3])); assert (W&lt;=V[:3]+1e-12).all()
+assert hit&gt;100
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="least_squares.html">Least squares</a>, <a href="numerical_differentiation.html">Numerical differentiation</a>, <a href="sparsity.html">Sparsity</a>, <span title="">Ordinary differential equations</span></p><p><b>Inside.</b> <a href="system_identification.html">System identification</a></p><p><b>Also connected.</b> <a href="known_mixtures_reveal_parts.html">Different known mixtures reveal the parts</a>, <a href="dynamic_mode_decomposition.html">Dynamic mode decomposition</a>, <a href="lasso.html">Lasso</a>, <a href="matching_pursuit.html">Matching pursuit</a>, <a href="rate_estimation.html">Rate estimation</a>, <a href="system_identification.html">System identification</a>, <a href="weak_form.html">Weak form</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
