@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orbit determination</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Orbit determination</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><div class="txt"><p><strong>Orbit determination fits tracking data by correcting an assumed starting position and velocity until the predicted path agrees with the measurements as well as their errors allow.</strong></p><p>A station measures its distance to a new satellite every 20 seconds for ten minutes. Where should the antenna point tomorrow?</p>
+<p>No single measurement gives the position or the velocity. But if the forces are known, the position and velocity at one chosen moment, called the <em>epoch</em>, fix the whole path. All the data depend on these six numbers, the starting state \(\mathbf x_0=(\mathbf r_0,\mathbf v_0)\). <strong>Orbit determination</strong> asks which starting state predicts the data best.</p>
+<p>Let \(z_i\) be the measurement at time \(t_i\) after the epoch, with independent errors of standard deviation \(\sigma_i\). Let \(h_i(\mathbf x_0)\) be the value predicted for \(t_i\) from the start \(\mathbf x_0\).</p>
+<p><strong>Steps.</strong></p>
+<ol><li>Choose a first guess of \(\mathbf x_0\), for example from two positions and the time between them (<a href="lambert_problem.html">Lambert's problem</a>).</li><li>Compute the orbit from \(\mathbf x_0\) and the residuals \(r_i=z_i-h_i(\mathbf x_0)\).</li><li>Compute the rows \(J_i=\partial h_i/\partial\mathbf x_0\).</li><li>Solve the <a href="weighted_least_squares.html">weighted least-squares problem</a></li></ol>
+<div class="math">\[\Big(\sum_i\frac{J_i^{\mathsf T}J_i}{\sigma_i^2}\Big)\,\mathbf d=\sum_i\frac{J_i^{\mathsf T}r_i}{\sigma_i^2}.\]</div>
+<ol start="5"><li>Replace \(\mathbf x_0\) by \(\mathbf x_0+\mathbf d\) and repeat from step 2 until \(\mathbf d\) is negligible.</li></ol>
+<p><strong>Where the rows come from.</strong> The state obeys \(\mathbf x'=\mathbf f(\mathbf x)\). The <strong>state transition matrix</strong> \(\Phi(t)=\partial\mathbf x(t)/\partial\mathbf x_0\) obeys the <a href="sensitivity_equation.html">sensitivity equation</a></p>
+<div class="math">\[\Phi'=\frac{\partial\mathbf f}{\partial\mathbf x}\,\Phi,\qquad\Phi(0)=I .\]</div>
+<p>If measurement \(i\) is a function \(g_i\) of the state at \(t_i\), the chain rule gives \(J_i=\frac{\partial g_i}{\partial\mathbf x}\Phi(t_i)\).</p>
+<p><strong>Why it works.</strong> By <a href="linear_approximation.html">linear approximation</a>, a small change \(\mathbf d\) of the start changes prediction \(i\) by \(J_i\mathbf d\), up to an error of second order. Near the right orbit the fit is almost linear, and step 4 solves the linear problem. This is the <a href="gauss_newton.html">Gauss-Newton method</a>, called <em>differential correction</em> in this field. The correction is unique when the columns of \(J\) are independent. To first order, the fitted start then has covariance \(P_0=\big(\sum J_i^{\mathsf T}J_i/\sigma_i^2\big)^{-1}\), and the state at time \(t\) has covariance \(\Phi(t)P_0\Phi(t)^{\mathsf T}\).</p>
+<p><strong>Cost.</strong> Each round follows \(6+36=42\) quantities through the tracked time and solves six equations. The work grows with the time span and the amount of data.</p></div><div class="txt"><h4>Example</h4><p>The orbit is known to be a circle, and tracking gives the angle along it from the Earth's center. Two numbers fix the start: the radius \(a\) and the angle \(\theta_0\). The prediction is \(\theta_0+nt\) with \(n=\sqrt{GM/a^3}\) and \(GM=398600.44\) km³/s².</p>
+<p>Start from \(a=7000\) km and \(\theta_0=0\). Then \(n=0.061765\) degrees per second.</p>
+<table><tr><th>time (s)</th><th>measured</th><th>predicted</th><th>residual</th></tr><tr><td>0</td><td>0.10°</td><td>0.0000°</td><td>0.1000°</td></tr><tr><td>3000</td><td>184.99°</td><td>185.2959°</td><td>−0.3059°</td></tr><tr><td>6000</td><td>369.91°</td><td>370.5917°</td><td>−0.6817°</td></tr></table>
+<p><strong>Rows.</strong> The derivative in \(\theta_0\) is 1. The derivative in \(a\) is \(-\frac{3nt}{2a}\), which is \(0\), \(-0.03971\) and \(-0.07941\) degrees per km.</p>
+<p><strong>Solve.</strong> This fits a line to three equally spaced residuals. Its slope per step is \(\frac{-0.6817-0.1000}2\approx-0.3909\), and the mean residual is \(-0.2959\). So</p>
+<div class="math">\[\Delta a=\frac{-0.3909}{-0.03971}\approx9.84\text{ km},\qquad\Delta\theta_0=-0.2959+0.3909=0.095^\circ .\]</div>
+<p><strong>Repeat.</strong> The next correction of \(a\) is 0.017 km. The fit ends at \(a=7009.86\) km with residuals \(0.005\), \(-0.010\) and \(0.005\) degrees.</p>
+<p><strong>Predict.</strong> If each angle has standard deviation \(0.01^\circ\), then \(a\) has standard deviation 0.18 km. One day after the epoch, the predicted angle has standard deviation \(0.20^\circ\), or 24 km along the track, because an error in \(a\) changes the rate of turning.</p><h4>Where it goes wrong</h4><p><strong>An arc that is too short.</strong> The code treats the station on the turning Earth, with 31 distances, errors of 10 m and a known orbital plane. Ten minutes of tracking give the starting position a standard deviation of 48 m. One minute gives 67 km. A start that is wrong by 2.7 km and 9 m/s matches the exact one-minute distances with a typical misfit of 5 m, so small residuals do not prove a good orbit.</p>
+<p><strong>A wrong count of turns.</strong> If the only other angle comes ten days later, a circle 31 km lower makes one more turn and predicts the same angle. A guess 30 km too low leads to that wrong orbit.</p>
+<p><strong>A missing force.</strong> Thin air takes energy from a low satellite. If the model omits this, the residuals show a pattern in time, and \(P_0\) understates the error.</p><h4>Try it</h4><p>Suppose that the Earth did not turn and pulled like a point at its center, and that one station measures only distances. Show that no amount of tracking fixes all six numbers. Which vector does \(J\) send to zero?</p><details><summary>Show the solution</summary><p>Let \(\mathbf u\) be the unit vector from the Earth's center toward the station. Turn the whole orbit by a small angle \(\varepsilon\) about this axis. The pull is the same in all directions, so this is again an orbit. The station lies on the axis, so every distance is unchanged.</p>
+<p>To first order, the start changes by \(\varepsilon(\mathbf u\times\mathbf r_0,\ \mathbf u\times\mathbf v_0)\). So \(J\) sends \((\mathbf u\times\mathbf r_0,\ \mathbf u\times\mathbf v_0)\) to zero. Unless the satellite moves along the axis itself, this vector is not zero, and the matrix in step 4 has no inverse.</p>
+<p>A second station off the axis removes the symmetry. So does the turning of the Earth, unless the station is at a pole.</p></details><h4>Check</h4><div class="q"><p>Two fits use 31 distances of equal precision, one over one minute and one over ten. Both leave residuals of about 10 m. Which orbit is known better?</p><button type="button">Both equally</button><p class="why" role="status" hidden>Not this one. Equal residuals do not show how far the start could move without spoiling the match.</p><button type="button">The one-minute orbit, whose path is nearly straight</button><p class="why" role="status" hidden>Not this one. The linear approximation is good, but the columns of \(J\) are nearly dependent.</p><button type="button" data-ok=1>The ten-minute orbit</button><p class="why" role="status" hidden>Right. Different starts have had more time to separate, so fewer of them fit.</p></div><h4>How it connects</h4><ul><li><a href="linear_approximation.html">Linear approximation</a>: Each predicted measurement changes by \(J_i\mathbf d\) up to second order, so the solution of a linear fit is a good correction of the start.</li><li><a href="central_force_orbit.html">Orbits under a central force</a>: That page goes from a known start to the path. Here the path is observed and the start is sought.</li><li><a href="gauss_newton.html">Gauss-Newton method</a>: This is the general fitting method. Here the model is a differential equation, so the rows need the matrix \(\Phi(t)\).</li><li><a href="lambert_problem.html">Lambert's problem</a>: It finds an orbit from exactly two positions and a travel time, without a first guess. It cannot average the errors of many measurements, so it suits step 1 and not the final orbit.</li><li><a href="extended_kalman_filter.html">Extended Kalman filter</a>: It corrects the present state after each measurement and can allow for small unknown forces. That suits live tracking. The fit of this page recomputes all rows along one orbit, which suits an accurate orbit from a complete record.</li><li><a href="satellite_positioning.html">Positioning by satellite</a>: Four distances at one instant give a receiver's position without any law of motion. Orbit determination uses the law of motion to combine distances taken at different times.</li><li><a href="identifiability.html">Identifiability</a>: The symmetry in the exercise makes two different starts predict the same data, and no precision can separate them.</li><li><a href="earthquake_location.html">Locating an earthquake</a>: The same kind of fit finds a source that does not move. Its rows are derivatives of travel times, with no equation of motion.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import numpy as np
+from scipy.integrate import solve_ivp
+GM=398600.4418
+deg_rate=lambda a: np.degrees(np.sqrt(GM/a**3))
+# circular orbit, two unknowns
+t=np.array([0,3000,6000.]); z=np.array([.10,184.99,369.91]); a,th=7000.,0.
+assert round(deg_rate(a),6)==.061765
+log=[]
+for k in range(5):
+    r=z-th-deg_rate(a)*t; J=np.c_[np.ones(3),-1.5*deg_rate(a)*t/a]
+    d=np.linalg.lstsq(J,r,rcond=None)[0]; log.append((r,J,d)); th+=d[0]; a+=d[1]
+r,J,d=log[0]
+assert np.allclose(z-r,[0,185.2959,370.5917],atol=5e-5) and np.allclose(r,[.1,-.3059,-.6817],atol=5e-5)
+assert np.allclose(J[:,1],[0,-.03971,-.07941],atol=5e-6) and np.allclose(d,[.095,9.84],atol=5e-3)
+assert round((r[2]-r[0])/2,4)==-.3909 and round(r.mean(),4)==-.2959 and round(.3909/.03971,2)==9.84
+assert round(log[1][2][1],3)==.017 and round(a,2)==7009.86 and np.allclose(log[-1][0],[.005,-.01,.005],atol=1e-6)
+J=log[-1][1]; P=np.linalg.inv(J.T@J)*.01**2; assert round(P[1,1]**.5,2)==.18
+q=np.array([1,-1.5*deg_rate(a)*86400/a]); s=(q@P@q)**.5
+assert round(s,2)==.20 and round(np.radians(s)*a)==24
+# wrong count of turns: angles known only up to full turns, second one ten days later
+T=np.array([0,864000.]); true=7010.
+def fit(a):
+    th=0.
+    for k in range(30):
+        r=(deg_rate(true)*T-th-deg_rate(a)*T+180)%360-180
+        d=np.linalg.solve(np.c_[np.ones(2),-1.5*deg_rate(a)*T/a],r); th+=d[0]; a+=d[1]
+    return a
+assert abs(fit(7005.)-true)&lt;1e-6 and round(true-fit(6980.))==31
+# full state in 2 or 3 dimensions, with the transition matrix
+Re,w=6378.137,7.2921159e-5
+def model(x,ts,S):
+    m=len(x)//2
+    def rhs(t,y):
+        p,v,F=y[:m],y[m:2*m],y[2*m:].reshape(2*m,2*m); R=np.linalg.norm(p)
+        A=np.zeros((2*m,2*m)); A[:m,m:]=np.eye(m); A[m:,:m]=-GM/R**3*(np.eye(m)-3*np.outer(p,p)/R**2)
+        return np.r_[v,-GM*p/R**3,(A@F).ravel()]
+    y=solve_ivp(rhs,(0,ts[-1]),np.r_[x,np.eye(2*m).ravel()],t_eval=ts,rtol=1e-10,atol=1e-9).y.T
+    D=y[:,:m]-S; rho=np.linalg.norm(D,axis=1)
+    return rho,np.array([np.r_[u,np.zeros(m)]@v[2*m:].reshape(2*m,2*m) for u,v in zip(D/rho[:,None],y)])
+x0=np.array([7000,0,0,7.6]); pos={}
+for span in (600,60):
+    ts=np.linspace(0,span,31); ph=np.radians(15)+w*ts; S=Re*np.c_[np.cos(ph),np.sin(ph)]
+    z,J=model(x0,ts,S); P=np.linalg.inv(J.T@J)*.01**2; pos[span]=(P[0,0]+P[1,1])**.5
+    x=x0+np.array([30,-40,.05,-.05]); hist=[]
+    for k in range(5):
+        p,J=model(x,ts,S); hist.append((np.sqrt(np.mean((z-p)**2)),*np.hypot(*(x-x0).reshape(2,2).T)))
+        x=x+np.linalg.lstsq(J,z-p,rcond=None)[0]
+    assert np.linalg.norm(x-x0)&lt;1e-5
+    if span==60: assert round(hist[1][0]*1000)==5 and round(hist[1][1],1)==2.7 and round(hist[1][2]*1000)==9
+assert round(pos[600]*1000)==48 and round(pos[60])==67      # 48 m and 67 km
+# symmetry: fixed station, distances only
+x0=np.array([7000,0,0,.5,6,4.6]); ts=np.linspace(0,12000,80); u=np.array([.6,.48,.64]); assert np.isclose(u@u,1)
+J=model(x0,ts,np.tile(Re*u,(80,1)))[1]; v=np.r_[np.cross(u,x0[:3]),np.cross(u,x0[3:])]
+size=np.array([1e3]*3+[1.]*3)      # compare km with km/s on a common scale
+sv=lambda J: np.linalg.svd(J*size,compute_uv=False)
+assert np.abs(J@v).max()&lt;1e-4*np.abs(J).max()*np.abs(v).max() and sv(J)[-1]&lt;1e-6*sv(J)[0]
+lon=w*ts; turning=Re*np.c_[.6*np.cos(lon)-.48*np.sin(lon),.6*np.sin(lon)+.48*np.cos(lon),np.full(80,.64)]
+J2=np.r_[J,model(x0,ts,np.tile(Re*np.array([0,.6,.8]),(80,1)))[1]]
+assert sv(model(x0,ts,turning)[1])[-1]&gt;1e-4*sv(J)[0] and sv(J2)[-1]&gt;1e-4*sv(J)[0]
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="jacobian_matrix.html">Jacobian matrix</a>, <a href="least_squares.html">Least squares</a>, <a href="central_force_orbit.html">Orbits under a central force</a>, <a href="initial_condition.html">Starting values</a></p><p><b>Inside.</b> <a href="central_force_orbit.html">Orbits under a central force</a></p><p><b>Holds.</b> <span title="The derivative of the state at a later time with respect to the state at the start">State transition matrix</span></p><p><b>Also connected.</b> <a href="extended_kalman_filter.html">Extended Kalman filter</a>, <a href="gauss_newton.html">Gauss-Newton method</a>, <a href="identifiability.html">Identifiability</a>, <a href="lambert_problem.html">Lambert's problem</a>, <a href="linear_approximation.html">Linear approximation</a>, <a href="earthquake_location.html">Locating an earthquake</a>, <a href="satellite_positioning.html">Positioning by satellite</a>, <a href="sensitivity_equation.html">Sensitivity equation</a>, <a href="weighted_least_squares.html">Weighted least squares</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
