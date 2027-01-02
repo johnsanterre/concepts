@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Failure detectors</title><link rel="stylesheet" href="../assets/clean.css"><link rel="stylesheet" href="../assets/s1.css"><script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},options:{enableMenu:false}}</script><script defer src="../assets/mathjax.js"></script></head><body><main><nav aria-label="Sections" style="border-bottom:1px solid var(--grid);margin:0 0 16px"><a href="../index.html" aria-current=true style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid currentColor;font-weight:650">Concepts</a><a href="../problem-pages/index.html" style="display:inline-block;padding:8px 14px;margin-bottom:-1px;text-decoration:none;color:inherit;border-bottom:3px solid transparent">Problems</a></nav><div class="top"><h1>Failure detectors</h1></div><p class="net" style="border:1px solid var(--grid);border-radius:6px;padding:8px 12px"><b>Draft.</b> A language model wrote this page, and it is still being checked. It may contain mistakes.</p><p style="margin:0 0 6px;font-size:14px;color:var(--ink-2)"><a href="index.html#field-core-ideas">Core idea</a></p><div class="txt"><p><strong>A failure detector gives each machine hints about which others have crashed, and hints that are wrong for an unknown but finite time are enough to reach agreement if fewer than half of the machines crash.</strong></p><p>Three machines must agree on the hour of a joint test. Machine 1 has gone silent. If it crashed, waiting never ends. If it is slow, going on without it may produce two different hours. Can warnings about crashes help if some are false?</p>
+<p><strong>The object.</strong> A <em>failure detector</em> gives each machine, at every moment, a list of machines that it suspects of having <a href="crash_fault.html">crashed</a>. The list may be wrong and may change. A machine is <em>good</em> if it never crashes. Tushar Chandra and Sam Toueg (1996) used two promises.</p>
+<ul><li><strong>Completeness.</strong> From some time on, every good machine suspects every crashed machine.</li><li><strong>Eventual weak accuracy.</strong> There is one good machine that, from some time on, no good machine suspects.</li></ul>
+<p>Nobody is told when that time has come.</p>
+<p><strong>Theorem.</strong> Let messages between good machines always arrive, with no limit on the delay, and let fewer than half of the \(n\) machines crash. With such a detector, a deterministic protocol guarantees <a href="consensus.html#consensus_properties">agreement, validity and termination</a>. Without one, even a single possible crash <a href="consensus_impossibility.html">excludes this</a>.</p>
+<p><strong>The protocol.</strong> Each machine holds a value, at first its own proposal, with stamp 0. The machines take turns as coordinator of rounds \(r=1,2,\dots\)</p>
+<ol><li>Every machine sends its value and stamp to the coordinator.</li><li>The coordinator waits for a majority of these and sends a value with the highest stamp to all.</li><li>Each machine waits until this value arrives <em>or it suspects the coordinator</em>. It takes the value with stamp \(r\) and replies yes, or it replies no and ignores a late value. The next round begins.</li><li>The coordinator waits for a majority of replies. If all are yes, it announces the value. Whoever hears this passes it on and decides.</li></ol>
+<p><strong>Never two decisions.</strong> If \(w\) is announced in round \(r\), a majority took it with stamp \(r\). The next coordinator also hears from a majority. <a href="majority_overlap.html">The two majorities share a machine</a>, which reports \(w\) with the highest stamp. So \(w\) is sent again, and by induction in every later round. The detector plays no part here.</p>
+<p><strong>Always a decision.</strong> Nobody waits forever, because a majority is good and a crashed coordinator is suspected in the end. Once crashes are over and accuracy holds, the unsuspected machine coordinates a new round, and every reply is yes.</p>
+<p><strong>The general idea.</strong> The hint decides only when to go on, and something else protects the answer. A wrong hint costs time and never correctness.</p></div><div class="txt"><h4>Example</h4><p>Machines 1, 2, 3 propose 4, 7, 9. None crashes, but machine 3 wrongly suspects machine 1.</p>
+<p><strong>Round 1, coordinator 1.</strong> It hears 4 from itself and 7 from machine 2, both with stamp 0. Ties go to the lowest machine number, so it sends 4. Machines 1 and 2 reply yes, and machine 3 replies no. If the two yes arrive first, 4 is announced. Otherwise nothing is.</p>
+<p><strong>Round 2, coordinator 2.</strong> It hears from itself (4, stamp 1) and machine 3 (9, stamp 0). It sends 4, which is right in both cases.</p><h4>Where it goes wrong</h4><p><strong>Half of the machines may crash.</strong> Machines 1 and 2 propose 0, and 3 and 4 propose 1. If one pair crashes at the start, the other must decide the only proposal it knows. Now let all four run, with messages between the pairs delayed and each pair suspecting the other until both decide. Each pair sees what it saw before, so they decide 0 and 1. Accuracy may begin later, so no promise is broken.</p>
+<p><strong>Accuracy alone.</strong> A detector that suspects nobody is never wrong about a good machine. If coordinator 1 crashes before sending, everybody waits forever.</p><h4>Try it</h4><p>In round 1, machines 2 and 3 both reply no before the value 4 arrives. In round 2, coordinator 2 hears from itself and machine 3. What does it send? Could 4 have been announced?</p><details><summary>Show the solution</summary><p>The reports are 7 and 9 with stamp 0, so it sends 7. Only one of three replies was yes, so 4 was not announced.</p></details><h4>Check</h4><div class="q"><p>A detector gives random answers for an hour and is right afterward. Fewer than half of the machines crash. What can happen in that hour?</p><button type="button">Two machines decide different values</button><p class="why" role="status" hidden>Not this one. Stamps and majorities exclude this.</p><button type="button" data-ok=1>Rounds fail, and the decision comes late</button><p class="why" role="status" hidden>Right. A false suspicion produces a no.</p><button type="button">Certainly no decision</button><p class="why" role="status" hidden>Not this one. A majority of yes can occur at any time.</p></div><h4>How it connects</h4><ul><li><a href="majority_overlap.html">Majority overlap</a>: The shared member of two majorities carries the decided value forward, which makes the answer safe under every false hint.</li><li><a href="failure_detection.html">Failure detection</a>: That page builds a detector from heartbeats and rising time limits, which works once delays stay below some bound. This page says what agreement needs from it.</li><li><a href="consensus_impossibility.html">Impossibility of asynchronous consensus</a>: With no limit on delays, deterministic machines of which one may crash cannot produce such a detector by themselves, because the protocol above would then contradict the impossibility theorem.</li><li><a href="leader_election.html">Leader election</a>: The promise that from some time on all good machines trust the same good machine is equally strong (quoted). Chandra, Hadzilacos and Toueg proved that no weaker information about crashes is enough when a majority is good.</li><li><a href="safety_liveness.html">Safety and liveness</a>: Agreement is a safety property and rests on majorities. Termination is a liveness property and rests on the detector.</li><li><a href="trust_region.html">Trust region method</a>: A local model proposes each step, and the step is kept only if the function really falls. A bad model costs rejected steps, and near a good minimum its steps are accepted.</li><li><a href="branch_prediction.html">Branch prediction</a>: A processor works ahead on a guess and discards the work if the guess was wrong, so a wrong guess costs time and leaves the results unchanged.</li></ul><details><summary>Show the code that checks the numbers</summary><pre>import random
+from collections import defaultdict
+from itertools import combinations
+def run(prop, suspects, rnd, crash={}, maj=None, allowed=lambda t,a,b:True, steps=6000):
+    &quot;&quot;&quot;Every machine is a generator; one random step or delivery at a time. crash[p] = time of the crash.&quot;&quot;&quot;
+    n=len(prop); maj=maj or n//2+1; net=[]; box=[defaultdict(list) for _ in range(n)]; dec={}; now=[0]
+    def send(a,b,key,x): net.append((a,b,key,x))
+    def proc(p):
+        v,ts,r=prop[p],0,0
+        while True:
+            r+=1; c=(r-1)%n; send(p,c,(&quot;est&quot;,r),(ts,-p,v)); yield
+            if p==c:
+                while len(box[p][&quot;est&quot;,r])&lt;maj: yield
+                w=max(box[p][&quot;est&quot;,r][:maj])[2]
+                for q in range(n): send(p,q,(&quot;val&quot;,r),w); yield
+            while not box[p][&quot;val&quot;,r] and not suspects(now[0],p,c,rnd): yield
+            ok=bool(box[p][&quot;val&quot;,r])
+            if ok: v,ts=box[p][&quot;val&quot;,r][0],r
+            send(p,c,(&quot;rep&quot;,r),ok); yield
+            if p==c:
+                while len(box[p][&quot;rep&quot;,r])&lt;maj: yield
+                if all(box[p][&quot;rep&quot;,r][:maj]):
+                    for q in range(n): send(p,q,&quot;dec&quot;,v); yield
+    P=[proc(p) for p in range(n)]; up=lambda p:now[0]&lt;crash.get(p,10**9)
+    for now[0] in range(steps):
+        if all(p in dec for p in range(n) if p not in crash): break
+        ready=[i for i,m in enumerate(net) if allowed(now[0],m[0],m[1])]
+        if ready and rnd.random()&lt;.6:
+            i=rnd.choice(ready); net[i],net[-1]=net[-1],net[i]; a,b,key,x=net.pop()
+            if not up(b): continue
+            if key==&quot;dec&quot;:
+                if b not in dec:
+                    dec[b]=x
+                    for q in range(n): send(b,q,&quot;dec&quot;,x)
+            else: box[b][key].append(x)
+        else:
+            p=rnd.randrange(n)
+            if up(p) and p not in dec: next(P[p])
+    return dec
+rnd=random.Random(4); late=0
+for k in range(1500):      # random false hints until time G; afterward only ONE good machine is safe from suspicion
+    n=rnd.choice((3,5)); bad=rnd.sample(range(n),rnd.randint(0,(n-1)//2)); G=rnd.randint(0,400)
+    crash={b:rnd.randint(0,G) for b in bad}; safe=rnd.choice([p for p in range(n) if p not in bad])
+    def D(t,p,c,g): return g.random()&lt;.3 if t&lt;G else (True if c in bad else c!=safe and g.random()&lt;.3)
+    prop=[rnd.randint(0,9) for _ in range(n)]; d=run(prop,D,rnd,crash)
+    assert len(set(d.values()))==1 and set(d.values())&lt;=set(prop) and all(p in d for p in range(n) if p not in bad)
+for k in range(300):       # a detector that is useless forever: never two decisions
+    assert len(set(run([1,2,3,4,5],lambda t,p,c,g:g.random()&lt;.9,rnd,steps=1500).values()))&lt;=1
+# accuracy alone: coordinator 1 crashes at the start and is never suspected
+assert run([4,7,9],lambda t,p,c,g:False,rnd,{0:0})=={}
+# four machines, groups of two, pairs cut off and suspecting each other until time 1000
+pair=lambda a,b:(a&lt;2)==(b&lt;2)
+d=run([0,0,1,1],lambda t,p,c,g:t&lt;1000 and not pair(p,c),random.Random(1),maj=2,allowed=lambda t,a,b:t&gt;=1000 or pair(a,b))
+assert [d[i] for i in range(4)]==[0,0,1,1]
+for dead,val in (((2,3),0),((0,1),1)):
+    e=run([0,0,1,1],lambda t,p,c,g:c in dead,random.Random(1),{i:0 for i in dead},maj=2); assert set(e.values())=={val} and len(e)==2
+# the example and the exercise, by hand; reports are (stamp, -machine, value)
+pick=lambda *reports:max(reports)[2]
+assert pick((0,-1,4),(0,-2,7))==4 and pick((1,-2,4),(0,-3,9))==4
+assert pick((0,-2,7),(0,-3,9))==7 and not any(all(x) for x in combinations([1,0,0],2)) and {all(x) for x in combinations([1,1,0],2)}=={True,False}
+</pre></details></div><section class="net"><h4>Everything next to it</h4><p><b>Know first.</b> <a href="crash_fault.html">Crash fault</a>, <a href="majority_overlap.html">Majority overlap</a></p><p><b>Inside.</b> <a href="consensus.html">Consensus</a></p><p><b>Also connected.</b> <a href="branch_prediction.html">Branch prediction</a>, <a href="consensus.html">Consensus</a>, <a href="failure_detection.html">Failure detection</a>, <a href="consensus_impossibility.html">Impossibility of asynchronous consensus</a>, <a href="leader_election.html">Leader election</a>, <a href="safety_liveness.html">Safety and liveness</a>, <a href="trust_region.html">Trust region method</a></p></section></main><script>document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.querySelectorAll('.why').forEach(w=>w.hidden=true);q.querySelectorAll('button').forEach(x=>x.className='');b.className=b.dataset.ok?'yes':'no';b.nextElementSibling.hidden=false}))</script><script data-goatcounter="https://johnsanterre.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></body></html>
